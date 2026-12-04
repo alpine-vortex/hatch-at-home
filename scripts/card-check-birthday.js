@@ -54,8 +54,10 @@ async function birthdayCheck({ browser, page, base, bootVersion, check }) {
     await view.addInitScript(({ phase, bootVersion, entity }) => {
       localStorage.setItem("hatch-booted", bootVersion);
       window.birthdaySpeech = [];
-      customElements.whenDefined("hatch-pet-card").then(async (Card) => {
-        if (Card.hatchLazy) Card = await customElements.whenDefined("hatch-pet-card-runtime");
+      customElements.whenDefined("home-assistant").then(async () => {
+        const registry = window.customElements;
+        let Card = await registry.whenDefined("hatch-pet-card");
+        if (Card.hatchLazy) Card = await registry.whenDefined("hatch-pet-card-runtime");
         const proto = Card.prototype;
         const speak = proto._speak;
         proto._speak = function (slide, line, ...options) {

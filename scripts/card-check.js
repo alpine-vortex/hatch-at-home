@@ -1936,9 +1936,11 @@ async function main() {
   const showFinds = async () => {
     if (!findsInit) {
       findsInit = true;
-      await context.addInitScript(() => customElements.whenDefined("hatch-pet-card").then(async (Card) => {
-        if (Card.hatchLazy) await customElements.whenDefined("hatch-pet-card-runtime");
-        (customElements.get("hatch-pet-card-runtime") || customElements.get("hatch-pet-card")).findsShown = true;
+      await context.addInitScript(() => customElements.whenDefined("home-assistant").then(async () => {
+        const registry = window.customElements;
+        let Card = await registry.whenDefined("hatch-pet-card");
+        if (Card.hatchLazy) Card = await registry.whenDefined("hatch-pet-card-runtime");
+        Card.findsShown = true;
       }));
     }
     await card.evaluateAll((els) => {
@@ -17189,9 +17191,11 @@ async function main() {
   // Two fresh tabs of dev, opened together: their spies are in before the card runs.
   await context.addInitScript(() => {
     window.__gift = { said: [], replies: [], looks: [] };
-    customElements.whenDefined("hatch-pet-card").then(async (Card) => {
-        if (Card.hatchLazy) await customElements.whenDefined("hatch-pet-card-runtime");
-      const P = (customElements.get("hatch-pet-card-runtime") || customElements.get("hatch-pet-card")).prototype;
+    customElements.whenDefined("home-assistant").then(async () => {
+      const registry = window.customElements;
+      let Card = await registry.whenDefined("hatch-pet-card");
+      if (Card.hatchLazy) Card = await registry.whenDefined("hatch-pet-card-runtime");
+      const P = Card.prototype;
       if (P.__giftSpy) return;
       P.__giftSpy = true;
       const say = P._sayLine;
