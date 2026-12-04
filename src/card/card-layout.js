@@ -724,7 +724,9 @@ class HatchPetCardLayout extends HatchPetCardBuild {
       c.wanted = !c.disabled && !asleep && !!action.wants && flags.includes(action.wants);
       c.desc = c.wanted ? "wanted now" : null;
     }
-    const wanted = (mood?.attributes.requests || []).find((r) => this._state(s, `button.${r}`));
+    // A lay put off with "not now" stays on the status page, not the chip (_layLater).
+    const wanted = (mood?.attributes.requests || []).find((r) => this._state(s, `button.${r}`)
+      && !(r === "lay_egg" && this._layLater(s)));
     // The pet can't lay any more (stage, or the entry reloaded after a world change): no sheet.
     if (s.laySheet && !(mood?.attributes.requests || []).includes("lay_egg")) this._closeLay(s);
     s.request.classList.toggle("show", !!wanted && !asleep);

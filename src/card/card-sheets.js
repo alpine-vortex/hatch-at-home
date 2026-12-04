@@ -225,6 +225,26 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     s.status.querySelector(".layback")?.focus({ preventScroll: true });
   }
 
+  // "not now" (owner, 2026-12-04): the "lay an egg?" chip goes for good for this pet's
+  // generation on this device, and the status page's link (SETUP_COPY.layLink) stays the way
+  // in. Only the sheet's "not now" writes it: cancel, Escape, a swipe or a lay do not.
+  _layLaterName(s) {
+    const generation = this._state(s, "sensor.life_stage")?.attributes.generation ?? 1;
+    return `laylater-${s.ids?.device}-${generation}`;
+  }
+
+  _layLater(s) {
+    return onceSeen(this._layLaterName(s));
+  }
+
+  _layLaterSet(s) {
+    onceEver(this._layLaterName(s));
+    if (s.request.dataset.key === "lay_egg") { // now, not at the next push (_renderSlide reads it)
+      s.request.classList.remove("show");
+      delete s.request.dataset.key;
+    }
+  }
+
   _closeLay(s) {
     if (s.screen.classList.contains("show-status")) this._toggleStatus(s);
     s.laySheet = false;
@@ -259,13 +279,21 @@ class HatchPetCardSheets extends HatchPetCardStatus {
           ${offer.outside ? option("#outside", SETUP_COPY.layOutside) : ""}
           ${option("", SETUP_COPY.laySurprise)}
           ${offer.offered.map((r) => option(r.id, r.name.toLowerCase())).join("")}
-        </select></label>` : ""}`}`;
+        </select></label>` : ""}
+      ${s.layBusy ? "" : `<button class="laylater" aria-label="${SETUP_COPY.layLaterAria}">${SETUP_COPY.layLater}</button>`}`}`;
     if (this._setStatus(s, html)) {
       s.status.querySelector(".layback").addEventListener("click", (e) => {
         e.stopPropagation();
         this._tapped(e.currentTarget);
         this._closeLay(s);
         if (s.request.classList.contains("show")) s.request.focus({ preventScroll: true });
+      });
+      s.status.querySelector(".laylater")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this._tapped(e.currentTarget);
+        this._layLaterSet(s);
+        this._closeLay(s);
+        this._card.querySelector(".statusbtn")?.focus({ preventScroll: true });
       });
       s.status.querySelector(".laypick")?.addEventListener("change", (e) => {
         draft.pick = e.currentTarget.value;

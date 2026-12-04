@@ -99,6 +99,10 @@ class HatchPetCardStatus extends HatchPetCardMoment {
     const heldPick = stageAttrs.next_egg && !picked ? SETUP_COPY.eggSurprise : null; // any stage
     const nextEgg = [picked || heldPick || (adult ? SETUP_COPY.eggSurprise : null),
       stageAttrs.next_world && `in ${stageAttrs.next_world}`].filter(Boolean).join(" ");
+    // The way to the lay sheet besides the chip, and the only one once the chip is put off
+    // ("not now", _layLater): under the chip's own rules (requests, the button, awake).
+    const layLink = !s.asleep && (this._state(s, "sensor.mood")?.attributes.requests || []).includes("lay_egg")
+      && !!this._state(s, "button.lay_egg");
     const nextStage = growsUp(this._state(s, "sensor.life_stage")?.state, stageAttrs.age_days);
     // What it would like most, above today's wish; none asleep or in the egg.
     const moodNow = this._state(s, "sensor.mood");
@@ -167,6 +171,7 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       ${fieldNote ? row(null, "nature", `<span>${escape(fieldNote)}</span>`).replace('class="row"', 'class="row naturerow"') : ""}
       ${nextStage ? row(null, nextStage[0], `<span>${nextStage[1]}</span>`) : ""}
       ${nextEgg ? row(null, "next egg", `<span>${escape(nextEgg)}</span>`) : ""}
+      ${layLink ? `<button class="laylink">${SETUP_COPY.layLink}</button>` : ""}
       ${nameRow}
       <div class="log">${lines.join("") || "<div>all new here ♪</div>"}</div>
       ${this._memoryLinkHtml(s)}
@@ -190,6 +195,11 @@ class HatchPetCardStatus extends HatchPetCardMoment {
     if (head) this._headCrop(s, head, 14, 3);
     this._journalLink(s, true);
     this._memoryLinkWire(s);
+    s.status.querySelector(".laylink")?.addEventListener("click", (e) => {
+      e.stopPropagation(); // the screen behind would close the status
+      this._tapped(e.currentTarget, s);
+      this._openLay(s);
+    });
     s.status.querySelector(".furnishlink")?.addEventListener("click", (e) => {
       e.stopPropagation();
       this._habitatOpen(s, e.currentTarget);

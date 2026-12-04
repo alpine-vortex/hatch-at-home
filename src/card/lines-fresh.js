@@ -430,6 +430,9 @@ const SETUP_COPY = {
   laySeparateShort: "keep both",
   layAdmin: "Home Assistant admin required.",
   layBack: "cancel",
+  layLater: "not now", // owner, 2026-12-04: the chip moves to the status page for this pet
+  layLaterAria: "not now: keep it on the status page",
+  layLink: "lay an egg ›", // the status page's way back to the sheet
   layOutside: "set in home assistant", // N25
   eggSurprise: "surprise", // N7
   eggComing: (creature) => `a ${creature.toLowerCase()} is coming`, // C15'

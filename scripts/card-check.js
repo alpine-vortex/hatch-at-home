@@ -3017,6 +3017,40 @@ async function main() {
       put({ raised: [a.id, c.id], requests: [] });
       el._redraw(s);
       out.cannotLay = await until(closed);
+      // "not now" (owner, 2026-12-04): cancel keeps the chip; "not now" takes it away at once and for
+      // good (this generation, this device); the status page's link opens the sheet, and a lay from it still goes.
+      const laterKey = `hatch-laylater-${s.ids.device}-${life.attributes.generation ?? 1}`;
+      localStorage.removeItem(laterKey);
+      const sent = calls.length;
+      const chip = () => s.request.classList.contains("show") && s.request.dataset.key === "lay_egg";
+      put({ raised: [a.id, c.id] });
+      el._redraw(s);
+      out.laterChipFirst = await until(chip);
+      await opened("cancel keeps the chip");
+      s.status.querySelector(".layback").click();
+      el._redraw(s);
+      await wait(100);
+      out.laterCancelKeeps = closed() && chip() && localStorage.getItem(laterKey) === null;
+      await opened("not now");
+      s.status.querySelector(".laylater").click();
+      out.laterHides = closed() && !chip() && localStorage.getItem(laterKey) !== null && calls.length === sent;
+      el._redraw(s);
+      await wait(100);
+      out.laterStays = !chip();
+      el._toggleStatus(s);
+      const link = s.status.querySelector(".laylink");
+      out.laterLink = link?.textContent === "lay an egg ›";
+      link?.click();
+      out.laterLinkOpens = await until(isOpen) && !s.status.querySelector(".laylink");
+      await wait(700);
+      s.status.querySelector(".laygo").click();
+      out.laterLinkLays = await until(closed) && calls.length === sent + 1;
+      el._layDrop(s);
+      put({ raised: [a.id, c.id], requests: [] });
+      el._toggleStatus(s);
+      out.laterNoLink = !s.status.querySelector(".laylink");
+      el._toggleStatus(s);
+      localStorage.removeItem(laterKey);
       // A waiting world change: the offer is that world's, raised by this card's pets there.
       const worlds = el._worlds, own = life.attributes.world;
       const other = Object.keys(worlds).find((k) => k !== own);
@@ -3054,6 +3088,7 @@ async function main() {
       el._hass = realHass;
       release();
       localStorage.setItem("hatch-shared-screen", "off");
+      localStorage.removeItem(`hatch-laylater-${s.ids.device}-${life.attributes.generation ?? 1}`);
       shut();
       if (s.screen.classList.contains("show-status")) el._toggleStatus(s);
       s.request.dataset.key = was ?? "";
