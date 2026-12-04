@@ -15,6 +15,7 @@ node_modules/
 custom_components/virtual_pet/frontend/hatch-pet-card.js
 custom_components/virtual_pet/frontend/hatch-pet-card.js.br
 custom_components/virtual_pet/frontend/hatch-pet-card.js.gz
+custom_components/virtual_pet/frontend/hatch-card-loader.js
 src/card/.last-build.sha256
 
 # Private art-generation runs and call log (never committed)

@@ -267,24 +267,33 @@ PERSON_CHECK_SCHEMA = vol.Schema({vol.Required("user_id"): cv.string})
 
 
 CARD_PATH = Path(__file__).parent / "frontend" / CARD_FILENAME
+CARD_LOADER_FILENAME = "hatch-card-loader.js"
 
 
-def _card_hash() -> str | None:
+def _card_hash(path: Path | None = None) -> str | None:
     """First 8 hex of the card file's sha256, or None if it can't be read."""
+    path = CARD_PATH if path is None else path
     try:
-        return hashlib.sha256(CARD_PATH.read_bytes()).hexdigest()[:8]
+        return hashlib.sha256(path.read_bytes()).hexdigest()[:8]
     except FileNotFoundError:
         # The card is built from src/card/ and gitignored: a copy of
         # custom_components/ from a branch or a git clone has none.
         _LOGGER.error(
             "The card file %s is missing: run `node scripts/build-card.js` in "
             "the repo, or install the release zip through HACS",
-            CARD_PATH,
+            path,
         )
         return None
     except OSError as err:
         _LOGGER.debug("card hash unavailable, using plain version: %s", err)
         return None
+
+
+def _card_resource() -> tuple[str, str | None]:
+    loader = CARD_PATH.with_name(CARD_LOADER_FILENAME)
+    if loader.is_file():
+        return loader.name, _card_hash(loader)
+    return CARD_FILENAME, _card_hash()
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -298,9 +307,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # browsers fetch a changed card even when VERSION was not bumped (dev, a
     # forgotten bump). The hash is taken once, here: a dev edit to the card
     # needs an HA restart to show up, as before.
-    card_hash = await hass.async_add_executor_job(_card_hash)
+    filename, card_hash = await hass.async_add_executor_job(_card_resource)
     version = f"{VERSION}-{card_hash}" if card_hash else VERSION
-    add_extra_js_url(hass, f"{FRONTEND_URL}/{CARD_FILENAME}?v={version}")
+    add_extra_js_url(hass, f"{FRONTEND_URL}/{filename}?v={version}")
     # What the pets know about each person, shared; the loaded pets; and the
     # re-call notification each person gets for all of them.
     people = People(hass)

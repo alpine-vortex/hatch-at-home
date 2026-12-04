@@ -209,7 +209,7 @@ const rimRaw = () => {
 };
 
 test("14 (rim half): the rim is a .hw layer in the bezel, under the screen, deaf to the pointer, away from every control", () => {
-  const build = src.slice(src.indexOf("  _buildSlide() {"), src.indexOf("    const q = (sel) => slide.querySelector(sel);"));
+  const build = src.slice(src.indexOf("  _buildSlide("), src.indexOf("    const q = (sel) => slide.querySelector(sel);"));
   const at = build.indexOf('<i class="hw rim"');
   assert.ok(at > build.indexOf('<div class="bezel">'), "in the bezel");
   assert.ok(at < build.indexOf('<div class="screen">'), "before the screen");

@@ -454,7 +454,7 @@ const rules = (css) => [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]
 const glassCss = () => src.slice(src.indexOf("  @supports (width: round(1px, 1px)) {\n    .hw.glass {"), src.indexOf("  /* The rim cues (device-alive 3C"));
 
 test("14: the glass is a .hw layer in the screen, under the bubble, the status, the game and the boot screen", () => {
-  const build = src.slice(src.indexOf("  _buildSlide() {"), src.indexOf("    const q = (sel) => slide.querySelector(sel);"));
+  const build = src.slice(src.indexOf("  _buildSlide("), src.indexOf("    const q = (sel) => slide.querySelector(sel);"));
   const at = (re) => build.search(re);
   assert.ok(at(/<i class="hw glass"/) > at(/<div class="glow">/), "after the glow");
   for (const later of ['class="attention"', 'class="bubble"', 'class="pat"', 'class="game"', 'class="status"', 'class="boot"']) {

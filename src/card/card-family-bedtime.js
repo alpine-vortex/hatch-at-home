@@ -214,7 +214,7 @@ class HatchPetCardFamilyBedtime extends HatchPetCardHabitat {
     if (!ref || echo.id !== ref || s.familyBedtimeEchoSeen === ref ||
         !(serverNow() < until)) return;
     s.familyBedtimeEchoSeen = ref;
-    if (s !== this._slides?.[this._index]) return;
+    if (s !== this._slides?.[this._index] || s.deferred || s.pendingArt) return;
     if (s.scene?.kind === "lights" && !s.scene.wake) {
       s.scene.familyBedtimeEcho = { ref, until };
     } else this._familyBedtimeEcho(s, { ref, until });

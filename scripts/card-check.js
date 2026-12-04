@@ -22,6 +22,7 @@
 // --shard k/5 runs the k-th of five contiguous runs (see SHARD_STARTS).
 
 const { chromium } = require("playwright");
+const CARD_SELECTOR = ":is(hatch-pet-card-runtime, hatch-pet-card:not([data-hatch-loader]))";
 const fs = require("fs");
 const path = require("path");
 // Every read of the card below (and the page HA serves) is the join of src/card/.
@@ -316,7 +317,7 @@ async function reloadFor(p, sel, timeout = 60000) {
 // second pet, a shared screen, an older server and each error line. Every test ends
 // on the world's own shell and checks it.
 async function shellChecks({ page, context, check, cur, evaluate, inject, injectUntil, shot, after }) {
-  const card = page.locator("hatch-pet-card");
+  const card = page.locator(CARD_SELECTOR);
   // The pet on show: its name, stage, world and life stage sensor.
   const onShow = () => card.evaluate((el) => {
     const s = el._slides[el._index];
@@ -860,7 +861,7 @@ async function shellChecks({ page, context, check, cur, evaluate, inject, inject
 // sideways at 330 (status, settings, journal); another tab's change is followed; off
 // puts it back.
 async function bigTextChecks({ page, check, cur, shot }) {
-  const card = page.locator("hatch-pet-card");
+  const card = page.locator(CARD_SELECTOR);
   const state = () => card.first().evaluate((el) => {
     const s = el._slides[el._index];
     const bell = s.status.querySelector(".bell.bigtext");
@@ -956,13 +957,13 @@ async function bigTextChecks({ page, check, cur, shot }) {
 // colour, the grid moves to .mono-grid (only with screen effects on, never with more
 // contrast), a reload keeps it, a second tab follows, and no storage leaves it off.
 async function monoChecks({ page, context, check, cur, evaluate, shot, errors }) {
-  const card = page.locator("hatch-pet-card");
+  const card = page.locator(CARD_SELECTOR);
   const redraw = () => card.evaluate((el) => {
     const s = el._slides[el._index];
     s.statusHtml = null;
     el._renderStatus(s, el._state(s, "sensor.last_care")?.attributes.log || []);
   });
-  const look = (p = page) => p.locator("hatch-pet-card").first().evaluate((el) => {
+  const look = (p = page) => p.locator(CARD_SELECTOR).first().evaluate((el) => {
     const s = el._slides[el._index];
     const css = (n) => (n ? getComputedStyle(n) : null);
     const bell = s.status.querySelector(".bell.mono");
@@ -1091,17 +1092,17 @@ async function monoChecks({ page, context, check, cur, evaluate, shot, errors })
   await tab.waitForFunction(() => !!document.querySelector("home-assistant")?.hass?.user, null, { timeout: 60000 });
   await settle(tab); // the frontend may reload itself once
   await tab.waitForSelector("hatch-pet-card .statusbtn", { timeout: 30000 }).catch(() => reloadFor(tab, "hatch-pet-card .statusbtn", 30000));
-  const opened = await tab.locator("hatch-pet-card").first().evaluate((el) => el._card.classList.contains("mono"));
+  const opened = await tab.locator(CARD_SELECTOR).first().evaluate((el) => el._card.classList.contains("mono"));
   await card.evaluate((el) => el._toggleStatus(el._slides[el._index]));
   await page.waitForTimeout(400);
   await cur().locator(".status .gear").click();
   await page.waitForTimeout(300);
   await tap();
   await tab.waitForTimeout(500);
-  const followedOff = await tab.locator("hatch-pet-card").first().evaluate((el) => el._card.classList.contains("mono"));
+  const followedOff = await tab.locator(CARD_SELECTOR).first().evaluate((el) => el._card.classList.contains("mono"));
   await tap();
   await tab.waitForTimeout(500);
-  const followedOn = await tab.locator("hatch-pet-card").first().evaluate((el) => el._card.classList.contains("mono"));
+  const followedOn = await tab.locator(CARD_SELECTOR).first().evaluate((el) => el._card.classList.contains("mono"));
   await tab.close();
   check("mono screen: a fresh load keeps it, and a second tab follows off and on",
     opened === true && followedOff === false && followedOn === true, JSON.stringify({ opened, followedOff, followedOn }));
@@ -1233,7 +1234,7 @@ async function main() {
 
   // No seasonal touches until their own check: a costume moment would take the
   // bubble in the middle of another check.
-  const seasonsOff = () => page.locator("hatch-pet-card").evaluate((el) => {
+  const seasonsOff = () => page.locator(CARD_SELECTOR).evaluate((el) => {
     el.setConfig({ ...el._config, seasonal: false }); el.hass = el._hass;
   });
   await seasonsOff();
@@ -1242,7 +1243,7 @@ async function main() {
   // A dev pet that has grown into a teen has a personality, which would swap
   // exact lines half the time: the pets have none here unless a check stubs
   // one in (4c, 4d). Installed once per card, so again after a reload.
-  const hush = () => page.locator("hatch-pet-card").evaluate((el) => {
+  const hush = () => page.locator(CARD_SELECTOR).evaluate((el) => {
     el._slides.forEach((s) => { s.voicedAt = Date.now() + 1e9; });
     if (el.__typeless) return;
     el.__typeless = true;
@@ -1303,7 +1304,7 @@ async function main() {
   // the assertions after it stand as they were.
   const injectUntil = async (entity, patch, predicate = null, { tries = 4, ms = 2500, settle = 0 } = {}) => {
     const src = predicate ? predicate.toString() : null;
-    const shows = () => page.locator("hatch-pet-card").first().evaluate((el, { entity, patch, src }) => {
+    const shows = () => page.locator(CARD_SELECTOR).first().evaluate((el, { entity, patch, src }) => {
       const same = (a, b) => {
         if (a === b) return true;
         if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
@@ -1336,7 +1337,7 @@ async function main() {
   // purpose: re-indenting ~5000 lines would conflict with every branch that edits a check.
   // What a section hands to a later one is declared here or in the ungated lines between.
   const slides = await page.locator("hatch-pet-card .slide").count();
-  const card = page.locator("hatch-pet-card");
+  const card = page.locator(CARD_SELECTOR);
   if (enter("birthdays")) {
     await birthdayCheck({ browser, page, base: HA, bootVersion, check });
   }
@@ -1350,7 +1351,7 @@ async function main() {
     const bare = { ...el._hass, devices: {}, entities: {}, states: { "sun.sun": el._hass.states["sun.sun"] } };
     const real = history.pushState;
     const mount = () => {
-      const one = document.createElement("hatch-pet-card");
+      const one = document.createElement(el.localName);
       one.style.cssText = "position:fixed;left:0;top:0;width:400px;z-index:-1";
       one.setConfig({ ...el._config, entities: undefined, entity: undefined, devices: undefined });
       document.body.append(one);
@@ -1433,7 +1434,7 @@ async function main() {
   await page.waitForTimeout(600);
   const status = await cur().locator(".status").innerText();
   // A new pet's page has no zero counters (UX fix 4, F12): the rows come with the first miss (top10 4a).
-  const missRows = await page.locator("hatch-pet-card").evaluate((el) => {
+  const missRows = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     const none = /missed calls|ignored whines/.test(s.status.textContent);
     const missId = s.ids["sensor.care_misses"];
@@ -1459,7 +1460,7 @@ async function main() {
   await pickEgg(options[1]);
   await page.waitForTimeout(800);
   // Only an offered creature (raised in the egg's world) is named; any other pick reads "surprise" (settings S2, F22).
-  const named = await page.locator("hatch-pet-card").evaluate((el) => el._eggOffer(el._slides[el._index])?.choice?.name);
+  const named = await page.locator(CARD_SELECTOR).evaluate((el) => el._eggOffer(el._slides[el._index])?.choice?.name);
   check("the next egg's creature shows, or a surprise when it is not offered",
     (await cur().locator(".status .row", { hasText: /next egg|hatching/ }).innerText()).toLowerCase()
       .includes((named || "surprise").toLowerCase()),
@@ -1473,7 +1474,7 @@ async function main() {
   const statusRows = /weight/.test(await cur().locator(".status").innerText()) && !await cur().locator(".status .bell:not(.namechange)").count(); // the first day's name row has its own "change" (S3)
   await cur().locator(".status .gear").click();
   await page.waitForTimeout(300);
-  const sheet = await page.locator("hatch-pet-card").evaluate((el) => {
+  const sheet = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     return { open: s.screen.classList.contains("show-status"), back: !!s.status.querySelector(".sback"),
       focus: el.shadowRoot.activeElement?.className, sound: !!s.status.querySelector(".bell.sound"),
@@ -1487,7 +1488,7 @@ async function main() {
   // top10 2b: "notices" in the pet's group lists the kinds the server sends (never an
   // entity), "just the clock" with none; an admin gets "connect more ›" (never on a
   // shared screen), which opens the integration's page in HA.
-  const noticesRow = await page.locator("hatch-pet-card").evaluate((el) => {
+  const noticesRow = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     const real = el._state;
     const read = (senses, shared) => {
@@ -1517,7 +1518,7 @@ async function main() {
     noticesRow.shared.value === "weather" && noticesRow.shared.link === null &&
     noticesRow.some.link === (noticesRow.admin ? "connect more ›" : null), JSON.stringify(noticesRow));
   if (noticesRow.admin) {
-    const went = await page.locator("hatch-pet-card").evaluate((el) => {
+    const went = await page.locator(CARD_SELECTOR).evaluate((el) => {
       const s = el._slides[el._index];
       const real = history.pushState;
       let to = null;
@@ -1530,12 +1531,12 @@ async function main() {
       return to;
     });
     // S4: this pet's own entry (the device's config entry), not the integration list.
-    const entry = await page.locator("hatch-pet-card").evaluate((el) => el._hass.devices?.[el._slides[el._index].ids?.device]?.config_entries?.[0]);
+    const entry = await page.locator(CARD_SELECTOR).evaluate((el) => el._hass.devices?.[el._slides[el._index].ids?.device]?.config_entries?.[0]);
     check("S4: \"connect more ›\" goes to this pet's entry on the integration's page",
       !!entry && went === `/config/integrations/integration/virtual_pet#config_entry=${entry}`, `${went} (entry ${entry})`);
   }
   // top10 3a: the family-tablet note sits right under the "shared screen" switch.
-  const tabletNote = await page.locator("hatch-pet-card").evaluate((el) => {
+  const tabletNote = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     const row = s.status.querySelector(".bell.shared")?.closest(".row");
     const next = row?.nextElementSibling;
@@ -1547,7 +1548,7 @@ async function main() {
   // S7: the pet's bedtime, a read-only row in the pet's group under "notices", in the viewer's HA time
   // format, on personal and shared screens alike; "sound" and "look" under "this screen"; the shared
   // screen's switch on its own at the foot, with N24 for an admin only (and never on a shared screen).
-  const sleepSheet = await page.locator("hatch-pet-card").evaluate((el) => {
+  const sleepSheet = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     const real = el._state;
     const realHass = el._hass;
@@ -1731,7 +1732,7 @@ async function main() {
   await cur().locator(".bell.sound").click(); // and sounds off again for the rest of the run
   await page.waitForTimeout(300);
   // "notify me" has its own switch; a shared screen has none, and babble is still babble.
-  const bells = await page.locator("hatch-pet-card").evaluate((el) => {
+  const bells = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index]; // the settings sheet is open
     const count = () => [".bell.notify", ".bell.babble"].map((q) => s.status.querySelectorAll(q).length).join("/");
     const personal = count();
@@ -1746,7 +1747,7 @@ async function main() {
   // Back to the status: focus returns to the gear.
   await cur().locator(".status .sback").click();
   await page.waitForTimeout(300);
-  const back = await page.locator("hatch-pet-card").evaluate((el) => {
+  const back = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     return { open: s.screen.classList.contains("show-status"), stats: /weight/.test(s.status.textContent),
       focus: el.shadowRoot.activeElement?.className };
@@ -1773,11 +1774,11 @@ async function main() {
   const W8 = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "custom_components", "virtual_pet", "frontend", "worlds.json"), "utf8"));
   const ready8 = (id) => fs.existsSync(path.join(__dirname, "..", "custom_components", "virtual_pet", "frontend", "sprites", id, "species.json"));
   await cur().locator(".status .wlink").click();
-  await page.locator("hatch-pet-card").first().evaluate(async (el) => {
+  await page.locator(CARD_SELECTOR).first().evaluate(async (el) => {
     const s = el._slides[el._index];
     for (const t = Date.now(); !s.status.querySelector(".jgrid") && Date.now() - t < 10000;) await new Promise((r) => setTimeout(r, 50));
   });
-  const every = await page.locator("hatch-pet-card").first().evaluate((el) => {
+  const every = await page.locator(CARD_SELECTOR).first().evaluate((el) => {
     const s = el._slides[el._index];
     const raised = new Set(el._slides.flatMap((x) => el._state(x, "sensor.life_stage")?.attributes.raised || []));
     return {
@@ -1807,7 +1808,7 @@ async function main() {
   // Status UX fix 2 (review 2). The journal keeps the player's place: a tap on a tile does not close the
   // status (F1) and the pet says one line, once (F14); a state push keeps the scroll (F2); the top band
   // carries the way back (F3, F5); Escape steps back a page and then closes (F4).
-  const ux2 = () => page.locator("hatch-pet-card").first().evaluate((el) => {
+  const ux2 = () => page.locator(CARD_SELECTOR).first().evaluate((el) => {
     const s = el._slides[el._index];
     const note = s.status.querySelector(".status-feedback");
     return { open: s.screen.classList.contains("show-status"), journal: s.journal, every: s.everyWorld, finds: s.finds,
@@ -1935,12 +1936,13 @@ async function main() {
   const showFinds = async () => {
     if (!findsInit) {
       findsInit = true;
-      await context.addInitScript(() => customElements.whenDefined("hatch-pet-card").then(() => {
-        customElements.get("hatch-pet-card").findsShown = true;
+      await context.addInitScript(() => customElements.whenDefined("hatch-pet-card").then(async (Card) => {
+        if (Card.hatchLazy) await customElements.whenDefined("hatch-pet-card-runtime");
+        (customElements.get("hatch-pet-card-runtime") || customElements.get("hatch-pet-card")).findsShown = true;
       }));
     }
     await card.evaluateAll((els) => {
-      customElements.get("hatch-pet-card").findsShown = true;
+      (customElements.get("hatch-pet-card-runtime") || customElements.get("hatch-pet-card")).findsShown = true;
       els.forEach((el) => el._slides.forEach((x) => el._basketSync(x)));
     });
   };
@@ -2011,9 +2013,9 @@ async function main() {
 
   // The bond: looking in starts one for the viewer (virtual_pet.visit), and
   // the private channel brings it to this card alone.
-  const bondOf = () => page.locator("hatch-pet-card").evaluate((el) => el._slides[el._index].mine?.bond);
+  const bondOf = () => page.locator(CARD_SELECTOR).evaluate((el) => el._slides[el._index].mine?.bond);
   // What the channel would have said: this viewer's bond (and switches) on the slide on show.
-  const mineFor = (patch) => page.locator("hatch-pet-card").evaluate((el, patch) => {
+  const mineFor = (patch) => page.locator(CARD_SELECTOR).evaluate((el, patch) => {
     const s = el._slides[el._index];
     el._mineFor(s, { ...(s.mine || {}), ...patch });
   }, patch);
@@ -2028,7 +2030,7 @@ async function main() {
   await evaluate(() => Object.keys(localStorage)
     .filter((k) => k.startsWith("hatch-greet-")).forEach((k) => localStorage.removeItem(k)));
   await calm();
-  await page.locator("hatch-pet-card").evaluate((el) => {
+  await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     window.__greetHop = false; // the hop is short: watch for it rather than poll
     new MutationObserver(() => {
@@ -2061,7 +2063,7 @@ async function main() {
   await page.waitForTimeout(300);
   await cur().locator(".bell.myday").click();
   await page.waitForTimeout(1200);
-  const myDay = await page.locator("hatch-pet-card").evaluate((el) => el._myDay);
+  const myDay = await page.locator(CARD_SELECTOR).evaluate((el) => el._myDay);
   // Theirs alone: never on the life stage sensor every user can read.
   check("my day turns on for this person, privately",
     myDay === true && !("my_day" in ((await bondOf()) || {})));
@@ -2075,7 +2077,7 @@ async function main() {
     !!sl.querySelector(".status .bell.myday"));
   await cur().locator(".bell.shared").click();
   await page.waitForTimeout(400);
-  const sharedView = await page.locator("hatch-pet-card").evaluate((el) => {
+  const sharedView = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     let visited = false;
     const real = el._hass.callService.bind(el._hass);
@@ -2111,7 +2113,7 @@ async function main() {
   // On a shared screen the bond's moments say nothing personal either, and an
   // arrival is the house's nameless "someone's home" (a personal card says
   // nothing for it; the arriver's own card has "you're home!!").
-  const sharedMoments = await page.locator("hatch-pet-card").evaluate((el) => {
+  const sharedMoments = await page.locator(CARD_SELECTOR).evaluate((el) => {
     localStorage.setItem("hatch-shared-screen", "on");
     const s = el._slides[el._index];
     // 2a: a line is said at once when the bubble is free, else queued: both count.
@@ -2144,7 +2146,7 @@ async function main() {
   await page.waitForTimeout(300);
   // A level-up is said only to the person whose bond grew: from their own
   // channel. Someone else's (a stub: an old server's public list) says nothing.
-  const mine = await page.locator("hatch-pet-card").evaluate((el) => {
+  const mine = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     s.queue = [];
     s.sayUntil = 0;
@@ -2160,14 +2162,14 @@ async function main() {
   await injectUntil(pet["sensor.last_care"], { attributes: { moments: [
     { type: "bond_up", user: "someone-else", level: 4, nickname: "pumpkin", at: new Date().toISOString() },
     ...publicMoments] } }, null, { settle: 800 });
-  const theirs = await page.locator("hatch-pet-card").evaluate((el) => {
+  const theirs = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     return [...(s.queue || []).map((q) => q.text), s.bubble.textContent].filter((t) => /pumpkin|call you/.test(t));
   });
   check("a bond level-up is said only to its person",
     mine.includes("I'll call you sunbeam now ♥") && theirs.length === 0, `${mine} / ${theirs}`);
   // A wish aimed at a close friend: spoken to them; anyone else sees the plain wish.
-  const aimed = await page.locator("hatch-pet-card").evaluate((el) => {
+  const aimed = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     const was = s.mine;
     s.mine = { ...was, wish_for_you: true };
@@ -2181,7 +2183,7 @@ async function main() {
     "will you play a game with me today, sunbeam? | play a game with you | " +
     "I wish we could play a game today! | play a game together", aimed.join(" | "));
   // A question gives way to a game.
-  const gaveWay = await page.locator("hatch-pet-card").evaluate((el) => {
+  const gaveWay = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     el._ask(s, "how_day");
     const before = !!s.screen.querySelector(".askday");
@@ -2191,7 +2193,7 @@ async function main() {
   check("a question gives way to a game", gaveWay);
   // top10 1a: the phone question. "yes ♥" turns on "notify me" for this pet (stubbed
   // here: nothing reaches the server) and the pet answers; "not now" changes nothing.
-  const phoneAsk = await page.locator("hatch-pet-card").evaluate(async (el) => {
+  const phoneAsk = await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const s = el._slides[el._index];
     const realOwn = el._callOwn;
     const realWS = el._hass.callWS;
@@ -2232,7 +2234,7 @@ async function main() {
   // social_level (hidden at 0, aria "friends this week: n of 10"); a link reports
   // virtual_pet/linked with both pets; full hearts queue "so many friends this week! ♥"
   // once a week on this device.
-  const social = await page.locator("hatch-pet-card").evaluate((el) => {
+  const social = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     const real = el._state;
     const withLevel = (lvl) => {
@@ -2298,7 +2300,7 @@ async function main() {
       social.report.length === 1 && social.report[0].entity_id === social.want[0] && social.report[0].other === social.want[1], JSON.stringify(social.report));
   }
   // UX8 F9: a tap on the friends row says what it counts, and the status stays open.
-  const hint = await page.locator("hatch-pet-card").evaluate((el) => {
+  const hint = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     const real = el._state;
     const was = { settings: s.settings, journal: s.journal, finds: s.finds, everyWorld: s.everyWorld };
@@ -2326,7 +2328,7 @@ async function main() {
   check("UX8 F9: a tap on the friends row says what it counts and keeps the status open",
     hint.row && hint.text === "visitors and neighbours this week ♪" && hint.shown && hint.open, JSON.stringify(hint));
   // Screen readers hear plain words: no hearts or notes; a bare heart is "thank you!".
-  const heard = await page.locator("hatch-pet-card").evaluate(async (el) => {
+  const heard = await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const s = el._slides[el._index];
     const out = [];
     for (const line of ["you're the best ♥", "♥", "♪ la la la ♪"]) {
@@ -2339,7 +2341,7 @@ async function main() {
   });
   check("screen readers hear plain words", heard.join("|") === "you're the best|thank you!|la la la", heard.join("|"));
   // A long title is cut to fit.
-  const cut = await page.locator("hatch-pet-card").evaluate((el) => {
+  const cut = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     Object.assign(s, { queue: [], sayUntil: 0, sayClass: 0 }); // flavour: only into a free bubble (2a)
     el._moment(s, { type: "watching", title: "The Great British Bake Off: Christmas Special", at: new Date().toISOString() });
@@ -2349,7 +2351,7 @@ async function main() {
 
   // Voices: now and then a line opens with the creature's sound (hidden from
   // screen readers), once per burst; typed out without the bubble growing.
-  const voices = await page.locator("hatch-pet-card").evaluate(async (el) => {
+  const voices = await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const s = el._slides[el._index];
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const out = { sound: s.species.voice.sound };
@@ -2475,7 +2477,7 @@ async function main() {
     voices.favourite.join());
   // Reduced motion: no typing.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const still = await page.locator("hatch-pet-card").evaluate((el) => {
+  const still = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     el._speak(s, "no typing here", 300);
     return { typing: !!s.bubble.dataset.typing, said: s.bubble.textContent };
@@ -2484,7 +2486,7 @@ async function main() {
   check("reduced motion: lines show whole", !still.typing && still.said === "no typing here", JSON.stringify(still));
   // Its catchphrase ends every third voiced line that names nobody, never a
   // question; a close friend can give it a new one (the box wraps, three a row).
-  const catchy = await page.locator("hatch-pet-card").evaluate((el) => {
+  const catchy = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     const out = { phrase: el._state(s, "sensor.life_stage")?.attributes.catchphrase, said: [] };
     s.catchCount = 0;
@@ -2511,7 +2513,7 @@ async function main() {
   const allPhrases = fs.readdirSync(sprites)
     .filter((id) => fs.existsSync(path.join(sprites, id, "species.json")))
     .map((id) => [id, JSON.parse(fs.readFileSync(path.join(sprites, id, "species.json"), "utf8")).voice?.catchphrase]);
-  const everyPhrase = await page.locator("hatch-pet-card").evaluate(async (el, phrases) => {
+  const everyPhrase = await page.locator(CARD_SELECTOR).evaluate(async (el, phrases) => {
     const s = el._slides[el._index];
     const real = el._state;
     const bad = [];
@@ -2560,7 +2562,7 @@ async function main() {
     everyPhrase.count >= 30 && typeof everyPhrase.widths.compact === "number" && everyPhrase.bad.length === 0,
     JSON.stringify(everyPhrase));
   // A picture of the longest one's box.
-  await page.locator("hatch-pet-card").evaluate((el, phrase) => {
+  await page.locator(CARD_SELECTOR).evaluate((el, phrase) => {
     const s = el._slides[el._index];
     const real = el._state;
     el._state = function (slide, key) {
@@ -2570,7 +2572,7 @@ async function main() {
     try { el._ask(s, "catchphrase"); } finally { el._state = real; }
   }, everyPhrase.longest);
   await shot("04f-catchphrase-longest");
-  await page.locator("hatch-pet-card").evaluate((el) => {
+  await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     el._clearAsk(s);
     s.asking = false;
@@ -2588,7 +2590,7 @@ async function main() {
   // and the bubble's don't intersect (or its head is in the bubble and the pet is out of the way), and
   // the bubble's bottom is above the chips' top. At 300 the porthole may not have the room: it is
   // looked at but only the other worlds are held to it (see the report), so it is measured, not failed.
-  const lifeId = await page.locator("hatch-pet-card").evaluate((el) => el._slides[el._index].ids["sensor.life_stage"]);
+  const lifeId = await page.locator(CARD_SELECTOR).evaluate((el) => el._slides[el._index].ids["sensor.life_stage"]);
   const lifeWas = await evaluate((e) => document.querySelector("home-assistant").hass.states[e].attributes, lifeId);
   const viewWas = page.viewportSize();
   const askFit = {};
@@ -2637,7 +2639,7 @@ async function main() {
     && askFit["tidepool-300"]?.apart && (askFit["tidepool-300"].head || askFit["tidepool-300"].petTop >= 0), JSON.stringify(askFit));
   // Birthdays: yours, picked in the question box (a tap on a picker stays in the
   // box); a celebration takes the away note's place; the pet's party; forgetting.
-  const bday = await page.locator("hatch-pet-card").evaluate(async (el) => {
+  const bday = await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const s = el._slides[el._index];
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const out = {};
@@ -2739,7 +2741,7 @@ async function main() {
   check("the birthday phone message is off until you turn it on",
     bday.phoneOff === "false" && bday.phoneOn === "true", JSON.stringify(bday));
   // Taps coalesce: a second tap while a call is pending does nothing.
-  const taps = await page.locator("hatch-pet-card").evaluate(async (el) => {
+  const taps = await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const s = el._slides[el._index];
     const real = el._hass.callService;
@@ -2773,7 +2775,7 @@ async function main() {
     taps.feeds === 1 && taps.again === 2, JSON.stringify(taps));
   check("lights tapped twice send one service call", taps.lights === 1, JSON.stringify(taps));
   // The confirm guard: a second tap a second after the first confirms both forget controls.
-  const slow = await page.locator("hatch-pet-card").evaluate(async (el) => {
+  const slow = await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const s = el._slides[el._index];
     const out = {};
@@ -2810,7 +2812,7 @@ async function main() {
   // "Ask me again" for the favourites (memory plan M0-c): a row each in the settings sheet's
   // personal group, only on a personal screen with a bond and a favourite set; two taps, then one
   // virtual_pet/ask_again call with shared: false, and the row goes.
-  const asks = await page.locator("hatch-pet-card").evaluate(async (el) => {
+  const asks = await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const s = el._slides[el._index];
     const out = {};
@@ -2866,7 +2868,7 @@ async function main() {
   // The lay sheet (settings S2): the next egg chosen in the lay confirm. The server's egg_roster is
   // real; the pet's raised creatures, its stage and the calls are stubbed on this card's own hass
   // (a copy, put back at the end), so each state is pinned.
-  const lay = await page.locator("hatch-pet-card").evaluate(async (el) => {
+  const lay = await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const s = el._slides[el._index];
     const realHass = el._hass;
@@ -3061,7 +3063,7 @@ async function main() {
   });
   for (const [name, ok] of Object.entries(lay)) check(`settings S2 lay sheet: ${name}`, ok === true, JSON.stringify(lay));
   // Answers that wait: a failed save is retried once, then kept on this device.
-  const waits = await page.locator("hatch-pet-card").evaluate(async (el) => {
+  const waits = await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const s = el._slides[el._index];
     const user = el._hass.user.id;
@@ -3184,7 +3186,7 @@ async function main() {
   check("forgetting my data removes kept answers", waits.forgotten === null, JSON.stringify(waits));
   check("a retry after the slide changed writes no bubble", waits.late === "", JSON.stringify(waits));
   // UX fix 3 (review 3): talking with the pet, by real pointer taps where a tap is the point.
-  const card3 = page.locator("hatch-pet-card");
+  const card3 = page.locator(CARD_SELECTOR);
   const talkSetup = (kind, pill = false) => card3.evaluate((el, [kind, pill]) => {
     const s = el._slides[el._index];
     el.scrollIntoView({ block: "center" });
@@ -3330,7 +3332,7 @@ async function main() {
   // A close friend coming home: "you're home!!" to them (their own channel's
   // friend_home), and nothing for anyone else's arrival on a personal card.
   await evaluate((me) => localStorage.removeItem(`hatch-welcomed-${me}`), me);
-  const cheers = await page.locator("hatch-pet-card").evaluate((el) => {
+  const cheers = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     const out = [];
     const at = new Date().toISOString(); // the same arrival twice: cheered once
@@ -3348,7 +3350,7 @@ async function main() {
   // have replaced the close bond set above.)
   // The close bond is set inside the same evaluate: a live push of the server's `mine` (no
   // nickname) between two calls replaced it in CI (2026-11-03) and the tuck-in thanked "Dev".
-  const secret = await page.locator("hatch-pet-card").evaluate((el, me) => {
+  const secret = await page.locator(CARD_SELECTOR).evaluate((el, me) => {
     const s = el._slides[el._index];
     el._mineFor(s, { ...(s.mine || {}), bond: { level: 8, nickname: "sunbeam" } });
     s.queue = [];
@@ -3377,7 +3379,7 @@ async function main() {
     secret.join(" | "));
   // "How was your day?": three answers, a warm reply, and it goes away.
   const askBox = cur().locator(".askday");
-  await page.locator("hatch-pet-card").evaluate((el) => {
+  await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     s.bubble.textContent = "how was your day?";
     s.sayUntil = Date.now() + 20000;
@@ -3395,7 +3397,7 @@ async function main() {
     (/snuggle|cuddle/.test(reply) || TOUGH.includes(reply)) && await askBox.count() === 0, `${answers.join()} -> ${reply}`);
   await shot("04e-ask-day-answer");
   // A remembered answer goes to the server as a websocket command, not a service.
-  const kept = await page.locator("hatch-pet-card").evaluate(async (el) => {
+  const kept = await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const s = el._slides[el._index];
     const sent = [];
     const real = el._hass.callWS.bind(el._hass);
@@ -3410,7 +3412,7 @@ async function main() {
     kept.sent.length === 1 && kept.sent[0].type === "virtual_pet/answer" && kept.sent[0].question === "fav_weather" &&
     kept.sent[0].answer === "snow" && kept.said === "snow!! ❄ i'll remember", JSON.stringify(kept));
   // The new lines: a dream someone picked, a guess, a zone, the season, coming home wet.
-  const lines = await page.locator("hatch-pet-card").evaluate((el, me) => {
+  const lines = await page.locator(CARD_SELECTOR).evaluate((el, me) => {
     const s = el._slides[el._index];
     s.queue = [];
     el._note(s, { kind: "dream", pick: "sea", yours: true });
@@ -3427,7 +3429,7 @@ async function main() {
   }, me);
   // Asleep, queued lines wait (they're said once on the server's side); only a
   // question is dropped. The sleepy hello is said straight away.
-  const asleepQueue = await page.locator("hatch-pet-card").evaluate((el) => {
+  const asleepQueue = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     const was = s.asleep;
     s.asleep = true;
@@ -3444,7 +3446,7 @@ async function main() {
   check("asleep, lines wait and the sleepy hello is said", asleepQueue.kept === 1 &&
     asleepQueue.hello === "mmh... you're up before the sun... zzz ♥", JSON.stringify(asleepQueue));
   // The first look: welcome home first, three lines at most; a closed wish isn't said.
-  const look = await page.locator("hatch-pet-card").evaluate((el, me) => {
+  const look = await page.locator(CARD_SELECTOR).evaluate((el, me) => {
     const s = el._slides[el._index];
     const stageId = s.ids["sensor.life_stage"];
     const careId = s.ids["sensor.last_care"];
@@ -3494,7 +3496,7 @@ async function main() {
   });
   // A question from the visit holds the bubble for a minute (no idle chatter over
   // it): note it, and take it away for this check.
-  const hadQuestion = await page.locator("hatch-pet-card").evaluate((el) => {
+  const hadQuestion = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     const asked = !!s.screen.querySelector(".askday") || (s.queue || []).some((q) => q.then);
     el._clearAsk(s);
@@ -3527,7 +3529,7 @@ async function main() {
     }
   }
   // If not: why the pet wasn't free for it.
-  const busy = idle ? "" : await page.locator("hatch-pet-card").evaluate((el) => {
+  const busy = idle ? "" : await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     const left = (at) => Math.round(((at || 0) - Date.now()) / 1000);
     return JSON.stringify({ mood: s.moodState, asleep: s.asleep, calling: s.calling, game: !!s.game,
@@ -3615,7 +3617,7 @@ async function main() {
   // Catch is gone: a YAML experimental_catch: true in an old card config is ignored
   // harmlessly. It stays on for the sections below, which must not notice.
   await skip(page, 3500);
-  await page.locator("hatch-pet-card").evaluate((el) => el.setConfig({ ...el._config, experimental_catch: true }));
+  await page.locator(CARD_SELECTOR).evaluate((el) => el.setConfig({ ...el._config, experimental_catch: true }));
   await injectUntil(pet["sensor.energy"], { state: "80" }, null, { settle: 800 }); // the card turns play down when tired
   await button(2).click();
   await page.waitForTimeout(600);
@@ -3679,7 +3681,7 @@ async function main() {
     await page.waitForTimeout(600);
     check("3a: a game under reduced motion opens with no prop showing",
       await card.evaluate((el) => { const s = el._slides[el._index]; return s.game?.kind === "left_right" && s.propEl.hidden; }));
-    await page.locator("hatch-pet-card").evaluate((el) => {
+    await page.locator(CARD_SELECTOR).evaluate((el) => {
       el._endGame(el._slides[el._index], "");
     });
     // A still picture: src stable over 5 ticks, one swap on a mood change, ending _1.
@@ -3751,7 +3753,7 @@ async function main() {
       await page.waitForTimeout(1400);
       const again = await score();
       check(`${kind}: the first guess after the x is round 1 of the new game, no blame`,
-        /^round 2\/5/.test(again) && !/someone else/.test(await page.locator("hatch-pet-card").evaluate((el) => el._slides[el._index].bubble.textContent)),
+        /^round 2\/5/.test(again) && !/someone else/.test(await page.locator(CARD_SELECTOR).evaluate((el) => el._slides[el._index].bubble.textContent)),
         again);
       await stop();
     }
@@ -3762,12 +3764,12 @@ async function main() {
     await page.waitForTimeout(300);
     await stop();
     check("stopping a game clears its timers",
-      await page.locator("hatch-pet-card").evaluate((el) => (el._director.inspect(el._slides[el._index])?.timers || []).filter((t) => t.group === "game").length === 0));
+      await page.locator(CARD_SELECTOR).evaluate((el) => (el._director.inspect(el._slides[el._index])?.timers || []).filter((t) => t.group === "game").length === 0));
     await button(2).click();
     await page.waitForTimeout(400);
     await cur().locator('.gpick [data-game="higher_lower"]').click();
     await page.waitForTimeout(1500);
-    const fresh2 = await page.locator("hatch-pet-card").evaluate((el) => {
+    const fresh2 = await page.locator(CARD_SELECTOR).evaluate((el) => {
       const s = el._slides[el._index];
       return { busy: s.game?.busy, score: s.gameScore.textContent, timers: (el._director.inspect(s)?.timers || []).filter((t) => t.group === "game").length };
     });
@@ -3780,7 +3782,7 @@ async function main() {
     const errorsBefore = errors.length;
     await open("left_right");
     await button(0).click();
-    await page.locator("hatch-pet-card").evaluate((el) => { const s = el._slides[el._index]; el._endGame(s, null); });
+    await page.locator(CARD_SELECTOR).evaluate((el) => { const s = el._slides[el._index]; el._endGame(s, null); });
     await page.waitForTimeout(1600);
     check("a game closed during a pending guess throws nothing", errors.length === errorsBefore,
       errors.slice(errorsBefore).join(" | "));
@@ -3790,7 +3792,7 @@ async function main() {
     const errorsReopen = errors.length;
     await open("left_right");
     await button(0).click();
-    const timersLeft = await page.locator("hatch-pet-card").evaluate((el) => {
+    const timersLeft = await page.locator(CARD_SELECTOR).evaluate((el) => {
       const s = el._slides[el._index];
       const before = (el._director.inspect(s)?.timers || []).filter((t) => t.group === "game").length;
       el._endGame(s, null);
@@ -5706,7 +5708,7 @@ async function main() {
     // teardown: a second card on the page (its server calls stubbed), removed with the probe on.
     r = await card.evaluate(async (el) => {
       const sm = el.__sm;
-      const one = document.createElement("hatch-pet-card");
+      const one = document.createElement(el.localName);
       one.style.cssText = "position:fixed;left:0;top:0;width:400px;z-index:-1";
       one.setConfig({ ...el._config });
       document.body.append(one);
@@ -5964,7 +5966,7 @@ async function main() {
       const sm = el.__sm;
       const rows = [];
       const second = async () => {
-        const one = document.createElement("hatch-pet-card");
+        const one = document.createElement(el.localName);
         one.style.cssText = "position:fixed;left:0;top:0;width:400px;z-index:-1";
         one.setConfig({ ...el._config });
         document.body.append(one);
@@ -6557,7 +6559,7 @@ async function main() {
     // Each from a quiet bubble: under 2a a kept line holds the next one back.
     await card.evaluate((el) => Object.assign(el._slides[el._index], { sayUntil: 0, sayClass: 0, sayEntry: null, queue: [] }));
     if (type === "watching") { // the house's show: over the private channel only
-      await page.locator("hatch-pet-card").evaluate((el, m) =>
+      await page.locator(CARD_SELECTOR).evaluate((el, m) =>
         el._channel(el._slides[el._index], { moment: m }, el._hass.user.id), { type, ...extra, at: new Date().toISOString() });
     } else {
       await inject(pet["sensor.last_care"], {
@@ -6610,7 +6612,7 @@ async function main() {
   // Trait flair: one trait per place (head, air, ground), placed from the pet's
   // head point and feet line, and gone again after the moment.
   // Inject and show in one go: a pet update in between would replace the traits.
-  const flair = await page.locator("hatch-pet-card").evaluate(async (el, entity) => {
+  const flair = await page.locator(CARD_SELECTOR).evaluate(async (el, entity) => {
     const s = el._slides[el._index];
     const traits = ["storm_watcher", "social_butterfly", "fireside"];
     const st = el._hass.states[entity];
@@ -6645,7 +6647,7 @@ async function main() {
   check("a flair moment clears itself", flair.after === 0);
   // Fresh-moment 7: a first look plans one move within 10 s, and it plays over a line
   // being said (flair has no bubble); with no flair, a look around.
-  const firstMove = await page.locator("hatch-pet-card").evaluate((el) => {
+  const firstMove = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     Object.assign(s, { lookedFirst: false, queue: [], flairUntil: 0, poseUntil: 0, movingUntil: 0, propUntil: 0 });
     const t0 = Date.now();
@@ -8373,11 +8375,11 @@ async function main() {
     { generation: 2, name: "Checkbird", species: "bird", stage: "adult", on: "2026-10-28",
       traits: ["moon_child", "snow_child", "fireside"] },
   ];
-  const stubPhotos = (photos) => page.locator("hatch-pet-card").evaluate((el, photos) => {
+  const stubPhotos = (photos) => page.locator(CARD_SELECTOR).evaluate((el, photos) => {
     window.__realWS ??= el._hass.callWS.bind(el._hass);
     el._hass.callWS = (msg) => (msg.type === "virtual_pet/photos" ? Promise.resolve({ photos }) : window.__realWS(msg));
   }, photos);
-  const unstub = () => page.locator("hatch-pet-card").evaluate((el) => {
+  const unstub = () => page.locator(CARD_SELECTOR).evaluate((el) => {
     if (window.__realWS) el._hass.callWS = window.__realWS;
   });
   await stubPhotos(PHOTOS);
@@ -8396,7 +8398,7 @@ async function main() {
   await shot("05b-photos-row");
   // The canvas: drawn with every image and the font in, the sprite really there
   // (its area differs from the same photo drawn without it), and the backdrop.
-  const canvasCheck = await page.locator("hatch-pet-card").evaluate(async (el, photo) => {
+  const canvasCheck = await page.locator(CARD_SELECTOR).evaluate(async (el, photo) => {
     const a = await el._renderPhoto(photo);
     const b = await el._renderPhoto(photo, { sprite: false });
     const px = (c, x, y) => [...c.getContext("2d").getImageData(x * 2, y * 2, 1, 1).data];
@@ -8411,7 +8413,7 @@ async function main() {
     canvasCheck.sky.join() !== canvasCheck.cream.join() && canvasCheck.sky[3] === 255 &&
     canvasCheck.size.join() === "600,760", JSON.stringify(canvasCheck));
   // Screenshots of three prints, each with traits on its head, in the air and on the ground.
-  const printsOut = await page.locator("hatch-pet-card").evaluate(async (el, photos) => {
+  const printsOut = await page.locator(CARD_SELECTOR).evaluate(async (el, photos) => {
     const out = [];
     for (const photo of photos) out.push((await el._renderPhoto(photo)).toDataURL("image/png"));
     return out;
@@ -8420,7 +8422,7 @@ async function main() {
   printsOut.forEach((url, i) => fs.writeFileSync(path.join(OUT, `05c-photo-${["treefrog", "bird", "kitten"][i]}.png`),
     Buffer.from(url.split(",")[1], "base64")));
   // "save" with no share sheet: the picture in a dialog, to press and hold, and a download link.
-  const saved = await page.locator("hatch-pet-card").evaluate(async (el) => {
+  const saved = await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const s = el._slides[el._index];
     const share = navigator.share;
     const canShare = navigator.canShare;
@@ -8446,13 +8448,13 @@ async function main() {
   await page.screenshot({ path: path.join(OUT, "05d-photo-save.png") });
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
-  const closed = await page.locator("hatch-pet-card").evaluate((el) => ({
+  const closed = await page.locator(CARD_SELECTOR).evaluate((el) => ({
     open: el.shadowRoot.querySelector(".photo-dialog").open,
     focus: el.shadowRoot.activeElement?.dataset?.gen,
   }));
   check("the dialog closes with Escape, back on its save", !closed.open && closed.focus === "2", JSON.stringify(closed));
   // In a companion app the download link is hidden for real (computed style, not the property).
-  const inApp = await page.locator("hatch-pet-card").evaluate(async (el) => {
+  const inApp = await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const share = navigator.share;
     const canShare = navigator.canShare;
     Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
@@ -8470,7 +8472,7 @@ async function main() {
   });
   check("in the companion app the download link is not displayed", inApp.hidden && inApp.display === "none", JSON.stringify(inApp));
   // The Android app can't save it from the page: the dialog says so; the iPhone app's doesn't.
-  const appLine = (ua) => page.locator("hatch-pet-card").evaluate(async (el, ua) => {
+  const appLine = (ua) => page.locator(CARD_SELECTOR).evaluate(async (el, ua) => {
     const share = navigator.share;
     const canShare = navigator.canShare;
     Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
@@ -8492,7 +8494,7 @@ async function main() {
     android.display !== "none" && android.text === "you can save it from a computer" && iphone.display === "none",
     JSON.stringify({ android, iphone }));
   // A shared screen shows no photo, and forgets them.
-  const shared = await page.locator("hatch-pet-card").evaluate(async (el) => {
+  const shared = await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const s = el._slides[el._index];
     const urls = [...(s.photos?.values() || [])].map((p) => p.url);
     localStorage.setItem("hatch-shared-screen", "off");
@@ -8515,7 +8517,7 @@ async function main() {
     shared.urls === 2 && shared.revoked, JSON.stringify(shared));
   await unstub();
   // The note at the next look.
-  const photoLine = await page.locator("hatch-pet-card").evaluate((el) => {
+  const photoLine = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
     s.queue = [];
     el._note(s, { kind: "photo" });
@@ -8576,7 +8578,7 @@ async function main() {
   if (await cur().locator(".screen.show-status").count()) await page.locator("hatch-pet-card .statusbtn").click();
   await page.waitForTimeout(300);
   { // each check's results stay in here
-    const babyAs = (fn, arg) => page.locator("hatch-pet-card").evaluate(async (el, { fn, arg }) => {
+    const babyAs = (fn, arg) => page.locator(CARD_SELECTOR).evaluate(async (el, { fn, arg }) => {
       const s = el._slides[el._index];
       const realState = el._state;
       const realHass = el._hass;
@@ -9042,21 +9044,21 @@ async function main() {
       toggle.note === "ok, baby talk for babies and kids ♥" &&
       toggle.failed.pressed === "true" && toggle.failed.calls === 2 && toggle.failed.note === "hm, that didn't work. try again soon" &&
       toggle.failed.cache === "on" && toggle.babyNote === "ok, baby talk for babies and kids ♥", JSON.stringify(toggle));
-    await page.locator("hatch-pet-card").evaluate((el) => { // the switch, on, without the failed tap's note
+    await page.locator(CARD_SELECTOR).evaluate((el) => { // the switch, on, without the failed tap's note
       const s = el._slides[el._index];
       el._renderStatus(s, []);
       s.status.querySelector(".status-feedback").hidden = true;
     });
     await cur().locator(".row", { hasText: "baby talk" }).scrollIntoViewIfNeeded();
     await shot("06a-baby-talk-switch");
-    await page.locator("hatch-pet-card").evaluate((el) => {
+    await page.locator(CARD_SELECTOR).evaluate((el) => {
       const s = el._slides[el._index];
       localStorage.setItem("hatch-shared-screen", "on");
       el._renderStatus(s, []);
     });
     await cur().locator(".row", { hasText: "shared screen" }).scrollIntoViewIfNeeded();
     await shot("06b-shared-no-baby-talk");
-    await page.locator("hatch-pet-card").evaluate((el) => {
+    await page.locator(CARD_SELECTOR).evaluate((el) => {
       const s = el._slides[el._index];
       localStorage.setItem("hatch-shared-screen", "off");
       localStorage.removeItem(`hatch-baby-talk-${el._hass.user.id}`);
@@ -9067,7 +9069,7 @@ async function main() {
     await page.waitForTimeout(400);
     // Baby lines on screen, for the owner: two creatures, and a child.
     const babyShot = async (name, stage, fn) => {
-      await page.locator("hatch-pet-card").evaluate((el, { stage, fn }) => {
+      await page.locator(CARD_SELECTOR).evaluate((el, { stage, fn }) => {
         const s = el._slides[el._index];
         localStorage.setItem(`hatch-baby-talk-${el._hass.user.id}`, "on");
         const realState = el._state;
@@ -9096,7 +9098,7 @@ async function main() {
     await page.locator("hatch-pet-card .nav.prev").click();
     await page.waitForTimeout(1500);
     await hush();
-    await page.locator("hatch-pet-card").evaluate((el) => el._slides.forEach((s) => { s.sayUntil = 0; }));
+    await page.locator(CARD_SELECTOR).evaluate((el) => el._slides.forEach((s) => { s.sayUntil = 0; }));
   }
 
   }
@@ -9105,7 +9107,7 @@ async function main() {
   // baby or an older server; the type on the journal line, none on an old record.
   // The life stage is stubbed in-page and kept until the screenshot is taken.
   {
-    const asPet = (stage, attrs, journal = false) => page.locator("hatch-pet-card").evaluate(async (el, { stage, attrs, journal }) => {
+    const asPet = (stage, attrs, journal = false) => page.locator(CARD_SELECTOR).evaluate(async (el, { stage, attrs, journal }) => {
       const s = el._slides[el._index];
       window.__realState ??= el._state;
       const realState = window.__realState;
@@ -9124,7 +9126,7 @@ async function main() {
       const text = (sel) => [...s.status.querySelectorAll(sel)].map((r) => r.innerText.replace(/\s+/g, " ").trim());
       return journal ? text(".gen") : text(".row");
     }, { stage, attrs, journal });
-    const unstubState = () => page.locator("hatch-pet-card").evaluate((el) => {
+    const unstubState = () => page.locator(CARD_SELECTOR).evaluate((el) => {
       if (window.__realState) el._state = window.__realState;
       delete window.__realState;
       const s = el._slides[el._index];
@@ -9153,7 +9155,7 @@ async function main() {
     await personalityShot("07c-personality-none-for-a-baby");
     const older = await asPet("teen", { personality: "drop" });
     check("a teen from an older server has no personality row", typeRow(older).length === 0, JSON.stringify(typeRow(older)));
-    const species = await page.locator("hatch-pet-card").evaluate((el) =>
+    const species = await page.locator(CARD_SELECTOR).evaluate((el) =>
       el._state(el._slides[el._index], "sensor.life_stage")?.attributes.species);
     const record = (generation, name, extra) => ({ generation, name, species, traits: ["homebody"],
       levels: { homebody: 1 }, inherited: null, age_days: 21.2, care_misses: 0, games: {}, ...extra });
@@ -9200,7 +9202,7 @@ async function main() {
     check("2e: a tap opens the rest, oldest first, and the link goes",
       all.join() === "1,2,3,4,5,6,7" && (await cur().locator(".jolder").count()) === 0, all.join());
     await shot("07f-older-generations-open");
-    await page.locator("hatch-pet-card").evaluate((el) => { el._slides[el._index].olderOpen = false; });
+    await page.locator(CARD_SELECTOR).evaluate((el) => { el._slides[el._index].olderOpen = false; });
     await asPet("adult", { generation: 5, journal: seven.slice(0, 4) }, true);
     check("2e: five generations: the link says 1",
       (await cur().locator(".jolder").count()) === 1 && (await olderBtn.innerText()) === "older generations (1)", "");
@@ -9423,7 +9425,7 @@ async function main() {
       findN > 150 && findBad.length === 0, findBad.join(" | "));
 
     // One pet on show, as a teen or adult of a type, with this viewer's bond.
-    const typeAs = (fn, arg) => page.locator("hatch-pet-card").evaluate(async (el, { fn, arg }) => {
+    const typeAs = (fn, arg) => page.locator(CARD_SELECTOR).evaluate(async (el, { fn, arg }) => {
       const s = el._slides[el._index];
       const realState = el._state;
       const realRandom = Math.random;
@@ -9717,7 +9719,7 @@ async function main() {
 
     // Side by side, for the owner: a named hello, a shared-screen hello and a
     // moment, in three types' words (the stub kept until the shot is taken).
-    const show = (type, stage, what) => page.locator("hatch-pet-card").evaluate(async (el, { type, stage, what }) => {
+    const show = (type, stage, what) => page.locator(CARD_SELECTOR).evaluate(async (el, { type, stage, what }) => {
       const s = el._slides[el._index];
       window.__p2State ??= el._state;
       const realState = window.__p2State;
@@ -9749,7 +9751,7 @@ async function main() {
       }
       return s.bubble.textContent;
     }, { type, stage, what });
-    const unshow = () => page.locator("hatch-pet-card").evaluate((el) => {
+    const unshow = () => page.locator(CARD_SELECTOR).evaluate((el) => {
       if (window.__p2State) el._state = window.__p2State;
       if (window.__p2Mine) el._slides[el._index].mine = window.__p2Mine.mine;
       delete window.__p2State;
@@ -10138,7 +10140,7 @@ async function main() {
   // it swaps the pet's states for a while; the moments checks near the layout and timing limit are touchy about that.
   // (SKIP_S3 leaves it out, to tell its effects from others'.) The lay press, the server's answers and the
   // pet's stage and generation are stubbed on this card's own hass (a copy, put back at the end).
-  const naming = await page.locator("hatch-pet-card").evaluate(async (el) => {
+  const naming = await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const realTimeout = window.setTimeout; // the expiry check swaps setTimeout for a while: waits keep the real one
     const wait = (ms) => new Promise((r) => realTimeout(r, ms));
     // Poll for a state with a ceiling, not a fixed sleep: it passes the moment it holds, however loaded the runner.
@@ -10464,8 +10466,8 @@ async function main() {
     const me = await evaluate(() => document.querySelector("home-assistant").hass.user.id);
     // The page's own card gets a stable handle before a second one is added: a bare
     // `.first()` would resolve to the second card once it is on the page.
-    await page.locator("hatch-pet-card").first().evaluate((el) => el.setAttribute("data-fa", "one"));
-    const card = page.locator('hatch-pet-card[data-fa="one"]');
+    await page.locator(CARD_SELECTOR).first().evaluate((el) => el.setAttribute("data-fa", "one"));
+    const card = page.locator(`${CARD_SELECTOR}[data-fa="one"]`);
     // Every card instance gets a close bond: nickname "sunbeam", level 8 (as
     // the channel's "mine" would have it, on every slide).
     const personal = (el) => {
@@ -10482,7 +10484,7 @@ async function main() {
     await tab.waitForSelector("hatch-pet-card .statusbtn", { timeout: 30000 }).catch(() => reloadFor(tab, "hatch-pet-card .statusbtn", 30000)).catch(async (err) => {
       // What the tab shows instead, for the next person chasing this.
       await tab.screenshot({ path: path.join(OUT, "05b-tab2-timeout.png") }).catch(() => {});
-      const why = await tab.locator("hatch-pet-card").first().evaluate((el) => {
+      const why = await tab.locator(CARD_SELECTOR).first().evaluate((el) => {
         const btn = el.shadowRoot?.querySelector(".statusbtn");
         const s = el._slides?.[el._index];
         return { url: location.href, slides: el._slides?.length, booting: el._booting,
@@ -10526,7 +10528,7 @@ async function main() {
       };
     });
     await tab.evaluate(setup);
-    await tab.locator("hatch-pet-card").evaluate((el) => {
+    await tab.locator(CARD_SELECTOR).evaluate((el) => {
       el.setConfig({ ...el._config, seasonal: false }); // no costume line mid-check
       el.hass = el._hass;
       window.__personal(el);
@@ -10537,7 +10539,7 @@ async function main() {
     // A second card on this page.
     await card.evaluate(async (el) => {
       localStorage.setItem("hatch-shared-screen", "off");
-      const two = document.createElement("hatch-pet-card");
+      const two = document.createElement(el.localName);
       two.id = "fa-second";
       two.style.cssText = "position:fixed;left:0;top:0;width:400px;z-index:-1";
       two.setConfig({ ...el._config, seasonal: false });
@@ -10582,12 +10584,12 @@ async function main() {
         sheetKept: !!el._slides[el._index].status.querySelector(".sback") &&
           !!el._slides[el._index].status.querySelector(".bell.sound"),
       }));
-      const inTab = await tab.locator("hatch-pet-card").evaluate((el) => window.__look(el));
+      const inTab = await tab.locator(CARD_SELECTOR).evaluate((el) => window.__look(el));
       // Each card's slides asked the channel again, as a shared screen (no library resubscribe).
       const subs = {
         page: await card.evaluate((el) => ({ shared: window.__subs.filter((x) => x.shared && x.opts?.resubscribe === false).length,
           slides: el._slides.length + window.__faTwo(el)._slides.length })),
-        tab: await tab.locator("hatch-pet-card").evaluate((el) => ({
+        tab: await tab.locator(CARD_SELECTOR).evaluate((el) => ({
           shared: window.__subs.filter((x) => x.shared && x.opts?.resubscribe === false).length, slides: el._slides.length })),
       };
       const clean = (looks) => looks.every((l) => !/sunbeam/.test(l.bubble + l.live) &&
@@ -10596,7 +10598,7 @@ async function main() {
       return { before, after, inTab, subs, clean: clean(after.one) && clean(after.two) && clean(inTab) };
     };
     // Its own tab's line, said fresh before each round.
-    const sayInTab = () => tab.locator("hatch-pet-card").evaluate((el) => window.__say(el, el._slides[el._index]));
+    const sayInTab = () => tab.locator(CARD_SELECTOR).evaluate((el) => window.__say(el, el._slides[el._index]));
     const typingRound = await round(true);
     check("FA: shared screen clears a personal line still typing, on every slide, card and tab",
       typingRound.before.said.includes("sunbeam") && typingRound.before.live.includes("sunbeam") &&
@@ -10767,7 +10769,7 @@ async function main() {
   // moment, house words kept off the sensor): they're the house's, not anyone's.
   {
     const me = await evaluate(() => document.querySelector("home-assistant").hass.user.id);
-    const h8s = await page.locator("hatch-pet-card").first().evaluate((el, me) => {
+    const h8s = await page.locator(CARD_SELECTOR).first().evaluate((el, me) => {
       const s = el._slides[el._index];
       const kept = { game: s.game, calling: s.calling };
       let said = [], moves = [], fxs = [];
@@ -11280,7 +11282,7 @@ async function main() {
   // 5c. "forget my data" (privacy P2): personal screens only, two taps, then the
   // pets start fresh with you, here and on the server. Late in the run: its real
   // visits redraw the sensors over the stubs that earlier checks inject.
-  const forgot = await page.locator("hatch-pet-card").evaluate(async (el, me) => {
+  const forgot = await page.locator(CARD_SELECTOR).evaluate(async (el, me) => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const s = el._slides[el._index];
     const id = s.ids["sensor.life_stage"];
@@ -11342,7 +11344,7 @@ async function main() {
   }, me);
   // An armed "forget" goes back to "forget" when its window closes with nothing
   // else changed, and after a confirm that failed.
-  const lapse = await page.locator("hatch-pet-card").evaluate(async (el) => {
+  const lapse = await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const s = el._slides[el._index];
     const log = () => el._state(s, "sensor.last_care")?.attributes.log || [];
@@ -11399,7 +11401,7 @@ async function main() {
   // 5d. Preferences on every visit, quiet samples (Wave 1, PR 1c).
   // "my day" reads "…" until a visit reply sets it, never "off" (with no
   // channel: an older server; the channel's "mine" is checked below).
-  const unknown = await page.locator("hatch-pet-card").evaluate(async (el) => {
+  const unknown = await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const s = el._slides[el._index];
     const log = () => el._state(s, "sensor.last_care")?.attributes.log || [];
     const saved = el._myDay;
@@ -11426,7 +11428,7 @@ async function main() {
   check("my day reads … before any visit reply, and off once it is known false",
     /…/.test(unknown.text || "") && !unknown.button && unknown.off === "off", JSON.stringify(unknown));
   // A held visit reply: the row stays "…" until the reply comes.
-  const held = await page.locator("hatch-pet-card").evaluate(async (el) => {
+  const held = await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const s = el._slides[el._index];
     const log = () => el._state(s, "sensor.last_care")?.attributes.log || [];
@@ -11463,7 +11465,7 @@ async function main() {
   check("the my day row waits for the held visit reply, then shows the real setting",
     !held.during && typeof held.after === "boolean" && held.button, JSON.stringify(held));
   // A second browser inside the hour shows "my day: on" for a person who has it on.
-  await page.locator("hatch-pet-card").evaluate(async (el) => {
+  await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const s = el._slides[el._index];
     await el._hass.callService("virtual_pet", "my_day", { entity_id: s.ids["sensor.life_stage"], enabled: true });
   });
@@ -11474,7 +11476,7 @@ async function main() {
   await settle(second); // the frontend may reload itself once
   await second.waitForSelector("hatch-pet-card .statusbtn", { timeout: 30000 });
   // From the private channel's "mine" now, with no visit reply needed.
-  const reopened = await second.locator("hatch-pet-card").evaluate(async (el) => {
+  const reopened = await second.locator(CARD_SELECTOR).evaluate(async (el) => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const s = () => el._slides[el._index];
     for (let i = 0; i < 80 && !s().mine; i++) await wait(100);
@@ -11483,14 +11485,14 @@ async function main() {
   check("a second browser within the hour shows my day on for a person who has it on",
     reopened === true, String(reopened));
   await second.close();
-  await page.locator("hatch-pet-card").evaluate(async (el) => {
+  await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const s = el._slides[el._index];
     await el._hass.callService("virtual_pet", "my_day", { entity_id: s.ids["sensor.life_stage"], enabled: false });
     el._myDay = false;
   });
   // "remember me" (memory plan M1a; first-mate copy): the person's memory switch, on their
   // own screen where the pet allows it. On says so; off takes two taps and erases.
-  const memory = await page.locator("hatch-pet-card").evaluate(async (el) => {
+  const memory = await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const s = el._slides[el._index];
     const log = () => el._state(s, "sensor.last_care")?.attributes.log || [];
@@ -11567,7 +11569,7 @@ async function main() {
       && memory.onDisallowed.calls.join() === "false/false",
     JSON.stringify(memory.onDisallowed));
   // Quiet samples: _mayPlay's rules, and the tap still unlocks audio.
-  const samples = await page.locator("hatch-pet-card").evaluate(async (el) => {
+  const samples = await page.locator(CARD_SELECTOR).evaluate(async (el) => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const s = el._slides[el._index];
     const log = () => el._state(s, "sensor.last_care")?.attributes.log || [];
@@ -11623,7 +11625,7 @@ async function main() {
   // 7. The private channel (privacy P3a-card): the viewer's bond, switches and
   // own moments, and the house's shows, come only from virtual_pet/subscribe.
   {
-    const card = page.locator("hatch-pet-card").first();
+    const card = page.locator(CARD_SELECTOR).first();
     // Back to the pet the bond checks used (the viewer has a bond with it).
     for (let i = 0; i < slides; i++) {
       if (await card.evaluate((el, e) => el._slides[el._index].ids?.["sensor.life_stage"] === e, pet["sensor.life_stage"])) break;
@@ -11818,7 +11820,7 @@ async function main() {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const devices = Object.values(el._hass.entities).filter((e) => e.platform === "virtual_pet")
         .map((e) => e.device_id).filter((d, i, all) => d && all.indexOf(d) === i);
-      const three = document.createElement("hatch-pet-card");
+      const three = document.createElement(el.localName);
       three.style.cssText = "position:fixed;left:0;top:0;width:400px;z-index:-1";
       three.setConfig({ ...el._config, seasonal: false, devices: [devices[0]] });
       document.body.append(three);
@@ -12083,7 +12085,11 @@ async function main() {
   const fxSetup = () => card.evaluate(async (el, me) => {
     const s = el._slides[el._index];
     for (let i = 0; i < 50 && !s.subscribed; i++) await new Promise((r) => setTimeout(r, 100));
-    window.__fx = { me, kept: { house: s.house, viewed: s.dirViewed, recent: s.dirRecent }, spoken: [], vib: 0 };
+    window.__fx = { me, kept: { house: s.house, viewed: s.dirViewed, recent: s.dirRecent }, spoken: [], vib: 0,
+      channel: el._channel, delayed: [] };
+    // Keep unsolicited HA updates from replacing the injected weather during a wait.
+    // Injected messages still run through the card's real channel handler.
+    el._channel = (...args) => window.__fx.delayed.push(args);
     for (const name of ["_speak", "_queue"]) {
       const real = el[name];
       window.__fx[name] = real;
@@ -12096,7 +12102,7 @@ async function main() {
     return { index: el._index, subscribed: s.subscribed };
   }, me);
   const fx = (body) => card.evaluate(new Function("el", `const F = window.__fx; const s = el._slides[el._index]; const me = F.me;
-    const glass = s.glass; const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const glass = s.glass; const channel = F.channel.bind(el); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     // The server's clock, as the card reads it (the entries are the server's stamps): the page's own Date.now() can be
     // off it by whatever an earlier section's fake-clock skip left, and an echo is judged against the server's now.
     const iso = (ago) => new Date(el._dirEnv().now - ago).toISOString();
@@ -12114,22 +12120,22 @@ async function main() {
 
   // 17 (the TDZ case, and case 14's element): the card defined, a director on the card, a glass on every slide.
   const base = await fx(`return {
-    defined: !!customElements.get("hatch-pet-card"), director: typeof el._director?.offer === "function" && typeof el._director?.enterView === "function",
+    defined: !!(customElements.get("hatch-pet-card-runtime") || customElements.get("hatch-pet-card")), director: typeof el._director?.offer === "function" && typeof el._director?.enterView === "function",
     glass: el._slides.every((x) => x.glass?.matches(".hw.glass")), n: el._slides.length };`);
   check("devicefx 17: the card is defined, has a director, and every slide has its glass",
     base.defined && base.director && base.glass && base.n >= 1, JSON.stringify(base));
 
   // 1: the house says rain: the sheen; a live onset: one drop, no speech, no haptic, then back to the sheen.
   const one = await fx(`
-    el._channel(s, { house: rainHouse(true) }, me);
+    channel(s, { house: rainHouse(true) }, me);
     const wet = cls();
     s.dirViewed = true;
     const said = F.spoken.length;
-    el._channel(s, { fx: ent("rain_started", 0, "cc-1") }, me);
+    channel(s, { fx: ent("rain_started", 0, "cc-1") }, me);
     const drop = cls();
     const effect = s.dirEffect;
     const after = await quiet();
-    el._channel(s, { fx: ent("rain_started", 0, "cc-1") }, me); // the same id again
+    channel(s, { fx: ent("rain_started", 0, "cc-1") }, me); // the same id again
     return { wet, drop, effect, after, again: cls(), said: F.spoken.length - said, vib: F.vib, effectEnd: s.dirEffect };`);
   check("devicefx 1: the house's rain paints the sheen; a live onset is one drop with no speech and no haptic",
     one.wet === "dir-wet" && one.drop === "dir-drop,dir-wet" && one.effect > 0 && one.said === 0 && one.vib === 0, JSON.stringify(one));
@@ -12156,12 +12162,12 @@ async function main() {
     cool();
     s.dirViewed = false;
     const snap = (ring) => ({ moments: [], mine: s.mine, house: rainHouse(true), device_fx_recent: ring, now: iso(0) });
-    el._channel(s, snap([ent("rain_started", 15000, "cc-4")]), me);
+    channel(s, snap([ent("rain_started", 15000, "cc-4")]), me);
     const first = cls(); const effect = s.dirEffect;
-    el._channel(s, { fx: ent("rain_started", 15000, "cc-4") }, me);
+    channel(s, { fx: ent("rain_started", 15000, "cc-4") }, me);
     const same = s.dirEffect === effect && cls() === first;
     await quiet();
-    el._channel(s, snap([ent("rain_started", 10000, "cc-5")]), me); // a reconnect: viewed already
+    channel(s, snap([ent("rain_started", 10000, "cc-5")]), me); // a reconnect: viewed already
     return { first, same, reconnect: cls(), viewed: s.dirViewed, held: s.dirRecent };`);
   check("devicefx 7: the snapshot's ring and the live fx with the same id are one pulse", dedup.first === "dir-drop,dir-echo,dir-wet" && dedup.same, JSON.stringify(dedup));
   check("devicefx M7: a reconnect snapshot on a viewed slide paints the state and never echoes", dedup.reconnect === "dir-wet" && dedup.viewed === true, JSON.stringify(dedup));
@@ -12172,14 +12178,14 @@ async function main() {
       cool();
       const o = el._slides.find((x) => x !== s);
       const keptO = o.house;
-      el._channel(o, { house: { ...(keptO || {}), device_fx: { version: 1, current: { rain: true } } } }, me);
+      channel(o, { house: { ...(keptO || {}), device_fx: { version: 1, current: { rain: true } } } }, me);
       const entry = ent("rain_started", 0, "cc-6");
-      el._channel(o, { fx: entry }, me);
-      el._channel(s, { fx: entry }, me);
+      channel(o, { fx: entry }, me);
+      channel(s, { fx: entry }, me);
       const out = { sel: cls(), other: [...o.glass.classList].filter((c) => c.startsWith("dir-") && !/^dir-(moon|newmoon)$/.test(c)).sort().join(), pending: el._director.inspect(o)?.pending };
       await quiet();
       el._director.cancel(o, "check");
-      el._channel(o, { house: keptO }, me);
+      channel(o, { house: keptO }, me);
       return out;`);
     check("devicefx 8: the same rain on two slides: only the one on show plays; the other holds it for its first view",
       two.sel === "dir-drop,dir-wet" && two.other === "dir-wet" && two.pending === "cc-6", JSON.stringify(two));
@@ -12224,21 +12230,21 @@ async function main() {
   // 12: reduced motion: the still sheen, no onset, no echo, no haptic; the switch off: nothing at all.
   await page.emulateMedia({ reducedMotion: "reduce" });
   const calm = await fx(`
-    el._channel(s, { house: rainHouse(true) }, me);
-    el._channel(s, { fx: ent("rain_started", 0, "cc-8") }, me);
+    channel(s, { house: rainHouse(true) }, me);
+    channel(s, { fx: ent("rain_started", 0, "cc-8") }, me);
     const live = cls();
     s.dirViewed = false; s.dirRecent = [ent("rain_started", 5000, "cc-8b")];
     el._dirView(s);
-    return { live, view: cls(), vib: F.vib, dry: (el._channel(s, { house: rainHouse(false) }, me), cls()) };`);
+    return { live, view: cls(), vib: F.vib, dry: (channel(s, { house: rainHouse(false) }, me), cls()) };`);
   await page.emulateMedia({ reducedMotion: null });
   check("devicefx 12: reduced motion draws the still sheen and no onset or echo, no haptic",
     calm.live === "dir-wet" && calm.view === "dir-wet" && calm.vib === 0 && calm.dry === "", JSON.stringify(calm));
   await setLcd(false);
   const off = await fx(`
-    el._channel(s, { house: rainHouse(true) }, me);
+    channel(s, { house: rainHouse(true) }, me);
     el._dirSwitch();
     const quietGlass = cls();
-    el._channel(s, { fx: ent("rain_started", 0, "cc-9") }, me);
+    channel(s, { fx: ent("rain_started", 0, "cc-9") }, me);
     const live = cls(); const shown = getComputedStyle(glass).display;
     return { quietGlass, live, shown };`);
   await setLcd(true);
@@ -12273,11 +12279,11 @@ async function main() {
   for (const [key, [amb, start, end, ms]] of Object.entries(KEYS4)) {
     const k = await fx(`
       await quiet(); cool(); // the last check's echo may still be running
-      el._channel(s, { house: weatherHouse({ ${key}: true }) }, me);
+      channel(s, { house: weatherHouse({ ${key}: true }) }, me);
       const rest = cls();
       s.dirViewed = true;
       const said = F.spoken.length;
-      el._channel(s, { fx: ent("${key}_started", 0, "cc-${key}-1") }, me);
+      channel(s, { fx: ent("${key}_started", 0, "cc-${key}-1") }, me);
       const onset = cls();
       await wait(300);
       const layer = glass.querySelector("b:nth-child(${{ snow: 1, fog: 2, storm: 3, wind: 4 }[key]})");
@@ -12288,8 +12294,8 @@ async function main() {
       const after = await quiet();
       const took = Date.now() - t0 + 300;
       cool(); // the held reverse comes 45 s on, past the cooldown
-      el._channel(s, { house: weatherHouse({ ${key}: false }) }, me);
-      el._channel(s, { fx: ent("${key}_stopped", 0, "cc-${key}-2") }, me);
+      channel(s, { house: weatherHouse({ ${key}: false }) }, me);
+      channel(s, { fx: ent("${key}_stopped", 0, "cc-${key}-2") }, me);
       const ending = cls();
       const afterEnd = await quiet();
       return { rest, onset, mid, life, lcount, inner, icount, after, took, effectEnd: s.dirEffect, ending, afterEnd, said: F.spoken.length - said, vib: F.vib };`);
@@ -12302,8 +12308,8 @@ async function main() {
     const calm4 = await (async () => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       const r = await fx(`
-        el._channel(s, { house: weatherHouse({ ${key}: true }) }, me);
-        el._channel(s, { fx: ent("${key}_started", 0, "cc-${key}-3") }, me);
+        channel(s, { house: weatherHouse({ ${key}: true }) }, me);
+        channel(s, { fx: ent("${key}_started", 0, "cc-${key}-3") }, me);
         const live = cls();
         s.dirViewed = false; s.dirRecent = [ent("${key}_started", 5000, "cc-${key}-4")];
         el._dirView(s);
@@ -12314,35 +12320,35 @@ async function main() {
     check(`devicefx 4B ${key}: reduced motion keeps the still ${amb} and plays no onset or echo`, calm4.live === amb && calm4.view === amb && calm4.vib === 0, JSON.stringify(calm4));
     await setLcd(false);
     const off4 = await fx(`
-      el._channel(s, { house: weatherHouse({ ${key}: true }) }, me);
+      channel(s, { house: weatherHouse({ ${key}: true }) }, me);
       el._dirSwitch();
       const quietGlass = cls();
-      el._channel(s, { fx: ent("${key}_started", 0, "cc-${key}-5") }, me);
+      channel(s, { fx: ent("${key}_started", 0, "cc-${key}-5") }, me);
       return { quietGlass, live: cls(), shown: getComputedStyle(glass).display };`);
     await setLcd(true);
     await card.evaluate((el) => el._dirSwitch());
     check(`devicefx 4B ${key}: the switch off draws nothing`, off4.quietGlass === "" && off4.live === "" && off4.shown === "none", JSON.stringify(off4));
-    await fx(`await quiet(); el._director.cancel(s, "check"); el._channel(s, { house: F.kept.house }, me); return 0;`);
+    await fx(`await quiet(); el._director.cancel(s, "check"); channel(s, { house: F.kept.house }, me); return 0;`);
   }
   // The storm and the rain together (lightning-rainy is both keys), and the storm layer is not a flash: its onset keyframes
   // are one finite run (checked above), so here only that both still looks stack.
-  const both = await fx(`el._channel(s, { house: weatherHouse({ rain: true, storm: true }) }, me); const r = cls(); el._channel(s, { house: F.kept.house }, me); return r;`);
+  const both = await fx(`channel(s, { house: weatherHouse({ rain: true, storm: true }) }, me); const r = cls(); channel(s, { house: F.kept.house }, me); return r;`);
   check("devicefx 4B: lightning-rainy is both looks at once (dir-storm and dir-wet)", both === "dir-storm,dir-wet", both);
   // A missing key is nothing to paint, and a key the card does not know is ignored.
-  const none = await fx(`el._channel(s, { house: weatherHouse({ hail: true }) }, me); const r = cls();
-    el._channel(s, { fx: ent("hail_started", 0, "cc-hail") }, me); const live = cls(); el._channel(s, { house: F.kept.house }, me); return { r, live };`);
+  const none = await fx(`channel(s, { house: weatherHouse({ hail: true }) }, me); const r = cls();
+    channel(s, { fx: ent("hail_started", 0, "cc-hail") }, me); const live = cls(); channel(s, { house: F.kept.house }, me); return { r, live };`);
   check("devicefx 4B: a key the card has no recipe for paints nothing and plays nothing", none.r === "" && none.live === "", JSON.stringify(none));
   // The moon: from the server's clock alone (the card's _dirEnv), with no device_fx on the house; static; off with the switch.
   const moon = await fx(`
     const real = el._dirEnv;
-    const at = (iso) => { el._dirEnv = () => ({ ...real.call(el), now: Date.parse(iso) }); el._channel(s, { house: { ...F.kept.house, device_fx: undefined } }, me); return [...glass.classList].filter((c) => /moon/.test(c)).join(); };
+    const at = (iso) => { el._dirEnv = () => ({ ...real.call(el), now: Date.parse(iso) }); channel(s, { house: { ...F.kept.house, device_fx: undefined } }, me); return [...glass.classList].filter((c) => /moon/.test(c)).join(); };
     const full = at("2026-11-24T12:00:00Z"), nw = at("2026-11-09T12:00:00Z"), none = at("2026-11-17T12:00:00Z");
     const layer = getComputedStyle(glass.querySelector("b:nth-child(5)"));
     el._dirEnv = () => ({ ...real.call(el), now: Date.parse("2026-11-24T12:00:00Z") });
-    el._channel(s, { house: { ...F.kept.house, device_fx: undefined } }, me);
+    channel(s, { house: { ...F.kept.house, device_fx: undefined } }, me);
     const lit = { opacity: layer.opacity, animation: layer.animationName };
     el._dirEnv = real; delete el._dirEnv;
-    el._channel(s, { house: F.kept.house }, me);
+    channel(s, { house: F.kept.house }, me);
     return { full, nw, none, lit };`);
   check("devicefx 4B: the moon is a still halo on the full and the new day, from the clock, with no device_fx", moon.full === "dir-moon" && moon.nw === "dir-newmoon" && moon.none === "" && moon.lit.animation === "none", JSON.stringify(moon));
 
@@ -12359,11 +12365,11 @@ async function main() {
       await quiet(); cool();
       const rcls = () => [...s.rim.classList].filter((c) => c.startsWith("dir-")).sort().join();
       const rquiet = async () => { for (let i = 0; i < 60 && /dir-(ember|lamp|chime|tick|wash|rotor)/.test(rcls()); i++) await wait(100); return rcls(); };
-      el._channel(s, { house: weatherHouse(${JSON.stringify(cur4)}) }, me);
+      channel(s, { house: weatherHouse(${JSON.stringify(cur4)}) }, me);
       const rest = rcls();
       s.dirViewed = true;
       const said = F.spoken.length;
-      el._channel(s, { fx: ent("${kind}", 0, "cc-${key}-1") }, me);
+      channel(s, { fx: ent("${kind}", 0, "cc-${key}-1") }, me);
       const onset = rcls();
       await wait(300);
       const life = getComputedStyle(s.rim).animationName, lcount = getComputedStyle(s.rim).animationIterationCount;
@@ -12373,7 +12379,7 @@ async function main() {
       const took = Date.now() - t0 + 300;
       const glassClean = [...glass.classList].filter((c) => c.startsWith("dir-") && !/^dir-(moon|newmoon)$/.test(c)).join();
       // a second start inside the cooldown (fireplace 60 s) plays nothing; the glow stays
-      el._channel(s, { fx: ent("${kind}", 0, "cc-${key}-2") }, me);
+      channel(s, { fx: ent("${kind}", 0, "cc-${key}-2") }, me);
       const again = rcls();
       return { rest, onset, mid, life, lcount, after, took, again, glassClean, effectEnd: s.dirEffect, said: F.spoken.length - said, vib: F.vib };`);
     check(`devicefx 4D ${key}: the house's ${key} paints ${amb} on the rim; a live onset is one ${start}, no speech, no haptic, nothing on the glass`,
@@ -12384,8 +12390,8 @@ async function main() {
       await page.emulateMedia({ reducedMotion: "reduce" });
       const r = await fx(`
         cool();
-        el._channel(s, { house: weatherHouse(${JSON.stringify(cur4)}) }, me);
-        el._channel(s, { fx: ent("${kind}", 0, "cc-${key}-3") }, me);
+        channel(s, { house: weatherHouse(${JSON.stringify(cur4)}) }, me);
+        channel(s, { fx: ent("${kind}", 0, "cc-${key}-3") }, me);
         const rcls = () => [...s.rim.classList].filter((c) => c.startsWith("dir-")).sort().join();
         const live = rcls();
         const lamps = getComputedStyle(s.rim.querySelector("b")).display, rim = getComputedStyle(s.rim).display;
@@ -12399,30 +12405,30 @@ async function main() {
     await setLcd(false);
     const off4 = await fx(`
       cool();
-      el._channel(s, { house: weatherHouse(${JSON.stringify(cur4)}) }, me);
+      channel(s, { house: weatherHouse(${JSON.stringify(cur4)}) }, me);
       el._dirSwitch();
       const rcls = () => [...s.rim.classList].filter((c) => c.startsWith("dir-")).sort().join();
       const quietRim = rcls();
-      el._channel(s, { fx: ent("${kind}", 0, "cc-${key}-5") }, me);
+      channel(s, { fx: ent("${kind}", 0, "cc-${key}-5") }, me);
       return { quietRim, live: rcls(), shown: getComputedStyle(s.rim).display };`);
     await setLcd(true);
     await card.evaluate((el) => el._dirSwitch());
     check(`devicefx 4D ${key}: the switch off draws nothing on the rim`, off4.quietRim === "" && off4.live === "" && off4.shown === "none", JSON.stringify(off4));
-    await fx(`await quiet(); el._director.cancel(s, "check"); el._channel(s, { house: F.kept.house }, me); return 0;`);
+    await fx(`await quiet(); el._director.cancel(s, "check"); channel(s, { house: F.kept.house }, me); return 0;`);
   }
   // The lights' flip: on to off. The enum's member paints the rim lit, then dimmed; the end plays the lamps going out.
   const flip = await fx(`
     await quiet(); cool();
     const rcls = () => [...s.rim.classList].filter((c) => c.startsWith("dir-")).sort().join();
-    el._channel(s, { house: weatherHouse({ lights: "on" }) }, me);
+    channel(s, { house: weatherHouse({ lights: "on" }) }, me);
     const lit = rcls();
     s.dirViewed = true;
-    el._channel(s, { house: weatherHouse({ lights: "off" }) }, me);
-    el._channel(s, { fx: ent("lights_off", 0, "cc-flip-1") }, me);
+    channel(s, { house: weatherHouse({ lights: "off" }) }, me);
+    channel(s, { fx: ent("lights_off", 0, "cc-flip-1") }, me);
     const ending = rcls();
     const glow = getComputedStyle(s.rim, "::before").opacity;
-    const unknown = (() => { el._channel(s, { house: weatherHouse({ lights: "dim" }) }, me); return rcls(); })();
-    el._channel(s, { house: F.kept.house }, me);
+    const unknown = (() => { channel(s, { house: weatherHouse({ lights: "dim" }) }, me); return rcls(); })();
+    channel(s, { house: F.kept.house }, me);
     return { lit, ending, glow, unknown };`);
   check("devicefx 4D lights: lit then off flips the glow, the lamps go out (dir-lamp-off), an unknown member paints nothing",
     flip.lit === "dir-rim-lit" && flip.ending === "dir-lamp-off,dir-rim-dim" && flip.unknown === "dir-lamp-off" && Number(flip.glow) >= 0, JSON.stringify(flip));
@@ -12431,9 +12437,9 @@ async function main() {
   const bell = await fx(`
     await quiet(); cool();
     const rcls = () => [...s.rim.classList].filter((c) => c.startsWith("dir-")).sort().join();
-    el._channel(s, { house: weatherHouse({ heating: true }) }, me);
+    channel(s, { house: weatherHouse({ heating: true }) }, me);
     const tint = rcls();
-    el._channel(s, { fx: ent("heating_started", 0, "cc-heat") }, me);
+    channel(s, { fx: ent("heating_started", 0, "cc-heat") }, me);
     const noKind = rcls();
     s.dirViewed = true;
     s.game = { kind: "x" };
@@ -12442,7 +12448,7 @@ async function main() {
     s.game = null;
     el._moment(s, { type: "doorbell_live", at: new Date().toISOString() });
     const chime = rcls(), screen = s.screen.classList.contains("fx-chime");
-    el._director.cancel(s, "check"); el._channel(s, { house: F.kept.house }, me);
+    el._director.cancel(s, "check"); channel(s, { house: F.kept.house }, me);
     return { tint, noKind, gameRim, gameScreen, chime, screen };`);
   check("devicefx 4D: heating is a still tint with no onset; the doorbell moment is one rim chime beside the screen's fx-chime, and a game has neither",
     bell.tint === "dir-rim-warm" && bell.noKind === "dir-rim-warm" && bell.gameRim === "dir-rim-warm" && !bell.gameScreen && bell.chime === "dir-chime,dir-rim-warm" && bell.screen, JSON.stringify(bell));
@@ -12527,10 +12533,12 @@ async function main() {
   // Put everything back.
   await fx(`await quiet();
     el._director.cancel(s, "check");
-    el._channel(s, { house: F.kept.house }, me);
+    channel(s, { house: F.kept.house }, me);
     s.dirViewed = F.kept.viewed; s.dirRecent = F.kept.recent;
     for (const name of ["_speak", "_queue"]) el[name] = F[name];
+    el._channel = F.channel;
     delete navigator.vibrate; delete window.__fx;
+    for (const args of F.delayed) channel(...args);
     return 0;`);
   await setLcd(false);
   await card.evaluate((el) => el._dirSwitch());
@@ -14911,7 +14919,7 @@ async function main() {
       await p2.waitForFunction(() => !!document.querySelector("home-assistant")?.hass?.user, null, { timeout: 60000 });
       await settle(p2);
       await p2.waitForSelector("hatch-pet-card .statusbtn", { timeout: 30000 });
-      const el2 = p2.locator("hatch-pet-card").first();
+      const el2 = p2.locator(CARD_SELECTOR).first();
       const slides2 = await p2.locator("hatch-pet-card .slide").count();
       for (let i = 0; i < slides2; i++) {
         if (await el2.evaluate((c, e) => c._slides?.[c._index]?.ids?.["sensor.life_stage"] === e, petId)) break;
@@ -15330,7 +15338,7 @@ async function main() {
   // Care scenes: medicine and clean play out (about 2 s) before the screen shows
   // the news. No call reaches the server here: each check plays its answer.
   {
-    const card = page.locator("hatch-pet-card");
+    const card = page.locator(CARD_SELECTOR);
     await card.evaluate((el) => {
       el.__calls = [];
       el._call = function (button, s, domain, service, entityId) {
@@ -15977,9 +15985,28 @@ async function main() {
 
   }
   if (enter("editor")) {
+  // A fresh browser opens HA's default dashboard before it has seen a pet card.
+  const noHatch = await browser.newContext({ storageState: await context.storageState() });
+  try {
+    const overview = await noHatch.newPage();
+    const resources = [];
+    overview.on("request", (request) => {
+      const filename = new URL(request.url()).pathname.split("/").at(-1);
+      if (filename === "hatch-card-loader.js" || filename === "hatch-pet-card.js") resources.push(filename);
+    });
+    await overview.goto(`${HA}/lovelace/0`);
+    await overview.locator("hui-root").waitFor({ state: "attached", timeout: 30000 });
+    await overview.waitForFunction(() => customElements.get("hatch-pet-card"));
+    const discovery = await overview.evaluate(() => customElements.get("hatch-pet-card").hatchLazy &&
+      window.customCards?.some((card) => card.type === "hatch-pet-card"));
+    check("a dashboard without Hatch registers the picker without loading the card",
+      discovery && resources.includes("hatch-card-loader.js") && !resources.includes("hatch-pet-card.js"), resources.join(", "));
+  } finally {
+    await noHatch.close();
+  }
   const editor = await evaluate(async () => {
     const hass = document.querySelector("home-assistant").hass;
-    const el = document.createElement("hatch-pet-card-editor");
+    const el = await customElements.get("hatch-pet-card").getConfigElement();
     document.body.append(el);
     el.hass = hass;
     el.setConfig({});
@@ -16079,16 +16106,16 @@ async function main() {
       (await bp.locator("hatch-pet-card .slide:not(.away-slide) .boot").innerText()).includes("▶ tap to start") &&
       await visible("hatch-pet-card .slide:not(.away-slide) .toy") === 0);
     check(`boot screen starts no sound before the tap (${width}px)`, await bp.evaluate(() => window.__osc) === 0);
-    await bp.locator("hatch-pet-card").evaluate((el) => { // count the pet speaking up
+    await bp.locator(CARD_SELECTOR).evaluate((el) => { // count the pet speaking up
       el.__greets = 0;
       const greet = el._greet;
       el._greet = function (...a) { el.__greets++; return greet.apply(this, a); };
     });
     await bp.waitForTimeout(2000);
     check(`boot screen holds the speaking back (${width}px)`,
-      await bp.locator("hatch-pet-card").evaluate((el) => el.__greets === 0));
+      await bp.locator(CARD_SELECTOR).evaluate((el) => el.__greets === 0));
     // A private moment from the channel waits for the boot too, then is said once.
-    const heldBack = await bp.locator("hatch-pet-card").evaluate((el) => {
+    const heldBack = await bp.locator(CARD_SELECTOR).evaluate((el) => {
       el.__moments = [];
       const moment = el._moment;
       el._moment = function (s, m) { el.__moments.push(m.type); return moment.call(this, s, m); };
@@ -16101,7 +16128,7 @@ async function main() {
     // The tap: sounds on at 10:00 plays the beep, the pet shows, the status stays shut.
     await hours(10);
     await bp.evaluate(() => localStorage.setItem("hatch-sounds", "on"));
-    await bp.locator("hatch-pet-card").evaluate((el) => Object.assign(el._slides[el._index], { asleep: false, lightsOut: false }));
+    await bp.locator(CARD_SELECTOR).evaluate((el) => Object.assign(el._slides[el._index], { asleep: false, lightsOut: false }));
     await tap();
     await bp.waitForTimeout(250);
     await bshot("filling");
@@ -16113,8 +16140,8 @@ async function main() {
       wentAway && toys > 0 && statusShut, `gone ${wentAway}, buttons ${toys}, status shut ${statusShut}`);
     await bp.waitForTimeout(2500);
     check(`the first look runs after the boot (${width}px)`,
-      await bp.locator("hatch-pet-card").evaluate((el) => el.__greets > 0));
-    const saidAfter = await bp.locator("hatch-pet-card").evaluate((el) => el.__moments);
+      await bp.locator(CARD_SELECTOR).evaluate((el) => el.__greets > 0));
+    const saidAfter = await bp.locator(CARD_SELECTOR).evaluate((el) => el.__moments);
     check(`the held private moment is said once after the boot (${width}px)`,
       saidAfter.filter((type) => type === "friend_home").length === 1, saidAfter.join(","));
     // A second load: no boot screen.
@@ -16167,9 +16194,9 @@ async function main() {
     await lp.goto(`${HA}/pet-bench/pet`);
     await lp.evaluate(() => { localStorage.setItem("hatch-sounds", "off"); localStorage.setItem("hatch-lcd", "off"); });
     await reloadFor(lp, "hatch-pet-card .statusbtn");
-    for (let i = 0; i < 60 && await lp.locator("hatch-pet-card").evaluate((el) => (el._slides?.length || 0) < 3); i++) await lp.waitForTimeout(1000);
+    for (let i = 0; i < 60 && await lp.locator(CARD_SELECTOR).evaluate((el) => (el._slides?.length || 0) < 3); i++) await lp.waitForTimeout(1000);
     await lp.waitForTimeout(1500);
-    const card = lp.locator("hatch-pet-card");
+    const card = lp.locator(CARD_SELECTOR);
     const lshots = path.join(OUT, `link-${width}`);
     // Everyone free, on this page, no leftovers from earlier pages' storage.
     const prep = (index = 0) => card.evaluate((el, index) => {
@@ -16618,7 +16645,7 @@ async function main() {
     await page.setViewportSize({ width, height: 860 });
     await page.emulateMedia({ reducedMotion: null });
     await page.waitForTimeout(300);
-    const card = page.locator("hatch-pet-card").first();
+    const card = page.locator(CARD_SELECTOR).first();
     // One step in the page: the slide to use, and helpers that clear the browser's marker.
     const run = (fn, arg) => card.evaluate(async (el, { fn, arg }) => {
       const s = el._slides.find((x) => x.species && x.drawn && x.ids?.device &&
@@ -16827,7 +16854,7 @@ async function main() {
     const { time_zone: tz } = await api("GET", "/api/config", fresh);
     const entryId = await evaluate(async (e) => (await document.querySelector("home-assistant").hass
       .callWS({ type: "config/entity_registry/get", entity_id: e })).config_entry_id, seedPet);
-    const card = page.locator("hatch-pet-card").first();
+    const card = page.locator(CARD_SELECTOR).first();
     for (let i = 0; i < slides; i++) {
       if (await card.evaluate((el, e) => el._slides[el._index].ids?.["sensor.life_stage"] === e, seedPet)) break;
       await page.locator("hatch-pet-card .nav.next").click();
@@ -16990,7 +17017,7 @@ async function main() {
   // Seeded in this section's own bounce (review #15), with every card on the page a
   // shared screen meanwhile: after a restart a card may see its slides' pets anew (a
   // first look again, which would take the gift). Back personal, every slide's look done.
-  const everyCard = (fn, arg) => page.locator("hatch-pet-card").evaluateAll(fn, arg);
+  const everyCard = (fn, arg) => page.locator(CARD_SELECTOR).evaluateAll(fn, arg);
   const poweredWas = await everyCard(async (els, e) => {
     localStorage.setItem("hatch-shared-screen", "on");
     els.forEach((el) => el._goShared());
@@ -17045,7 +17072,7 @@ async function main() {
     const s = el._slides.find((x) => x.ids?.["sensor.life_stage"] === e);
     el._basketSync(s);
     const b = s.basket;
-    return { def: customElements.get("hatch-pet-card").findsShown, onShow: s === el._slides[el._index],
+    return { def: (customElements.get("hatch-pet-card-runtime") || customElements.get("hatch-pet-card")).findsShown, onShow: s === el._slides[el._index],
       basket: s.house?.basket ?? null, shown: !!b && !b.hidden && getComputedStyle(b).display !== "none" };
   }, seedPet);
   check("FINDS_SHOWN on by default: with a full basket waiting, the basket shows",
@@ -17064,7 +17091,7 @@ async function main() {
       return real.call(this, msg, ...a);
     };
     const onShow = s === el._slides[el._index];
-    const Card = customElements.get("hatch-pet-card");
+    const Card = (customElements.get("hatch-pet-card-runtime") || customElements.get("hatch-pet-card"));
     Card.findsShown = false;
     try {
       el._basketSync(s);
@@ -17162,8 +17189,9 @@ async function main() {
   // Two fresh tabs of dev, opened together: their spies are in before the card runs.
   await context.addInitScript(() => {
     window.__gift = { said: [], replies: [], looks: [] };
-    customElements.whenDefined("hatch-pet-card").then(() => {
-      const P = customElements.get("hatch-pet-card").prototype;
+    customElements.whenDefined("hatch-pet-card").then(async (Card) => {
+        if (Card.hatchLazy) await customElements.whenDefined("hatch-pet-card-runtime");
+      const P = (customElements.get("hatch-pet-card-runtime") || customElements.get("hatch-pet-card")).prototype;
       if (P.__giftSpy) return;
       P.__giftSpy = true;
       const say = P._sayLine;
@@ -17199,7 +17227,7 @@ async function main() {
       await pg.waitForFunction(() => !!document.querySelector("home-assistant")?.hass?.user, null, { timeout: 60000 });
       await settle(pg);
       await pg.waitForSelector("hatch-pet-card .statusbtn", { timeout: 30000 });
-      const c = pg.locator("hatch-pet-card").first();
+      const c = pg.locator(CARD_SELECTOR).first();
       // Woken only if the pet is asleep here (pinAwake clears the queues: a look that
       // already ran has queued its lines, and its gift's, and must keep them).
       if (await c.evaluate((el) => el._slides.some((x) => x.asleep))) await pinAwake(c, `gifts tab ${i}`);
@@ -17215,7 +17243,7 @@ async function main() {
   }));
   const race = [];
   for (const pg of tabs) {
-    const c = pg.locator("hatch-pet-card").first();
+    const c = pg.locator(CARD_SELECTOR).first();
     race.push(await c.evaluate(async (el, e) => {
       const s = el._slides.find((x) => x.ids?.["sensor.life_stage"] === e);
       for (let i = 0; i < 250 && (!s?.lookedFirst || s.gifting || s.queue?.some((q) => q.type === "gift")); i++) {
@@ -17345,7 +17373,7 @@ async function main() {
     await p2.waitForFunction(() => !!document.querySelector("home-assistant")?.hass?.user, null, { timeout: 60000 });
     await settle(p2);
     await p2.waitForSelector("hatch-pet-card .statusbtn", { timeout: 30000 });
-    el2 = p2.locator("hatch-pet-card").first();
+    el2 = p2.locator(CARD_SELECTOR).first();
     const n2 = await p2.locator("hatch-pet-card .slide").count();
     for (let i = 0; i < n2; i++) {
       if (await el2.evaluate((c, e) => c._slides?.[c._index]?.ids?.["sensor.life_stage"] === e, seedPet)) break;
@@ -17576,7 +17604,7 @@ async function main() {
   // top10 7a: with FINDS_SHOWN set false, the link and the page are named by what they
   // show, visitors. The switch goes back on after.
   const hidden = await card.first().evaluate(async (el) => {
-    const Card = customElements.get("hatch-pet-card");
+    const Card = (customElements.get("hatch-pet-card-runtime") || customElements.get("hatch-pet-card"));
     const was = Card.findsShown;
     Card.findsShown = false;
     const s = el._slides[el._index];
@@ -17794,7 +17822,7 @@ async function main() {
       }
     }, oldBoot);
     let served = 0;
-    await ctx.route("**/virtual_pet/frontend/hatch-pet-card.js*", (r) => {
+    await ctx.route(/\/virtual_pet\/frontend\/(hatch-card-loader|hatch-pet-card)\.js(?:\?|$)/, (r) => {
       served += 1;
       return r.fulfill({ status: 200, contentType: "text/javascript", body: src });
     });
@@ -17816,7 +17844,7 @@ async function main() {
       await p.waitForFunction(() => !!document.querySelector("home-assistant")?.hass?.user, null, { timeout: 60000 });
       await settle(p); // the frontend may reload itself once
       await p.waitForSelector("hatch-pet-card .statusbtn", { timeout: 30000 });
-      const el = p.locator("hatch-pet-card").first();
+      const el = p.locator(CARD_SELECTOR).first();
       const slideCount = await p.locator("hatch-pet-card .slide").count();
       for (let i = 0; i < slideCount; i++) {
         if (await el.evaluate((c, e) => c._slides?.[c._index]?.ids?.["sensor.life_stage"] === e, seedPet)) break;
@@ -17837,7 +17865,7 @@ async function main() {
       await p.locator("hatch-pet-card .statusbtn").click();
       await p.waitForTimeout(400);
       // A real bond moment: dev's care press takes the seeded bond to level 9.
-      const level = () => page.locator("hatch-pet-card").evaluate((c, e) =>
+      const level = () => page.locator(CARD_SELECTOR).evaluate((c, e) =>
         c._slides.find((x) => x.ids?.["sensor.life_stage"] === e)?.mine?.bond?.level ?? null, seedPet);
       const before = await level();
       const said = new Set();
@@ -17989,7 +18017,7 @@ async function main() {
       await evaluate((arg) => document.querySelector("home-assistant").hass
         .callWS({ type: "config/auth_provider/homeassistant/create", ...arg }), { user_id: user.id, ...other });
     }
-    const devNickname = seeded ? "sunbeam" : await page.locator("hatch-pet-card").evaluate((el, e) =>
+    const devNickname = seeded ? "sunbeam" : await page.locator(CARD_SELECTOR).evaluate((el, e) =>
       el._slides.find((x) => x.ids?.["sensor.life_stage"] === e)?.mine?.bond?.nickname || null, seedPet);
     const ctx2 = await browser.newContext({ viewport: { width: 420, height: 860 } });
     const page2 = await ctx2.newPage();
@@ -18005,7 +18033,7 @@ async function main() {
     await page2.waitForFunction(() => !!document.querySelector("home-assistant")?.hass?.user, null, { timeout: 60000 });
     await settle(page2); // the frontend may reload itself once
     await page2.waitForSelector("hatch-pet-card .statusbtn", { timeout: 30000 });
-    const card2 = page2.locator("hatch-pet-card").first();
+    const card2 = page2.locator(CARD_SELECTOR).first();
     // Every payload of Other's channel, from a fresh subscribe on every slide.
     await card2.evaluate(async (el) => {
       window.__payloads = [];
@@ -18052,14 +18080,14 @@ async function main() {
     }, seedPet);
     const devStrings = [me, devNickname].filter(Boolean);
     const leaks = devStrings.filter((d) => view.held.includes(d) || view.payloads.includes(d) || view.shown.includes(d));
-    const devBell = await page.locator("hatch-pet-card").evaluate((el, e) =>
+    const devBell = await page.locator(CARD_SELECTOR).evaluate((el, e) =>
       el._slides.find((x) => x.ids?.["sensor.life_stage"] === e)?.mine?.notify_me, seedPet);
     check("P3a: a second login's card holds and shows nothing of dev's (ID, nickname)",
       view.user !== me && view.nPayloads > 0 && leaks.length === 0,
       JSON.stringify({ leaks, nPayloads: view.nPayloads, seeded, admin: view.admin }));
     check("P3a: a second login has no close bond and no nickname from dev",
       view.bondRow !== "bond level 8 of 10" && !view.shown.includes("sunbeam"), JSON.stringify({ bondRow: view.bondRow }));
-    const devBond = await page.locator("hatch-pet-card").evaluate((el, e) =>
+    const devBond = await page.locator(CARD_SELECTOR).evaluate((el, e) =>
       el._slides.find((x) => x.ids?.["sensor.life_stage"] === e)?.mine?.bond ?? null, seedPet);
     check("P3a: after a push, the second login's bond is its own, not dev's",
       view.pushed && devBond !== null && (view.bond === null || JSON.stringify(view.bond) !== JSON.stringify(devBond)),

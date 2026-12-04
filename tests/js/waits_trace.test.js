@@ -25,6 +25,7 @@ const CHANNEL = {
 // `reply`: "silence" (an ask never answered), "refuse" (every ask refused), "ok" (answered with an unsub).
 function channel(reply = "silence") {
   const w = world({ ...CHANNEL, fields: { isConnected: true }, slide: () => ({ ids: { "sensor.life_stage": "sensor.p_life_stage" } }) });
+  w.sandbox.serverNow = () => w.now;
   w.sandbox.SUBSCRIBE_RETRY_MS = undefined;
   require("vm").runInContext("var SUBSCRIBE_RETRY_MS = [2000, 5000, 15000];", w.sandbox);
   w.asks = [];

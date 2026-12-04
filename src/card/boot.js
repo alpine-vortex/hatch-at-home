@@ -19,12 +19,11 @@ HatchPetCard.seasonNow = seasonNow;
 // it can run before the frontend swaps in its own custom element registry,
 // and a card defined in the old one is never found ("Configuration error").
 customElements.whenDefined("home-assistant").then(() => {
-  if (!window.customElements.get("hatch-pet-card")) {
-    window.customElements.define("hatch-pet-card", HatchPetCard);
-  }
-  if (!window.customElements.get("hatch-pet-card-editor")) {
-    window.customElements.define("hatch-pet-card-editor", HatchPetCardEditor);
-  }
+  const registry = window.customElements;
+  const tag = registry.get("hatch-pet-card")?.hatchLazy ? "hatch-pet-card-runtime" : "hatch-pet-card";
+  const editorTag = tag + "-editor";
+  if (!registry.get(tag)) registry.define(tag, HatchPetCard);
+  if (!registry.get(editorTag)) registry.define(editorTag, HatchPetCardEditor);
 });
 
 window.customCards = window.customCards || [];

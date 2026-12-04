@@ -3474,6 +3474,10 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         watchers = self._watchers()
         for token in [t for t in self._sent if t not in watchers]:
             del self._sent[token]
+        if not watchers:
+            # Only the retained ring belongs in a later subscriber's snapshot.
+            self.device_fx.take_fresh(self._now())
+            return
         house = self._house_view()
         for token, (user, shared, send, admin) in list(watchers.items()):
             if token not in self._sent:

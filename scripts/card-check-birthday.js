@@ -54,8 +54,9 @@ async function birthdayCheck({ browser, page, base, bootVersion, check }) {
     await view.addInitScript(({ phase, bootVersion, entity }) => {
       localStorage.setItem("hatch-booted", bootVersion);
       window.birthdaySpeech = [];
-      customElements.whenDefined("hatch-pet-card").then(() => {
-        const proto = customElements.get("hatch-pet-card").prototype;
+      customElements.whenDefined("hatch-pet-card").then(async (Card) => {
+        if (Card.hatchLazy) Card = await customElements.whenDefined("hatch-pet-card-runtime");
+        const proto = Card.prototype;
         const speak = proto._speak;
         proto._speak = function (slide, line, ...options) {
           if (slide === this._slides?.[this._index] && !document.hidden) window.birthdaySpeech.push(line);

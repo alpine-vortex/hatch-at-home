@@ -365,7 +365,7 @@ def test_broken_species_files_are_skipped(tmp_path, monkeypatch) -> None:
     assert catalog.roster("w") == ["good"]
 
 
-async def test_card_is_loaded_on_every_dashboard(
+async def test_only_the_card_loader_is_registered_on_every_dashboard(
     hass: HomeAssistant, now: float
 ) -> None:
     import json
@@ -382,10 +382,15 @@ async def test_card_is_loaded_on_every_dashboard(
         Path(__file__).parents[1]
         / "custom_components/virtual_pet/frontend/hatch-pet-card.js"
     )
-    digest = hashlib.sha256(card.read_bytes()).hexdigest()[:8]
-    assert (
-        f"/virtual_pet/frontend/hatch-pet-card.js?v={VERSION}-{digest}"
-        in hass.data[DATA_EXTRA_MODULE_URL].urls
+    loader = card.with_name("hatch-card-loader.js")
+    card_hash = hashlib.sha256(card.read_bytes()).hexdigest()[:8]
+    digest = hashlib.sha256(loader.read_bytes()).hexdigest()[:8]
+    assert f"hatch-pet-card.js?v={card_hash}" in loader.read_text()
+    assert f"/virtual_pet/frontend/hatch-card-loader.js?v={VERSION}-{digest}" in (
+        hass.data[DATA_EXTRA_MODULE_URL].urls
+    )
+    assert not any(
+        "hatch-pet-card.js" in url for url in hass.data[DATA_EXTRA_MODULE_URL].urls
     )
 
 

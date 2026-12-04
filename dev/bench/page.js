@@ -605,9 +605,9 @@
   async function settled(card) {
     const deadline = Date.now() + 8000;
     for (;;) {
-      const imgs = [...card.shadowRoot.querySelectorAll("img")].filter((i) => i.getAttribute("src"));
+      const imgs = [...(card.shadowRoot?.querySelectorAll("img") || [])].filter((i) => i.getAttribute("src"));
       const slides = card._slides || [];
-      const busy = !slides.length || slides.some((s) => !s.species || !s.world) || imgs.some((i) => !i.complete);
+      const busy = !slides.length || slides.some((s) => !s.deferred && (!s.species || !s.world)) || imgs.some((i) => !i.complete);
       if (!busy) return;
       if (Date.now() > deadline) throw new Error("card never settled (sprites missing?)");
       await new Promise((r) => setTimeout(r, 25));

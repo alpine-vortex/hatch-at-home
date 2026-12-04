@@ -95,7 +95,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
     });
     root.querySelector(".statusbtn").addEventListener("click", () => {
       const s = this._slides[this._index];
-      if (s) {
+      if (s && !s.deferred && !s.pendingArt) {
         this._tapped(root.querySelector(".statusbtn"));
         this._toggleStatus(s);
       }
@@ -147,7 +147,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
     }, true);
     this._resize = new ResizeObserver(() => this._layout());
     this._resize.observe(this._viewport);
-    this._visible = true;
+    this._visible = false; // wait for the initial intersection before building the shelf
     this._io = new IntersectionObserver((entries) => {
       this._visible = entries.some((e) => e.isIntersecting);
       this._card.classList.toggle("offscreen", !this._visible); // pauses the loops
@@ -179,9 +179,35 @@ class HatchPetCardBuild extends HatchPetCardBase {
     this._touchChirp(e, s);
   }
 
-  _buildSlide() {
-    const slide = document.createElement("div");
-    slide.className = "slide";
+  _reserveSlide() {
+    const el = document.createElement("div");
+    el.className = "slide loading-slide";
+    this._track.append(el);
+    return { el, deferred: true, pendingArt: true };
+  }
+
+  _needsSlide(i, width = this._viewport.clientWidth) {
+    // With three pets the infrared visit also reaches across the shelf wrap.
+    if (this._slides.length <= 3) return true;
+    const slideWidth = Math.min(330, Math.max(1, width - 56));
+    return Math.abs(i - this._index) * (slideWidth + 16) < (width + slideWidth) / 2;
+  }
+
+  _waitForSlide(s) {
+    s.pendingArt = true;
+    s.el.classList.add("loading-slide");
+    if (s.wait) return;
+    const wait = document.createElement("div");
+    wait.className = "slide-wait";
+    wait.setAttribute("role", "status");
+    wait.textContent = "Loading pet…";
+    s.el.append(wait);
+    s.wait = wait;
+  }
+
+  _buildSlide(s = { el: document.createElement("div") }) {
+    const slide = s.el;
+    slide.classList.add("slide");
     slide.innerHTML = `
       <div class="device" tabindex="-1">
         <div class="roof"><i class="mould"></i></div><div class="crescent"><i class="mould"></i></div><div class="loop"><i class="mould"></i></div><div class="lid"><i class="mould"></i><span></span><span></span><span></span></div>
@@ -232,7 +258,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
         <div class="feet"><span><i class="mould"></i></span><span><i class="mould"></i></span></div>
       </div>`;
     const q = (sel) => slide.querySelector(sel);
-    const s = {
+    Object.assign(s, {
       el: slide, device: q(".device"), label: q(".label"), screen: q(".screen"), bg: q(".bg"),
       awaylabel: q(".awaylabel"), sitterEl: q(".sitter"), pet: q(".pet"), prop: q(".prop"),
       perch: q(".perch"), drape: q(".drape"), drapeImg: q(".drape img"), ghost: q(".ghost"), monoGrid: q(".mono-grid"), pat: q(".pat"),
@@ -241,7 +267,11 @@ class HatchPetCardBuild extends HatchPetCardBase {
       request: q(".request"), gameBox: q(".game"), gameScore: q(".gscore"), gameNum: q(".gnum"),
       propEl: q(".gprop"), live: q(".sr[role=status]"), modeLive: q(".modelive"), seasonBox: q(".season"),
       basket: q(".basket"), glass: q(".glass"), mark: q(".glass .mark"), rim: q(".rim"),
-    };
+    });
+    if (s.deferred) {
+      s.deferred = false;
+      this._waitForSlide(s);
+    }
     // The glass effect ends with its own clock, the glass's `dir-glass-life` (the director's watchdog is
     // the backstop). The listener filters (F11): `animationend` bubbles, and the layers inside the glass
     // (frost, fog, a drop) and any ambience animation end on their own, so only the glass's own life
@@ -464,7 +494,8 @@ class HatchPetCardBuild extends HatchPetCardBase {
       if (enabled && before === lastChirp) this._touchChirp(e, s);
     }));
     this._paintCaps(s, this._careRest());
-    this._track.append(slide);
+    if (!slide.parentNode) this._track.append(slide);
+    if (this._booting) s.boot.hidden = false;
     return s;
   }
 
@@ -565,7 +596,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
   _bootStart() {
     this._booting = true;
     this._card.classList.add("booting");
-    this._slides.forEach((x) => { x.boot.hidden = false; });
+    this._slides.forEach((x) => { if (x.boot) x.boot.hidden = false; });
     this._later(this._dirCard, BOOT_WAIT_MS, () => this._bootEnd(false), { key: "boot.wait" }); // card scope: no detach drains it
   }
 
@@ -590,6 +621,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
       this._card.classList.remove("booting");
       this._dirView(this._slides[this._index]); // the power-on screen was the only thing in the way
       this._slides.forEach((x) => {
+        if (!x.boot) return;
         x.boot.hidden = true;
         x.boot.classList.remove("filling");
       });
@@ -597,14 +629,14 @@ class HatchPetCardBuild extends HatchPetCardBase {
       this._slides.forEach((x) => {
         const held = x.bootMoments || [];
         x.bootMoments = [];
-        held.forEach((m) => this._moment(x, m));
+        if (!x.deferred && !x.pendingArt) held.forEach((m) => this._moment(x, m));
       });
     };
     if (calm()) {
       finish();
       return;
     }
-    this._slides.forEach((x) => x.boot.classList.add("filling"));
+    this._slides.forEach((x) => x.boot?.classList.add("filling"));
     this._later(this._dirCard, BOOT_FILL_MS, finish); // unkeyed, card scope: it fires through a disconnect
   }
 
@@ -666,6 +698,12 @@ class HatchPetCardBuild extends HatchPetCardBase {
       this._waiting("Hatch at Home");
       return;
     }
+    if (this._sig !== sig) return; // a newer update has different pets or states
+    if (this._visible === false) {
+      this._sig = null;
+      this._dirty = true;
+      return;
+    }
     this._worlds = worlds; // every world's (a find, its art and lines, is its own world's)
     // Every pet is still reloading and none has shown yet: its world is unknown, so no slide
     // is drawn (not the first world's) until the stage has one. The card keeps its title.
@@ -675,7 +713,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
       return;
     }
     this._card.querySelector(".chips").style.display = "";
-    while (this._slides.length < devices.length) this._slides.push(this._buildSlide());
+    while (this._slides.length < devices.length) this._slides.push(this._reserveSlide());
     while (this._slides.length > devices.length) this._dropSlide(this._slides.pop());
     if (!this._bootChecked) {
       this._bootChecked = true;
@@ -694,12 +732,15 @@ class HatchPetCardBuild extends HatchPetCardBase {
     }
     this._index = Math.min(this._index, devices.length - 1);
     this._shelfDevices = devices.map((d) => d.device);
+    const width = this._viewport.clientWidth;
 
     for (let i = 0; i < devices.length; i++) {
       const s = this._slides[i];
       if (s.ids && s.ids.device !== devices[i].device) {
         this._forget(s); // another pet now
         s.worldKey = null;
+        s.species = s.speciesId = s.speciesRequest = null;
+        if (!s.deferred) this._waitForSlide(s);
       }
       s.ids = devices[i];
       this._subscribe(s); // its private channel (once: a no-op after that)
@@ -708,20 +749,23 @@ class HatchPetCardBuild extends HatchPetCardBase {
       // A state with no world keeps the slide's last one (a reload must not move the pet home).
       s.worldKey = worlds[stage?.attributes.world] ? stage.attributes.world : (s.worldKey || Object.keys(worlds)[0]);
       s.world = worlds[s.worldKey];
+      if (s.deferred && this._needsSlide(i, width)) this._buildSlide(s);
+      if (s.deferred) continue;
       const roster = stage?.attributes.roster || [];
       // An egg is always drawn as its world's egg (the first species on the roster).
       const speciesId = (stage?.state === "egg" && roster[0]) || stage?.attributes.species || roster[0];
       if (speciesId && speciesId !== s.speciesId) {
         s.speciesId = speciesId;
         s.species = null;
+        const request = s.speciesRequest = {};
         loadJson(`sprites/${speciesId}/species.json`).then((data) => {
-          if (s.speciesId !== speciesId) return; // the slide moved on while this loaded
+          if (s.speciesRequest !== request) return; // the slide moved on while this loaded
           s.species = data;
           this._sig = null;
           this._update();
         }).catch(() => {
           console.warn(`hatch-pet-card: missing sprites for ${speciesId}`); // the console, not the bubble (F11)
-          if (s.speciesId === speciesId) s.speciesId = null; // try again on the next update
+          if (s.speciesRequest === request) s.speciesId = null; // try again on the next update
         });
       }
       // Only a slide whose own pet (or the sun) changed is drawn again.
@@ -732,6 +776,13 @@ class HatchPetCardBuild extends HatchPetCardBase {
         s.drawnSig = own;
         try {
           this._renderSlide(s);
+          if (s.pendingArt && !s.reloading) {
+            s.pendingArt = false;
+            s.el.classList.remove("loading-slide");
+            s.wait?.remove();
+            s.wait = null;
+            this._dirView(s);
+          }
         } catch (err) {
           console.error("hatch-pet-card: could not draw", s.speciesId, err);
         }
@@ -820,6 +871,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
   }
 
   _dropSlide(s) {
+    s.speciesRequest = null;
     this._forget(s); // its game, timers, photos and dialog go with it
     s.unsub?.();
     s.unsub = null;
@@ -830,6 +882,13 @@ class HatchPetCardBuild extends HatchPetCardBase {
   // A slide that now shows another pet starts fresh: nothing of the last
   // pet's (a game, an armed "sure?", the moments already seen) carries over.
   _forget(s) {
+    if (s.deferred) {
+      this._director?.detach(s);
+      this._unsubscribe(s);
+      this._resetChannel(s);
+      s.dirRecent = null;
+      return;
+    }
     if (s.game) this._endGame(s, null);
     this._modeExit(s, "forget"); // a shell mode too (a no-op once the game's end has left it)
     this._sceneEnd(s, { quiet: true });
@@ -917,8 +976,8 @@ class HatchPetCardBuild extends HatchPetCardBase {
     s.house = null;
     s.subscribed = false;
     s.subscribeFailed = false;
-    s.privateSeen = new Set();
-    s.mediaSeen = new Set();
+    s.channelMomentKeys = null;
+    s.channelSkippedThrough = 0;
     s.privateMoments = [];
     s.bootMoments = [];
     s.retries = 0;
@@ -930,6 +989,12 @@ class HatchPetCardBuild extends HatchPetCardBase {
   _goShared() {
     this._sharedSeen = true;
     for (const slide of this._slides || []) {
+      slide.mine = null;
+      slide.bootMoments = []; // a held moment may be personal
+      if (slide.deferred) {
+        this._subscribe(slide, true);
+        continue;
+      }
       this._clearAsk(slide);
       slide.queue = [];
       this._dropPhotos(slide);
@@ -954,8 +1019,6 @@ class HatchPetCardBuild extends HatchPetCardBase {
       slide.status.innerHTML = ""; // drawn again, without its personal rows
       slide.statusHtml = null;
       slide.drawnSig = null;
-      slide.mine = null; // and the channel asked again, as a shared screen
-      slide.bootMoments = []; // a held moment may be personal
       this._subscribe(slide, true);
     }
     this._redraw();
@@ -966,6 +1029,10 @@ class HatchPetCardBuild extends HatchPetCardBase {
   _goPersonal() {
     this._sharedSeen = false;
     for (const slide of this._slides || []) {
+      if (slide.deferred) {
+        this._subscribe(slide, true);
+        continue;
+      }
       if (slide.laySheet) this._closeLay(slide);
       if (slide.nameSheet) this._closeName(slide);
       this._dropFinds(slide); // the shared screen's page, read again with the viewer's own ♥
@@ -993,7 +1060,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
     this._card?.classList.toggle("mono", monoOn());
     this._card?.classList.toggle("bigtext", bigOn());
     this._slides?.forEach((x) => { // an open sheet's row text and aria-pressed stay true
-      if (x.screen.classList.contains("show-status") && !x.picker) this._renderStatus(x, this._state(x, "sensor.last_care")?.attributes.log || []);
+      if (x.screen?.classList.contains("show-status") && !x.picker) this._renderStatus(x, this._state(x, "sensor.last_care")?.attributes.log || []);
     });
   };
 
@@ -1054,6 +1121,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
     const to = (index + n) % n;
     if (this._restOffer && this._restOffer.device !== this._slides[to]?.ids?.device) this._restOffer = null; // offered on the pet left
     this._slides.forEach((x, i) => {
+      if (x.deferred) return;
       // A game stops on the slide being left: nobody plays it unseen.
       if (x.game && i !== to) this._quitGame(x, null);
       if (i !== to) this._modeExit(x, "slide"); // and a shell mode (a no-op once the game's end has left it)
@@ -1077,6 +1145,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
     });
     this._linkEnd(); // a swipe ends the visit at once
     this._index = to;
+    if (this._slides.some((x, i) => x.deferred && this._needsSlide(i))) this._redraw();
     this._slides.forEach((x, i) => {
       if (i !== to) {
         this._director?.cancel(x, "left", ["shellImpulse"]);

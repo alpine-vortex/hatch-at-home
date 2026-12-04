@@ -24,6 +24,7 @@ function make(reply = "silence") {
     fields: { isConnected: true },
     slide: () => ({ ids: { "sensor.life_stage": "sensor.p_life_stage" }, memoryPage: "open", memoryEpoch: 1 }),
   });
+  w.sandbox.serverNow = () => w.now;
   vm.runInContext("var SUBSCRIBE_RETRY_MS = [2000, 5000, 15000];", w.sandbox);
   vm.runInContext(src.match(/\nfunction confirmTap\([\s\S]*?\n\}\n/)[0], w.sandbox);
   w.asks = [];

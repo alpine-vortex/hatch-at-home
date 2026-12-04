@@ -80,6 +80,11 @@ const STYLE = `
     transition: transform .5s cubic-bezier(.2,.8,.2,1); }
   .track input { user-select: text; -webkit-user-select: text; }
   .slide { flex-shrink: 0; transition: opacity .5s, transform .5s; transform-origin: 50% 100%; }
+  .slide.loading-slide { position: relative; align-self: stretch; }
+  .slide.loading-slide:not(.away-slide) { min-height: 250px; }
+  .slide.loading-slide .device { visibility: hidden; }
+  .slide-wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--hp-ink); }
+  .away-slide .slide-wait { display: none; }
   .slide.away-slide { opacity: .5; transform: scale(.94); }
   /* Loops pause where nobody watches: the neighbours, or the card scrolled away. */
   .slide.away-slide .screen *, ha-card.offscreen .screen * { animation-play-state: paused !important; }

@@ -477,6 +477,9 @@ const SUBSCRIBE_RETRY_MS = [2000, 5000, 15000];
 const SUBSCRIBE_RETRY_LAST_MS = 60000;
 const SUBSCRIBE_WAIT_MS = 3000;
 const MOMENTS_KEPT = 10; // const.py MOMENTS_KEPT
+const CHANNEL_MOMENT_MS = 15000;
+const CHANNEL_MOMENT_CLOCK_SKEW_MS = 5000;
+const CHANNEL_MOMENT_KEYS = 64;
 // Moments that come only over the channel: a person's own (const.py
 // PERSONAL_EVENTS) and the house's shows and songs (MEDIA_EVENTS). Only an old
 // server's public list carries them; the card never reads them there.

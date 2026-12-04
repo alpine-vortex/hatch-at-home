@@ -844,7 +844,8 @@ class HatchPetCardVisit extends HatchPetCardLooks {
 
   // On show: the selected slide, the card on screen, the tab visible, the power-on screen gone.
   _dirShown(s) {
-    return s === this._slides?.[this._index] && this._visible !== false && !document.hidden && !this._booting;
+    return s === this._slides?.[this._index] && !s?.deferred && !s?.pendingArt &&
+      this._visible !== false && !document.hidden && !this._booting;
   }
 
   // A house view arrived (the snapshot, or a diff): the ambient state, painted.

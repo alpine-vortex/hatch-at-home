@@ -251,6 +251,10 @@ class HatchPetCardBase extends HTMLElement {
     // A game stops with the card, and so
     // does a line typing out, and the private channel.
     for (const s of this._slides || []) {
+      if (s.deferred) {
+        this._unsubscribe(s);
+        continue;
+      }
       if (s.game) this._endGame(s, null);
       s.birthdayRequest = null;
       this._director?.stop(s, { key: "birthday.paint" });
@@ -384,14 +388,13 @@ class HatchPetCardBase extends HTMLElement {
       if (msg.now) noteServerTime(msg.now);
       s.mine = shared ? null : msg.mine || null;
       s.house = msg.house || null;
-      if (!s.privateSeen) s.privateSeen = new Set();
-      if (!s.mediaSeen) s.mediaSeen = new Set();
+      const now = serverNow();
       for (const m of msg.moments) {
         if (!m?.type) continue;
-        if (MEDIA_MOMENTS.has(m.type)) s.mediaSeen.add(m.at);
-        else this._keepMoment(s, m);
+        this._recordChannelMoment(s, m, now);
+        if (!MEDIA_MOMENTS.has(m.type)) this._keepMoment(s, m, now);
       }
-      if (s.house?.media?.at) s.mediaSeen.add(s.house.media.at);
+      if (s.house?.media?.at) this._recordChannelMoment(s, s.house.media, now, true);
       this._powerNews(s);
       // Device-alive: the ambient state first, then the ring for the first view (3B, M6/M7).
       this._dirSync(s);
@@ -411,17 +414,10 @@ class HatchPetCardBase extends HTMLElement {
       }
       const m = msg.moment;
       if (m?.type) {
-        // Said only if it's new here and just happened (the server's clock).
-        const fresh = serverNow() - new Date(m.at).getTime() < 15000;
-        if (MEDIA_MOMENTS.has(m.type)) {
-          if (!s.mediaSeen) s.mediaSeen = new Set();
-          if (!s.mediaSeen.has(m.at)) {
-            s.mediaSeen.add(m.at);
-            if (fresh) this._channelMoment(s, m);
-          }
-        } else if (this._keepMoment(s, m) && fresh) {
-          this._channelMoment(s, m);
-        }
+        const now = serverNow();
+        const fresh = this._recordChannelMoment(s, m, now);
+        const newMoment = MEDIA_MOMENTS.has(m.type) || this._keepMoment(s, m, now);
+        if (fresh && newMoment) this._channelMoment(s, m);
       }
       // A house onset ({"fx": entry}, after the house part of the same push): a pulse on the glass
       // and nothing else, so before the early return and the redraw below (6.3).
@@ -472,18 +468,43 @@ class HatchPetCardBase extends HTMLElement {
   // A channel moment is said now, or after the boot screen (only the speaking
   // waits, as _greet does).
   _channelMoment(s, m) {
+    if (s.deferred || s.pendingArt) return; // the retained moment is available on the first look
     if (this._booting) (s.bootMoments ||= []).push(m);
     else this._moment(s, m);
   }
 
-  // A private moment, kept for the first look (newest first): false if it was
-  // already here.
-  _keepMoment(s, m) {
+  // A snapshot suppresses its own live echoes. Keep deduplication for as long
+  // as each key could speak, regardless of the order in which events arrive.
+  _recordChannelMoment(s, m, now, media = MEDIA_MOMENTS.has(m.type)) {
+    const at = typeof m.at === "string" ? Date.parse(m.at) : NaN;
+    const expires = at + CHANNEL_MOMENT_MS;
+    const seen = s.channelMomentKeys;
+    if (seen) {
+      for (const [key, expiry] of seen) if (expiry <= now) seen.delete(key);
+    }
+    if (!Number.isFinite(at) || expires <= now || at > now + CHANNEL_MOMENT_CLOCK_SKEW_MS) return false;
+    const keys = s.channelMomentKeys ||= new Map();
+    const key = media ? `media|${m.at}` : momentKey(m);
+    if (keys.has(key)) return false;
+    // During a burst, discard out-of-order cues through the newest untracked
+    // timestamp. Newer cues can speak as soon as there is space again.
+    if (at <= (s.channelSkippedThrough || 0)) return false;
+    if (keys.size >= CHANNEL_MOMENT_KEYS) {
+      s.channelSkippedThrough = at;
+      return false;
+    }
+    keys.set(key, expires);
+    return true;
+  }
+
+  // First-look history is kept independently of the live announcement window.
+  _keepMoment(s, m, now) {
     const key = momentKey(m);
-    if (!s.privateSeen) s.privateSeen = new Set();
-    if (s.privateSeen.has(key)) return false;
-    s.privateSeen.add(key);
-    s.privateMoments = [m, ...(s.privateMoments || [])]
+    const recent = s.privateMoments || [];
+    const at = typeof m.at === "string" ? Date.parse(m.at) : NaN;
+    if (!Number.isFinite(at) || at > now + CHANNEL_MOMENT_CLOCK_SKEW_MS ||
+      recent.some((r) => momentKey(r) === key)) return false;
+    s.privateMoments = [m, ...recent]
       .sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, MOMENTS_KEPT);
     return true;
   }

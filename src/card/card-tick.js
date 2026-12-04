@@ -19,6 +19,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
       this._lookDay = day;
     }
     this._slides.forEach((s, i) => {
+      if (s.deferred || s.pendingArt) return;
       if (s.poseUntil && Date.now() > s.poseUntil) s.poseUntil = 0;
       if (s.patPoseUntil && Date.now() > s.patPoseUntil) s.patPoseUntil = 0;
       this._excitedSettle(s);

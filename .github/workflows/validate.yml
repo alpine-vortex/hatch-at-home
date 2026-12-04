@@ -92,7 +92,11 @@ jobs:
       # so a mangling bug fails here and not after the tag. HATCH_CARD_MIN makes ensureBuilt
       # build it. The card job's shard 1 does the same against a real HA.
       - run: npm install --no-save playwright@1.64.1 terser@5.44.0
-      - run: HATCH_CARD_MIN=1 node --test tests/js/leak_guard.test.js tests/js/audio_suspend.test.js
+      - name: Check the release card
+        run: |
+          node scripts/build-card.js --min
+          node scripts/check-release-card.js
+      - run: HATCH_CARD_MIN=1 node --test tests/js/leak_guard.test.js tests/js/audio_suspend.test.js tests/js/lazy_card.test.js
 
   # scripts/card-check against a throwaway HA: navigation, the status screen,
   # action feedback, the editor, and no errors in the browser console.

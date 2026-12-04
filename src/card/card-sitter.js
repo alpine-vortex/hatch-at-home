@@ -178,6 +178,7 @@ class HatchPetCardSitter extends HatchPetCardLayout {
 
   _sitterPaint(s) {
     const el = s.sitterEl;
+    if (!el) return;
     const row = this._sitArt?.manifest && !el.hidden && s.sit ? this._sitterRow(s) : null;
     el.classList.toggle("art", !!row);
     if (!row || el.hidden || !s.sit) return;

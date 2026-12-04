@@ -7,6 +7,16 @@
 
 - [ ] Let past pets visit — a retired or departed pet pays a visit to the current one [someday]
 
+### Hatch performance plan
+
+Baseline at `1722e74a`. The pinned minified card measured 757,357 B, with 184,984 B Brotli and 224,492 B gzip siblings. The previous release guard rejected anything over 700,000 B. The full zip measured 20.23 MB. On a cold Chromium card bench at 430 px, one pet used 94 kB of PNG bodies and 181 shadow DOM elements. Eight pets used 472 kB and 1,182 elements. The bench has synthetic pets and local assets.
+
+- [x] **1. Restore release validation.** Validate and Release share the same checker for the pinned mangle-only card. It requires valid JavaScript over 100,000 B and caps JavaScript at 800,000 B, Brotli at 200,000 B and gzip at 250,000 B. Both encodings must decompress byte for byte to the card. The 30 MB release zip ceiling still applies. Local verification covered the packaged build, rejection of each missing, corrupt, stale or oversized encoding, and recovery on a repeat minified build.
+- [x] **2. Bound event deduplication.** Keep ten private moments for the first look and up to 64 replay keys per slide. Private keys use timestamp and type. Media keys use timestamp. Live keys expire after 15 seconds on the server-adjusted clock, with up to five seconds of future skew allowed. If a burst fills the history, skip cues through the newest untracked timestamp until newer cues have room. Snapshot and live duplicates, pet resets, out-of-order messages, and 10,000 arrivals of each kind are covered by tests.
+- [x] **3. Defer the globally registered payload.** The automatically registered loader publishes picker metadata and shares a versioned fetch between the editor and cards. A legacy manual resource still works as a classic script. A fresh Home Assistant dashboard without Hatch requested only the 3.1 kB loader. Browser checks covered loading the editor first, sharing the request, coexistence with a manual resource, and recovery after a failed request.
+- [x] **4. Defer distant shelf slides.** Keep lightweight records and subscriptions for every pet. Build controls and art as pets enter the visible shelf, and retain slides once visited. Faraway pets use plain navigation rings until their art loads. In the eight-pet Chromium fixture, cold startup dropped from 472 kB to 100 kB of PNG bodies, from 1,182 to 336 shadow DOM elements, and from eight species requests to two. The offscreen fixture built zero slides until it entered view. Browser checks covered opening on a favourite, jumping to the last pet, keyboard navigation, and reordering while offscreen.
+- [x] **5. Avoid building unused channel views.** At zero subscribers the coordinator drains the live effects and skips building the house view. A first watcher still gets the snapshot echo. The completed seven-move Household Hop fixture spent about 41 µs per view in the Home Assistant test environment. Board validation still runs when building a watched view.
+
 ### Hatch sound cues
 
 - [x] **1. Palette.** Use local synthesis through “sounds here” and the existing quiet hours. Keep routine cues short and softer than the call and hatch.

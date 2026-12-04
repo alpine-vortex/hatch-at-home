@@ -37,7 +37,7 @@ const forget = (w) => {
 test("_forget calls _seasonVisitEnd before detach (the closer for R50)", () => {
   const body = src.match(/\n  _forget\([^\n]*\{\n[\s\S]*?\n  \}\n/)[0];
   const end = body.indexOf("this._seasonVisitEnd(s)");
-  const detach = body.indexOf("this._director?.detach(s)");
+  const detach = body.lastIndexOf("this._director?.detach(s)");
   assert.ok(end > 0 && detach > end, "the closer comes first");
 });
 

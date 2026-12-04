@@ -4,9 +4,10 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     if (!vw) return;
     this._slideW = Math.min(330, vw - 56);
     const compact = this._slideW < 280;
-    if (compact !== this._card.classList.contains("compact")) {
-      this._card.classList.toggle("compact", compact);
-      this._redraw(); // the trim is sized for the layout: draw every slide again
+    const compactChanged = compact !== this._card.classList.contains("compact");
+    if (compactChanged) this._card.classList.toggle("compact", compact);
+    if (compactChanged || this._slides.some((s, i) => s.deferred && this._needsSlide(i, vw))) {
+      this._redraw(); // trim follows compact sizing, and a wider shelf can reveal more previews
     }
     for (const s of this._slides) s.el.style.width = `${this._slideW}px`;
     for (const s of this._slides) if (s.game?.picking) this._fitPicker(s);
@@ -261,8 +262,10 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     this._slides.forEach((slide, i) => {
       const current = i === this._index;
       slide.el.classList.toggle("away-slide", !current);
-      slide.device.inert = !current || !!slide.empty;
-      this._patSync(slide);
+      if (slide.device) {
+        slide.device.inert = !current || !!slide.empty || !!slide.pendingArt;
+        this._patSync(slide);
+      }
       slide.el.setAttribute("aria-hidden", current ? "false" : "true");
     });
 
@@ -341,11 +344,14 @@ class HatchPetCardLayout extends HatchPetCardBuild {
       // The pet the card opens on says so (FM copy), for a screen reader as the heart does for the eye.
       const opens = this._slides.length > 1 && !sharedScreen() && this._slides[i].mine?.open_on === true;
       dot.setAttribute("aria-label", `Show ${who}${opens ? ", your card opens here" : ""}`);
-      this._headCrop(this._slides[i], dot, 8, 1.7); // its head, as the dot's mark (UX7 F8)
+      if (this._slides[i].pendingArt || !this._headCrop(this._slides[i], dot, 8, 1.7)) {
+        dot.style.setProperty("--say-img", "");
+      }
       dot.setAttribute("aria-current", i === this._index ? "true" : "false");
     });
-    this._card.querySelector(".statusbtn").setAttribute(
-      "aria-pressed", s.screen.classList.contains("show-status") ? "true" : "false");
+    const status = this._card.querySelector(".statusbtn");
+    status.disabled = !!s.pendingArt;
+    status.setAttribute("aria-pressed", s.screen?.classList.contains("show-status") ? "true" : "false");
   }
 
   // Size a trim piece (an <img>, or the label wearing the plate as its background) to

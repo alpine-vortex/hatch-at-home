@@ -584,6 +584,36 @@ async def fx_house(
     return hass.config_entries.async_entries(DOMAIN)[0].runtime_data
 
 
+async def test_unwatched_house_keeps_the_snapshot_echo_without_replaying_live(
+    hass: HomeAssistant,
+    now: float,
+    hass_storage: dict[str, Any],
+    hass_ws_client: Any,
+    hass_admin_user: Any,
+    freezer: FrozenDateTimeFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    key = "rain"
+    coordinator = await fx_house(hass, hass_storage, now, key)
+
+    def unexpected_view() -> None:
+        pytest.fail("The house view was built with no subscribers")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(coordinator, "_house_view", unexpected_view)
+        RIGS[key].put(hass, RIGS[key].on)
+        await settle(hass, freezer)
+
+    assert coordinator.device_fx.recent(coordinator._now())
+    client = await hass_ws_client(hass)
+    snapshot = await subscribe(client)
+    assert [entry["kind"] for entry in snapshot["device_fx_recent"]] == kind_of(
+        key, True
+    )
+    coordinator._push_watchers()
+    assert await pushed(client) == []
+
+
 @fx_key
 async def test_the_house_goes_out_before_the_device_onset_that_belongs_to_it(
     hass: HomeAssistant,
