@@ -1,0 +1,262 @@
+# Plan: more variety in the daily check-in, with nothing more asked of the player
+
+**Status: proposal, 2026-12-05.** Nothing is built. Every player-facing line below is a
+**DRAFT** until the owner approves it. Baseline: main at `26587e56` (0.53.2).
+
+**Goal.** A player who opens the card once or twice a day for under a minute, and taps
+nothing, sees something they didn't see yesterday on every look. That means a different
+opening, a different first line, and on a later look the same day, one beat of its own.
+No new chores, taps, settings or mapped entities: every slice is designed for an
+**unmapped** home first, and anything mapped only adds to it.
+
+**Rules that hold for every slice** (from the daily-checkins, visitors-v2, fresh-moment
+and bond plans, and AGENTS.md):
+
+- No guilt, nagging, streaks, counts or missed-day penalties. Never say a wish is still open.
+- Nothing personal on a shared screen. Free-text answers are never shown, put on a sensor
+  or logged (the privacy bar).
+- Copy is ≤ 40 characters, asks no question, and uses none of the no-nag words: still,
+  again, why, never, please, sad, cry, alone, forgot.
+- New card timers go through the ledger (`tests/js/timer_rule.test.js`). A new `.pet`
+  animation class goes on the motion list (`tests/js/motion_rule.test.js`). Everything
+  honours reduced motion and `calm()`.
+- A slice that changes something `docs/guide.md` promises updates the guide in the same
+  slice.
+
+## Where things stand
+
+The 2026-11-01 scout audit (`~/.local/state/crew/research/fresh-moment.md`) is out of date.
+Fresh-moment is built: a resumed tab counts as a new look, the first look leads with
+what's new, a missed day visitor walks in live, a question no longer freezes the look,
+30 plain dreams take turns, there's an evening "today" line and one move in the first
+10 s. Finds are on too (`FINDS_SHOWN = true`, `src/card/world.js`). That closes the audit's
+gaps 1, 2, 3, 6 and 7. Its "11 of 14 looks fresh" figures predate all of that, so
+slice 0 measures again before anything else changes.
+
+What is still thin, checked in the code on 2026-12-05:
+
+| # | Gap | Where |
+|---|---|---|
+| G1 | **Per-day picks can repeat on consecutive days.** `dailyPick` hashes the date, so the same item can land two days in a row. It drives the resting mood line, the today fallback, the lantern, the game of the day and the lucky number. `turnPick` (no repeat within n days) sits next to it and is used less. | `world.js` `dailyPick`, `turnPick` |
+| G2 | **The most-seen text barely moves.** The resting bubble is the server's sentence, or for a teen or adult `dailyPick([reason, reason, ...persona])`, so it is the plain sentence two days in three. The hello is `morning, {name}!` / `hi, {name}!` / `evening, {name}!` every day. The away note has one frame ("while you were out, I … and …!"). | `card-layout.js` `_say`, `card-visit.js` `_hourHello`, `_catchUp` |
+| G3 | **Pure random with no memory.** Greet extras, idle lines, a visitor's greet, sky reactions and season lines are drawn with `pick`. `_fresh` avoids only the last line, only in memory, and only for pat, praise, meal and game. | `card-tick.js` `_fresh`, `card-visit.js`, `card-season.js` |
+| G4 | **A later look the same day gets little.** The dream, wish, today line and visitor are spent by `oncePerDay` on the first look. Before 17:00 a second look gets only a catch-up (if something was kept) and the away note. These keys are per device, so on a wall tablet (usually one HA login) the first look of the day spends them for everyone. | `world.js` `oncePerDay`, `card-looks.js` |
+| G5 | **The opening is the same.** The pet stands idle, then the first move plays at 6 s, chosen from flair or look-around. What it is doing when you arrive never varies. | `card-tick.js` `_firstMove` |
+| G6 | **Slow surfaces miss a short look.** Season visitor at 60-120 s, the infrared link at 1-3 min, the wish mention at 10-15 min, a glass mark never on the first view. A weather onset echoes only within 90 s of the change, so rain that started at noon is just a still ambience at 18:00. | `interaction-director.js`, `card-season.js`, `card-link.js` |
+| G7 | **The steady state has no arc.** Once-ever lines (week-old, first night) and trick news (monthly for three months) run out, and seasons cover three holidays (about 8.5 weeks a year). | `world.js` SEASONS |
+
+## Slices, in build order
+
+Cheapest first: card only with no art or copy, then copy, then server, then the art track.
+
+| # | Slice | Size | Tier | New lines |
+|---|---|---|---|---|
+| 0 | A freshness probe: measure 14 days of looks | M | dev | none |
+| 1 | Recency everywhere: turns instead of hashes, a remembered no-repeat bag | S-M | 1 | none |
+| 2 | Arrive mid-something: a varied opening, from what the pet has today | M | 1 | none |
+| 3 | A beat for each part of the day | M | 1 | ~10 |
+| 4 | Slow surfaces once a day inside a short look | S-M | 1 | none |
+| 5 | Grow the most-seen pools (hello, away note, resting line) | S + copy | 1 | ~60 |
+| 6 | Dreams about the pet's own finds | S | 2 | 3 |
+| 7 | The art track: spring, summer and new year, weather visitors, a daily project | L | art | per plan |
+
+Tier 1 is card only, tier 2 touches the server and its save, as in earlier plans.
+
+### 0. A freshness probe
+
+- A bench-driven script (`scripts/fresh-probe.js`, using the bench's pinned clock and
+  `__hatchDayShift`) plays 14 days of an **unmapped** steady adult:
+  - a 07:30 look of 45 s and an 18:30 look of 45 s;
+  - each two ways, as a page reload and as a tab resumed after 3 h hidden;
+  - one run with a wall tablet left on all day, looked at three times.
+- It logs every bubble line, the opening move and each passive surface that played, then
+  prints:
+  - per look, whether it had a line or move this device hadn't shown in 3 days;
+  - every line or opening repeated within 7 days;
+  - for later looks, whether there was a beat not already seen that day.
+- It's a dev tool, not a gate. Its table goes in this plan's build log before slice 1 and
+  after each slice.
+- **Test:** the probe runs locally with the bench's Playwright
+  (`NODE_PATH=/home/poe/github/relink/node_modules`); aim for a 14-day run under 2 minutes.
+
+### 1. Recency everywhere (G1, G3)
+
+- **Day picks turn, they don't hash.** Each `dailyPick` that chooses a line or a look
+  (the resting mood line, the today fallback, the lantern) moves to `turnPick`, with the
+  same salt. Game of the day and lucky number stay on `dailyPick` (repeats are fine there).
+- **A remembered bag for live picks.** A new `freshPick(key, list, keep)` in `world.js`
+  avoids the last `keep` picks for a key on this device. It keeps a small ring of indices
+  in localStorage (`hatch-bag-<key>`), pruned like the day keys, and falls back to
+  memory without storage. Use it for greet extras, idle lines, a visitor's greet, sky
+  reactions, season lines and the existing `_fresh` callers. `keep` is
+  `min(3, list.length - 1)`.
+- **The resting line's weights.** For a teen or adult, the plain server sentence takes
+  one turn in the cycle instead of two (`[reason, ...persona]`), so the persona line
+  shows most days. A house flag (rain, TV, chilly) still replaces it as now.
+- Nothing is sent to the server; the bag is a browser's own memory, like the day keys.
+- **Test:** node `tests/js/fresh_pick.test.js` (no repeat within `keep`, survives reload,
+  falls back without storage, a 1-item list); card-check `personality` (the mood line
+  turns over 3 shifted days); the copy scans unchanged. Probe: no resting line or greet
+  extra repeats within 3 days.
+
+### 2. Arrive mid-something (G5)
+
+- The first look of a slot (slice 3's morning, afternoon or evening) opens with the pet
+  already doing one thing, chosen by `turnPick` from what applies right now:
+  - looking at the weather on the glass (rain, snow, fog, wind showing);
+  - using a furnishing (Woodland habitat, which already happens on its own);
+  - poking at the basket when a find is waiting (the basket still opens on a tap);
+  - wearing today's costume (in season), or holding a lantern;
+  - a trait's flair, a type idle add, a species nature pose;
+  - a stretch-and-yawn in the morning, a sit-and-watch at dusk.
+- It reuses poses, flair and furnishing moves that exist today. No new art and no line:
+  the first look's lines play over it, as slice 7 of fresh-moment does now.
+- It replaces `_firstMove`'s pick at 6 s with a pose from 0 s that resolves into the
+  ordinary idle. Calm or reduced motion holds the pose still for its length.
+- It runs on any screen (no names, nothing personal).
+- **Test:** bench `--preset look` with a new `look.opening` shot strip (each opening at 0,
+  2 and 6 s); card-check `moments` (the opening differs on two shifted days and never
+  starts while a care scene, a call or a mode owns the screen); `motion_rule` for any new
+  class. Probe: the opening doesn't repeat on consecutive days.
+
+### 3. A beat for each part of the day (G4)
+
+- The day has three slots by the browser's clock: **morning** (until 12:00),
+  **afternoon** (12:00-17:00) and **evening** (from 17:00). The first look of each slot on
+  a device gets one beat of its own. Keys are `oncePerDay(<beat>-<slot>-<device>)`, so a
+  wall tablet gets each slot's beat once whoever looks. Keying by person wouldn't help a
+  tablet logged in as one user.
+- **Morning** stays as now: dream, then wish.
+- **Evening** stays as now: the today line.
+- **Afternoon** is new. The first of these that applies, unless the first look already
+  said it:
+  1. A find from today, not yet revealed here: the pet looks to the basket and says a
+     find line. Babies use the reveal's `find` pool; teens and adults get 2 new lines,
+     DRAFT: "look what I found today! ♪", "I found a little something ♥".
+  2. A kept house moment from today that this device hasn't told (a bit, as the today
+     line uses).
+  3. The day's wish, mentioned now if the wish mention hasn't fired yet (it waits 10-15
+     min today). It uses the wish's own line, never "still".
+  4. A persona line about the afternoon (the new copy below, about 2 per type turned).
+- A first look that already has 3 lines doesn't add the beat. The probe checks how often
+  that happens.
+- **DRAFT** afternoon lines (one per type to start, ≤ 40, no question):
+  - mellow: "a lazy sort of afternoon ♪"
+  - sweet: "an afternoon hello, just for you ♥"
+  - bouncy: "afternoon zoomies! ♪"
+  - starry: "the afternoon show is on! ★"
+  - old soul: "ah, the quiet part of the day."
+  - charming, fancy, plucky: written with the slice, same rules.
+- **Test:** card-check `moments`: a 13:00 look after a 07:30 look gets one afternoon beat;
+  a second 14:00 look gets none; a find waiting gives the find beat; a 13:00 look that is the
+  day's first gets the dream and wish as now, and no afternoon beat on top. Copy scans for the new
+  lines. Probe: every later look in a new slot has at least one beat not seen that day.
+
+### 4. Slow surfaces once a day inside a short look (G6)
+
+- The first look of the day may bring **one** slow surface forward into 20-40 s, chosen in
+  turn from those that apply:
+  - the season visitor (Halloween ghost, turkey, snow hare), today at 60-120 s;
+  - the infrared link with 2+ pets, today at 1-3 min of a touched look;
+  - a glass mark (paw, smudge), today never on the first view (**owner Q1**).
+- **Weather that changed while you were away.** The card remembers the last ambience
+  this browser showed (`hatch-glass-<device>`, the class name only). When the first look
+  finds a different one (dry → rain, rain → snow), it plays the short onset once, as the
+  90 s echo does. Nothing about the weather is stored but the class, in this browser only
+  (**owner Q2**: the guide says "nothing is stored" today).
+- The rest keep their own timers after that, as now. A care call, a question with
+  buttons or a mode still wins.
+- **Test:** card-check `winter` (in season, a first look's visitor arrives by 40 s, a
+  second look's on its usual timer); card-check `infrared` for the link; card-check `devicefx` for the stored-ambience echo
+  (changes once, then not again that day; reduced motion shows the still picture); the
+  timer rule for the new scheduled starts. Probe: a slow surface plays in at least 4 of 7
+  first looks in season.
+
+### 5. Grow the most-seen pools (G2)
+
+The copy slice. The owner approves drafts in batches; the slice ships with what's approved.
+
+- **Hellos.** `_hourHello` turns (via `freshPick`) through 4 per slot for teens and adults.
+  Babies keep their own. DRAFT:
+  - morning: "morning, {n}!", "oh! morning, {n} ♪", "{n}! good morning ♥", "*yawn* morning, {n}"
+  - afternoon: "hi, {n}!", "oh, hi {n}! ♥", "{n}'s here! ♪", "hello, hello, {n}!"
+  - evening: "evening, {n}!", "{n}! good evening ♥", "oh, {n}! hi! ♪", "*wave* evening, {n}"
+- **Away-note frames.** 4 frames, turned, the bits unchanged. DRAFT:
+  - "while you were out, I {bits}!" (today's)
+  - "news! I {bits} ♪"
+  - "today so far: I {bits}!"
+  - "I {bits} while you were gone ♪"
+- **Resting lines.** 3 more per type for content and cozy, the two moods seen most
+  (8 types × 2 moods × 3 = 48 lines, written with the slice).
+- **Test:** the copy scans (`scripts/copy-scan.js`, the no-nag and 40-character checks);
+  card-check `personality` for the hello and frame turns; bench `--preset ui` for the
+  longest frame at 300 px and big text.
+
+### 6. Dreams about the pet's own finds (server)
+
+- A find added to the basket leaves a dream seed `{kind: "find", find: <id>}` through
+  `model.dream_seed`, as a visitor does. `dream_on_waking` already prefers a non-visitor
+  seed. Finds come about 2.4 a day, so a find dream would beat a plain one most mornings:
+  a find seed is chosen on 1 morning in 3 by the day (the plain cycle keeps the rest).
+- The card's DREAMS gets a `find` line with the find's label. DRAFT (turned):
+  - "I dreamed about my {find}! ♥"
+  - "I dreamed my {find} could talk ♪"
+  - "in my dream I found a giant {find}!"
+- A label longer than fits drops to the plain dream. The event says only the kind, as now.
+- Old saves have no find seeds and dream as before.
+- **Test:** pytest `tests/test_model.py` (a find leaves a seed; 1 morning in 3 by day; the
+  seed is used up; a picked dream wins); node `tests/js/dream_lines.test.js` covers
+  `find`; card-check `moments` (a find dream's line names the find).
+
+### 7. The art track (separate plans)
+
+Listed so the arc gap (G7) has an owner, not built here:
+
+- Spring, summer and a new-year season (gaps-seams 2.8, winter-lights; art-bound).
+- Weather visitors, such as a snail after rain (visitors-v2 §14).
+- Bond level 5's unlock (gaps-seams, "yes, later").
+- **New:** the pet's little project. A day-seeded thing the pet works on by itself, shown
+  at its stage in each slot (a leaf pile in the morning, bigger by afternoon, jumped in
+  by evening). It needs a few props per world, so it waits for an art run. It is the
+  strongest zero-tap reason to look twice in a day.
+
+## Left out on purpose
+
+- Already declined or "don't start unasked" (HANDOFF, feature-gaps, top10, memory): a
+  daily diary, chore streaks, trained tricks, items or a shop, calendar celebrations,
+  learning household rhythms, pets comparing notes, the "see a visitor" wish, BirdNET.
+- The play-together activities (outing, channel, fetch, tasting, family bedtime,
+  Household Hop) are player-started, so they're out of scope. Their zero-tap parts are
+  used: the furnishing the pet uses by itself (slice 2) and the crab's calling card (a
+  visible invitation that already stays through the next day).
+- Anything that needs a mapped entity or a new setting.
+
+## Owner questions (each with a recommendation)
+
+1. **A glass mark on the first view, once a day (slice 4).** The guide says a mark never
+   lands on the first look. *Recommendation: yes, once a day at most, at 20-40 s, so it
+   isn't a startle on open.*
+2. **Remember the last weather this browser showed (slice 4).** The class name only, in
+   localStorage, to replay the onset when the weather changed while you were away. The
+   guide says nothing about the weather is stored. *Recommendation: yes; the guide line
+   becomes "only the last look's weather, in this browser".*
+3. **Thought of the day: a re-ask.** On 2026-11-01 the owner said "not now" to a daily
+   thought (fresh-moment Q5). Slice 3's afternoon persona line is the nearest thing here,
+   and it only plays when nothing real happened. *Recommendation: leave the thought of the
+   day out; slice 3's fallback covers it.*
+4. **Build order.** *Recommendation: 0, then 1 and 2 (no copy, no art), then 3 and 4,
+   then 5 and 6 as their copy is approved.*
+
+## Target (checked by the probe)
+
+For an unmapped steady adult over 14 days:
+
+- No first-look line, hello or resting line repeats within 3 days, and no opening repeats
+  on consecutive days.
+- Every look in a new slot (morning, afternoon, evening) has at least one beat not seen
+  that day on that device, reload or resumed.
+- In season, a slow surface plays inside 45 s on at least 4 of 7 first looks.
+
+## Build log
+
+(empty)
