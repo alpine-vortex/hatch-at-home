@@ -772,13 +772,14 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     const key = mood?.attributes.reason_key;
     if (!key) return reason;
     const mine = this._moodOwn(s, key);
-    // Hashed with the pet's birth (hatched_on), the key and the local date.
+    // In turns by day (turnPick), salted with the pet's birth (hatched_on) and the key: the
+    // server's sentence takes one turn in the cycle, the type's lines the rest (daily-variety 1).
     const born = this._state(s, "sensor.life_stage")?.attributes?.hatched_on || s.ids?.device;
-    return mine ? dailyPick([reason, reason, ...mine], `${born}|${key}`) : this._lines(s, `reason.${key}`, reason).text;
+    return mine ? turnPick([reason, ...mine], `${born}|${key}`) : this._lines(s, `reason.${key}`, reason).text;
   }
 
   // A teen or adult's own content, excited, cozy or bored mood line (P2b; cozy and
-  // bored since gaps-seams 4a), or null. It is picked by dailyPick (no Math.random):
+  // bored since gaps-seams 4a), or null. It is picked by turnPick (no Math.random):
   // the sentence is redrawn every tick, so it must not change until the date does.
   // Babies and children keep baby talk.
   _moodOwn(s, key) {

@@ -370,7 +370,7 @@ class HatchPetCardVisitors extends HatchPetCardSeason {
       return;
     }
     const friend = !rare && this._visitFriendLine(s, v);
-    const { text } = rare || friend ? { text: rare || friend } : this._lines(s, "visit", pick([...VISIT_LINES, ...v.lines]), undefined, { nature: "visit" });
+    const { text } = rare || friend ? { text: rare || friend } : this._lines(s, "visit", this._bag(s, `visit|${v.id}`, [...VISIT_LINES, ...v.lines]), undefined, { nature: "visit" });
     this._line(s, FLAVOUR, text, 3000);
   }
 

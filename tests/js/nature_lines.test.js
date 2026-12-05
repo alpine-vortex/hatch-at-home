@@ -129,6 +129,7 @@ function card({ sp = otter, stage = "adult", flags = ["rainy"], babyTalk = false
   c._babyStage = () => (babyTalk ? stage : null);
   c._write = (_s, text) => { s.written.push(text); s.bubble.textContent = text; };
   c._animate = (_s, _el, cls) => s.moved.push(cls);
+  c._bag = (_s, _key, list) => list[Math.floor(Math.random() * list.length)]; // freshPick for this pet (daily-variety 1)
   return { c, s };
 }
 const fresh = () => { oncePerDay.seen = new Set(); };

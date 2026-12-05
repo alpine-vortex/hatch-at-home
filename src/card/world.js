@@ -234,10 +234,13 @@ function seasonLines(season, date = new Date(), named = namedHolidays()) {
     .some(([m, d]) => m === date.getMonth() + 1 && d === date.getDate());
   return { lines, dated: season.dated.filter((x) => today(x.on)).flatMap((x) => x.lines) };
 }
-// One costume line: a named day's about 1 in 3, else the season's own.
-function seasonLine(season, date = new Date(), named = namedHolidays()) {
+// One costume line: a named day's about 1 in 3, else the season's own. `draw(key, list)`
+// (the card's _bag, daily-variety 1) picks with a memory; the key names the list.
+function seasonLine(season, date = new Date(), named = namedHolidays(), draw = (key, list) => pick(list)) {
   const { lines, dated } = seasonLines(season, date, named);
-  return dated.length && Math.random() < 1 / 3 ? pick(dated) : pick(lines);
+  return dated.length && Math.random() < 1 / 3
+    ? draw(`dated|${date.getMonth() + 1}-${date.getDate()}|${named ? 1 : 0}`, dated)
+    : draw(`lines|${named ? 1 : 0}`, lines);
 }
 // Thanksgiving's [month, day] in a year (the fourth Thursday of November),
 // moved by `days`.
@@ -296,6 +299,83 @@ function turnPick(list, salt = "", date = turnNow()) {
   const order = turnOrder(n, salt, cycle);
   if (order[0] === turnOrder(n, salt, cycle - 1)[n - 1]) [order[0], order[1]] = [order[1], order[0]];
   return list[order[day % n]];
+}
+// A live line with a memory (daily-variety 1): a random pick from the list, never one of
+// the last `keep` this key gave on this browser (default 3, at most one fewer than the
+// list's distinct lines). An entry equal to a recent one counts as recent too, so a list
+// may weight a line by listing it twice. The ring keeps list indices only, never text,
+// in localStorage `hatch-bag-<key>` ({t: the day it was last used, r: the ring}; pruned
+// with the day keys, pruneDatedKeys); without storage, in memory for the page's life.
+// A key names one list (the device first, then what the list is): an index means
+// nothing in another list. Indices past a list that got shorter are dropped. `prefer`
+// (indices) narrows the pick to them while one of them is free (a coin between two pools
+// that share one memory), else any free line.
+// The evening's today line (daily-variety 1): which of the day's bits it told, as a hash
+// (turnHash of the bit, never its text: a find's bit carries a world's item), per device:
+// {t: the day (dayOrdinal), h: that day's hash or null (a wish, a visitor or the type's
+// line), a: the hash that day avoided (the day before's)}. Read by _todayLine, written by
+// the look that says it (todayBitTold); in memory without storage.
+const TODAY_BIT_PREFIX = "hatch-todaybit-";
+function todayBitRead(device) {
+  const key = `${TODAY_BIT_PREFIX}${device}`;
+  let rec = null;
+  try {
+    rec = JSON.parse(localStorage.getItem(key) || "null");
+  } catch (err) {
+    // no storage: memory
+  }
+  return rec || todayBitRead.mem?.get(key) || null;
+}
+// The bit hash today's line must not repeat: yesterday's, if one was told.
+function todayBitAvoid(device, day = dayOrdinal()) {
+  const rec = todayBitRead(device);
+  if (rec?.t === day) return rec.a ?? null;
+  return rec?.t === day - 1 ? rec.h ?? null : null;
+}
+function todayBitTold(device, h, day = dayOrdinal()) {
+  const key = `${TODAY_BIT_PREFIX}${device}`;
+  const rec = { t: day, h: h ?? null, a: todayBitAvoid(device, day) };
+  const mem = (todayBitRead.mem ??= new Map()); // only what storage refused
+  try {
+    localStorage.setItem(key, JSON.stringify(rec));
+    mem.delete(key);
+  } catch (err) {
+    mem.set(key, rec); // no storage (or full): for this page's life
+  }
+}
+const BAG_PREFIX = "hatch-bag-";
+const BAG_RING = 8;
+function freshPick(key, list, keep, prefer) {
+  const n = list?.length || 0;
+  if (n < 2) return list?.[0];
+  const full = `${BAG_PREFIX}${key}`;
+  const mem = (freshPick.mem ??= new Map()); // only what storage refused
+  let ring = null;
+  try {
+    const kept = JSON.parse(localStorage.getItem(full) || "null");
+    if (Array.isArray(kept?.r)) ring = kept.r;
+  } catch (err) {
+    // no storage (or a ring that isn't ours): memory
+  }
+  ring = (ring || mem.get(full) || []).filter((i) => Number.isInteger(i) && i >= 0 && i < n);
+  const distinct = new Set(list).size;
+  let k = Math.min(BAG_RING, distinct - 1, Number.isFinite(keep) ? Math.max(0, keep) : 3);
+  let free = [];
+  for (; k >= 0 && !free.length; k--) {
+    const recent = new Set(ring.slice(Math.max(0, ring.length - k)).map((i) => list[i]));
+    free = [...Array(n).keys()].filter((i) => !recent.has(list[i]));
+  }
+  const liked = prefer ? free.filter((i) => prefer.includes(i)) : [];
+  if (liked.length) free = liked;
+  const at = free[Math.floor(Math.random() * free.length)];
+  ring = [...ring, at].slice(-BAG_RING);
+  try {
+    localStorage.setItem(full, JSON.stringify({ t: Math.floor(Date.now() / 864e5), r: ring }));
+    mem.delete(full);
+  } catch (err) {
+    mem.set(full, ring); // no storage (or full): for this page's life
+  }
+  return list[at];
 }
 // World visitors (docs/plan-2026-10-31-visitors.md, v2: plan-2026-11-01-visitors-v2.md):
 // on about 4 days in 7 a small creature from the pet's world drops by at the scene's
@@ -576,7 +656,8 @@ function onceSeen(name) {
 const WEEK_OLD = ["one week old today! ♥", "a whole week together! ♥"]; // gaps-seams 1b
 // The card's own per-day keys (oncePerDay's `hatch-<name>-<Date.toDateString()>`, and the
 // treat's `hatch-treat-...-<toDateString>`) older than PRUNE_DAYS go, once at card start.
-// Only keys that start "hatch-" and end in a day like "Fri Oct 31 2026" are touched.
+// Only keys that start "hatch-" and end in a day like "Fri Oct 31 2026" are touched, and
+// freshPick's `hatch-bag-` rings and the today bit (`hatch-todaybit-`) unused that long.
 const PRUNE_DAYS = 14;
 const DATED_KEY = /^hatch-.+-((?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{2} \d{4})$/;
 function pruneDatedKeys(now = Date.now()) {
@@ -587,6 +668,15 @@ function pruneDatedKeys(now = Date.now()) {
       const day = key && DATED_KEY.exec(key);
       const at = day && new Date(day[1]).getTime();
       if (at && now - at > PRUNE_DAYS * 86400000) old.push(key);
+      if (key?.startsWith(BAG_PREFIX) || key?.startsWith(TODAY_BIT_PREFIX)) { // freshPick's rings, the today bit: by their own day
+        let t = null;
+        try {
+          t = JSON.parse(localStorage.getItem(key))?.t;
+        } catch (err) {
+          // not ours to read: dropped below
+        }
+        if (!Number.isFinite(t) || Math.floor(now / 864e5) - t > PRUNE_DAYS) old.push(key);
+      }
     }
     old.forEach((key) => localStorage.removeItem(key));
   } catch (err) {

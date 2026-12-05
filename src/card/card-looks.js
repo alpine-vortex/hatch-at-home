@@ -101,7 +101,10 @@ class HatchPetCardLooks extends HatchPetCardTick {
     // From TODAY_FROM_HOUR, once a day here: a line about its day, in the away note's place.
     const today = !longAway && this._evening() && lines.length < cap && this._todayLine(s, wishTold);
     const seen = mark?.seen || 0;
-    if (today && oncePerDay(`today-${device}`)) lines.push([today, 5000, { away: true }]);
+    if (today && oncePerDay(`today-${device}`)) {
+      this._todayTold(s); // its bit, so tomorrow's tells another (daily-variety 1)
+      lines.push([today, 5000, { away: true }]);
+    }
     else if (!longAway && seen && Date.now() - seen >= AWAY_NOTE_AFTER_MS && lines.length < cap) {
       const note = this._awayNote(s, seen);
       if (note) lines.push([note, 5500, { away: true }]);

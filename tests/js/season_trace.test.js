@@ -29,7 +29,7 @@ const fixed = (r) => Object.create(Math, { random: { value: () => r } });
 const COSTUME = {
   methods: ["_costume"], screen: true, watch: ["_speak", "_animate"],
   returns: { _flairAnchors: { hx: 10, hy: 20, ks: 1, cx: 30, half: 5, fy: 40 }, _hatSeat: { x: 1, top: 5 }, _hatSpot: null },
-  globals: { FLAIR_MS, dailyPick: (l) => l[0] },
+  globals: { FLAIR_MS, turnPick: (l) => l[0] },
   slide: () => ({ species: { head: { adult: [1, 2] } }, drawn: "adult" }),
 };
 
@@ -155,8 +155,8 @@ test("a flock leaves nothing behind; a two-frame flyer flaps and goes at ms + 20
 const VISIT = {
   methods: ["_seasonVisitor", "_seasonVisitEnd", "_seasonFly"], screen: true, slide: seasonBox,
   watch: ["_line", "_animate", "_look", "_chirp"],
-  returns: { _visitorLive: true, _mayInterrupt: true },
-  globals: { Math: fixed(0.1), FLAVOUR: "flavour", VISIT_AFTER_MS: 120000, pick: (l) => l[0], unnamed: (l) => l },
+  returns: { _visitorLive: true, _mayInterrupt: true, _bag: "hello" }, // _bag: the greet from its bag
+  globals: { Math: fixed(0.1), FLAVOUR: "flavour", VISIT_AFTER_MS: 120000, pick: (l) => l[0], unnamed: (l) => l, namedHolidays: () => true },
 };
 const ghost = { key: "x", chirp: "boo", visitor: { art: "ghost", cls: "ghost", ms: 9000, startle: "eek", jump: "perk", greet: ["hello"] } };
 const lines = (w) => w.calls.filter((c) => c.name === "_line").map((c) => `${c.t} ${c.args[3]} ${c.args[2]}`);

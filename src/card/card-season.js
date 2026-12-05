@@ -35,7 +35,7 @@ class HatchPetCardSeason extends HatchPetCardCrate {
       s.seasonBox.append(img);
     };
     if (part.lantern && season.lanterns) {
-      add(dailyPick(season.lanterns, season.key), `lantern lantern-${part.lantern}`);
+      add(turnPick(season.lanterns, season.key), `lantern lantern-${part.lantern}`); // in turns: never the same two days running
     }
     if (season.corner) for (const side of part.corners || []) add(season.corner, `corner ${season.corner} ${side}`);
     if (part.sweets && season.sweet) add(season.sweet, `sweet ${season.sweet}`);
@@ -126,7 +126,7 @@ class HatchPetCardSeason extends HatchPetCardCrate {
       }
       if (fresh) {
         const named = season.treatLine && unnamed([season.treatLine]).length;
-        this._costume(s, season, named ? season.treatLine : seasonLine(season, today));
+        this._costume(s, season, named ? season.treatLine : seasonLine(season, today, undefined, (k, list) => this._bag(s, `season|${season.key}|${k}`, list)));
         this._later(s, 1600, () => this._seasonTreat(s, season), { group: "season" });
         return;
       }
@@ -138,7 +138,7 @@ class HatchPetCardSeason extends HatchPetCardCrate {
     s.nextCostume = now + lo + Math.random() * (hi - lo);
     const fresh = season.costumes && oncePerDay(`costume-${season.key}-${s.ids?.device}`);
     const line = fresh ? { text: "new costume today! look at me ♪", baby: false }
-      : this._lines(s, `season.${season.key}`, seasonLine(season, today));
+      : this._lines(s, `season.${season.key}`, seasonLine(season, today, undefined, (k, list) => this._bag(s, `season|${season.key}|${k}`, list)));
     this._costume(s, season, line.text, !line.baby);
     if (fresh && season.chirp) this._chirp(s, season.chirp);
   }
@@ -526,7 +526,7 @@ class HatchPetCardSeason extends HatchPetCardCrate {
     const top = this._hatSeat(s)?.top ?? null;
     // Today's costume for this pet (the hat, without a list).
     const suits = (season.costumes || []).filter((c) => !c.skip?.includes(s.speciesId));
-    const costume = dailyPick(suits.length ? suits : [{ art: "hat", sink: 7, width: 64 }], s.ids?.device);
+    const costume = turnPick(suits.length ? suits : [{ art: "hat", sink: 7, width: 64 }], s.ids?.device); // in turns, a day each
     const brim = top === null ? at.hy + 14 * at.ks : r.top - sr.top + (top + costume.sink) * k;
     const x = own ? r.left - sr.left + own[0] * k : at.hx;
     const box = document.createElement("div");
@@ -622,7 +622,7 @@ class HatchPetCardSeason extends HatchPetCardCrate {
     });
     at(3400, () => {
       if (!this._mayInterrupt(s, FLAVOUR)) return;
-      this._line(s, FLAVOUR, pick(unnamed(greet)), 3000);
+      this._line(s, FLAVOUR, this._bag(s, `seasonvisit|${season.key}|${namedHolidays() ? 1 : 0}`, unnamed(greet)), 3000);
       this._animate(s, s.pet, "perk", 320);
     });
     at(ms, () => this._seasonVisitEnd(s, { passed: true }));

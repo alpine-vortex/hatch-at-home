@@ -9504,8 +9504,12 @@ async function main() {
         random: (r) => { Math.random = r === null ? realRandom : typeof r === "function" ? r : () => r; },
         shared: (on) => localStorage.setItem("hatch-shared-screen", on ? "on" : "off"),
         baby: (on) => localStorage.setItem(`hatch-baby-talk-${me}`, on ? "on" : "off"),
+        // A fresh bag each time (freshPick's hatch-bag- rings, daily-variety 1), so the pinned dice
+        // pick as a plain pick would: index 0 at random 0.1.
+        unbag: () => Object.keys(localStorage).filter((k) => k.startsWith("hatch-bag-")).forEach((k) => localStorage.removeItem(k)),
         greet: () => {
           free();
+          t.unbag();
           localStorage.removeItem(`hatch-greet-${el._hass.user.id}-${s.ids?.device}`);
           s.greeted = false;
           el._greet(s); el._stopTyping(s);
@@ -9517,6 +9521,7 @@ async function main() {
           until: ["sayUntil", "poseUntil", "propUntil", "flairUntil", "movingUntil"].filter((k) => s[k] > Date.now()) }),
         moment: (m) => { // what's said now, and what's queued after it
           free();
+          t.unbag();
           s.sayEntry = null;
           el._moment(s, { at: new Date().toISOString(), ...m }); el._stopTyping(s);
           const out = { said: s.bubble.textContent, saidCatch: !!s.sayEntry?.opts?.catch, // (2a: said at once, or queued)
@@ -9556,9 +9561,11 @@ async function main() {
       const real = { bits: el._dayBits, seen: el._visitSeen, evening: el._evening, catchUp: el._catchUp };
       const dreamKey = `hatch-dream-${s.ids?.device}-${new Date().toDateString()}`;
       const dreamWas = localStorage.getItem(dreamKey);
-      const clearToday = () => { for (const k of Object.keys(localStorage)) if (/^hatch-today-/.test(k)) localStorage.removeItem(k); };
+      // The day's keys, and the today bit (yesterday's bit is skipped, daily-variety 1): a clean slate.
+      const clearToday = () => { for (const k of Object.keys(localStorage)) if (/^hatch-today(bit)?-/.test(k)) localStorage.removeItem(k); };
       try {
         el._visitSeen = () => null;
+        clearToday();
         // A live grant earlier may have told the wish today (E6 W-b): that skips the wish.
         localStorage.removeItem(`hatch-todaywish-${s.ids?.device}-${new Date().toDateString()}`);
         t.pet("adult", "mellow", 6, { wish: { kind: "bath", granted: true } });
@@ -16597,6 +16604,8 @@ async function main() {
         const extra = `${nm(guest)}, we do cosy well ♥`;
         const real = Math.random;
         Math.random = () => 0;
+        // A fresh bag (freshPick's hatch-bag- rings, daily-variety 1): random 0 picks the type's first hello each run.
+        Object.keys(localStorage).filter((k) => k.startsWith("hatch-bag-")).forEach((k) => localStorage.removeItem(k));
         try { el._linkStart(host, guest); } finally { Math.random = real; }
         const seen = { during: false, live: false, after: false, endMs: 0, hello: false };
         const t0 = Date.now();

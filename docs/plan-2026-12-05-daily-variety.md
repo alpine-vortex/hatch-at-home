@@ -360,3 +360,39 @@ runs. Columns as in `dev/bench/README.md` ("The fresh probe").
   only other surface seen was the rare glass mark, 3 times.
 - **Not measured:** finds and the basket, the server's `house.visit` and the visitor dreams it
   seeds, the wish mention (10-15 min in), any season, and mapped entities.
+
+### Slice 1 (recency)
+
+Built: the resting line, the today line's type fallback, the lantern and the costume take
+turns (`turnPick`, same salts; each list is the same length all day). A new
+`freshPick(key, list, keep)` (`world.js`) keeps a ring of list indices per key in
+`hatch-bag-<device>|<pool>` (pruned with the day keys after 14 days unused, in memory
+without storage; an entry equal to a recent one counts as recent). It backs `_fresh`,
+`_lines`' baby and type picks, the greeting (one bag for both pools, the coin picks the pool
+it prefers), idle lines, a visitor's greet, sky reactions, season and season-visitor lines,
+and the house, weather, forecast, sunrise/sunset and morning moments. The resting line is
+`[reason, ...persona]`. The today line skips yesterday's bit on this device
+(`hatch-todaybit-<device>`, a hash, written by the look that says it), so an unmapped home's
+sunset takes turns with the type's line.
+
+| run | looks | fresh3d | laterNew | rep7d | hello3d | first3d | rest3d | open1d | silent |
+|---|---|---|---|---|---|---|---|---|---|
+| reload | 28 | 26/28 | 14/14 | 18 | 5 | 7 | 3 | 2 | 0 |
+| resumed | 28 | 25/28 | 14/14 | 17 | 3 | 4 | 3 | 2 | 0 |
+| tablet | 42 | 23/42 | 24/28 | 5 | 0 | 0 | 3 | 3 | 29 |
+| nostorage | 28 | 24/28 | 14/14 | 14 | 3 | 6 | 3 | 3 | 0 |
+
+- **Against the baseline:** the resting line is never the same two days running (was "all
+  good" on 9 of 14 days, two in a row); "today I watched the sunset! ♪" is on 7 of 14
+  evenings, every other day (was all 14; still 14 with no storage, where the record dies
+  with the page); no hello repeats one of the last 3 hellos (0 of 28 reload and resumed).
+- **Why some counts rose:** `rep7d`, `hello3d`, `first3d` and `rest3d` count distinct lines
+  that come back, not repeats, so a pool that now cycles through all its lines scores
+  higher. The pools are small: 5 hello templates at two hellos a day, and 3 resting lines
+  (reason and two content lines), come back every 2-3 days. Growing them is slice 5.
+- **Top repeats (any run):** the sunset (14 days, the no-storage run), "morning, Sam!" and
+  "evening, Sam!" (7 days, the same template), "Sam... hi hi ♥", "mm, Sam! comfy day ♪",
+  "Sam!! hi!", "oh hey, Sam... ♪" (6-7 days, gap 2), "all good" (5 days, gap 2). The
+  gap-1 hellos are the no-storage run's only: with storage every hello is 2 or more days
+  apart.
+- Unchanged: the opening (slice 2) and the tablet's silent looks (slice 4).

@@ -111,7 +111,11 @@ class HatchPetCardVisit extends HatchPetCardLooks {
   // visitor seen here today, else the newest of today's moments as a bit (not a nap, no
   // care), else its type's line. Names nobody and never an open wish, so a shared
   // screen gets it too. null: nothing to say (the away note's turn).
+  // Daily-variety 1: never yesterday's bit on this device (todayBitAvoid; an unmapped home
+  // sees a sunset every day), so the next bit, else the type's line, in turns (turnPick).
+  // Only reads storage (s.todayBit keeps the bit's hash): the look that says it records it (_todayTold).
   _todayLine(s, wishTold = false) {
+    s.todayBit = null;
     const life = this._state(s, "sensor.life_stage");
     if (life?.state !== "teen" && life?.state !== "adult") return null;
     const wish = life.attributes?.wish;
@@ -120,11 +124,21 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     const seen = this._visitSeen(s);
     if (seen) return `a ${seen} visited me today ♪`;
     const midnight = new Date().setHours(0, 0, 0, 0);
-    const bit = this._dayBits(s, midnight, false) // a find's bit, once shown, only if the line fits
-      .find((b) => b !== "napped" && b !== "got my wish" && `today I ${b}! ♪`.length <= 40);
-    if (bit) return `today I ${bit}! ♪`;
+    const bits = this._dayBits(s, midnight, false) // a find's bit, once shown, only if the line fits
+      .filter((b) => b !== "napped" && b !== "got my wish" && `today I ${b}! ♪`.length <= 40);
+    const avoid = todayBitAvoid(s.ids?.device);
     const type = this._persona(s);
-    return type ? dailyPick(type.today, `${s.ids?.device}|today`) : null;
+    const bit = bits.find((b) => turnHash(b) !== avoid) || (!type?.today?.length && bits[0]);
+    if (bit) {
+      s.todayBit = turnHash(bit);
+      return `today I ${bit}! ♪`;
+    }
+    return type ? turnPick(type.today, `${s.ids?.device}|today`) : null;
+  }
+
+  // The today line _todayLine just gave was said here: which bit it told (its hash), or none.
+  _todayTold(s) {
+    todayBitTold(s.ids?.device, s.todayBit ?? null);
   }
 
   // The evening, for the today line: from TODAY_FROM_HOUR on this device's clock.
@@ -198,7 +212,14 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     // Resting (R1): now and then it was daydreaming; otherwise the usual hello.
     const daydream = s.resting && Math.random() < REST_DAYDREAM_ODDS
       && this._lines(s, "rest.visit", REST_LINES.visit).text;
-    this._speak(s, daydream || pick(own.length && Math.random() < 0.5 ? own : lines), 4000);
+    // One bag for both pools (daily-variety 1): never one of the last few hellos here. The coin
+    // picks the pool it prefers; when all of that pool is recent, the other's. The bag keeps
+    // indices (a bond step that grows a pool shifts them, for a few hellos); a shared screen
+    // and a named one, a baby's and a grown pet's, have their own.
+    const all = [...lines, ...own];
+    const prefer = own.length && Math.random() < 0.5 ? own.map((_, i) => lines.length + i) : lines.map((_, i) => i);
+    const bag = `greet|${shared ? "shared" : "named"}|${this._babyStage(s) || ""}`;
+    this._speak(s, daydream || this._bag(s, bag, all, undefined, prefer), 4000);
     const isCalm = calm();
     if (level >= BOND.hop && !isCalm) this._animate(s, s.pet, "greethop", 1400);
     else this._animate(s, s.pet, "perk", 320);

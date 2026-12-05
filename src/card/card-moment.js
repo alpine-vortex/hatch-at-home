@@ -116,25 +116,25 @@ class HatchPetCardMoment extends HatchPetCardVisit {
         }
         break;
       case "rest_ended": // R1: back from resting, with a stretch (no line going in: rest_started)
-        say(this._lines(s, "rest.back", pick(REST_LINES.back)).text, 4500,
+        say(this._lines(s, "rest.back", this._bag(s, "rest.back", REST_LINES.back)).text, 4500,
           () => this._animate(s, s.pet, "stretch", 1100));
         break;
       case "good_morning":
-        speak(this._lines(s, "good_morning", pick(this._clockLines(s, "good_morning") || ["morning!! you're up!", "morning! ♪"])).text, 4500,
+        speak(this._lines(s, "good_morning", this._bag(s, "good_morning", this._clockLines(s, "good_morning") || ["morning!! you're up!", "morning! ♪"])).text, 4500,
           () => this._animate(s, s.pet, "stretch", 1100));
         break;
       case "sunset":
-        speak(this._lines(s, "sunset", pick(this._clockLines(s, "sunset") || ["ooh, the sunset...", "pretty sky tonight", "the sun's going down"])).text, 4500,
+        speak(this._lines(s, "sunset", this._bag(s, "sunset", this._clockLines(s, "sunset") || ["ooh, the sunset...", "pretty sky tonight", "the sun's going down"])).text, 4500,
           () => this._look(s, 3000));
         break;
       case "sunrise":
-        speak(pick(["the sun's up!", "good morning, sun!"]), 4500, () => this._look(s, 2500));
+        speak(this._bag(s, "sunrise", ["the sun's up!", "good morning, sun!"]), 4500, () => this._look(s, 2500));
         break;
       case "watching": {
         if (!m.title) break;
         // A long title gets the short lines, so the bubble leaves the pet in view.
         const title = short(m.title);
-        line(pick([`ooh, ${title}!`, `*watches ${title}*`, `${title}! I love this one`]), 4500,
+        line(this._bag(s, "watching", [`ooh, ${title}!`, `*watches ${title}*`, `${title}! I love this one`]), 4500,
           () => this._animate(s, s.pet, "perk", 320));
         break;
       }
@@ -175,7 +175,7 @@ class HatchPetCardMoment extends HatchPetCardVisit {
         }[m.change];
         if (!lines) break;
         if (!capture) s.skySaid = Date.now(); // the sky reaction waits a minute (_skyReact)
-        (m.change === "cold" ? say : speak)(pick(lines), 4500, () => { // a sulk gets no cheery sound
+        (m.change === "cold" ? say : speak)(this._bag(s, `weather|${m.change}`, lines), 4500, () => { // a sulk gets no cheery sound
           if (m.change === "rainbow" || m.change === "snow_started") this._sparkle(s);
           if (m.change === "cold") this._animate(s, s.pet, "sulk", 800);
           else this._look(s, 2500);
@@ -186,7 +186,7 @@ class HatchPetCardMoment extends HatchPetCardVisit {
         if (this._owned(s)) break;
         const kind = HOUSE_REQUEST[m.request];
         if (!kind) break;
-        speak(pick(HOUSE_LINES[kind]), 4500, () => {
+        speak(this._bag(s, `house|${kind}`, HOUSE_LINES[kind]), 4500, () => {
           this._animate(s, s.pet, "perk", 320);
           this._houseFx(s, kind === "heating" ? "fx-heat" : "fx-cool");
           this._momentCue(s, "house_answered", kind); // the wash on the rim, with the screen's
@@ -196,7 +196,7 @@ class HatchPetCardMoment extends HatchPetCardVisit {
       case "robot_out": // a robot vacuum started a run: the stand-in crosses the floor (H4)
       case "robot_home": { // ... and went home: a word, no robot
         if (this._owned(s)) break;
-        speak(pick(HOUSE_LINES[m.type]), 4500, () => {
+        speak(this._bag(s, `house|${m.type}`, HOUSE_LINES[m.type]), 4500, () => {
           this._animate(s, s.pet, "perk", 320);
           if (m.type === "robot_out") this._robotFx(s);
           this._momentCue(s, m.type); // the rotor turns (robot_out) or slows (robot_home), on the rim
@@ -207,7 +207,7 @@ class HatchPetCardMoment extends HatchPetCardVisit {
         if (this._owned(s)) break;
         const kind = ["washer", "dishwasher", "dryer"].includes(m.kind) ? m.kind : "machine"; // only the kind comes in
         const lines = HOUSE_LINES[kind];
-        speak(pick(lines), 4500, () => {
+        speak(this._bag(s, `house|${kind}`, lines), 4500, () => {
           this._animate(s, s.pet, "perk", 320);
           this._houseFx(s, kind === "dryer" ? "fx-tumble" : "fx-suds");
           this._momentCue(s, "appliance_done", kind); // one tick on the rim, the lamp by the kind
@@ -223,7 +223,7 @@ class HatchPetCardMoment extends HatchPetCardVisit {
           this._houseFx(s, "fx-chime");
           this._momentCue(s, "doorbell_live"); // the chime mark on the rim, with the screen's
         });
-        speak(pick(HOUSE_LINES.doorbell), 4500);
+        speak(this._bag(s, "house|doorbell", HOUSE_LINES.doorbell), 4500);
         break;
       }
       case "house_moment": // virtual_pet.react: something in the house, by category (H8)
@@ -242,7 +242,7 @@ class HatchPetCardMoment extends HatchPetCardVisit {
         const words = custom ? String(m.text || "") : "";
         // The player's own words get no catchphrase (as a headline); the pet's lines may.
         if (words) line(words, 4000 + words.length * 50, fx);
-        else speak(pick(custom ? HOUSE_MOMENT_LINES.custom[reaction] : HOUSE_MOMENT_LINES[m.category]), 4500, fx);
+        else speak(this._bag(s, custom ? `housem|custom|${reaction}` : `housem|${m.category}`, custom ? HOUSE_MOMENT_LINES.custom[reaction] : HOUSE_MOMENT_LINES[m.category]), 4500, fx);
         break;
       }
       case "forecast": { // something worth a word in today's or tomorrow's forecast
@@ -261,7 +261,7 @@ class HatchPetCardMoment extends HatchPetCardVisit {
         }[m.kind];
         if (!lines) break;
         if (!capture) s.skySaid = Date.now();
-        (["storm", "cold", "colder"].includes(m.kind) ? say : speak)(pick(lines), 5000, () => {
+        (["storm", "cold", "colder"].includes(m.kind) ? say : speak)(this._bag(s, `forecast|${m.kind}|${today ? 0 : 1}`, lines), 5000, () => {
           if (m.kind === "cold" || m.kind === "colder") this._animate(s, s.pet, "sulk", 800);
           else this._animate(s, s.pet, "perk", 320);
         });
@@ -273,7 +273,7 @@ class HatchPetCardMoment extends HatchPetCardVisit {
         const got = !capture && TODAY_WISH[m.kind] && !this._babySet(s, "wish_granted") && Math.random() < 0.5;
         if (got) oncePerDay(`todaywish-${s.ids?.device}`);
         const granted = got ? { text: TODAY_WISH[m.kind], baby: false }
-          : this._lines(s, "wish_granted", pick(["my wish came true! thank you ♥", "yay, my wish! ♥", "best day ever! ♥"]));
+          : this._lines(s, "wish_granted", this._bag(s, "wish_granted", ["my wish came true! thank you ♥", "yay, my wish! ♥", "best day ever! ♥"]));
         line(granted.text, 4500, () => {
           this._sparkle(s);
           this._chirp(s, "trait");
@@ -297,7 +297,7 @@ class HatchPetCardMoment extends HatchPetCardVisit {
       case "friend_home": { // the viewer, a close friend, came home (the channel)
         if (sharedScreen() || capture) break; // a shared screen has someone_home
         if (!this._welcomeDue(s, new Date(m.at).getTime())) break;
-        line(this._lines(s, "friend_home", pick(["you're home!! ♥", "yay, you're back! ♥"])).text, 4500, () => {
+        line(this._lines(s, "friend_home", this._bag(s, "friend_home", ["you're home!! ♥", "yay, you're back! ♥"])).text, 4500, () => {
           if (!calm()) this._animate(s, s.pet, "greethop", 1400);
         });
         if (HOME_WEATHER[m.weather]) this._line(s, KEPT, HOME_WEATHER[m.weather], 4500, { type: m.type, perk: true });
@@ -499,7 +499,7 @@ class HatchPetCardMoment extends HatchPetCardVisit {
     const flags = this._state(s, "sensor.mood")?.attributes.flags || [];
     if (!SKY_FLAGS[n.sky].some((f) => flags.includes(f))) return false;
     if (!oncePerDay(`sky-${device}`)) return false;
-    this._write(s, pick(SKY_REACT[n.sky]), 3000);
+    this._write(s, this._bag(s, `sky|${n.sky}`, SKY_REACT[n.sky]), 3000);
     s.plain = s.bubble.textContent; // idle chatter isn't read out
     if (!isCalm) {
       if (paceOf(s.species) === "slow") this._animate(s, s.pet, "settle", 2500);
@@ -548,7 +548,7 @@ class HatchPetCardMoment extends HatchPetCardVisit {
     const part = mealPart(hour);
     const yum = food && (!part || this._babySet(s, "yum") || Math.random() < 0.5);
     if (yum) return [this._lines(s, "yum", `yum, ${food}!`, food).text, 2500];
-    return part ? [this._fresh(s, "meal", MEAL_LINES[part]), 2500] : null;
+    return part ? [this._fresh(s, `meal|${part}`, MEAL_LINES[part]), 2500] : null;
   }
 
   // M-a: a cure seen here marks the day; the next day's first look says a line, once.

@@ -251,15 +251,16 @@ class HatchPetCardTick extends HatchPetCardSitter {
   // A line in baby talk, else half the time in its personality's words, else
   // the normal one: {text, baby}. A baby line never carries the catchphrase
   // (callers pass catch: !baby); a personality line may, as the normal one does.
-  // { fresh: true } (fresh-expand E1): the type's lines by _fresh, and never the same
-  // text as this key said last on this slide (the other side of the coin instead).
+  // The baby or type line comes from its bag (_bag: not one of the last few, daily-variety 1).
+  // { fresh: true } (fresh-expand E1): never the same text as this key said last on this
+  // slide (the other side of the coin instead).
   // { nature: "<key>" } (species nature N2) opts in to the species' action line: after the persona's
   // coin has failed, a teen or adult's habit cell for the key, 1 time in SPECIES_LINE_ODDS, said bare;
   // the result then also carries its move ({text, baby, move}). Without it, nothing changes.
   _lines(s, key, normal, arg, { fresh = false, nature: natureKey = null } = {}) {
     const set = this._babySet(s, key);
     const own = !set && this._persona(s)?.[key];
-    const take = (list) => (fresh ? this._fresh(s, key, list) : pick(list));
+    const take = (list) => this._bag(s, `lines|${key}|${set ? this._babyStage(s) : "own"}`, list);
     const fill = (line) => (typeof line === "function" ? line(arg) : line);
     let line = set ? take(set) : own && Math.random() < 0.5 ? take(own) : null;
     if (fresh && !set && own) {
@@ -296,14 +297,16 @@ class HatchPetCardTick extends HatchPetCardSitter {
     return pool.length && Math.random() < SPECIES_LINE_ODDS ? pick(pool) : null;
   }
 
-  // A random line, never the one this key gave last on this slide (memory only).
+  // A random line, never one of the last few this key gave for this pet on this browser
+  // (freshPick: a ring of indices, kept across reloads). The key names the list.
   _fresh(s, key, list) {
-    if (!list?.length) return undefined;
-    const last = (s.lastPick ??= {})[key];
-    const pool = list.length > 1 ? list.filter((line) => line !== last) : list;
-    const line = pick(pool.length ? pool : list);
-    s.lastPick[key] = line;
-    return line;
+    return this._bag(s, `fresh|${key}`, list);
+  }
+
+  // freshPick for this pet: the key gets the device in front (daily-variety 1). The key names
+  // one list (a pool, its kind, a stage), never anything the player typed.
+  _bag(s, key, list, keep, prefer) {
+    return freshPick(`${s.ids?.device || "card"}|${key}`, list, keep, prefer);
   }
 
   // The moves _idle picks from (P3): the common ones, and the copies this
@@ -527,14 +530,15 @@ class HatchPetCardTick extends HatchPetCardSitter {
       const others = this._slides.filter((x) => x !== s);
       const neighbour = !bodily && !this._babyStage(s) && others.length && Math.random() < NEIGHBOUR_ODDS
         && this._linkName(pick(others));
-      const normal = pick(lines);
+      const stage = this._babyStage(s) || "";
+      const normal = this._bag(s, `idle|${s.moodState}|${stage}`, lines);
       // Resting (R1): its own easy-going lines, unless its body has something to say.
       const restful = s.resting && !bodily && (this._babySet(s, "idle.resting") || RESTING_IDLE);
       // The species' own action line (N2) for the content and cozy idle only, with its move (not when calm).
       const said = restful || neighbour || bodily ? null
         : this._lines(s, key, normal, undefined, key === "idle" ? { nature: "idle" } : {});
-      this._write(s, restful ? pick(restful)
-        : neighbour ? pick(NEIGHBOUR_LINES)(neighbour) : bodily ? normal : said.text, 2500);
+      this._write(s, restful ? this._bag(s, `idle|resting|${stage}`, restful)
+        : neighbour ? this._bag(s, "neighbour", NEIGHBOUR_LINES)(neighbour) : bodily ? normal : said.text, 2500);
       s.plain = s.bubble.textContent; // idle chatter isn't read out
       if (said?.move && !isCalm) this._idleMove(s, said.move);
     }

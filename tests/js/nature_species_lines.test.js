@@ -73,6 +73,7 @@ function card({ id = "otter", stage = "adult", persona = null, babySet = null, m
   c._idleScale = () => 1;
   c._promisePractice = () => false;
   c._skyReact = () => false;
+  c._bag = (_s, _key, list) => list[Math.floor(ctx.Math.random() * list.length)]; // freshPick: one draw, as pick
   c._idleMoves = () => ["mumble"];
   c._linkName = (x) => x.name;
   s.others = others;
@@ -353,7 +354,7 @@ test("the call sites opt in, each with its own key, and nothing else does", () =
   const find = method("_findLine");
   assert.match(find, /nature: who \|\| f\.new \? null : "find"/);
   const greet = method("_visitorGreet");
-  assert.match(greet, /this\._lines\(s, "visit", pick\(\[\.\.\.VISIT_LINES, \.\.\.v\.lines\]\), undefined, \{ nature: "visit" \}\)/);
+  assert.match(greet, /this\._lines\(s, "visit", this\._bag\(s, `visit\|\$\{v\.id\}`, \[\.\.\.VISIT_LINES, \.\.\.v\.lines\]\), undefined, \{ nature: "visit" \}\)/);
   // the visit line is the last branch: after the guest, pair, favourite and friend lines
   assert.ok(greet.indexOf("VISIT_GUEST") < greet.indexOf("nature:"));
   assert.ok(greet.indexOf("FAVV_LINES") < greet.indexOf("nature:"));

@@ -17,7 +17,7 @@ const FLAIR_MS = 4200;
 const VISIT = {
   methods: ["_seasonVisitor", "_seasonVisitEnd", "_seasonFly"], screen: true, slide: seasonBox,
   watch: ["_line"], returns: { _visitorLive: true, _mayInterrupt: true },
-  globals: { Math: fixed(0.9), FLAVOUR: "flavour", VISIT_AFTER_MS: 120000, pick: (l) => l[0], unnamed: (l) => l },
+  globals: { Math: fixed(0.9), FLAVOUR: "flavour", VISIT_AFTER_MS: 120000, pick: (l) => l[0], unnamed: (l) => l, namedHolidays: () => true },
 };
 const ghost = { key: "x", visitor: { art: "ghost", cls: "ghost", ms: 9000, startle: "eek", jump: "perk", greet: ["hello"] } };
 const FLY = { methods: ["_seasonFlyer", "_seasonFly"], screen: true, slide: seasonBox, globals: { Math: fixed(0.9) } };
@@ -25,7 +25,7 @@ const flock = { key: "x", flyer: { art: "bat", cls: "bat", ms: 8000, flock: 5 } 
 const COSTUME = {
   methods: ["_costume"], screen: true,
   returns: { _flairAnchors: { hx: 10, hy: 20, ks: 1, cx: 30, half: 5, fy: 40 }, _hatSeat: { x: 1, top: 5 }, _hatSpot: null },
-  globals: { FLAIR_MS, dailyPick: (l) => l[0] },
+  globals: { FLAIR_MS, turnPick: (l) => l[0] },
   slide: () => ({ species: { head: { adult: [1, 2] } }, drawn: "adult" }),
 };
 // _forget's two lines, in order: the closer, then detach
