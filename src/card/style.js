@@ -373,6 +373,15 @@ const STYLE = `
     font: 400 14px 'Tiny5', monospace; box-shadow: 3px 3px 0 #3a2a1a;
     animation: pulse 1.6s ease-in-out infinite; }
   .request.show { display: flex; }
+  /* The lay chip's ✕ (_layLater): beside the chip, the chip moved over for it; drawn, not a glyph. */
+  .request.closable { right: 62px; }
+  .reqx { position: absolute; right: 14px; bottom: 14px; z-index: 2; width: 44px; height: 44px; padding: 0;
+    display: flex; align-items: center; justify-content: center; border: 2px solid #3a2a1a; border-radius: 22px;
+    background: #ffe9a8; box-shadow: 3px 3px 0 #3a2a1a; cursor: pointer; }
+  .reqx[hidden] { display: none; }
+  .reqx::before, .reqx::after { content: ""; position: absolute; width: 14px; height: 3px; background: #3a2a1a; }
+  .reqx::before { transform: rotate(45deg); }
+  .reqx::after { transform: rotate(-45deg); }
   .bezel { position: relative; width: 100%; box-sizing: border-box; border-radius: 20px; padding: 9px; }
   .bezel > .mould { background: none; }
   .bezel > .mould::before { content: ""; position: absolute; inset: 0; background: var(--d-bezel); clip-path: var(--core); }
@@ -1492,7 +1501,7 @@ const STYLE = `
   .batt[data-level="1"] b:first-child, .batt[data-level="3"] b { visibility: visible; }
   .batt[data-level="1"].blink b:first-child { animation: bootblink .8s steps(1) infinite; }
   .screen.blank > *:not(.batt) { visibility: hidden; }
-  .booting .buttons, .booting .request { visibility: hidden; }
+  .booting .buttons, .booting .request, .booting .reqx { visibility: hidden; }
   .boot .logo { position: relative; font-size: 46px; line-height: 1; letter-spacing: 2px; }
   .boot .logo span { display: block; text-shadow: 2px 2px 0 rgba(47,58,36,.35); }
   .boot .logo .ink { color: #9aaa72; }
@@ -1502,9 +1511,9 @@ const STYLE = `
   .boot .go { animation: bootblink 1.2s steps(1) infinite; }
   @keyframes bootblink { 50% { opacity: 0; } }
   /* The pet's request waits while the status screen or a game is up (it covered them). */
-  .screen.show-status ~ .request, .screen:has(> .game:not([hidden])) ~ .request { display: none !important; }
+  .screen.show-status ~ :is(.request, .reqx), .screen:has(> .game:not([hidden])) ~ :is(.request, .reqx) { display: none !important; }
   /* So does an open question: the pill sat over the third answer (UX fix 3, F1). */
-  .screen:has(> .askday) ~ .request { display: none !important; }
+  .screen:has(> .askday) ~ :is(.request, .reqx) { display: none !important; }
   /* With a game up, the bubble leaves room for its close button. */
   .screen:has(> .game:not([hidden])) .bubble { max-width: 54%; }
   /* A narrow card: status rows fit four hearts. */
