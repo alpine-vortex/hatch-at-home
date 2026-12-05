@@ -3053,7 +3053,7 @@ def settle_hop(
         find = pick_find(state, world, finds, flags or {}, rng)
         if find is not None:
             found = True
-            if add_find(state, day, world, find["id"], known):
+            if add_find(state, now, day, world, find["id"], known):
                 events.append({"type": "found", "id": find["id"], "world": world})
     counts = state.games.setdefault("hop", {"played": 0, "won": 0})
     if paid:
@@ -3163,7 +3163,7 @@ def settle_crate_push(
         find = pick_find(state, world, finds, flags or {}, rng)
         if find is not None:
             found = True
-            if add_find(state, day, world, find["id"], known):
+            if add_find(state, now, day, world, find["id"], known):
                 events.append({"type": "found", "id": find["id"], "world": world})
         state.crate_day["neat"] = True
     counts = state.games.setdefault("crate-push", {"played": 0, "won": 0})
@@ -3418,7 +3418,7 @@ def daily_visit(
         # Tonight it may dream of the visitor (top10 6d; other seeds come first).
         dream_seed(state, {"kind": "visitor", "id": visit["id"], "world": world}, now)
     if changed and finds is not None and rng.random() < R.VISIT_LEAVES_FIND:
-        leave_find(state, visit, visitors, finds, known or {}, rng)
+        leave_find(state, now, visit, visitors, finds, known or {}, rng)
     if visit and visit.get("day") == today:
         return changed
     if visit and visit.get("id") and not visit.get("credited"):
@@ -3520,6 +3520,7 @@ def trim_basket(state: PetState, known: dict[str, set[str]]) -> None:
 
 def add_find(
     state: PetState,
+    now: float,
     day: str,
     world: str,
     find_id: str,
@@ -3529,12 +3530,16 @@ def add_find(
     """A find joins the collection at once, tapped or not (review V-B #1), and
     waits in the basket if it has room (known entries of every world count).
     Its basket entry keeps whether it was new then, and the day it came
-    (daily-variety 3: the card's afternoon beat counts today's). True if it
-    went in the basket; else it went straight to the collection, unseen (R1)."""
+    (daily-variety 3: the card's afternoon beat counts today's). Every find,
+    basket or not, is a dream seed (daily-variety 6), the latest only, so a
+    day of finds doesn't crowd out the day's other moments. True if it went in
+    the basket; else it went straight to the collection, unseen (R1)."""
     page = state.collection.setdefault(world, {"visitors": {}, "finds": {}})
     met = page.setdefault("finds", {})
     new = find_id not in met
     met.setdefault(find_id, day)
+    state.dream_seeds = [s for s in state.dream_seeds if s.get("kind") != "find"]
+    dream_seed(state, {"kind": "find", "id": find_id, "world": world}, now)
     if len(basket_known(state, known)) >= R.BASKET_SIZE:
         return False
     entry: dict[str, Any] = {"id": find_id, "world": world, "new": new, "day": day}
@@ -3597,13 +3602,14 @@ def roll_find(
     if not due or rng.random() >= R.FIND_CHANCE:
         return []
     find = pick_find(state, world, finds, flags, rng)
-    if find is None or not add_find(state, day, world, find["id"], known):
+    if find is None or not add_find(state, now, day, world, find["id"], known):
         return []
     return [{"type": "found", "id": find["id"], "world": world}]
 
 
 def leave_find(
     state: PetState,
+    now: float,
     visit: dict[str, Any] | None,
     visitors: list[dict[str, Any]],
     finds: list[dict[str, Any]],
@@ -3628,7 +3634,7 @@ def leave_find(
         if not commons:
             return
         leaves = rng.choice(commons)
-    add_find(state, visit["day"], world, leaves, known, left_by=visit["id"])
+    add_find(state, now, visit["day"], world, leaves, known, left_by=visit["id"])
 
 
 def collect_basket(state: PetState, known: dict[str, set[str]]) -> list[dict[str, Any]]:
@@ -3894,13 +3900,26 @@ def plain_dream(pet_id: str, today: str) -> str:
     return kinds[pos]
 
 
+def find_dream_day(pet_id: str, today: str) -> bool:
+    """A morning a find seed is dreamed (daily-variety 6): one in
+    FIND_DREAM_EVERY_DAYS, never two running, offset per pet by a fixed hash
+    (crc32: hash() is salted per process)."""
+    key = zlib.crc32(f"finddream|{pet_id}".encode())
+    return (date.fromisoformat(today).toordinal() + key) % R.FIND_DREAM_EVERY_DAYS == 0
+
+
 def dream_on_waking(
     state: PetState, now: float, today: str, rng: random.Random, pet_id: str = ""
 ) -> list[Event]:
     """In the morning, the pet dreamed of one of yesterday's moments (or, with
-    none, of something plain: plain_dream). The seeds are used up either way."""
+    none, of something plain: plain_dream). The seeds are used up either way.
+    A find seed is dreamed only on a find_dream_day, over every other seed (a
+    picked dream still wins), with that morning's plain dream as the card's
+    fallback; on other days it is as if there were none."""
     fresh = [s for s in state.dream_seeds if now - s["at"] < R.DREAM_SEED_HOURS * 3600]
     state.dream_seeds = []
+    finds = [s for s in fresh if s.get("kind") == "find"]
+    fresh = [s for s in fresh if s.get("kind") != "find"]
     picks = [p for p in state.dream_picks if now - p["at"] < R.DREAM_PICK_HOURS * 3600]
     state.dream_picks = []
     if picks:
@@ -3914,7 +3933,13 @@ def dream_on_waking(
         }
         week_mark(state, today, "dream", "picked")  # the strip's ✦ (E14)
         return [{"type": "dreamed", "kind": "picked"}]
-    if fresh:
+    if finds and find_dream_day(pet_id, today):
+        seed = rng.choice(finds)
+        state.dream = {k: v for k, v in seed.items() if k != "at"} | {
+            "plain": plain_dream(pet_id, today),
+            "day": today,
+        }
+    elif fresh:
         # A visitor's dream only when nothing else happened (top10 6d).
         seed = rng.choice([s for s in fresh if s.get("kind") != "visitor"] or fresh)
         state.dream = {k: v for k, v in seed.items() if k != "at"} | {"day": today}

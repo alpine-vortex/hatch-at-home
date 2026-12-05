@@ -435,7 +435,7 @@ class HatchPetCardMoment extends HatchPetCardVisit {
   _dreamText(s, dream, date = turnNow()) {
     if (!dream) return null;
     if (dream.kind === "picked") return this._dreamStory(s, dream.pick, date);
-    return DREAMS[dream.kind]?.(dream, this._words(s), this._worlds) || null;
+    return dreamText(dream, this._words(s), this._worlds, date);
   }
 
   // A picked dream's story for everyone: the shared two and the type's own, in turns per

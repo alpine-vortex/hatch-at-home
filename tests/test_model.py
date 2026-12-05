@@ -2367,6 +2367,149 @@ def test_dream_seeds_are_capped():
     assert len(pet.dream_seeds) == R.DREAM_SEEDS_KEPT
 
 
+# --- Daily-variety 6: dreams about its own finds -------------------------------
+
+FIND_KNOWN = {
+    "woodland": {"acorn", "pinecone", "mapleseed", "jayfeather", "snailshell"}
+}
+
+
+def _find_days(n: int = 30) -> list[str]:
+    first = date(2026, 12, 1).toordinal()
+    return [date.fromordinal(first + i).isoformat() for i in range(n)]
+
+
+def test_every_find_leaves_one_dream_seed_the_latest():
+    """add_find seeds {kind: find, id, world}, basket or not; only the latest
+    find's seed is kept, so a day of finds leaves the other moments alone. A
+    visitor's find (leave_find) goes through it too."""
+    pet = hatched(at(9))
+    model.dream_seed(pet, {"kind": "moon"}, at(9))
+    assert model.add_find(pet, at(10), "2026-10-01", "woodland", "acorn", FIND_KNOWN)
+    assert pet.dream_seeds == [
+        {"kind": "moon", "at": at(9)},
+        {"kind": "find", "id": "acorn", "world": "woodland", "at": at(10)},
+    ]
+    # The basket full: straight to the collection, and still the seed.
+    for i, fid in enumerate(("pinecone", "mapleseed", "jayfeather", "snailshell")):
+        model.add_find(pet, at(11) + i, "2026-10-01", "woodland", fid, FIND_KNOWN)
+    assert len(pet.basket) == R.BASKET_SIZE
+    assert pet.dream_seeds == [
+        {"kind": "moon", "at": at(9)},
+        {"kind": "find", "id": "snailshell", "world": "woodland", "at": at(11) + 3},
+    ]
+    # A visitor's find.
+    other = hatched(at(9))
+    visit = {"id": "chickadee", "world": "woodland", "day": "2026-10-01"}
+    guests = [{"id": "chickadee", "leaves": "acorn"}]
+    finds = [{"id": "acorn", "weight": 10}]
+    model.leave_find(other, at(12), visit, guests, finds, FIND_KNOWN, random.Random(0))
+    assert other.basket[0]["from"] == "chickadee"
+    assert other.dream_seeds == [
+        {"kind": "find", "id": "acorn", "world": "woodland", "at": at(12)}
+    ]
+
+
+def test_a_find_dream_comes_one_morning_in_three_by_the_day():
+    """A find seed is dreamed on 1 morning in FIND_DREAM_EVERY_DAYS, never two
+    running, by a fixed hash of the pet and the day (the same in another
+    process); the dream carries the morning's plain dream for the card's
+    fallback. On the other mornings the plain cycle goes on. The seed is used
+    up either way."""
+    for pet_id in ("pet-a", "01JBX9Q7ZK"):
+        hits = []
+        for today in _find_days():
+            pet = hatched(at(20))
+            model.add_find(pet, at(21), "2026-10-01", "woodland", "acorn", FIND_KNOWN)
+            events = model.dream_on_waking(
+                pet, at(7, day=2), today, random.Random(0), pet_id
+            )
+            assert pet.dream_seeds == []
+            plain = model.plain_dream(pet_id, today)
+            if model.find_dream_day(pet_id, today):
+                hits.append(today)
+                assert events == [{"type": "dreamed", "kind": "find"}]
+                assert pet.dream == {
+                    "kind": "find",
+                    "id": "acorn",
+                    "world": "woodland",
+                    "plain": plain,
+                    "day": today,
+                }
+            else:
+                assert pet.dream == {"kind": plain, "day": today}
+        assert len(hits) == 30 // R.FIND_DREAM_EVERY_DAYS
+        gaps = {
+            date.fromisoformat(b).toordinal() - date.fromisoformat(a).toordinal()
+            for a, b in zip(hits, hits[1:], strict=False)
+        }
+        assert gaps == {R.FIND_DREAM_EVERY_DAYS}
+    # Two pets don't keep step, and another hash seed gives the same days.
+    days = _find_days(6)
+    a = [model.find_dream_day("pet-a", d) for d in days]
+    pets = ("pet-a", "pet-b", "pet-c", "pet-d", "pet-e", "pet-f")
+    assert len({tuple(model.find_dream_day(p, d) for d in days) for p in pets}) > 1
+    code = (
+        "from custom_components.virtual_pet import model; "
+        f"print([model.find_dream_day('pet-a', d) for d in {days!r}])"
+    )
+    other = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={**os.environ, "PYTHONHASHSEED": "12345"},
+    )
+    assert other.stdout.strip() == str(a)
+
+
+def test_a_find_dream_yields_to_a_pick_and_beats_other_seeds_on_its_day():
+    """On a find day: a picked dream still wins; else the find beats a visitor
+    and the day's other moments. On another day the find seed is as if absent:
+    the other moments first, a visitor only when nothing else happened."""
+    on = next(d for d in _find_days() if model.find_dream_day("pet-a", d))
+    off = next(d for d in _find_days() if not model.find_dream_day("pet-a", d))
+
+    def wake(today: str, *seeds: dict[str, str], pick: bool = False) -> dict:
+        pet = hatched(at(20))
+        for seed in seeds:
+            model.dream_seed(pet, seed, at(20))
+        model.add_find(pet, at(21), "2026-10-01", "woodland", "acorn", FIND_KNOWN)
+        if pick:
+            model.pick_dream(pet, "u1", "sea", at(21))
+        model.dream_on_waking(pet, at(7, day=2), today, random.Random(0), "pet-a")
+        assert pet.dream_seeds == []
+        return pet.dream
+
+    visitor = {"kind": "visitor", "id": "chickadee", "world": "woodland"}
+    assert wake(on, pick=True)["kind"] == "picked"
+    assert wake(on, visitor)["kind"] == "find"
+    assert wake(on, visitor, {"kind": "rainbow"})["kind"] == "find"
+    assert wake(off, visitor)["kind"] == "visitor"
+    assert wake(off, visitor, {"kind": "rainbow"})["kind"] == "rainbow"
+    assert wake(off)["kind"] in model.PLAIN_DREAMS
+
+
+def test_a_find_seed_survives_the_save_and_an_old_save_dreams_as_before():
+    """The seed's id and world round-trip; a save from before (no find seed)
+    dreams exactly as it did, the rng drawn the same."""
+    pet = hatched(at(20))
+    model.add_find(pet, at(21), "2026-10-01", "woodland", "acorn", FIND_KNOWN)
+    back = model.PetState.from_dict(pet.to_dict())
+    assert back.dream_seeds == pet.dream_seeds
+    old = hatched(at(20))
+    model.dream_seed(old, {"kind": "game"}, at(20))
+    model.dream_seed(old, {"kind": "rainbow"}, at(20))
+    on = next(d for d in _find_days() if model.find_dream_day("pet-a", d))
+    for seed in range(10):
+        a = model.PetState.from_dict(old.to_dict())
+        rng = random.Random(seed)
+        model.dream_on_waking(a, at(7, day=2), on, rng, "pet-a")
+        b = random.Random(seed)
+        assert a.dream == {"kind": b.choice(old.dream_seeds)["kind"], "day": on}
+        assert rng.random() == b.random()
+
+
 def test_a_save_from_before_check_ins_loads():
     data = hatched(at(9)).to_dict()
     for key in ("wish", "dream_seeds", "dream"):
@@ -3173,7 +3316,7 @@ def test_a_basket_entrys_day_survives_the_save() -> None:
     entry (no day) loads as it was."""
     pet = model.PetState.new("Pip", 0)
     known = {"woodland": {"acorn", "pinecone"}}
-    assert model.add_find(pet, "2026-12-05", "woodland", "acorn", known)
+    assert model.add_find(pet, 0.0, "2026-12-05", "woodland", "acorn", known)
     old = {"id": "pinecone", "world": "woodland", "new": True}
     pet.basket.append(dict(old))
     back = model.PetState.from_dict(pet.to_dict(), "Pip", 0)

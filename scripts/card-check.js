@@ -7196,6 +7196,30 @@ async function main() {
   check("top10 6d: a visitor's dream names it; an unknown one says nothing",
     JSON.stringify(visitorDream.known) === JSON.stringify(["I dreamed about the Steller's jay! ♪"]) && visitorDream.unknown.length === 0,
     JSON.stringify(visitorDream));
+  // Daily-variety 6: a find's dream names the find (worlds.json); an unknown find says the
+  // morning's plain dream the server sent with it.
+  const findDream = await card.evaluate((el) => {
+    const s = el._slides[el._index];
+    const said = (dream) => {
+      for (const k of Object.keys(localStorage)) if (/^hatch-dream-/.test(k)) localStorage.removeItem(k);
+      s.lookedFirst = false; s.queue = [];
+      s.house = { ...(s.house || {}), dream };
+      el._firstLook(s);
+      const out = s.queue.map((q) => q.text).filter((t) => /dream/.test(t));
+      s.queue = []; s.sayUntil = 0;
+      return out;
+    };
+    try {
+      return { known: said({ kind: "find", id: "acorn", world: "woodland", plain: "flying" }),
+        unknown: said({ kind: "find", id: "nothing", world: "woodland", plain: "flying" }) };
+    } finally {
+      s.house = { ...(s.house || {}), dream: null };
+    }
+  });
+  check("daily-variety 6: a find's dream names the find; an unknown one says the plain dream",
+    findDream.known.length === 1 && /\bacorn\b/.test(findDream.known[0]) &&
+      JSON.stringify(findDream.unknown) === JSON.stringify(["I dreamed I could fly!"]),
+    JSON.stringify(findDream));
   // P3c: the recap's TV and music come from the title-less public tv_on/music_on.
   const recapAt = new Date(Date.now() - 1800 * 1000).toISOString();
   await inject(pet["sensor.last_care"], {

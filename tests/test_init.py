@@ -4267,7 +4267,8 @@ async def test_a_visitor_dream_names_its_visitor_and_no_other_dream_grows(
     hass: HomeAssistant, now: float, hass_storage: dict[str, Any]
 ) -> None:
     """top10 6d: the life stage's dream carries a visitor's id and world (nobody's);
-    every other dream stays its kind only."""
+    daily-variety 6: a find's id, world and the morning's plain dream (the basket's,
+    nobody's); every other dream stays its kind only."""
     hass_storage[STORE_KEY] = hatched_pet(now)
     await setup(hass)
     coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
@@ -4283,6 +4284,9 @@ async def test_a_visitor_dream_names_its_visitor_and_no_other_dream_grows(
         "id": "chickadee",
         "world": "woodland",
     }
+    find = {"kind": "find", "id": "acorn", "world": "woodland", "plain": "flying"}
+    assert shown(find) == find
+    assert shown({"kind": "flying", "id": "acorn", "plain": "x"}) == {"kind": "flying"}
     assert shown({"kind": "picked", "pick": "sea", "user": "abc", "id": "x"}) == {
         "kind": "picked",
         "pick": "sea",

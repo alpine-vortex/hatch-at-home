@@ -522,6 +522,38 @@ own (new that day, not the hello). Before is HEAD at slice 2 with the 13:00 look
 - No storage: the in-memory keys die with the page, so the evening says the morning's thought again
   (as the dream and wish already do).
 
+### Slice 6 (find dreams)
+
+- **Seed:** `model.add_find` (now takes `now`) seeds `{kind: "find", id, world}` for every find,
+  basket or straight to the collection, keeping only the latest find's seed so a day of finds
+  leaves the other moments' seeds alone. Paths through it: the find clock (`roll_find`), a
+  visitor's find (`leave_find`, now takes `now`), Hop's tidy and Crate push's neat round. Not
+  through it: a friend's gift (the bond's, never the house collection, R3) and the outing's ridge
+  sea glass (`outing.py` writes the collection itself, player-started; left alone).
+- **Morning:** `find_dream_day` (crc32 of the pet plus the day's ordinal, mod
+  `FIND_DREAM_EVERY_DAYS` = 3): exactly one morning in three, never two running, the same in every
+  process. On that day a find seed beats every other seed (a visitor's too); a picked dream still
+  wins. Any other day the find seed is ignored and the rest runs as before (no extra rng draw, so
+  an old save's dreams are unchanged). The dream carries `plain` (that morning's `plain_dream`).
+- **Wire:** the life stage's `dream` attribute keeps `id`, `world` and `plain` for a `find` (as a
+  visitor's keeps id and world; a find names nobody). `house.dream` is unchanged (media only).
+- **Card:** `DREAMS.find` names the find from worlds.json (`findOf`), `FIND_DREAMS` in turns by
+  find morning: `turnPick` over `floor(day / FIND_DREAM_EVERY)` (the card's mirror of the rate,
+  the node test checks they match), since find mornings fall 3 days apart and a by-day turn would
+  start a fresh cycle each one; one salt, so every screen and every find agree. A name too long for
+  its turn takes the next turn (the plan said straight to plain; this names the find more often);
+  none fits (only "message in a bottle") or an unknown id: `DREAMS[plain]`; no plain, no line.
+- **Skew:** an older card reads `DREAMS[kind]?.() || null`: a `find` dream says no dream line that
+  morning, no error (it had no generic line). An older server never sends `find`. From now on
+  `dreamText` (ui-copy) gives a kind with no entry the sent `plain` dream, else the trait's
+  subjectless "I had such a big dream last night..."; a known entry's null (an unknown visitor)
+  stays unsaid. The guide's dream paragraph says it.
+- **Tests:** pytest (the seed on every path and full basket, one in three over 30 days for two
+  pets, another hash seed, the pick wins, find over visitor and moments, off days unchanged, the
+  save round trip, the sensor's attribute); `tests/js/dream_lines.test.js` (every find's lines
+  within the copy rules, turns on find mornings at every offset, fallbacks, `dreamText`). card-check `moments` (a find dream names the acorn; an
+  unknown one says the plain dream): not run here.
+
 ### Art (2026-12-05)
 
 - 7a: all six worlds' projects drawn with Luna (6 calls, one each, no retries) and cut to

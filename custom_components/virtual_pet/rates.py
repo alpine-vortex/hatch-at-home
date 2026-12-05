@@ -397,6 +397,9 @@ WISH_SAY_HI_AFTER_HOUR = 12  # "come say hi this afternoon"
 WISH_FOR_CHANCE = 0.35  # a person's wish is aimed at a close friend
 DREAM_SEEDS_KEPT = 12  # the day's moments a dream can be about
 DREAM_SEED_HOURS = 30.0  # older seeds are forgotten
+# A dream about one of its own finds (daily-variety 6): one morning in this many, by the
+# day (finds come about 2.4 a day, so a find seed would otherwise win most mornings).
+FIND_DREAM_EVERY_DAYS = 3
 DREAM_PLAIN_CHANCE = (
     1.0  # with nothing to dream about: a plain dream (fresh-moment 6: every morning)
 )

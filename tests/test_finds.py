@@ -488,7 +488,7 @@ def test_a_find_is_credited_when_rolled_and_remembers_it_was_new() -> None:
     assert first["new"] is True
     assert pet.collection["woodland"]["finds"] == {first["id"]: "2026-10-26"}
     # The same find again: not new, and its first day is kept.
-    model.add_find(pet, "2026-10-27", "woodland", first["id"], KNOWN)
+    model.add_find(pet, t, "2026-10-27", "woodland", first["id"], KNOWN)
     assert pet.basket[1] == {
         "id": first["id"],
         "world": "woodland",
@@ -676,7 +676,7 @@ def test_a_basket_entry_keeps_its_day_and_an_old_one_has_none() -> None:
     a save and load. An older save's entry has no day (never today's), and a
     day that isn't a string is dropped, the entry kept."""
     pet = awake_pet()
-    assert model.add_find(pet, "2026-10-26", "woodland", "acorn", KNOWN)
+    assert model.add_find(pet, 0.0, "2026-10-26", "woodland", "acorn", KNOWN)
     assert pet.basket == [
         {"id": "acorn", "world": "woodland", "new": True, "day": "2026-10-26"}
     ]
