@@ -2,6 +2,7 @@
 HatchPetCard.seasons = SEASONS;
 HatchPetCard.hanukkah = hanukkah;
 HatchPetCard.seasonLines = seasonLines;
+HatchPetCard.seasonArt = seasonArt;
 HatchPetCard.findsShown = FINDS_SHOWN; // card-check and the bench can set it
 HatchPetCard.findLines = FIND_LINES;
 HatchPetCard.giftLines = GIFT_LINES;

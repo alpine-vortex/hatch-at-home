@@ -15518,8 +15518,8 @@ async function main() {
       christmas: [24, 25].map((d) => C.seasonLines(winter, new Date(2026, 11, d, 12), true).dated.join("/")).join(" | "),
     };
   });
-  check("winter: 1-31 December, Thanksgiving keeps 1 Dec in the years it reaches it",
-    wDates.keys === "- winter winter - thanksgiving thanksgiving", wDates.keys);
+  check("winter: 1-31 December, Thanksgiving keeps 1 Dec in the years it reaches it; new year follows",
+    wDates.keys === "- winter winter newyear thanksgiving thanksgiving", wDates.keys);
   check("winter: Hanukkah from the browser's Hebrew calendar, 2025-2032",
     wDates.hanukkah === "12/15 12/5 12/25 12/13 12/2 12/21 12/10 11/28" &&
       wDates.christmas === "Christmas Eve! ♪/merry Christmas! ♥ | merry Christmas! ♥", JSON.stringify(wDates)); // no Eve on the day
@@ -15783,6 +15783,98 @@ async function main() {
   await page.waitForTimeout(600);
   check("winter: seasonal: false takes it away again",
     await card.evaluate((el) => el._slides[el._index].seasonBox.children.length === 0));
+  // More seasons (daily-variety 7c, docs/plan-2026-12-05-more-seasons.md): new year 1-7 January (the party's
+  // hat, bunting and confetti, winter's twinkles), spring 20 March-20 May (the duckling), summer 21 June-
+  // 31 August (the tide pool's crab walks). Each dresses the scene and every piece loads (borrowed art
+  // too), keeps the world's own right-hand decoration (no deco art), seats every costume, sends its
+  // walker by with its own lines, and makes the snack its own.
+  const moreDates = await card.evaluate((el) => {
+    const at = (y, m, d) => el.constructor.seasonNow({}, new Date(y, m - 1, d, 12))?.key || "-";
+    return [[2026, 12, 31], [2027, 1, 1], [2027, 1, 7], [2027, 1, 8], [2027, 3, 19], [2027, 3, 20], [2027, 5, 20],
+      [2027, 5, 21], [2027, 6, 20], [2027, 6, 21], [2027, 8, 31], [2027, 9, 1], [2028, 2, 29]].map((d) => at(...d)).join(" ");
+  });
+  check("more seasons: new year, spring and summer by their windows",
+    moreDates === "winter newyear newyear - - spring spring - - summer summer - -", moreDates);
+  for (const key of ["newyear", "spring", "summer"]) {
+    await card.evaluate((el, key) => { el.setConfig({ ...el._config, seasonal: key }); el.hass = el._hass; el._renderShelf(); }, key);
+    await page.waitForTimeout(800);
+    const more = await card.evaluate(async (el, key) => {
+      const s = el._slides[el._index];
+      const C = el.constructor;
+      const season = C.seasons.find((x) => x.key === key);
+      Object.assign(s, { sayUntil: 0, flairUntil: 0, visitUntil: 0, movingUntil: 0, nextVisitCheck: 0, queue: [] });
+      s.nextVisitor = s.nextFlyer = s.nextCostume = Date.now() + 600000; // only what this check sends
+      s.screen.querySelector(".costume")?.remove();
+      const names = [...season.lanterns, season.corner, season.sweet, season.snack,
+        season.bunting === true ? "bunting" : season.bunting, ...season.flyer.art, ...(season.visitor?.art || []),
+        ...season.costumes.map((c) => c.art), ...(Array.isArray(season.leaves) ? season.leaves : [])].filter(Boolean);
+      const missing = [];
+      const lantern = s.seasonBox.querySelector(".lantern");
+      await Promise.all(names.map((n) => new Promise((res) => {
+        const img = new Image();
+        img.onload = () => res();
+        img.onerror = () => { missing.push(n); res(); };
+        img.src = lantern.src.replace(/\/ui\/[^/?]+\.png/, `/ui/${C.seasonArt(season, n)}.png`);
+      })));
+      const [hx, hy] = s.species.hat?.[s.drawn] || s.species.head[s.drawn];
+      el._headTopAll(s, hx, hy);
+      await new Promise((r) => setTimeout(r, 600));
+      const top = el._hatSeat(s)?.top ?? null;
+      const r = s.pet.getBoundingClientRect();
+      const sr = s.screen.getBoundingClientRect();
+      const headTop = r.top - sr.top + top * (r.height / 256);
+      const seats = [];
+      for (const costume of season.costumes) {
+        s.sayUntil = 0; s.flairUntil = 0; s.movingUntil = 0;
+        el._costume(s, { ...season, costumes: [{ ...costume, skip: [] }] }, costume.art);
+        await new Promise((res) => setTimeout(res, 700));
+        const img = s.screen.querySelector(".costume .hat img");
+        seats.push(`${costume.art} ${Math.round(img.getBoundingClientRect().bottom - sr.top - headTop)}${img.naturalWidth ? "" : " (no art)"}`);
+      }
+      s.screen.querySelector(".costume")?.remove();
+      const out = {
+        pieces: [...new Set([...s.seasonBox.querySelectorAll("img, div")].map((i) => i.className.split(" ")[0]))].join(" "),
+        inSeason: s.screen.classList.contains(`s-${key}`), missing, seats,
+        deco: el.shadowRoot.querySelector(".deco.right")?.getAttribute("src") || "",
+      };
+      if (season.visitor) {
+        const v = season.visitor;
+        Object.assign(s, { sayUntil: 0, flairUntil: 0, visitUntil: 0, nextVisitCheck: 0, queue: [] });
+        el._seasonVisitor(s, season);
+        const until = async (f, ms = 8000) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 25)); };
+        await until(() => s.bubble.textContent === v.startle);
+        out.walker = !!s.seasonBox.querySelector(`.${v.cls}.walk.flap`);
+        out.startle = s.bubble.textContent;
+        await until(() => v.greet.includes(s.bubble.textContent));
+        out.greet = s.bubble.textContent;
+        out.greets = v.greet;
+        el._seasonVisitEnd(s);
+      }
+      el._react(s, { action: "snack", result: "ok", at: Date.now() / 1000 });
+      out.prop = s.prop.getAttribute("src") || "";
+      return out;
+    }, key);
+    check(`${key} dresses the scene and every piece loads`, more.inSeason && /lantern/.test(more.pieces) &&
+      /bunting/.test(more.pieces) && (key === "newyear" || /corner/.test(more.pieces)) && more.missing.length === 0,
+      `${more.pieces}; missing ${more.missing.join(", ")}`);
+    check(`${key} keeps the world's own right-hand decoration`, !/\/ui\/season_/.test(more.deco), more.deco);
+    check(`every ${key} costume sits on the head`,
+      more.seats.every((x) => { const d = Number(x.split(" ").pop()); return d > 0 && d < 20 && !/no art/.test(x); }), more.seats.join(", "));
+    if (key !== "newyear") {
+      check(`${key}: its walker walks by; the pet startles, then greets it`, more.walker && more.greets.includes(more.greet),
+        JSON.stringify(more));
+    }
+    check(`${key}: the snack is the season's`, more.prop.includes(`season_${key}_`), more.prop.split("/").pop());
+    await shot(`05-${key}`);
+    await card.evaluate((el) => {
+      const s = el._slides[el._index];
+      s.screen.querySelector(".costume")?.remove();
+      Object.assign(s, { poseUntil: 0, sayUntil: 0, visitUntil: 0, flairUntil: 0, nextVisitCheck: 0, queue: [] });
+    });
+    await page.waitForTimeout(400);
+  }
+  await card.evaluate((el) => { el.setConfig({ ...el._config, seasonal: false }); el.hass = el._hass; el._renderShelf(); });
+  await page.waitForTimeout(600);
   await unpinAwake(card);
   }
   if (enter("care")) {

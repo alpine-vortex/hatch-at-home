@@ -78,7 +78,12 @@ const FLAIR = {
 //   (thanks: the pet thanks whoever cared for it most; else treatSay); countdown: its name
 // - dated: lines for named days ({on: [[m, d], ...] or (year) => [[m, d], ...]}),
 //   about 1 in 3 of the costume lines on the day, only with holiday names on
-// - bunting, mist (at night), leaves (falling), chirp
+// - bunting, mist (at night), leaves (falling: true is leaf_1..3, or a list of art), chirp
+// - flyer.dayOnly: by day only, never at night (a bee, a butterfly)
+// - confetti: the party's confetti at each costume moment and the treat (new year)
+// - deco: false keeps the world's own right-hand decoration (no season_<key>_deco art)
+// Any art name may be another file in ui/ as "ui/<name>" (seasonArt): new year wears
+// the birthday party's hat and bunting, the summer crab is the tide pool's.
 const SEASONS = [
   {
     key: "halloween", from: [10, 20], to: [10, 31],
@@ -189,6 +194,92 @@ const SEASONS = [
     chirp: "harvest",
     bunting: true,
   },
+  {
+    // New year: 1-7 January, right after winter lights. Small on purpose: the birthday
+    // party's hat (PARTY's sink and width, copied: ui-copy loads after this), bunting and
+    // confetti, winter's twinkles, its own lanterns and a bun. No visitor.
+    key: "newyear", from: [1, 1], to: [1, 7],
+    worlds: {
+      "*": { lantern: "ground", corners: [], dayFlyers: false, sweets: false },
+    },
+    lines: ["happy new year! ♪", "a whole new year to play ♪", "sparkle sparkle ★", "fresh start! ♪",
+      "look how sparkly I am!", "cheers to us! ♥"],
+    treat: [1, 1],
+    treatLine: "happy new year!! ★",
+    treatSay: "a sweet bun to start ♪",
+    costumes: [{ art: "ui/season_party_hat", sink: 7, width: 56 }],
+    lanterns: ["red_lantern", "sparklers", "bell"],
+    snack: "bun",
+    snackLines: ["a sweet bun! ♪", "a lucky bun, yum ♥"],
+    flyer: { art: ["ui/season_winter_twinkle_1", "ui/season_winter_twinkle_2"], cls: "stwinkle", ms: 6500 },
+    chirp: "harvest",
+    bunting: "ui/party_bunting",
+    confetti: true,
+    deco: false,
+  },
+  {
+    // Spring: 20 March-20 May, blossom and rain. Northern, by the viewer's date (as winter).
+    // The server says the first day of spring (SEASON_START_LINES); the treat line is its own.
+    key: "spring", from: [3, 20], to: [5, 20],
+    worlds: {
+      "*": { lantern: "ground", corners: ["right"], dayFlyers: true, sweets: false },
+      hearth: { sweets: true }, // berries by the door
+      terrarium: { corners: ["left", "right"] },
+    },
+    lines: ["happy spring! ♪", "everything's blooming ♥", "smell the flowers~", "pitter patter, rain ♪",
+      "look, little sprouts!", "petals everywhere ♪", "a spring breeze~ ♥"],
+    treat: [3, 20],
+    treatLine: "the first blossoms! ♥",
+    treatSay: "fresh berries! ♪",
+    costumes: [
+      { art: "flower_crown", sink: 8, width: 64 },
+      { art: "rain_hat", sink: 6, width: 70 }, // a low hat: drawn a little wider
+      { art: "sprout_cap", sink: 9, width: 60 },
+      { art: "blossom_band", sink: 9, width: 76 },
+    ],
+    lanterns: ["blossom_lantern", "birdhouse", "watering_can"],
+    corner: "blossom",
+    sweet: "berries",
+    snack: "strawberry",
+    snackLines: ["strawberry!! ♪", "so juicy, yum ♪", "the first strawberry ♥"],
+    flyer: { art: ["butterfly_1", "butterfly_2"], cls: "sbutterfly", ms: 7500, dayOnly: true },
+    visitor: { art: ["duckling_1", "duckling_2"], cls: "sduckling", ms: 7500, walk: true, startle: "oh!", jump: "perk",
+      greet: ["hi, little duckling!", "quack quack to you too ♪", "a duckling! so fluffy ♥"] },
+    chirp: "harvest",
+    bunting: true,
+    leaves: ["petal_1"],
+    deco: false,
+  },
+  {
+    // Summer: 21 June-31 August, sun and the seaside. The walker is the tide pool's shore crab.
+    key: "summer", from: [6, 21], to: [8, 31],
+    worlds: {
+      "*": { lantern: "ground", corners: ["right"], dayFlyers: true, sweets: false },
+      hearth: { sweets: true }, // lemonade by the door
+      terrarium: { corners: ["left", "right"] },
+    },
+    lines: ["happy summer! ☀", "hello, sunshine ☀", "a cool breeze, ahh~", "sand between my toes ♪",
+      "long sunny days ♥", "splish splash ♪", "look at my summer hat!"],
+    treat: [6, 21],
+    treatLine: "sunshine all day! ☀ ♥",
+    treatSay: "cold lemonade! ♪",
+    costumes: [
+      { art: "sun_hat", sink: 6, width: 64 },
+      { art: "sailor_cap", sink: 8, width: 60 },
+      { art: "lei", sink: 9, width: 76 },
+    ],
+    lanterns: ["firefly_jar", "pinwheel", "sand_pail"],
+    corner: "palm",
+    sweet: "lemonade",
+    snack: "watermelon",
+    snackLines: ["watermelon!! ♪", "so cool and sweet ♪", "drippy watermelon, yum ♥"],
+    flyer: { art: ["bee_1", "bee_2"], cls: "sbee", ms: 6000, dayOnly: true },
+    visitor: { art: ["ui/visitor_tidepool_shorecrab_1", "ui/visitor_tidepool_shorecrab_2"], cls: "scrab", ms: 8000, walk: true,
+      startle: "eep!", jump: "perk", greet: ["hi, little crab!", "click clack, crab ♪", "a crab came to say hi ♥"] },
+    chirp: "harvest",
+    bunting: true,
+    deco: false,
+  },
 ];
 // Hanukkah's first day ([month, day]: the civil date of 25 Kislev) in a year,
 // from the browser's Hebrew calendar; null without one (then no Hanukkah lines,
@@ -249,6 +340,8 @@ function thanksgiving(year, days = 0) {
   const at = new Date(year, 10, 1 + ((4 - first + 7) % 7) + 21 + days);
   return [at.getMonth() + 1, at.getDate()];
 }
+// A season piece's file in ui/ (no .png): its own, season_<key>_<name>, or a borrowed "ui/<name>".
+const seasonArt = (season, name) => (name.startsWith("ui/") ? name.slice(3) : `season_${season.key}_${name}`);
 const seasonDate = (when, year) => (typeof when === "function" ? when(year) : when);
 const HEAD_SPRITE = 75; // px the sprite is drawn at inside a head crop (UX7 F2)
 const HEAD_TOPS = new Map(); // frame|x -> the top of the head (see _headTop)

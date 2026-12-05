@@ -95,6 +95,25 @@ test("_seasonTick: the treat is once per day on this device (a seen day queues n
   assert.deepStrictEqual(calls(w, "_seasonTreat"), []);
 });
 
+test("_seasonTick: a confetti season (new year) throws the confetti with the treat's hat and with each costume moment", () => {
+  const confetti = { ...TICK, watch: [...TICK.watch, "_confetti"] };
+  const season = () => ({ key: "x", treat: "t", treatLine: null, confetti: true });
+  const w = world({ ...confetti, globals: { ...TICK.globals, seasonNow: season } });
+  w.card._config = {};
+  w.card._seasonTick(w.slide);
+  assert.deepStrictEqual(calls(w, "_costume", "_confetti"), ["0 _costume", "0 _confetti"]);
+  const later = world({ ...confetti, globals: { ...TICK.globals, seasonNow: season, localStorage: { getItem: () => "1", setItem: () => {} } } });
+  later.card._config = {};
+  later.slide.nextCostume = 1;
+  later.card._seasonTick(later.slide);
+  assert.deepStrictEqual(calls(later, "_costume", "_confetti"), ["0 _costume", "0 _confetti"]);
+  const plain = world({ ...confetti, globals: { ...TICK.globals, localStorage: { getItem: () => "1", setItem: () => {} } } });
+  plain.card._config = {};
+  plain.slide.nextCostume = 1;
+  plain.card._seasonTick(plain.slide);
+  assert.deepStrictEqual(calls(plain, "_costume", "_confetti"), ["0 _costume"]);
+});
+
 // ---- R46: _confetti ----
 
 test("_confetti: the box goes up with 18 bits and is removed 3600 ms later; under calm there is nothing", () => {

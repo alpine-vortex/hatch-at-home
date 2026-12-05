@@ -212,7 +212,7 @@ function world(spec = {}) {
   const names = [...new Set([...ADAPTERS, ...LIFECYCLE, ...(spec.methods || [])])];
   vm.runInNewContext([
     DIRECTOR,
-    ...(spec.consts || []).map(constText),
+    ...["seasonArt", ...(spec.consts || [])].map(constText), // seasonArt: every season site names its art through it
     `const o = {${names.map(methodText).join(",\n")}};`,
     "this.out = { o, HATCH_DIRECTOR };",
   ].join("\n"), sandbox);

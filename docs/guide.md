@@ -57,7 +57,7 @@ devices:
 # or, as before, any one entity of each pet:
 entities:
   - sensor.pip_mood
-seasonal: false  # optional: no seasonal touches (on by default; "halloween", "thanksgiving" or "winter" previews one)
+seasonal: false  # optional: no seasonal touches (on by default; "halloween", "thanksgiving", "winter", "newyear", "spring" or "summer" previews one)
 ```
 
 **Upgrading from 0.3.x:** you added the card as a dashboard resource back then.
@@ -337,6 +337,23 @@ download, restart. HACS replaces the folder you copied.
   ("oh!", then "hi, little hare!"); snacks are star cookies; and on 21 December the
   first visit gets "so many lights! ♥" and a little treat. There's no countdown. The
   season goes by the device's date, so it's winter lights in a southern December too.
+  **New year** runs from 1 to 7 January, straight after. The birthday party's bunting
+  hangs across the scene and its party hat is the costume, with confetti each time the
+  pet puts it on; a red lantern, sparklers or a bell sits by the pet and glows at night;
+  little lights drift across the night sky; snacks are sweet buns; and on 1 January the
+  first visit gets "happy new year!! ★" and a little treat.
+  **Spring** runs from 20 March to 20 May: a blossom garland, petals drifting down, a
+  blossom lantern, a birdhouse or a watering can by the pet, blossom in the corner (both
+  corners of the Terrarium), berries by the door in Hearth, butterflies by day, and a
+  costume of the day (a flower cap, a rain hat, a sprout cap or a blossom band). A
+  duckling waddles by now and then ("oh!", then "hi, little duckling!"); snacks are
+  strawberries; and on 20 March the first visit gets "the first blossoms! ♥".
+  **Summer** runs from 21 June to 31 August: bunting, a firefly jar (it glows at
+  night), a pinwheel or a sand pail by the pet, a palm in the corner, lemonade by the
+  door in Hearth, bees by day, and a sun hat, a sailor cap or a flower lei. A little
+  shore crab scuttles by ("eep!", then "hi, little crab!"); snacks are watermelon; and
+  on 21 June the first visit gets "sunshine all day! ☀ ♥". Spring and summer go by the
+  device's date too (northern seasons), and name no holiday.
   All cosmetic. "holiday names" in settings turns festival names off (see below).
 - Tap the screen for the status page: hearts and meters, weight, traits (n/4) and
   the one it's learning next, upbringing with "missed calls" and "ignored whines"
@@ -392,8 +409,8 @@ up to four parts, in this order:
   text, so a card that is out of date shows a different code from a fresh one.
 - **Holiday names.** "holiday names" in the sheet's "this screen" part is on to begin
   with. Turned off, the pet on this screen never names a festival: no Christmas,
-  Hanukkah or New Year's Eve lines in December, no "happy Halloween!" or "happy
-  Thanksgiving!", no "3 sleeps till..." countdown, and "it's autumn, your favourite!"
+  Hanukkah or New Year's Eve lines in December, no "happy new year!" in January, no
+  "happy Halloween!" or "happy Thanksgiving!", no "3 sleeps till..." countdown, and "it's autumn, your favourite!"
   in place of "Thanksgiving in your favourite season!". The seasons' scenery, hats
   and generic lines ("happy holidays! ♥", "spooky~") stay. Phone messages are not
   changed by it.

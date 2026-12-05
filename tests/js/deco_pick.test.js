@@ -67,6 +67,12 @@ test("a season replaces the right one only", () => {
   }
 });
 
+test("a season with no deco art (deco: false) keeps the world's own right piece", () => {
+  for (const w of Object.keys(worlds)) {
+    assert.deepStrictEqual(layoutDeco(w, { key: "spring", deco: false }), layoutDeco(w, null), w);
+  }
+});
+
 test("a world with no pool falls back to deco", () => {
   const w = JSON.parse(JSON.stringify(worlds.woodland));
   delete w.deco_pool;

@@ -23,10 +23,11 @@ class HatchPetCardSeason extends HatchPetCardCrate {
     if (season.bunting) {
       const bunting = document.createElement("div");
       bunting.className = "bunting";
-      bunting.style.backgroundImage = `url(${BASE}/ui/season_${season.key}_bunting.png?v=${VERSION})`;
+      const art = seasonArt(season, season.bunting === true ? "bunting" : season.bunting);
+      bunting.style.backgroundImage = `url(${BASE}/ui/${art}.png?v=${VERSION})`;
       s.seasonBox.append(bunting);
     }
-    const src = (n) => `${BASE}/ui/season_${season.key}_${n}.png?v=${VERSION}`;
+    const src = (n) => `${BASE}/ui/${seasonArt(season, n)}.png?v=${VERSION}`;
     const add = (name, cls) => {
       const img = document.createElement("img");
       img.className = cls;
@@ -35,14 +36,16 @@ class HatchPetCardSeason extends HatchPetCardCrate {
       s.seasonBox.append(img);
     };
     if (part.lantern && season.lanterns) {
-      add(turnPick(season.lanterns, season.key), `lantern lantern-${part.lantern}`); // in turns: never the same two days running
+      const lantern = turnPick(season.lanterns, season.key); // in turns: never the same two days running
+      add(lantern, `lantern lantern-${part.lantern} lt-${lantern}`);
     }
     if (season.corner) for (const side of part.corners || []) add(season.corner, `corner ${season.corner} ${side}`);
     if (part.sweets && season.sweet) add(season.sweet, `sweet ${season.sweet}`);
-    // Leaves drift down, each on its own path and pace.
+    // Leaves (or petals) drift down, each on its own path and pace.
     if (season.leaves) {
+      const leaves = season.leaves === true ? ["leaf_1", "leaf_2", "leaf_3"] : season.leaves;
       for (let i = 0; i < 6; i++) {
-        add(`leaf_${(i % 3) + 1}`, "leaf");
+        add(leaves[i % leaves.length], "leaf");
         const leaf = s.seasonBox.lastChild;
         leaf.style.left = `${8 + i * 15 + Math.random() * 6}%`;
         const lane = document.createElement("div"); // the lane that falls (translate); the leaf drifts inside it
@@ -72,7 +75,8 @@ class HatchPetCardSeason extends HatchPetCardCrate {
       if (now >= s.nextFlyer) {
         const [lo, hi] = SEASON_FLYER_MS;
         s.nextFlyer = now + lo + Math.random() * (hi - lo);
-        if (!isCalm && (dark || part.dayFlyers) && !(s.visitUntil > now)) this._seasonFlyer(s, season);
+        const sky = season.flyer.dayOnly ? !dark : dark || part.dayFlyers; // a bee keeps to the day
+        if (!isCalm && sky && !(s.visitUntil > now)) this._seasonFlyer(s, season);
       }
     }
     if (season.nightFlyer && part.nightFlyer) {
@@ -128,6 +132,7 @@ class HatchPetCardSeason extends HatchPetCardCrate {
       if (fresh) {
         const named = season.treatLine && unnamed([season.treatLine]).length;
         this._costume(s, season, named ? season.treatLine : seasonLine(season, today, undefined, (k, list) => this._bag(s, `season|${season.key}|${k}`, list)));
+        if (season.confetti) this._confetti(s);
         this._later(s, 1600, () => this._seasonTreat(s, season), { group: "season" });
         return;
       }
@@ -141,6 +146,7 @@ class HatchPetCardSeason extends HatchPetCardCrate {
     const line = fresh ? { text: "new costume today! look at me ♪", baby: false }
       : this._lines(s, `season.${season.key}`, seasonLine(season, today, undefined, (k, list) => this._bag(s, `season|${season.key}|${k}`, list)));
     this._costume(s, season, line.text, !line.baby);
+    if (season.confetti) this._confetti(s); // new year: the party's confetti with the hat
     if (fresh && season.chirp) this._chirp(s, season.chirp);
   }
 
@@ -536,7 +542,7 @@ class HatchPetCardSeason extends HatchPetCardCrate {
     box.style.setProperty("--fl-ms", `${FLAIR_MS + 1800}ms`);
     const hat = document.createElement("div");
     hat.className = "fx hat";
-    hat.innerHTML = `<img src="${BASE}/ui/season_${season.key}_${costume.art}.png?v=${VERSION}" alt="">`;
+    hat.innerHTML = `<img src="${BASE}/ui/${seasonArt(season, costume.art)}.png?v=${VERSION}" alt="">`;
     Object.assign(hat.style, { left: `${x}px`, top: `${brim}px`, width: `${costume.width * at.ks}px` });
     box.append(hat);
     s.screen.appendChild(box);
@@ -555,7 +561,7 @@ class HatchPetCardSeason extends HatchPetCardCrate {
     if (season.sweet) {
       const sweet = document.createElement("div");
       sweet.className = "fx pop";
-      sweet.innerHTML = `<img src="${BASE}/ui/season_${season.key}_${season.sweet}.png?v=${VERSION}" alt="">`;
+      sweet.innerHTML = `<img src="${BASE}/ui/${seasonArt(season, season.sweet)}.png?v=${VERSION}" alt="">`;
       Object.assign(sweet.style, { left: `${at.cx + at.half * 1.1}px`, top: `${at.fy}px`, width: `${48 * at.ks}px` });
       box.append(sweet);
     }
@@ -588,7 +594,7 @@ class HatchPetCardSeason extends HatchPetCardCrate {
     if (top !== null) el.style.top = `${top}%`;
     const frames = Array.isArray(art) ? art : [art];
     el.innerHTML = frames.map((n) =>
-      `<img src="${BASE}/ui/season_${season.key}_${n}.png?v=${VERSION}" alt="">`).join("");
+      `<img src="${BASE}/ui/${seasonArt(season, n)}.png?v=${VERSION}" alt="">`).join("");
     if (frames.length > 1) el.classList.add("flap");
     s.seasonBox.append(el);
     this._later(s, ms + 200, () => el.remove(), { group: "season", hidden: "tab", undo: () => el.remove() });

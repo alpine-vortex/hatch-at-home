@@ -31,7 +31,7 @@ class HatchPetCardEditor extends HTMLElement {
       const HELPERS = {
         devices: "Leave empty to show every pet. The shelf shows them in this order.",
         // gaps-seams 7a: the YAML `seasonal: false`, in the editor.
-        seasonal: "Halloween, Thanksgiving and winter lights on this card. Off hides them on this card only.",
+        seasonal: "Halloween, Thanksgiving, winter lights, new year, spring and summer on this card. Off hides them on this card only.",
       };
       this._form.computeLabel = (field) => LABELS[field.name];
       this._form.computeHelper = (field) => HELPERS[field.name];

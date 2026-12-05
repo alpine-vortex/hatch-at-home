@@ -689,11 +689,15 @@ const STYLE = `
     animation: s-flicker 1.6s ease-in-out infinite, s-bob 3s ease-in-out infinite alternate; }
   @keyframes s-flicker { 50% { filter: drop-shadow(0 0 3px rgba(255, 150, 50, .7)); } }
   /* Winter lights: a soft warm-white glow, the float's bob kept. */
-  .screen.s-winter.night .season .lantern, .screen.s-winter.dim .season .lantern {
+  .screen.s-winter.night .season .lantern, .screen.s-winter.dim .season .lantern,
+  .screen.s-newyear.night .season .lantern, .screen.s-newyear.dim .season .lantern,
+  .screen.s-summer.night .season .lantern.lt-firefly_jar, .screen.s-summer.dim .season .lantern.lt-firefly_jar {
     filter: drop-shadow(0 0 6px rgba(255, 238, 196, .95)); animation: s-shine 3.2s ease-in-out infinite; }
   .screen.s-winter.night .season .lantern.lantern-float,
   .screen.s-winter.dim .season .lantern.lantern-float {
     animation: s-shine 3.2s ease-in-out infinite, s-bob 3s ease-in-out infinite alternate; }
+  /* New year: the birthday party's bunting (256x48 tiles, as .yp-bunting draws them). */
+  .screen.s-newyear .season .bunting { height: 11%; background-size: auto 100%; }
   @keyframes s-shine { 50% { filter: drop-shadow(0 0 4px rgba(255, 230, 180, .75)); } }
   .screen.s-winter .season .bunting { animation: s-twinkle 2.4s steps(1) infinite; }
   @keyframes s-twinkle { 50% { filter: brightness(1.2); } }
@@ -713,11 +717,19 @@ const STYLE = `
   .season .sgoose { width: 10%; }
   .season .stwinkle { width: 10%; }
   .season .stwinkle.flap img { animation-duration: .6s; }
+  .season .sbutterfly { width: 8%; }
+  .season .sbutterfly.flap img { animation-duration: .35s; }
+  .season .sbee { width: 7%; }
+  .season .sbee.flap img { animation-duration: .15s; }
   /* A walker keeps to the ground: no flight bob, a slower step. */
   .season .sturkey { width: 15%; bottom: 6%; }
   .season .sturkey.flap img { animation-duration: .5s; }
   .season .snowhare { width: 15%; bottom: 6%; }
   .season .snowhare.flap img { animation-duration: .4s; }
+  .season .sduckling { width: 13%; bottom: 6%; }
+  .season .sduckling.flap img { animation-duration: .35s; }
+  .season .scrab { width: 16%; bottom: 6%; } /* the crab's art is low in its frame */
+  .season .scrab.flap img { animation-duration: .3s; }
   .season .sfly.walk.ltr { animation-name: s-ltr; } .season .sfly.walk.rtl { animation-name: s-rtl; }
   .season .sfly.ltr { left: -25%; } .season .sfly.rtl { left: 112%; }
   @keyframes s-fly { 25% { translate: 0 30%; } 50% { translate: 0 -20%; } 75% { translate: 0 25%; } }

@@ -38,7 +38,7 @@ test("winter runs 1-31 December, after Thanksgiving", () => {
   const { seasonNow } = load();
   const key = (y, m, d) => seasonNow({}, at(y, m, d))?.key || "-";
   assert.strictEqual(key(2026, 11, 30), "-");
-  assert.strictEqual(key(2027, 1, 1), "-");
+  assert.strictEqual(key(2027, 1, 1), "newyear"); // new year follows with no gap (more_seasons.test.js)
   assert.strictEqual(key(2026, 12, 1), "winter");
   assert.strictEqual(key(2026, 12, 31), "winter");
   assert.strictEqual(key(2024, 12, 1), "thanksgiving"); // the fourth Thursday was 28 Nov
@@ -119,5 +119,5 @@ test("winter's copy names no thanks and no longest night; the snow hare walks", 
   assert.strictEqual(winter.thanks, undefined);
   assert.strictEqual(winter.visitor.walk, true);
   assert.strictEqual(SEASONS.find((x) => x.key === "thanksgiving").visitor.walk, true);
-  assert.strictEqual(SEASONS.map((x) => x.key).join(), "halloween,thanksgiving,winter");
+  assert.strictEqual(SEASONS.map((x) => x.key).join(), "halloween,thanksgiving,winter,newyear,spring,summer");
 });
