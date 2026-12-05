@@ -451,6 +451,77 @@ left on gets no opening at 13:00 or 18:30 (it has no new look then; slice 3's sl
 - Bench: `--preset look` has a `look-opening` strip, each opening pinned (`look.opening`) at
   0.75, 2 and 6 s on the probe's virtual clock (`look.virtual`).
 
+### Slices 3 and 3b (day beats, thought)
+
+Built: the afternoon's beat, the one allocation rule and the thought of the day (card), and the
+basket entry's `day` (server).
+
+- **Afternoon beat** (`_afternoonBeat`, card-looks): the first look of the afternoon slot (`_daySlot`,
+  slice 2's `daySlot` through a method card-check can stub) on this device, key
+  `beat-afternoon-<device>`. The first that applies, never what this look already says:
+  1. a find from today waiting in the basket (`house.basket_today` > 0): a teen or adult says one of
+     `AFTERNOON_LINES.find` and glances over to the basket (`wander-r`, as the basket opening; not
+     when calm); a baby with baby talk says `BABY.find`; a child skips it (the basket names no find);
+  2. a moment from today this device hasn't told, as a bit (`earlier I watched the rain ♪`, ≤ 40),
+     teens and adults; its key `toldbit-<device>-<hash>` keeps the evening's today line off it;
+  3. the day's wish if its mention hasn't come (`wishmention-<device>`, spent with it), in the next
+     turn of its words when a look already said it today, so not the morning's wording;
+  4. the type's `afternoon` line (2 a type, turned), sharing the day's key with the thought.
+- **One allocation rule** (`lookAllot`, world.js, pure): the existing order fills the look as before;
+  the beat, then the thought, each take a free line at the end (free = `room`, which keeps the gift's
+  and the follow-up's places); the first with no line is the look's one extra (`s.lookExtra`), queued
+  by `_lookExtraTick` once the queue has drained and the pet is free (no question, follow-up or gift
+  on its way), dropped unsaid after `LOOK_EXTRA_MS` (60 s); the rest wait. Every key is spent in the
+  line's `then` (when said), with a `still` that drops a copy another look said first. No new timer.
+- **The plan's two lines on a day's-first 13:00 look disagree** ("the afternoon beat then uses the
+  extra line" vs the test's "no afternoon beat on top"). Built as the allocation rule says: the dream
+  and wish as now, the beat in a free line or as the one extra. card-check asserts that.
+- **Thought of the day** (`_thoughtWant`, `thoughtPick`): a teen's or adult's, `thought-<device>` once
+  a day; `turnPick` over the type's 5 (salt: hatched_on), and on about 1 day in 3 (the day's hash) a
+  weekday or part-of-the-year line from `DAY_THOUGHTS` stands in, never yesterday's. The year lines
+  are by date (a month's 1st and 15th, early January, December), not a hemisphere's season. Babies and
+  children: none. **One or the other:** the afternoon's type line and the thought share
+  `thought-<device>`, so after a morning look (which says the thought) the type's afternoon lines show
+  only when the day's first look is in the afternoon; branches 1-3 still come.
+- **Server:** `model.add_find` writes `day` (the HA-local date it already passes for the collection) on
+  each new basket entry; `basket_from` keeps a string `day` and drops any other; the tap's reply is
+  unchanged (no day). The house view adds `basket_today` (known entries with today's day: a count,
+  never which; stale past midnight until the next publish). An older save's entry has no day, so it
+  never counts; an older server sends no key, so branch 1 never fires there.
+- **Copy** (78 lines, within the rules, `scripts/copy-scan.js`): `afternoon` (2) and `thought` (5) for
+  each of the 8 types in `PERSONA_FRESH`; `AFTERNOON_LINES` (2 find lines and the bit frame) and
+  `DAY_THOUGHTS` (19: 13 weekday, 6 year), both in `COPY_TABLES`.
+- **Tests:** `tests/js/day_beats.test.js` (the rule, the picker over 400 days and 8 types, the branch
+  order, the copy's shape); pytest for the day's round trip, an old entry, `basket_today` and the house
+  view. card-check (not run here): `moments` (one beat at 13:00 after 07:30, none at 14:00, the find
+  beat and not for an entry with no day, a day's-first 13:00 look, the bit beat) and `personality`
+  (once a day, never with the afternoon's type line, no repeat over 14 shifted days). pinAwake (and
+  personality's start) count both keys as said, so older checks' looks queue what they did.
+- **Left out:** a wall tablet left on gets no new first look at 13:00 or 18:30, so no slot beat there
+  (its morning look is the only one, as in slice 2).
+
+The probe now looks at 13:00 in every run (42 looks a run). `lineNew`: later looks with a line of their
+own (new that day, not the hello). Before is HEAD at slice 2 with the 13:00 look added.
+
+| run | looks | fresh3d | laterNew | lineNew | rep7d | hello3d | first3d | rest3d | open1d | silent |
+|---|---|---|---|---|---|---|---|---|---|---|
+| reload, before | 42 | 34/42 | 28/28 | 22/28 | 20 | 4 | 6 | 3 | 0 | 0 |
+| reload | 42 | 39/42 | 28/28 | 28/28 | 26 | 4 | 6 | 3 | 0 | 0 |
+| resumed, before | 42 | 36/42 | 28/28 | 23/28 | 18 | 3 | 4 | 3 | 0 | 0 |
+| resumed | 42 | 39/42 | 28/28 | 28/28 | 27 | 3 | 5 | 3 | 0 | 0 |
+| tablet, before | 42 | 22/42 | 24/28 | 8/28 | 5 | 0 | 0 | 3 | 3 | 29 |
+| tablet | 42 | 26/42 | 27/28 | 15/28 | 8 | 0 | 0 | 3 | 1 | 21 |
+| nostorage, before | 42 | 31/42 | 28/28 | 22/28 | 18 | 3 | 6 | 3 | 0 | 0 |
+| nostorage | 42 | 31/42 | 28/28 | 28/28 | 23 | 3 | 7 | 3 | 0 | 0 |
+
+- **Against before:** every 13:00 and 18:30 look on a reloaded or resumed page has a line of its own
+  that day (28/28, was 22-23/28): at 13:00 the wish in other words (an unmapped house has no find or
+  moment by then), and each morning the thought ("a fresh monday, a fresh start ♪", "the new year feels
+  roomy ♪"). `fresh3d` 39/42 (was 34-36). `rep7d` rose as the new pools cycle (a count of distinct
+  lines that come back). The tablet's changes are its idle lines' random draws: it gets no new look.
+- No storage: the in-memory keys die with the page, so the evening says the morning's thought again
+  (as the dream and wish already do).
+
 ### Art (2026-12-05)
 
 - 7a: all six worlds' projects drawn with Luna (6 calls, one each, no retries) and cut to

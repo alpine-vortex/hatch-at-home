@@ -3165,3 +3165,20 @@ def test_social_days_load_checked_and_a_new_egg_starts_at_zero() -> None:
     model.social_link(parent, "2026-11-01", "a")
     egg, _ = model.lay_egg(parent, at(12), random.Random(1))
     assert egg is not parent and egg.social == {}
+
+
+def test_a_basket_entrys_day_survives_the_save() -> None:
+    """Daily-variety 3: add_find writes the HA-local day it uses for the
+    collection on the basket entry, and from_dict keeps it; an older save's
+    entry (no day) loads as it was."""
+    pet = model.PetState.new("Pip", 0)
+    known = {"woodland": {"acorn", "pinecone"}}
+    assert model.add_find(pet, "2026-12-05", "woodland", "acorn", known)
+    old = {"id": "pinecone", "world": "woodland", "new": True}
+    pet.basket.append(dict(old))
+    back = model.PetState.from_dict(pet.to_dict(), "Pip", 0)
+    assert back.basket == [
+        {"id": "acorn", "world": "woodland", "new": True, "day": "2026-12-05"},
+        old,
+    ]
+    assert model.basket_today(back, known, "2026-12-05") == 1

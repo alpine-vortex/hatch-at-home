@@ -517,7 +517,7 @@ class HatchPetCardVisitors extends HatchPetCardSeason {
     // Only finds this card knows (a newer server's are skipped), at most the basket's three.
     const known = (finds || []).filter((f) => findOf(this._worlds, f?.world, f?.id)).slice(0, 3);
     if (finds && finds.length) {
-      s.house = { ...(s.house || {}), basket: 0 }; // gone here too, whatever came first
+      s.house = { ...(s.house || {}), basket: 0, basket_today: 0 }; // gone here too, whatever came first
     }
     if (known.length && s === this._slides[this._index]) this._revealStart(s, known);
     this._basketSync(s);

@@ -130,7 +130,13 @@ async def test_each_person_hears_only_their_own_bond(
     assert visit is None or set(visit) == {"day", "id", "hours", "from", "until"}
     assert len(mine["house"].pop("gameplay")["pet_ref"]) == 32
     # No ids; sitter None: somebody's home (plan sitter §5.3).
-    assert mine["house"] == {"media": None, "dream": None, "basket": 0, "sitter": None}
+    assert mine["house"] == {
+        "media": None,
+        "dream": None,
+        "basket": 0,
+        "basket_today": 0,  # daily-variety 3: how many came today, never which
+        "sitter": None,
+    }
     assert mine["moments"] == []
     assert dt_util.parse_datetime(mine["now"]) == dt_util.utcnow()
     # A non-admin, and a read-only user: their own, or none, and nothing of mine.
@@ -176,6 +182,7 @@ async def test_a_shared_screen_hears_the_house_only(
                 "media": media,
                 "dream": None,
                 "basket": 0,
+                "basket_today": 0,
                 "sitter": None,
                 "house_open_on": False,
                 "gameplay": snapshot["house"]["gameplay"],

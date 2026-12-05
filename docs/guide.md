@@ -166,6 +166,12 @@ download, restart. HACS replaces the folder you copied.
     (on each screen): its wish come true, a visitor it saw, something it did ("today I
     watched the sunset! ♪"), or a line of its own. The status screen shows it too, and
     before 17:00 it shows today's dream; the journal shows today's dream under its title.
+  - **An afternoon hello**: the first time you look in after 12:00 (on each screen), it
+    has one thing of its own to say: a find from today waiting in its basket, something
+    that happened earlier, today's wish, or a line about the afternoon.
+  - **A thought of the day**: once a day (on each screen) a teen or adult shares a little
+    thought in its own voice, sometimes about the weekday or the time of year ("fridays
+    feel bouncy! ♪"). On a day it says the afternoon line, it keeps the thought to itself.
   - **Its own words, in turns**: most everyday lines (waking up, a pat, "good job!",
     meals at breakfast, lunch and supper, its wish, its answer to "how was your day?")
     take turns day by day, and a teen or adult often says them in its own way. Now and

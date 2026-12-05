@@ -437,6 +437,57 @@ function openingTold(key, id, day = dayOrdinal()) {
     mem.set(full, id);
   }
 }
+// A beat for each part of the day (daily-variety 3): the one allocation rule for a first look's own
+// beats, the slot's (the afternoon's) and then the thought of the day (3b). `used`: the lines the look
+// holds; `room`: the lines it may hold (FIRST_LOOK_LINES less the places kept for a gift's and a
+// follow-up's async lines); `wants`: the candidates in order, a falsy one skipped. Each takes a free
+// line at the end while there is one; the first that finds none is said on its own once the queue has
+// drained (`extra`), at most one a look; the rest wait unsaid (their once-keys unspent, for the next
+// look). Pure.
+function lookAllot(used, room, wants) {
+  const inline = [];
+  let extra = null;
+  let free = Math.max(0, room - used);
+  for (const w of wants || []) {
+    if (!w) continue;
+    if (free > 0) {
+      inline.push(w);
+      free--;
+    } else if (!extra) {
+      extra = w;
+    }
+  }
+  return { inline, extra };
+}
+// A thought of the day (daily-variety 3b): the shared lines (DAY_THOUGHTS) that apply on a date, its
+// weekday's and the part of the year's (a month's first day, its 15th, early January, December from
+// the 8th). The browser's own date (turnNow), never a hemisphere's season. Pure.
+function thoughtShared(table, date = turnNow()) {
+  const out = [...(table?.days?.[date.getDay()] || [])];
+  const year = table?.year || {};
+  const d = date.getDate();
+  const m = date.getMonth();
+  if (d === 1) out.push(...(year.month_start || []));
+  if (d === 15) out.push(...(year.mid_month || []));
+  if (m === 0 && d >= 2 && d <= 14) out.push(...(year.new_year || []));
+  if (m === 11 && d >= 8) out.push(...(year.year_end || []));
+  return out;
+}
+const THOUGHT_STAND_IN = 3; // a shared line stands in on about 1 day in 3 that has one
+// The day's thought for one pet: its type's lines in turns (turnPick, the pet's salt); on a day the
+// day's hash picks, a weekday or part-of-the-year line stands in, never the one it gave yesterday
+// (December's line would land on two days running), so no line comes two days in a row. Pure.
+function thoughtPick(own, table, salt, date = turnNow()) {
+  if (!own?.length) return null;
+  const raw = (d) => {
+    const shared = thoughtShared(table, d);
+    return shared.length && turnHash(`${salt}|${dayOrdinal(d)}`) % THOUGHT_STAND_IN === 0
+      ? turnPick(shared, `${salt}|shared`, d) : turnPick(own, salt, d);
+  };
+  const line = raw(date);
+  const yesterday = new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1, 12);
+  return line === raw(yesterday) && !own.includes(line) ? turnPick(own, salt, date) : line;
+}
 // World visitors (docs/plan-2026-10-31-visitors.md, v2: plan-2026-11-01-visitors-v2.md):
 // on about 4 days in 7 a small creature from the pet's world drops by at the scene's
 // edge and the pet greets it. The server picks the day's visit and its window

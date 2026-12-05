@@ -489,7 +489,13 @@ def test_a_find_is_credited_when_rolled_and_remembers_it_was_new() -> None:
     assert pet.collection["woodland"]["finds"] == {first["id"]: "2026-10-26"}
     # The same find again: not new, and its first day is kept.
     model.add_find(pet, "2026-10-27", "woodland", first["id"], KNOWN)
-    assert pet.basket[1] == {"id": first["id"], "world": "woodland", "new": False}
+    assert pet.basket[1] == {
+        "id": first["id"],
+        "world": "woodland",
+        "new": False,
+        "day": "2026-10-27",  # daily-variety 3: the day it came
+    }
+    assert first["day"] == "2026-10-26"
     assert pet.collection["woodland"]["finds"][first["id"]] == "2026-10-26"
 
 
@@ -575,7 +581,13 @@ def test_a_visitor_leaves_its_own_find() -> None:
     assert leave(pet, "woodland", "stellersjay")
     assert pet.collection["woodland"]["visitors"] == {"stellersjay": "2026-10-26"}
     assert pet.basket == [
-        {"id": "jayfeather", "world": "woodland", "new": True, "from": "stellersjay"}
+        {
+            "id": "jayfeather",
+            "world": "woodland",
+            "new": True,
+            "from": "stellersjay",
+            "day": "2026-10-26",
+        }
     ]
     assert pet.collection["woodland"]["finds"] == {"jayfeather": "2026-10-26"}
 
@@ -657,6 +669,43 @@ def test_basket_and_clock_round_trip() -> None:
     pet.next_find_at = 12345.5
     back = model.PetState.from_dict(pet.to_dict(), "Pip", 0)
     assert back.basket == pet.basket and back.next_find_at == 12345.5
+
+
+def test_a_basket_entry_keeps_its_day_and_an_old_one_has_none() -> None:
+    """Daily-variety 3: add_find writes the day on each new entry; it survives
+    a save and load. An older save's entry has no day (never today's), and a
+    day that isn't a string is dropped, the entry kept."""
+    pet = awake_pet()
+    assert model.add_find(pet, "2026-10-26", "woodland", "acorn", KNOWN)
+    assert pet.basket == [
+        {"id": "acorn", "world": "woodland", "new": True, "day": "2026-10-26"}
+    ]
+    pet.basket.append({"id": "pinecone", "world": "woodland", "new": False})
+    pet.basket.append({"id": "acorn", "world": "woodland", "new": False, "day": 7})
+    back = model.PetState.from_dict(pet.to_dict(), "Pip", 0)
+    assert back.basket == [
+        {"id": "acorn", "world": "woodland", "new": True, "day": "2026-10-26"},
+        {"id": "pinecone", "world": "woodland", "new": False},
+        {"id": "acorn", "world": "woodland", "new": False},
+    ]
+    # Today's count: only the entry with today's day, never an old one's.
+    assert model.basket_today(back, KNOWN, "2026-10-26") == 1
+    assert model.basket_today(back, KNOWN, "2026-10-27") == 0
+    # The tap's reply is as before: no day in it.
+    assert model.collect_basket(back, KNOWN)[0] == {
+        "id": "acorn",
+        "world": "woodland",
+        "new": True,
+    }
+
+
+def test_basket_today_counts_known_entries_only() -> None:
+    pet = awake_pet()
+    pet.basket = [
+        {"id": "acorn", "world": "woodland", "new": True, "day": "2026-10-26"},
+        {"id": "nonesuch", "world": "woodland", "new": True, "day": "2026-10-26"},
+    ]
+    assert model.basket_today(pet, KNOWN, "2026-10-26") == 1
 
 
 def test_an_old_save_loads_with_an_empty_basket_and_no_clock() -> None:
@@ -956,6 +1005,14 @@ async def test_the_house_view_counts_the_known_finds_and_names_none(
     hass_storage[STORE_KEY] = basket_pet(dt_util.utcnow().timestamp())
     pet = (await setup(hass)).runtime_data
     assert pet._house_view()["basket"] == 2  # review #12: an int, no ids
+    # Daily-variety 3: how many came today, never which. An old save's entries
+    # have no day, so none is today's; a known entry with today's day counts.
+    assert pet._house_view()["basket_today"] == 0
+    today = dt_util.now().date().isoformat()
+    pet.state.basket[0]["day"] = today
+    pet.state.basket[1]["day"] = today  # unknown: not counted, as in `basket`
+    pet.state.basket[2]["day"] = "2026-10-25"
+    assert pet._house_view()["basket_today"] == 1
     for state in hass.states.async_all():  # not on any sensor
         assert "basket" not in state.attributes
         assert "jayfeather" not in str(state.attributes)

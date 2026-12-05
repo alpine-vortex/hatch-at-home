@@ -24,6 +24,7 @@ const FILL = {
   plabel: "lesson", // the longest label a weekday pattern can have (match, show, lesson)
   // The longest row a memory page "forget this" names: a pattern's.
   row: "wednesdays: you often mention lesson",
+  bit: "felt the first warm day", // the longest of _dayBits' fixed bits (the card cuts a longer one)
 };
 // Each table: the fill its functions take, and the keys (at any depth) that may ask.
 // `fills`: a line with more than one slot, by its key: the fill of each, in order.
@@ -88,6 +89,8 @@ const COPY_TABLES = {
   LIGHTS_LINES: {}, // care reactions D: the tuck and the wake
   SPECIES_LINES: { fill: "home" }, // species nature N2: the habit action lines
   SITTER_LINES: {}, // sitter plan 9 (S3a): Pip's lines about the sitter
+  AFTERNOON_LINES: { fill: "bit" }, // daily-variety 3: the afternoon beat's find and bit lines
+  DAY_THOUGHTS: {}, // daily-variety 3b: the thought of the day's weekday and year lines
   MEMORY_PAGE: { // memory plan M3a: the "things you told me" page
     asks: ["gate_q", "forget_sure", "forget_pattern_sure"],
     aria: ["aria_forget"], // aria labels are not on screen: length only is exempt (first mate 2026-11-05)

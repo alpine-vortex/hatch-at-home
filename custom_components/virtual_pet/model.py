@@ -477,9 +477,10 @@ def collection_from(v: Any) -> dict[str, dict[str, Any]]:
 
 def basket_from(v: Any) -> list[dict[str, Any]]:
     """The basket as loaded (plan visitors v2 §6): each entry a dict with a str
-    id and world, `new` a bool (set when it was rolled) and `from` a str
-    visitor id or absent; a later version's keys are kept. Bad entries are
-    dropped. Ids no worlds.json knows are kept: the coordinator trims to the
+    id and world, `new` a bool (set when it was rolled), `from` a str visitor
+    id or absent, and `day` the local date it came (daily-variety 3) or absent
+    (an older save's: never today); a later version's keys are kept. Bad
+    entries are dropped. Ids no worlds.json knows are kept: the coordinator trims to the
     first BASKET_SIZE known entries plus every unknown one (review V-B #9)."""
     out = []
     for entry in v if isinstance(v, list) else []:
@@ -493,6 +494,8 @@ def basket_from(v: Any) -> list[dict[str, Any]]:
         entry["new"] = entry.get("new") is True
         if not _str(entry.get("from")):
             entry.pop("from", None)
+        if not _str(entry.get("day")):
+            entry.pop("day", None)
         out.append(entry)
     return out
 
@@ -3496,6 +3499,12 @@ def basket_known(state: PetState, known: dict[str, set[str]]) -> list[dict[str, 
     return [e for e in state.basket if e["id"] in known.get(e["world"], ())]
 
 
+def basket_today(state: PetState, known: dict[str, set[str]], day: str) -> int:
+    """How many of the basket's known entries came on `day` (daily-variety 3):
+    a count, never which. An entry with no day (an older save) is not today's."""
+    return sum(1 for e in basket_known(state, known) if e.get("day") == day)
+
+
 def trim_basket(state: PetState, known: dict[str, set[str]]) -> None:
     """After load (review V-B #9): the first BASKET_SIZE known entries and
     every unknown one, in order."""
@@ -3519,15 +3528,16 @@ def add_find(
 ) -> bool:
     """A find joins the collection at once, tapped or not (review V-B #1), and
     waits in the basket if it has room (known entries of every world count).
-    Its basket entry keeps whether it was new then. True if it went in the
-    basket; else it went straight to the collection, unseen (R1)."""
+    Its basket entry keeps whether it was new then, and the day it came
+    (daily-variety 3: the card's afternoon beat counts today's). True if it
+    went in the basket; else it went straight to the collection, unseen (R1)."""
     page = state.collection.setdefault(world, {"visitors": {}, "finds": {}})
     met = page.setdefault("finds", {})
     new = find_id not in met
     met.setdefault(find_id, day)
     if len(basket_known(state, known)) >= R.BASKET_SIZE:
         return False
-    entry: dict[str, Any] = {"id": find_id, "world": world, "new": new}
+    entry: dict[str, Any] = {"id": find_id, "world": world, "new": new, "day": day}
     if left_by is not None:
         entry["from"] = left_by
     state.basket.append(entry)

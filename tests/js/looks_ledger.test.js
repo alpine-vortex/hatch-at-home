@@ -20,7 +20,7 @@ const LOOK = {
   watch: ["_trickMove", "_promiseMove"],
   globals: {
     FIRST_LOOK_LINES: 4, FIRST_MOVE_MS: 1000, TRICK_LINES: ["a trick"], turnPick: (l) => l[0], serverNow: () => 0,
-    UPBRINGING_LINES: {}, upbringingDue: () => false,
+    UPBRINGING_LINES: {}, upbringingDue: () => false, lookAllot: () => ({ inline: [], extra: null }), // the day beats: none (daily-variety 3)
   },
   slide: () => ({ species: {} }),
 };

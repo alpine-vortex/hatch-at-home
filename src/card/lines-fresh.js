@@ -6,6 +6,8 @@
 // game_win / game_lose (G-c): after a game's count line; reply_* (Q-a): how_day's answers;
 // dream_<pick> (F2): the type's own story of a picked dream, with DREAM_STORIES' shared two;
 // bigday_am / bigday_pm (F1): a big day's morning and evening; soft (E13): a softer morning.
+// afternoon (daily-variety 3): the afternoon beat's last resort, sharing the day's key with
+// thought (3b): the thought of the day, in turns with DAY_THOUGHTS' weekday and year lines.
 const PERSONA_FRESH = {
   mellow: {
     pat: ["mm, right there ♪", "*melts a little* ahh ♥"],
@@ -19,6 +21,9 @@ const PERSONA_FRESH = {
     dream_snacks: ["I dreamed I napped in a soft bun ♪"], dream_you: ["we napped in the sun in my dream ♥"],
     bigday_am: ["deep breath... you'll be ok ♥"], bigday_pm: ["phew, big day. sit with me ♥"],
     soft: ["let's go slow and easy today ♥", "mm, a soft day for you ♥"],
+    afternoon: ["a lazy sort of afternoon ♪", "mm, prime nap hours now..."],
+    thought: ["today feels like a slow one ♪", "mm, no rush today, I think", "a good day for doing very little",
+      "today smells like warm blankets ♪", "slow days are the best days ♪"],
   },
   sweet: {
     pat: ["aw, you ♥", "that's so nice ♥ hehe"],
@@ -32,6 +37,9 @@ const PERSONA_FRESH = {
     dream_snacks: ["I dreamed I shared cake with friends ♥"], dream_you: ["I dreamed we held paws all night ♥"],
     bigday_am: ["sending you a big hug for today ♥"], bigday_pm: ["a hug for after your big day ♥"],
     soft: ["I saved you a hug today ♥", "a softer day for you, I hope ♥"],
+    afternoon: ["an afternoon hello, just for you ♥", "a little afternoon hug for you ♥"],
+    thought: ["today feels like a hug day ♥", "I think today will be kind ♥", "today's a good day to share ♥",
+      "let's be gentle with today ♥", "something nice is coming today ♥"],
   },
   bouncy: {
     pat: ["hee! that tickles!", "pat pat! hup! ♪"],
@@ -45,6 +53,9 @@ const PERSONA_FRESH = {
     dream_snacks: ["I dreamed of a snack race! I won!"], dream_you: ["we raced in my dream! you won! ♥"],
     bigday_am: ["big day! hup hup, go go! ♥"], bigday_pm: ["big day over! rest those paws ♥"],
     soft: ["*gentle hop* morning, pal ♥", "let's have an easy day, pal ♥"],
+    afternoon: ["afternoon zoomies! ♪", "halfway through the day! hup!"],
+    thought: ["today feels extra hoppy! hup!", "big bouncy day ahead! woo!", "I've got so many hops today!",
+      "today's a go-go-go day! hup", "today I'll hop higher! woo!"],
   },
   starry: {
     pat: ["a pat for the star! ★", "my favourite kind of applause ★"],
@@ -58,6 +69,9 @@ const PERSONA_FRESH = {
     dream_snacks: ["a cake threw me a party ★"], dream_you: ["you were my co-star last night ★"],
     bigday_am: ["today's your big show! ★"], bigday_pm: ["curtain's down. you showed up ★"],
     soft: ["today, you're the star ★", "here's to a brighter show today ★"],
+    afternoon: ["the afternoon show is on! ★", "matinee time! take your seats ★"],
+    thought: ["today's a day for a big finish ★", "the spotlight looks good today ★", "I sense a standing ovation ★",
+      "today feels like opening night ★", "every day deserves an encore ★"],
   },
   old_soul: {
     pat: ["hm. that's rather nice.", "ah. just the thing."],
@@ -71,6 +85,9 @@ const PERSONA_FRESH = {
     dream_snacks: ["I dreamed of soup. it was good."], dream_you: ["we had tea in my dream. nice ♥"],
     bigday_am: ["steady on today, friend."], bigday_pm: ["hm. a long day. rest now."],
     soft: ["hm. a kinder day ahead.", "take today slowly, friend."],
+    afternoon: ["ah, the quiet part of the day.", "hm. a fine afternoon light."],
+    thought: ["hm. today has a good shape to it.", "a day is a long time, friend.", "small things matter today. hm.",
+      "hm. no hurry today, friend.", "today, I'll mind the little things."],
   },
   fancy: {
     pat: ["how very kind ♥", "mind the fluff! ♥ hehe"],
@@ -84,6 +101,9 @@ const PERSONA_FRESH = {
     dream_snacks: ["I dreamed of a fancy tea party ♥"], dream_you: ["we went to a ball in my dream ♥"],
     bigday_am: ["go shine today, darling ♥"], bigday_pm: ["feet up, darling. what a day ♥"],
     soft: ["a gentle day, darling ♥", "only nice things today ♥"],
+    afternoon: ["afternoon tea, darling ♥", "the elegant hour, darling ♥"],
+    thought: ["today calls for a little sparkle ♥", "a day for one's best ribbon ♥", "today feels terribly chic ♥",
+      "let's make today rather lovely ♥", "a day to be fabulous, darling ♥"],
   },
   charming: {
     pat: ["oh, how delightful ♥", "a splendid pat, thank you"],
@@ -97,6 +117,9 @@ const PERSONA_FRESH = {
     dream_snacks: ["I dreamed of a grand snack ball ♥"], dream_you: ["we waltzed all night in my dream ♥"],
     bigday_am: ["go on, have a splendid day ♥"], bigday_pm: ["here's to you, big day and all ♥"],
     soft: ["a lovely day to you ♥", "here's to a kinder day ♥"],
+    afternoon: ["a delightful afternoon ♥", "what a splendid afternoon ♥"],
+    thought: ["today has a splendid feel ♥", "a fine day for good manners ♥", "today, a little kindness ♥",
+      "I've a delightful hunch today ♥", "a day worth a small bow ♥"],
   },
   plucky: {
     pat: ["hah! good pat ♥", "heh, not bad at all ♥"],
@@ -110,6 +133,9 @@ const PERSONA_FRESH = {
     dream_snacks: ["I climbed a mountain of muffins! hah"], dream_you: ["we were a team in my dream! hah ♥"],
     bigday_am: ["go get 'em today! hah ♥"], bigday_pm: ["you faced your big day! rest up ♥"],
     soft: ["fresh day, fresh start ♥", "I'm on your side today ♥"],
+    afternoon: ["afternoon! going strong, hah", "second wind! let's go ♥"],
+    thought: ["today I'm up for anything! hah", "today's a do-it day ♥", "nothing can stop me today! hah",
+      "I'm feeling brave today ♥", "today, I go first! hah"],
   },
 };
 // P-b: now and then a spoken pat finds the sweet spot (any stage but a baby).
@@ -642,5 +668,32 @@ const MEMORY_PAGE = {
   never: "not kept: what you typed, or names",
   kept_note: "what you forget may come up this week",
   aria_forget: (row) => `forget this: ${row}`,
+};
+// Daily-variety 3: the afternoon's beat. find: a find from today waits in the basket (a teen's or
+// an adult's; a baby says BABY.find); bit: a moment from today this device hasn't told, as the
+// evening's today line words it (its bit fills the slot, cut when the line would pass 40).
+const AFTERNOON_LINES = {
+  find: ["look what I found today! ♪", "I found a little something ♥"],
+  bit: (bit) => `earlier I ${bit} ♪`,
+};
+// Daily-variety 3b: the thought of the day's shared lines, standing in for the type's on about 1
+// day in 3 that has one (thoughtShared, thoughtPick). days: by weekday, Sunday first; year: a
+// month's first day, its 15th, early January (2-14), December from the 8th. No hemisphere's season.
+const DAY_THOUGHTS = {
+  days: [
+    ["sundays feel extra cozy ♪", "a slow sunday sort of day"],
+    ["a fresh monday, a fresh start ♪", "mondays are for new things ♪"],
+    ["tuesdays are underrated ♪", "a tidy little tuesday ♪"],
+    ["midweek already! ♪", "wednesday, the middle bit ♪"],
+    ["thursday feels nearly there ♪"],
+    ["fridays feel bouncy! ♪", "friday! a happy sort of day"],
+    ["saturday! no plans, just fun ♪", "saturdays are for lazing ♪"],
+  ],
+  year: {
+    month_start: ["a brand new month! ♪", "new month, new pages ♪"],
+    mid_month: ["halfway through the month ♪"],
+    new_year: ["the new year feels roomy ♪"],
+    year_end: ["the year's winding down ♪", "the year's nearly wrapped up ♪"],
+  },
 };
 // --- end fresh-expand copy ---

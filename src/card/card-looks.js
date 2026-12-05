@@ -158,6 +158,15 @@ class HatchPetCardLooks extends HatchPetCardTick {
       const fav = !baby && !sharedScreen() && s.mine?.fav_visitor === missed.id && FAVV_LINES.missed(missed.name);
       lines.push([baby ? "hi hi! ♪" : fav || missed.catchup || `a ${missed.name} came by today ♪`, 4500, { cls: FLAVOUR }]);
     }
+    // The day's own beats (daily-variety 3, 3b): the slot's (the afternoon's), then the thought of the
+    // day, by the one allocation rule (lookAllot): a free line at the end, else one extra line said once
+    // the queue has drained. The afternoon's last resort and the thought share the day's key, so only
+    // one of them plays a day. Each key is spent when its line is said, never when it's dropped.
+    const beat = this._afternoonBeat(s, lines, stale);
+    const { inline, extra } = lookAllot(lines.length, room, [beat, !beat?.day && this._thoughtWant(s)]);
+    for (const w of inline) lines.push([w.text, w.ms, this._beatOpts(s, w)]);
+    s.lookExtra = extra ? { text: extra.text, ms: extra.ms, opts: this._beatOpts(s, extra), made: Date.now() } : null;
+    s.lookOwn = { inline: inline.map((w) => w.id), extra: extra?.id || null }; // what was allotted (card-check, the probe)
     for (const [text, ms, opts] of lines.slice(0, FIRST_LOOK_LINES)) this._queue(s, text, ms, opts);
     // A missed day visitor comes by right after this look's first line, not after them
     // all (fresh-moment 3, review s2622 #7): _visitorTick starts it once the queue is down
@@ -166,6 +175,106 @@ class HatchPetCardLooks extends HatchPetCardTick {
     s.giftAgain = false; // this look is the one a tab coming back would have had
     if (gift) this._giftTake(s);
     if (follow) this._followFetch(s);
+  }
+
+  // --- The day's own beats (daily-variety 3, 3b) --------------------------------------
+
+  // The afternoon's beat, at the first look of the afternoon on this device (`beat-afternoon-<device>`,
+  // spent when said): the first that applies of a find from today waiting in the basket, a moment
+  // from today this device hasn't told (as a bit), the day's wish if its mention hasn't come (in its
+  // own words), and last the type's afternoon line, which shares the day's key with the thought (3b).
+  // Nothing this look already says. A want ({id, text, ms, keys, type?, then?, day?}) or null.
+  _afternoonBeat(s, lines, stale = false) {
+    const device = s.ids?.device;
+    const key = `beat-afternoon-${device}`;
+    if (this._daySlot() !== "afternoon" || usedToday(key)) return null;
+    const life = this._state(s, "sensor.life_stage");
+    const grown = life?.state === "teen" || life?.state === "adult";
+    const want = (branch, text, more = {}) => ({ id: `afternoon:${branch}`, text, ms: 4500, ...more, keys: [key, ...(more.keys || [])] });
+    // 1. A find that came today (house.basket_today: an older server sends none, an older save's entry
+    // has no day) and still waits in the basket. A child (no name for it: the basket says no ids) skips it.
+    if (s.house?.basket_today > 0 && this._basketCount(s) > 0) {
+      const baby = this._babySet(s, "find");
+      const text = grown ? this._fresh(s, "afternoon|find", AFTERNOON_LINES.find) : baby && pick(baby);
+      if (text) return want("find", text, { then: () => this._basketGlance(s) });
+    }
+    // 2. A moment from today, as the today line words it, that neither this look nor this device has told.
+    if (grown) {
+      const told = lines.map(([text]) => text).join("\n");
+      const bit = this._dayBits(s, new Date().setHours(0, 0, 0, 0), false).find((b) => b !== "napped" &&
+        b !== "got my wish" && !b.startsWith("found ") && !told.includes(b) && !usedToday(this._bitKey(s, b)) &&
+        [...AFTERNOON_LINES.bit(b)].length <= 40);
+      if (bit) return want("bit", AFTERNOON_LINES.bit(bit), { keys: [this._bitKey(s, bit)] });
+    }
+    // 3. The day's wish, said now if its mention hasn't come (it comes 10-15 min into a page) and this
+    // look doesn't say it; spends the mention, so it doesn't come twice. Told here already today: in
+    // tomorrow's turn of its words (W-a's turns never give the same two days running), not this morning's.
+    const wish = life?.attributes?.wish;
+    const line = !stale && wish && wish.open !== false && !wish.granted && !usedToday(`wishmention-${device}`) &&
+      !lines.some(([, , opts]) => opts?.type === "wish") && this._wishLine(wish, s);
+    if (line) {
+      const told = usedToday(`wish-${device}`);
+      const text = this._wishSaid(s, wish, line, told ? new Date(turnNow().getTime() + 864e5) : undefined);
+      return want("wish", text, { keys: [`wishmention-${device}`], type: "wish" });
+    }
+    // 4. The type's afternoon line, on a day the thought hasn't been said here (one or the other).
+    const type = this._persona(s);
+    const day = `thought-${device}`;
+    if (type?.afternoon?.length && !usedToday(day)) {
+      return want("type", turnPick(type.afternoon, `${device}|afternoon`), { keys: [day], day: true });
+    }
+    return null;
+  }
+
+  // The thought of the day (3b): a teen's or adult's, once a day on this device (`thought-<device>`,
+  // the afternoon's last resort's key too). Babies and children have none. A want or null.
+  _thoughtWant(s) {
+    const type = this._persona(s);
+    const key = `thought-${s.ids?.device}`;
+    if (!type?.thought?.length || usedToday(key)) return null;
+    const born = this._state(s, "sensor.life_stage")?.attributes?.hatched_on || s.ids?.device;
+    const text = thoughtPick(type.thought, DAY_THOUGHTS, `${born}|thought`);
+    return text ? { id: "thought", text, ms: 4500, keys: [key] } : null;
+  }
+
+  // A told bit's once-key (the afternoon's beat writes it, the evening's today line reads it): a hash,
+  // never the bit's text (a house moment's words stay off storage).
+  _bitKey(s, bit) {
+    return `toldbit-${s.ids?.device}-${turnHash(bit)}`;
+  }
+
+  // A want's queue options: spent when said (then), dropped unsaid if another look said it first (still).
+  _beatOpts(s, w) {
+    return {
+      type: w.type,
+      still: () => w.keys.every((k) => !usedToday(k)),
+      then: () => {
+        w.keys.forEach((k) => oncePerDay(k));
+        w.then?.();
+      },
+    };
+  }
+
+  // The look's one extra line (lookAllot's), once its queue has drained and the pet is free: no
+  // question, no follow-up or gift on its way, nothing on show. Dropped after LOOK_EXTRA_MS (a look
+  // that's long over), unspent.
+  _lookExtraTick(s) {
+    const x = s.lookExtra;
+    if (!x) return;
+    if (Date.now() - x.made > LOOK_EXTRA_MS) {
+      s.lookExtra = null;
+      return;
+    }
+    if (s.queue?.length || s.asking || s.following || s.gifting || this._questionOn(s) || !this._free(s)) return;
+    s.lookExtra = null;
+    this._queue(s, x.text, x.ms, x.opts);
+  }
+
+  // The find beat's glance: over to the basket (it sits at the right) and back, as the basket opening.
+  _basketGlance(s) {
+    if (calm() || !this._freeBody(s) || this._petOneShot(s) || !this._basketShows(s)) return;
+    this._hold(s, s.pet, "wander-r", 2200, { remove: ["wander-r", "look"] });
+    this._moving(s, 3100);
   }
 
   // --- Follow-ups (fresh-expand F1, E13) ------------------------------------------

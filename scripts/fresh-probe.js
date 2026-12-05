@@ -6,7 +6,7 @@
 //     [--run reload|resumed|tablet|nostorage|all] [--start 2027-01-11] [--season auto] [--out DIR]
 //
 // Runs (each one browser storage carried from look to look, as one device; run in parallel):
-//   reload     a 07:30 and an 18:30 look of 45 s a day, the page loaded fresh each time
+//   reload     a 07:30, a 13:00 and an 18:30 look of 45 s a day, the page loaded fresh each time
 //   resumed    the same looks on one page kept open, the tab hidden between them and shown again
 //   tablet     one page left on all day (ticked unwatched between looks, asleep 23:00-07:00),
 //              looked at 07:30, 13:00 and 18:30
@@ -36,7 +36,9 @@ const SUNRISE = "07:45";
 const WINDOW_NEW_DAYS = 3; // "a line or move this device hadn't shown in 3 days"
 const WINDOW_REPEAT_DAYS = 7; // "every line or opening repeated within 7 days"
 const RUNS = ["reload", "resumed", "tablet", "nostorage"];
-const SLOTS = { reload: ["07:30", "18:30"], resumed: ["07:30", "18:30"], nostorage: ["07:30", "18:30"], tablet: ["07:30", "13:00", "18:30"] };
+// Every run looks at 13:00 too (daily-variety 3: the afternoon's beat is measured); the slices 0-2
+// tables in the plan's build log had only 07:30 and 18:30 for reload, resumed and nostorage.
+const SLOTS = { reload: ["07:30", "13:00", "18:30"], resumed: ["07:30", "13:00", "18:30"], nostorage: ["07:30", "13:00", "18:30"], tablet: ["07:30", "13:00", "18:30"] };
 
 function parseArgs(argv) {
   const opts = { days: 14, run: "all", start: "2027-01-11", season: false, out: path.join(ROOT, "dev", "bench", "out") };
@@ -278,6 +280,10 @@ function report(run, looks) {
     if (L.later) {
       const had = new Set(today.flatMap(beatsOf));
       L.newToday = beatsOf(L).filter((x) => !had.has(x));
+      // A line of its own (daily-variety 3): new today and not the look's hello (a page's or a
+      // resumed tab's first line; a tablet's later looks have none).
+      const hello = run !== "tablet" && L.said[0] ? `line:${words(L.said[0])}` : null;
+      L.lineToday = L.newToday.filter((x) => x.startsWith("line:") && x !== hello);
     }
   }
   // Repeats within 7 days: a line (or a slot's opening) on two different days at most 7 apart.
@@ -314,6 +320,7 @@ function report(run, looks) {
     fresh3d: looks.filter((L) => L.newIn3d.length).length,
     laterLooks: later.length,
     laterNew: later.filter((L) => L.newToday.length).length,
+    laterLine: later.filter((L) => L.lineToday.length).length,
     linesRepeated7d: lineRepeats.length,
     firstLookLineRepeats3d: firstLine.length,
     helloRepeats3d: hello.length,
@@ -329,9 +336,10 @@ function report(run, looks) {
 function print(opts, results) {
   const pad = (x, n) => String(x).padEnd(n);
   console.log(`fresh probe: ${opts.days} days from ${opts.start}, woodland ${SPECIES} adult (mellow, early_bird), unmapped, season ${opts.season || "off"}`);
-  console.log(`${pad("run", 10)}${pad("looks", 7)}${pad("fresh3d", 9)}${pad("laterNew", 10)}${pad("rep7d", 7)}${pad("hello3d", 9)}${pad("first3d", 9)}${pad("rest3d", 8)}${pad("open1d", 8)}${pad("silent", 8)}moveless`);
+  console.log(`${pad("run", 10)}${pad("looks", 7)}${pad("fresh3d", 9)}${pad("laterNew", 10)}${pad("lineNew", 9)}${pad("rep7d", 7)}${pad("hello3d", 9)}${pad("first3d", 9)}${pad("rest3d", 8)}${pad("open1d", 8)}${pad("silent", 8)}moveless`);
   for (const { totals: t } of results) {
     console.log(`${pad(t.run, 10)}${pad(t.looks, 7)}${pad(`${t.fresh3d}/${t.looks}`, 9)}${pad(t.laterLooks ? `${t.laterNew}/${t.laterLooks}` : "-", 10)}` +
+      `${pad(t.laterLooks ? `${t.laterLine}/${t.laterLooks}` : "-", 9)}` +
       `${pad(t.linesRepeated7d, 7)}${pad(t.helloRepeats3d, 9)}${pad(t.firstLookLineRepeats3d, 9)}${pad(t.restRepeats3d, 8)}${pad(t.openingRepeatsNextDay, 8)}${pad(t.silentLooks, 8)}${t.noMoveLooks}`);
   }
   console.log("per day, by slot (F: a line or move new in 3 days; N: a later look with a beat new today; .: neither)");

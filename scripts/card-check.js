@@ -143,8 +143,17 @@ function pinAwakeFn(el) {
     };
   }
   el.__pinAwake = true;
+  // Daily-variety 3, 3b: today's afternoon beat and thought of the day count as said here, so a check's
+  // first look queues what it always did (they're spent only when said, and checks clear their queues
+  // unsaid; an afternoon run would add the beat). The day-beat checks (moments, personality) clear them.
+  const day = new Date().toDateString();
   for (const s of el._slides) {
-    Object.assign(s, { asleep: false, lightsOut: false, game: null, power: null, queue: [], sayUntil: 0 });
+    Object.assign(s, { asleep: false, lightsOut: false, game: null, power: null, queue: [], sayUntil: 0, lookExtra: null });
+    try {
+      for (const k of ["thought", "beat-afternoon"]) if (s.ids?.device) localStorage.setItem(`hatch-${k}-${s.ids.device}-${day}`, "1");
+    } catch (err) {
+      // no storage
+    }
   }
   el._booting = false;
   return { hour, asleep: was };
@@ -6980,6 +6989,93 @@ async function main() {
   });
   check("P3c: a show's dream comes from house.dream, once",
     !dreamAgain.some((t) => /dreamed/.test(t)), JSON.stringify(dreamAgain));
+  // Daily-variety 3: a beat for each part of the day. The browser's hour is whatever CI runs at, so
+  // the look stands in its slot through _daySlot; the once-keys (real Date, pinAwake spends the day
+  // beats' so other checks' looks queue what they expect) are cleared to re-arm. An adult mellow pet
+  // with an open wish; no away note or catch-up (seen and said just now). A look's lines are its
+  // queue, its one extra s.lookExtra, what was allotted s.lookOwn; "said" runs each line's then(),
+  // as _sayLine does, so its keys are spent.
+  const dayBeats = await card.evaluate((el) => {
+    const s = el._slides[el._index];
+    const device = s.ids.device;
+    const day = new Date().toDateString();
+    const real = { slot: el._daySlot, heard: el._channelHeard, held: el._resumeHeld, state: el._state, house: s.house };
+    const KEYS = /^hatch-(dream|wish|wishmention|today|thought|beat-afternoon|toldbit|opening)-/;
+    const clear = () => { for (const k of Object.keys(localStorage)) if (KEYS.test(k) && k.endsWith(day)) localStorage.removeItem(k); };
+    let bits = [];
+    el._state = function (slide, key) {
+      const st = real.state.call(this, slide, key);
+      if (key !== "sensor.life_stage" || !st || slide !== s) return st;
+      return { ...st, state: "adult", attributes: { ...st.attributes, personality: "mellow", wish: { kind: "play", open: true, granted: false } } };
+    };
+    const realBits = el._dayBits;
+    el._dayBits = function (...a) { return bits ?? realBits.apply(this, a); };
+    el._channelHeard = () => true;
+    el._resumeHeld = () => false;
+    const look = (slot, { say = true, house = {} } = {}) => {
+      el._daySlot = () => slot;
+      el._seenWrite(device, { seen: Date.now(), said: Date.now() + 3600e3 });
+      s.house = { ...(real.house || {}), dream: { kind: "watching", title: "Bluey" }, basket: 0, basket_today: 0, ...house };
+      Object.assign(s, { lookedFirst: false, queue: [], asleep: false, sayUntil: 0, lookExtra: null, lookOwn: null });
+      el._firstLook(s);
+      const out = { lines: s.queue.map((q) => q.text), own: s.lookOwn, extra: s.lookExtra?.text || null };
+      if (say) {
+        for (const q of s.queue) if (!q.still || q.still()) q.then?.();
+        const x = s.lookExtra;
+        if (x && (!x.opts.still || x.opts.still())) x.opts.then();
+      }
+      Object.assign(s, { queue: [], lookExtra: null, openingDue: null });
+      return out;
+    };
+    const beatOf = (r) => [...(r.own?.inline || []), r.own?.extra].filter((id) => id?.startsWith("afternoon:"));
+    const out = {};
+    try {
+      clear();
+      bits = []; // no moment of today's: the wish or the type's line
+      out.morning = look("morning");
+      out.noon = look("afternoon");
+      out.later = look("afternoon"); // 14:00, the same day
+      clear();
+      out.findMorning = look("morning");
+      out.find = look("afternoon", { house: { basket: 1, basket_today: 1 } });
+      clear();
+      out.oldFind = look("afternoon", { say: false, house: { basket: 1, basket_today: 0 } }); // an older save's or server's
+      clear();
+      out.first = look("afternoon", { say: false }); // the day's first look at 13:00
+      clear();
+      bits = ["watched the rain"];
+      look("morning");
+      out.bit = look("afternoon");
+      out.bitKey = Object.keys(localStorage).some((k) => k.startsWith(`hatch-toldbit-${device}-`) && k.endsWith(day));
+    } finally {
+      Object.assign(el, { _daySlot: real.slot, _channelHeard: real.heard, _resumeHeld: real.held, _state: real.state, _dayBits: realBits });
+      s.house = real.house;
+      clear();
+      for (const k of ["thought", "beat-afternoon"]) localStorage.setItem(`hatch-${k}-${device}-${day}`, "1"); // as pinAwake left them
+      Object.assign(s, { lookedFirst: true, queue: [], sayUntil: 0, lookExtra: null });
+    }
+    for (const k of Object.keys(out)) if (out[k]?.own) out[k].beat = beatOf(out[k]);
+    return out;
+  });
+  check("daily-variety 3: a 13:00 look after a 07:30 one gets one afternoon beat (the morning none); a 14:00 look none",
+    dayBeats.morning.beat.length === 0 && dayBeats.noon.beat.length === 1 && dayBeats.later.beat.length === 0 &&
+      !dayBeats.later.own.inline.includes("thought") && !dayBeats.later.own.extra,
+    JSON.stringify([dayBeats.morning, dayBeats.noon, dayBeats.later]));
+  check("daily-variety 3: the afternoon's wish beat is in other words than the morning's, and spends the mention",
+    dayBeats.noon.beat[0] !== "afternoon:wish" ||
+      (![...dayBeats.morning.lines, dayBeats.morning.extra].includes(dayBeats.noon.lines.at(-1)) && dayBeats.later.beat.length === 0),
+    JSON.stringify([dayBeats.morning.lines, dayBeats.noon.lines]));
+  check("daily-variety 3: a find from today waiting in the basket gives the find beat; an entry with no day doesn't",
+    dayBeats.find.beat[0] === "afternoon:find" && dayBeats.oldFind.beat[0] !== "afternoon:find",
+    JSON.stringify([dayBeats.find, dayBeats.oldFind]));
+  check("daily-variety 3: the day's first look at 13:00 says the dream and wish as now, at most 3 lines, the beat in a free line or as the one extra",
+    dayBeats.first.lines.includes("I dreamed about Bluey!") && dayBeats.first.lines.some((t) => /game|play/.test(t)) &&
+      dayBeats.first.lines.length <= 3 && dayBeats.first.beat.length === 1 &&
+      (dayBeats.first.own.extra ? dayBeats.first.lines.length === 3 : dayBeats.first.lines.length <= 3) &&
+      dayBeats.first.beat[0] !== "afternoon:wish", JSON.stringify(dayBeats.first));
+  check("daily-variety 3: a moment from today becomes the bit beat once, and its key is kept",
+    dayBeats.bit.beat[0] === "afternoon:bit" && dayBeats.bit.lines.includes("earlier I watched the rain ♪") && dayBeats.bitKey,
+    JSON.stringify(dayBeats.bit));
   // Fresh-moment 1 (owner Q1): a tab back after AWAY_NOTE_AFTER_MS hidden is a new look
   // (greeting, first look, visit, the wish mention from scratch), once the house's states
   // come; a short absence changes nothing, and each line's once-key stops a double.
@@ -9154,6 +9250,12 @@ async function main() {
 
   }
   if (enter("personality")) {
+  // The day beats count as said today (as pinAwake leaves them), so this section's looks queue what
+  // they always did when it runs alone (--only personality); its daily-variety 3b checks clear them.
+  await card.evaluate((el) => {
+    const day = new Date().toDateString();
+    for (const s of el._slides) for (const k of ["thought", "beat-afternoon"]) if (s.ids?.device) localStorage.setItem(`hatch-${k}-${s.ids.device}-${day}`, "1");
+  });
   // 4c. Personality (P1): a "personality" row for a teen and an adult, none for a
   // baby or an older server; the type on the journal line, none on an old record.
   // The life stage is stubbed in-page and kept until the screenshot is taken.
@@ -9390,6 +9492,85 @@ async function main() {
     check("fresh E7 (Q-a): how_day's tough answer says the type's reply (random 0) or a base one (0.9); great says either",
       e7[0] === own.reply_tough[0] && base.tough.includes(e7[1]) &&
       e7.slice(2).every((l) => [...own.reply_great, ...base.great].includes(l)), JSON.stringify(e7));
+  }
+  // Daily-variety 3b: a thought of the day. An adult mellow pet with no wish, no find and no moment
+  // of today's (so the afternoon's beat is its last resort, the type's line); the slot stood in
+  // through _daySlot; the once-keys (real Date) cleared to re-arm, and set back after as pinAwake
+  // leaves them. "Said" runs each line's then(), as _sayLine does.
+  {
+    const PF = require("vm").runInNewContext(`(${fs.readFileSync(path.join(__dirname, "..", "custom_components", "virtual_pet",
+      "frontend", "hatch-pet-card.js"), "utf8").match(/\nconst PERSONA_FRESH = (\{[\s\S]*?\n\});/)[1]})`).mellow;
+    const th = await card.evaluate((el) => {
+      const s = el._slides[el._index];
+      const device = s.ids.device;
+      const day = new Date().toDateString();
+      const real = { slot: el._daySlot, heard: el._channelHeard, held: el._resumeHeld, state: el._state, bits: el._dayBits, house: s.house };
+      const KEYS = /^hatch-(dream|wish|wishmention|today|thought|beat-afternoon|toldbit|opening)-/;
+      const clear = () => { for (const k of Object.keys(localStorage)) if (KEYS.test(k) && k.endsWith(day)) localStorage.removeItem(k); };
+      let stage = "adult";
+      el._state = function (slide, key) {
+        const st = real.state.call(this, slide, key);
+        if (key !== "sensor.life_stage" || !st || slide !== s) return st;
+        return { ...st, state: stage, attributes: { ...st.attributes, personality: "mellow", wish: null } };
+      };
+      el._dayBits = () => [];
+      el._channelHeard = () => true;
+      el._resumeHeld = () => false;
+      const look = (slot) => {
+        el._daySlot = () => slot;
+        el._seenWrite(device, { seen: Date.now(), said: Date.now() + 3600e3 });
+        s.house = { ...(real.house || {}), basket: 0, basket_today: 0 };
+        Object.assign(s, { lookedFirst: false, queue: [], asleep: false, sayUntil: 0, lookExtra: null, lookOwn: null });
+        el._firstLook(s);
+        const own = s.lookOwn || { inline: [], extra: null };
+        const ids = [...own.inline, own.extra].filter(Boolean);
+        const out = { ids, lines: [...s.queue.map((q) => q.text), s.lookExtra?.text].filter(Boolean) };
+        for (const q of s.queue) if (!q.still || q.still()) q.then?.();
+        const x = s.lookExtra;
+        if (x && (!x.opts.still || x.opts.still())) x.opts.then();
+        Object.assign(s, { queue: [], lookExtra: null, openingDue: null });
+        return out;
+      };
+      const out = {};
+      const was = globalThis.__hatchDayShift;
+      try {
+        clear();
+        out.morning = look("morning"); // the day's first look: the thought
+        out.again = look("morning"); // once a day
+        out.noon = look("afternoon"); // the thought said: no type's afternoon line
+        clear();
+        out.noonFirst = look("afternoon"); // the type's afternoon line, so no thought...
+        out.evening = look("evening"); // ...all day
+        clear();
+        stage = "child";
+        out.child = look("morning");
+        stage = "adult";
+        out.days = [];
+        for (let d = 0; d < 14; d++) {
+          globalThis.__hatchDayShift = (Number(was) || 0) + d;
+          out.days.push(el._thoughtWant(s)?.text ?? null);
+        }
+      } finally {
+        globalThis.__hatchDayShift = was;
+        Object.assign(el, { _daySlot: real.slot, _channelHeard: real.heard, _resumeHeld: real.held, _state: real.state, _dayBits: real.bits });
+        s.house = real.house;
+        clear();
+        for (const k of ["thought", "beat-afternoon"]) localStorage.setItem(`hatch-${k}-${device}-${day}`, "1");
+        Object.assign(s, { lookedFirst: true, queue: [], sayUntil: 0, lookExtra: null });
+      }
+      return out;
+    });
+    check("daily-variety 3b: the thought of the day comes at the day's first look, once a day; a child has none",
+      th.morning.ids.includes("thought") && !th.again.ids.includes("thought") && !th.child.ids.includes("thought"),
+      JSON.stringify([th.morning, th.again, th.child]));
+    check("daily-variety 3b: the thought and the afternoon's type line never both play in a day",
+      !th.noon.ids.includes("afternoon:type") && th.noonFirst.ids.includes("afternoon:type") &&
+        !th.noonFirst.ids.includes("thought") && !th.evening.ids.includes("thought") &&
+        th.noonFirst.lines.some((x) => PF.afternoon.includes(x)),
+      JSON.stringify([th.noon, th.noonFirst, th.evening]));
+    check("daily-variety 3b: over 14 shifted days the thought is never the same two days running, mostly the type's own",
+      th.days.every((t, i) => t && (i === 0 || t !== th.days[i - 1])) && th.days.filter((t) => PF.thought.includes(t)).length >= 5,
+      JSON.stringify(th.days));
   }
 
   }

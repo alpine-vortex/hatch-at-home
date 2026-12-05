@@ -53,6 +53,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
         this._firstLook(s); // before the visit: it tells the server what's queued
         this._giftReturn(s);
         if (!holdBirthday) this._followEvening(s);
+        if (!holdBirthday) this._lookExtraTick(s); // the first look's one extra line (daily-variety 3)
         this._visit(s);
         if (!this._booting) {
           this._sayQueued(s, holdBirthday);
@@ -176,10 +177,16 @@ class HatchPetCardTick extends HatchPetCardSitter {
 
   // --- Arrive mid-something (daily-variety 2) ---------------------------------------
 
+  // The part of the day on this browser's clock (daySlot): the opening's and the slot beat's
+  // (daily-variety 2, 3). A method, so card-check can stand at 13:00 (as _evening).
+  _daySlot() {
+    return daySlot();
+  }
+
   // At a first look: the slot (daySlot) when this device has not opened in it today, else null.
   // Read only: the key is spent when an opening plays (_openingTick), so a skipped one waits.
   _openingDue(s) {
-    const slot = daySlot();
+    const slot = this._daySlot();
     return usedToday(`opening-${s.ids?.device}-${slot}`) ? null : slot;
   }
 

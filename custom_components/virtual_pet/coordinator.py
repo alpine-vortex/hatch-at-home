@@ -3386,6 +3386,17 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         view["basket"] = (
             len(model.basket_known(self.state, self.known_finds)) if self.state else 0
         )
+        # How many of those came today (HA's local day), never which: the card's
+        # afternoon beat says one waits (daily-variety 3). An older save's entry
+        # has no day and doesn't count; at midnight the count is yesterday's until
+        # the next publish.
+        view["basket_today"] = (
+            model.basket_today(
+                self.state, self.known_finds, dt_util.now().date().isoformat()
+            )
+            if self.state
+            else 0
+        )
         if self._powered_on:
             view["powered_on"] = {"at": self._powered_on}
         # What the house is now, for the device's ambience: whitelisted booleans

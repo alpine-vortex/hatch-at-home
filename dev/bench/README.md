@@ -177,7 +177,7 @@ dev tool, not a gate. About a minute for all four runs:
 NODE_PATH=/home/poe/nook-e2e/node_modules node scripts/fresh-probe.js   # --days N, --run reload|resumed|tablet|nostorage|all, --start YYYY-MM-DD, --season auto
 ```
 
-- Runs: `reload` (a 07:30 and an 18:30 look, a page load each), `resumed` (one page, the tab
+- Runs: `reload` (a 07:30, a 13:00 and an 18:30 look, a page load each), `resumed` (one page, the tab
   hidden between looks and shown again), `tablet` (one page left on, ticked a minute at a
   time unwatched, asleep 23:00-07:00, looked at 07:30, 13:00 and 18:30) and `nostorage`
   (reload with the storage cleared before each look). Each run is one browser's storage.
@@ -188,7 +188,8 @@ NODE_PATH=/home/poe/nook-e2e/node_modules node scripts/fresh-probe.js   # --days
   wishes. The visitor is the card's own fallback (no `house.visit`).
 - It prints a table and writes `out/fresh-probe.json` (every look's `said`, `rest`, `acts`,
   `surfaces`). Columns: `fresh3d` looks with a line or move not shown in 3 days; `laterNew`
-  later looks that day with a beat not shown earlier that day; `rep7d` lines on two days
+  later looks that day with a beat not shown earlier that day; `lineNew` those with a line
+  of their own (new that day, not the look's hello); `rep7d` lines on two days
   within 7; `hello3d`, `first3d`, `rest3d` the hello, first-look lines and resting lines
   again within 3 days; `open1d` a slot's opening (moves in the first 10 s) on two days
   running. A line is counted without the sound it may open with ("tweet! ").

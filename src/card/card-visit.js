@@ -125,7 +125,8 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     if (seen) return `a ${seen} visited me today ♪`;
     const midnight = new Date().setHours(0, 0, 0, 0);
     const bits = this._dayBits(s, midnight, false) // a find's bit, once shown, only if the line fits
-      .filter((b) => b !== "napped" && b !== "got my wish" && `today I ${b}! ♪`.length <= 40);
+      .filter((b) => b !== "napped" && b !== "got my wish" && `today I ${b}! ♪`.length <= 40 &&
+        !usedToday(this._bitKey(s, b))); // not one the afternoon's beat told here (daily-variety 3)
     const avoid = todayBitAvoid(s.ids?.device);
     const type = this._persona(s);
     const bit = bits.find((b) => turnHash(b) !== avoid) || (!type?.today?.length && bits[0]);
