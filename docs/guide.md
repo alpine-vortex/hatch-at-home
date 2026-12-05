@@ -166,7 +166,7 @@ download, restart. HACS replaces the folder you copied.
     (on each screen): its wish come true, a visitor it saw, something it did ("today I
     watched the sunset! ♪"), or a line of its own. The status screen shows it too, and
     before 17:00 it shows today's dream; the journal shows today's dream under its title.
-  - **An afternoon hello**: the first time you look in after 12:00 (on each screen), it
+  - **An afternoon hello**: the first time you look in between noon and 5 pm (on each screen), it
     has one thing of its own to say: a find from today waiting in its basket, something
     that happened earlier, today's wish, or a line about the afternoon.
   - **A thought of the day**: once a day (on each screen) a teen or adult shares a little

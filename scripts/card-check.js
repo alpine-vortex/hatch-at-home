@@ -7002,6 +7002,15 @@ async function main() {
     const real = { slot: el._daySlot, heard: el._channelHeard, held: el._resumeHeld, state: el._state, house: s.house };
     const KEYS = /^hatch-(dream|wish|wishmention|today|thought|beat-afternoon|toldbit|opening)-/;
     const clear = () => { for (const k of Object.keys(localStorage)) if (KEYS.test(k) && k.endsWith(day)) localStorage.removeItem(k); };
+    // Storage as it was, put back after: today's once-keys and this device's seen record.
+    const snap = Object.keys(localStorage).filter((k) => KEYS.test(k) && k.endsWith(day)).map((k) => [k, localStorage.getItem(k)]);
+    const seenWas = localStorage.getItem(`hatch-seen-${device}`);
+    const restore = () => {
+      clear();
+      for (const [k, v] of snap) localStorage.setItem(k, v);
+      if (seenWas === null) localStorage.removeItem(`hatch-seen-${device}`);
+      else localStorage.setItem(`hatch-seen-${device}`, seenWas);
+    };
     let bits = [];
     el._state = function (slide, key) {
       const st = real.state.call(this, slide, key);
@@ -7019,6 +7028,11 @@ async function main() {
       Object.assign(s, { lookedFirst: false, queue: [], asleep: false, sayUntil: 0, lookExtra: null, lookOwn: null });
       el._firstLook(s);
       const out = { lines: s.queue.map((q) => q.text), own: s.lookOwn, extra: s.lookExtra?.text || null };
+      // The beat's own text: the one extra, or its inline line (the allotted lines end the queue, in order).
+      const inl = s.lookOwn?.inline || [];
+      const beatId = [...inl, s.lookOwn?.extra].find((id) => id?.startsWith("afternoon:"));
+      out.beatText = !beatId ? null : s.lookOwn.extra === beatId ? s.lookExtra?.text
+        : s.queue[s.queue.length - inl.length + inl.indexOf(beatId)]?.text;
       if (say) {
         for (const q of s.queue) if (!q.still || q.still()) q.then?.();
         const x = s.lookExtra;
@@ -7050,8 +7064,7 @@ async function main() {
     } finally {
       Object.assign(el, { _daySlot: real.slot, _channelHeard: real.heard, _resumeHeld: real.held, _state: real.state, _dayBits: realBits });
       s.house = real.house;
-      clear();
-      for (const k of ["thought", "beat-afternoon"]) localStorage.setItem(`hatch-${k}-${device}-${day}`, "1"); // as pinAwake left them
+      restore();
       Object.assign(s, { lookedFirst: true, queue: [], sayUntil: 0, lookExtra: null });
     }
     for (const k of Object.keys(out)) if (out[k]?.own) out[k].beat = beatOf(out[k]);
@@ -7063,7 +7076,8 @@ async function main() {
     JSON.stringify([dayBeats.morning, dayBeats.noon, dayBeats.later]));
   check("daily-variety 3: the afternoon's wish beat is in other words than the morning's, and spends the mention",
     dayBeats.noon.beat[0] !== "afternoon:wish" ||
-      (![...dayBeats.morning.lines, dayBeats.morning.extra].includes(dayBeats.noon.lines.at(-1)) && dayBeats.later.beat.length === 0),
+      (!!dayBeats.noon.beatText && ![...dayBeats.morning.lines, dayBeats.morning.extra].includes(dayBeats.noon.beatText) &&
+        dayBeats.later.beat.length === 0),
     JSON.stringify([dayBeats.morning.lines, dayBeats.noon.lines]));
   check("daily-variety 3: a find from today waiting in the basket gives the find beat; an entry with no day doesn't",
     dayBeats.find.beat[0] === "afternoon:find" && dayBeats.oldFind.beat[0] !== "afternoon:find",
@@ -9507,6 +9521,15 @@ async function main() {
       const real = { slot: el._daySlot, heard: el._channelHeard, held: el._resumeHeld, state: el._state, bits: el._dayBits, house: s.house };
       const KEYS = /^hatch-(dream|wish|wishmention|today|thought|beat-afternoon|toldbit|opening)-/;
       const clear = () => { for (const k of Object.keys(localStorage)) if (KEYS.test(k) && k.endsWith(day)) localStorage.removeItem(k); };
+      // Storage as it was, put back after: today's once-keys and this device's seen record.
+      const snap = Object.keys(localStorage).filter((k) => KEYS.test(k) && k.endsWith(day)).map((k) => [k, localStorage.getItem(k)]);
+      const seenWas = localStorage.getItem(`hatch-seen-${device}`);
+      const restore = () => {
+        clear();
+        for (const [k, v] of snap) localStorage.setItem(k, v);
+        if (seenWas === null) localStorage.removeItem(`hatch-seen-${device}`);
+        else localStorage.setItem(`hatch-seen-${device}`, seenWas);
+      };
       let stage = "adult";
       el._state = function (slide, key) {
         const st = real.state.call(this, slide, key);
@@ -9554,8 +9577,7 @@ async function main() {
         globalThis.__hatchDayShift = was;
         Object.assign(el, { _daySlot: real.slot, _channelHeard: real.heard, _resumeHeld: real.held, _state: real.state, _dayBits: real.bits });
         s.house = real.house;
-        clear();
-        for (const k of ["thought", "beat-afternoon"]) localStorage.setItem(`hatch-${k}-${device}-${day}`, "1");
+        restore();
         Object.assign(s, { lookedFirst: true, queue: [], sayUntil: 0, lookExtra: null });
       }
       return out;

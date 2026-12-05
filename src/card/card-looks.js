@@ -196,7 +196,7 @@ class HatchPetCardLooks extends HatchPetCardTick {
     if (s.house?.basket_today > 0 && this._basketCount(s) > 0) {
       const baby = this._babySet(s, "find");
       const text = grown ? this._fresh(s, "afternoon|find", AFTERNOON_LINES.find) : baby && pick(baby);
-      if (text) return want("find", text, { then: () => this._basketGlance(s) });
+      if (text) return want("find", text, { then: () => this._later(s, BASKET_GLANCE_MS, () => this._basketGlance(s)) });
     }
     // 2. A moment from today, as the today line words it, that neither this look nor this device has told.
     if (grown) {
@@ -270,7 +270,8 @@ class HatchPetCardLooks extends HatchPetCardTick {
     this._queue(s, x.text, x.ms, x.opts);
   }
 
-  // The find beat's glance: over to the basket (it sits at the right) and back, as the basket opening.
+  // The find beat's glance: over to the basket (it sits at the right) and back, as the basket opening;
+  // BASKET_GLANCE_MS after its line comes, once the line's perk (_sayLine) is done: one move at a time.
   _basketGlance(s) {
     if (calm() || !this._freeBody(s) || this._petOneShot(s) || !this._basketShows(s)) return;
     this._hold(s, s.pet, "wander-r", 2200, { remove: ["wander-r", "look"] });

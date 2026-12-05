@@ -60,6 +60,7 @@ const KINDRED = { mellow: "sweet", sweet: "mellow", bouncy: "starry", starry: "b
 const KINDRED_ODDS = 0.5; // a kindred link's chance of the host's extra line
 const FRIEND_WELCOME_MS = 6 * 3600 * 1000; // "welcome home!" at the next look, this long after
 const FIRST_LOOK_LINES = 3; // lines queued at the first look (the visit's notes fill what's left)
+const BASKET_GLANCE_MS = 400; // the afternoon's find beat: its glance waits out the line's 320 ms perk
 const LOOK_EXTRA_MS = 60000; // a first look's one extra line (daily-variety 3) waits this long for the queue, then goes unsaid
 // An adult's say on how it was raised (P2b): all happy, any type, at most once a
 // week per pet, at a first look that has room (docs/plan-2026-10-28-personality-types.md).
