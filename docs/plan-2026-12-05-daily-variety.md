@@ -1,6 +1,6 @@
 # Plan: more variety in the daily check-in, with nothing more asked of the player
 
-**Status: approved, 2026-12-05; building.** The owner approved the plan, the art and the
+**Status: approved, 2026-12-05; built 2026-12-05** (every slice, 0-7c; the closing review and known limits are at the end of the build log). The owner approved the plan, the art and the
 answers under *Owner answers*. New copy ships within the copy rules below with no separate
 approval step (owner, 2026-12-05); lines marked DRAFT are starting points. Baseline: main
 at `26587e56` (0.53.2).
@@ -766,3 +766,33 @@ Built (card only, copy):
   among a look's surfaces. card-check `decor`: two rows (out on some of 14 shifted days and off on
   others, never two running; stage by slot), and `hush` pins `_projectDay` off for the other sections.
   Not run here.
+
+### Closing review (2026-12-05, at `492ae7cb`)
+
+Luna reviewed slices 1-2, 3-3b, 4+6 and 5+7b+7c; every confirmed finding is fixed (`0c2e0cbd`,
+`86318eaa`, `1b5869b1`, `0fcedc0e`, `e83c6b5c`). One was rejected: in a one-pet home out of season
+the glass mark is the only slow surface, so it comes early on most days' first look. That is owner
+answer 1 (at most once a day), and the regular wait starts again after it. An independent reviewer
+then reran everything: node 1,421 pass (9 skipped), pytest 3,158 pass, ruff and the copy scan
+clean, no new network call, timer or motion class outside the rules. Verdict: ready with notes.
+
+Probe at `492ae7cb` (14 days, unmapped adult, no season):
+
+| run | fresh3d | laterNew | lineNew | hello3d | first3d | rest3d | open1d | slow1st |
+|---|---|---|---|---|---|---|---|---|
+| reload | 40/42 | 28/28 | 28/28 | 0 | 2 | 2 | 0 | 14/14 |
+| resumed | 40/42 | 28/28 | 28/28 | 0 | 2 | 2 | 0 | 14/14 |
+| tablet | 24/42 | 25/28 | 11/28 | 0 | 0 | 2 | 6 | 1/14 |
+| nostorage | 34/42 | 28/28 | 28/28 | 3 | 6 | 2 | 0 | 14/14 |
+
+**Known limits (against the Target):**
+
+- **Line repeats within 3 days:** first-look and resting lines repeat twice in 14 days (reload).
+  The resting pool for one mood is 6 lines over about 3 looks a day, so a repeat inside 3 days is
+  arithmetic; a bigger pool per mood is the fix, not a rule.
+- **A wall tablet left on:** it makes no new look after its 07:00 wake, which nobody watches, so
+  it gets no part-of-day beat, no early slow surface (1/14) and its openings repeat on
+  consecutive days (6). The fix is a "someone is looking" signal (a touch, or presence near
+  the screen) that starts a look; tracked in TODO.md.
+- **No storage:** hellos and first lines repeat more (3 and 6), as expected with no memory.
+

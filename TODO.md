@@ -5,6 +5,9 @@
 - [ ] Floor decor: left piece sits partly behind the shell edge on terrarium and hearth at 420 px — bench `decor` preset, art S5
 - [ ] Check foods on a phone card at 1/1 odds, and 6a/6b crate rows [owner]
 
+- [ ] Start a look on a wall tablet when someone is there — part-of-day beats, openings; docs/plan-2026-12-05-daily-variety.md (closing review)
+- [ ] Grow each mood's resting pool past 6 lines so none repeats within 3 days — same plan, known limits
+
 - [ ] Let past pets visit — a retired or departed pet pays a visit to the current one [someday]
 
 ### Hatch performance plan
