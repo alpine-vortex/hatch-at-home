@@ -419,18 +419,23 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     return projectDay(device, date);
   }
 
-  // The project on the floor (left of the pet, style.js), at its stage. From _renderSlide and every
-  // _tick, so a slot that turns while the card stays open (a wall tablet) grows it with no timer of its
-  // own. Not on an empty, reloading or egg slide, a scene, a game or a mode (as the basket), nor while
-  // something else holds its spot for a while: the sitter, your party (the cake) or a furnishing on the
-  // left (so the afternoon line never names a project that isn't there). The CSS also hides it under the
-  // status page and yields the spot to a visitor standing on the left (a short stay), and to those three
-  // at once, before the next tick. Static: nothing to calm. `s.projectOn` is what shows (the beat, the bench).
+  // The project on the floor (style.js), at its stage. From _renderSlide and every _tick, so a slot that
+  // turns while the card stays open (a wall tablet) grows it with no timer of its own. Not on an empty,
+  // reloading or egg slide, a scene, a game or a mode (as the basket). Its side (data-side, the CSS
+  // places it): left of the pet; right when a furnishing stands in the left habitat spot. Off while
+  // something holds its spot for a while (so the afternoon line never names a project that isn't there):
+  // the sitter or your party on either side; on the right, a furnishing in the right spot, the season's
+  // lantern or sweet, or the basket (or its reveal). The CSS also hides it under the status page, fades
+  // it for a visitor standing on its side (a short stay), and for the basket and the furnishings at once,
+  // before the next tick. Static: nothing to calm. `s.projectOn` is what shows (the beat, the bench).
   _projectSync(s) {
     const img = s.project;
     if (!img) return;
     const home = s.habitatHome;
-    const held = !!s.sitter || !!s.screen?.querySelector(".yparty") || (!!home && !home.layer.hidden && !!home.spots[0]?.id);
+    const furnished = (i) => !!home && !home.layer.hidden && !!home.spots[i]?.id;
+    const right = furnished(0);
+    const rightHeld = furnished(1) || !!s.seasonBox?.querySelector(".lantern, .sweet") || !!this._basketShows?.(s);
+    const held = !!s.sitter || !!s.screen?.querySelector(".yparty") || (right && rightHeld);
     const show = !s.empty && !s.reloading && !s.pendingArt && !s.egg && !!s.species && !s.scene &&
       !this._owned(s) && !s.linking && !held;
     const p = show ? this._project(s) : null;
@@ -442,6 +447,7 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     const src = `${BASE}/ui/${p.art}.png?v=${VERSION}`;
     if (img.getAttribute("src") !== src) img.setAttribute("src", src);
     img.dataset.stage = String(p.stage);
+    img.dataset.side = right ? "right" : "left";
     if (img.style.display) img.style.display = "";
   }
 

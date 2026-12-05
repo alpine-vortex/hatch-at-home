@@ -1596,6 +1596,8 @@
     if (shot.mode) (window.bench.info ||= {}).mode = await modeInfo(card, cur, shot);
     if (shot.project !== undefined) {
       card._projectSync(cur); // the next tick's (the bench's timer is stopped): a furnishing or the party set up after the render
+      void cur.project.offsetWidth;
+      for (const a of cur.project.getAnimations()) a.finish(); // its fade, at rest
       (window.bench.info ||= {}).project = projectInfo(card, cur);
     }
     return true;

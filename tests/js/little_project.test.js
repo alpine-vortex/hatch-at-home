@@ -94,12 +94,12 @@ test("one project per world, its three stages' art in ui/ (project_<world>_<n>.p
 
 // ---- The card's sync, on a fake slide ----
 const sync = grab(/\n {2}_projectSync\(s\) \{[\s\S]*?\n {2}\}\n/);
-function synced(slide = {}, { owned = false, project = { id: "twig_den", stage: 2, art: "project_woodland_2" } } = {}) {
+function synced(slide = {}, { owned = false, basket = false, project = { id: "twig_den", stage: 2, art: "project_woodland_2" } } = {}) {
   const attrs = {};
   const img = { style: { display: "none" }, dataset: {}, getAttribute: (k) => attrs[k], setAttribute: (k, v) => { attrs[k] = v; } };
   const s = { project: img, species: { name: "Robin" }, ...slide };
   const card = vm.runInNewContext(`const BASE = "b", VERSION = "v"; (class { ${sync} })`);
-  const c = Object.assign(new card(), { _owned: () => owned, _project: () => project });
+  const c = Object.assign(new card(), { _owned: () => owned, _project: () => project, _basketShows: () => basket });
   c._projectSync(s);
   return { s, img, attrs };
 }
@@ -116,18 +116,31 @@ test("_projectSync: shown at its stage; none on an egg, a scene, a game, a link,
     assert.strictEqual(off.s.projectOn, null);
   }
   assert.strictEqual(synced({}, { owned: true }).img.style.display, "none");
-  // Its spot held for a while: the sitter, your party's props, a furnishing in the left spot (not the right).
+  assert.strictEqual(on.img.dataset.side, "left");
+  // Its spot held for a while: the sitter or your party's props, on either side.
   const screen = (party) => ({ querySelector: (sel) => (party && sel === ".yparty" ? {} : null) });
   const home = (left, right, hidden = false) => ({ layer: { hidden }, spots: [{ id: left }, { id: right }] });
-  for (const slide of [{ sitter: { mood: "content" } }, { screen: screen(true) }, { habitatHome: home("hideout", null) }]) {
-    const held = synced(slide);
-    assert.strictEqual(held.img.style.display, "none", Object.keys(slide)[0]);
-    assert.strictEqual(held.s.projectOn, null);
+  const season = (cls) => ({ querySelector: (sel) => (cls && sel.split(", ").includes(`.${cls}`) ? {} : null) });
+  const hidden = (slide, opts) => {
+    const r = synced(slide, opts);
+    return r.img.style.display === "none" && r.s.projectOn === null;
+  };
+  assert.ok(hidden({ sitter: { mood: "content" } }));
+  assert.ok(hidden({ screen: screen(true) }));
+  assert.ok(hidden({ habitatHome: home("hideout", null), sitter: { mood: "content" } }));
+  // A furnishing in the left spot: the project goes right, unless the right is taken too (the right
+  // furnishing, the season's lantern or sweet, the basket); a right furnishing alone keeps it left.
+  const right = synced({ habitatHome: home("hideout", null) });
+  assert.deepStrictEqual([right.img.style.display, right.img.dataset.side], ["", "right"]);
+  assert.ok(hidden({ habitatHome: home("hideout", "cup") }));
+  assert.ok(hidden({ habitatHome: home("hideout", null), seasonBox: season("lantern") }));
+  assert.ok(hidden({ habitatHome: home("hideout", null), seasonBox: season("sweet") }));
+  assert.ok(hidden({ habitatHome: home("hideout", null) }, { basket: true }));
+  for (const [slide, opts] of [[{ habitatHome: home(undefined, "cup") }], [{ habitatHome: home("hideout", null, true) }],
+    [{ seasonBox: season("lantern") }], [{}, { basket: true }], [{ screen: screen(false) }]]) {
+    const r = synced(slide, opts);
+    assert.deepStrictEqual([r.img.style.display, r.img.dataset.side], ["", "left"], JSON.stringify(slide));
   }
-  for (const slide of [{ screen: screen(false) }, { habitatHome: home(undefined, "cup") }, { habitatHome: home("hideout", null, true) }]) {
-    assert.strictEqual(synced(slide).img.style.display, "", JSON.stringify(slide));
-  }
-  assert.strictEqual(synced({}, { project: null }).img.style.display, "none");
   assert.doesNotThrow(() => synced({ project: undefined })); // a deferred slide: nothing built yet
 });
 
@@ -137,16 +150,20 @@ test("_projectSync runs from _renderSlide and every _tick (a slot turning on a w
   assert.doesNotMatch(sync, /_later|_hold|setTimeout|setInterval/);
 });
 
-test("the spot: left of the pet's box, early in the screen, yielding to a left visitor, the sitter, the party and a furnishing", () => {
+test("the spot: beside the pet's box (left, or right), early in the screen, yielding to what takes it", () => {
   const css = grab(/\n {2}\.screen \.project \{[^\n]*\n/);
   const left = Number(css.match(/left: ([\d.]+)%/)[1]);
   const width = Number(css.match(/width: ([\d.]+)%/)[1]);
   assert.ok(left + width < 26.75, `${left} + ${width} reaches the pet's box (26.75%)`);
+  const right = grab(/\n {2}\.screen \.project\[data-side="right"\] \{[^\n]*\n/);
+  assert.ok(100 - Number(right.match(/right: ([\d.]+)%/)[1]) - width > 73.25, "the right one reaches the pet's box (73.25%)");
   const porthole = grab(/\n {2}\.porthole \.screen \.project \{[^\n]*\n/);
-  // The porthole's --edge is 12%: left 3% + 7.2%, then its width.
+  // The porthole's --edge is 12%: 3% + 7.2% in, then its width, on either side.
   assert.ok(3 + 12 * Number(porthole.match(/--edge, 0%\) \* ([\d.]+)/)[1]) + Number(porthole.match(/width: ([\d.]+)%/)[1]) < 26.75);
-  const yields = grab(/\n {2}\.screen:has\(\.season \.vis\.walk\.ltr[\s\S]*?\}\n/);
-  for (const k of [".vis.walk.ltr", ".sitter", ".yparty", ".habitat-spot:first-child"]) assert.ok(yields.includes(k), k);
+  assert.match(grab(/\n {2}\.porthole \.screen \.project\[data-side="right"\] \{[^\n]*\n/), /right: calc\(3% \+ var\(--edge, 0%\) \* \.6\)/);
+  const yields = grab(/\n {2}\.screen:has\(> \.sitter[\s\S]*?\{ opacity: 0; \}\n/);
+  for (const k of [".sitter", ".yparty", ".vis.walk.ltr", ".habitat-spot:first-child", ".vis.walk.rtl", "> .basket:not([hidden])",
+    ".habitat-spot:nth-child(2)", '.project[data-side="right"]', '.project:not([data-side="right"])']) assert.ok(yields.includes(k), k);
   const html = grab(/<img class="bg" alt="">[\s\S]*?<div class="season">/);
   assert.match(html, /<img class="project"/, "before the season, the poops and the pet");
 });

@@ -739,10 +739,18 @@ Built (card only, copy):
   `--px` rounding never pushes it into the pet; the porthole 10.2% in from its round corner and 16%
   wide. The right side is the basket's, the season's lantern and sweet, a right-hand visitor's and
   the balloons'. It fades out (`:has`) while a walker visitor stands on the left (`.vis.walk.ltr`).
-  It is off (`_projectSync`, so the afternoon line doesn't name it) while the sitter is in, your party
-  is on (the cake is on the left) or a furnishing stands in the left habitat spot: a woodland home
-  with a left-hand furnishing never sees its project (the owner may prefer it moved right then).
-  Checked on the bench at 300, 330 and 420.
+  It is off (`_projectSync`, so the afternoon line doesn't name it) while the sitter is in or your party
+  is on (the cake is on the left). Checked on the bench at 300, 330 and 420.
+- **The right side (coordinator, 2026-12-05):** with a furnishing in the left habitat spot (woodland)
+  the project goes right (`data-side="right"`, the CSS places it): `right: 2.5%`, the same width,
+  so it starts at 74.25%, clear of the pet's box (73.25%); the porthole mirrors its left rule. The
+  right is taken (then it is off: both sides held) by a furnishing in the right spot, the season's
+  lantern or sweet, or the basket and its reveal (nothing fits between the pet's box and a lantern at
+  78% or the basket at 86%); it fades for a visitor standing on the right, as on the left.
+  Bench `furnished-*` at 300, 330 and 420 (left: on the right, stages 1-3; both: none; left with
+  spring's or winter's lantern: none; left with the basket: none; a right visitor: faded), in Chromium
+  and Firefox: the `.json` boxes show no overlap but the pet's CSS box (75% against its 76.7%, the
+  robin's drawn body ends before it in the shots).
 - **Line:** the afternoon beat's branch 3b, after the wish and before the type's line, teens and
   adults, while it shows: `AFTERNOON_LINES.project[id]` ("my twig den is coming along ♪"; six lines
   within the copy rules, scanned by copy-scan as part of AFTERNOON_LINES). No opening change.
@@ -750,7 +758,7 @@ Built (card only, copy):
   700 days: exactly 300; devices not in step and weeks that vary; stage by slot; the small hours;
   off days; one project per world and its art on disk; `_projectSync`'s hides; called from render
   and tick with no timer; the CSS spot clear of the pet's box and its yields; the lines' copy; the
-  beat's order). Bench `--preset project` (47 shots, `project` pin, `<shot>.json` with boxes and
+  beat's order). Bench `--preset project` (66 shots, `project` pin, `<shot>.json` with boxes and
   overlaps): all six worlds × three stages at 330, woodland and tidepool at 300 and 420, spring and
   winter lanterns, the basket, visitors left (yields) and right, the sitter, furnishings left (yields)
   and right, the party (yields), three messes (drawn in front of it; reads fine), night, asleep, 02:00 and a day off; read by eye, no overlap with the

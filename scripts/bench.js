@@ -1339,8 +1339,9 @@ const PRESETS = {
   // Daily-variety 7a, the pet's little project: every world at its three stages at 330, woodland and
   // tidepool (the porthole) at 300 and 420, then beside what else stands on the floor (a season's
   // lantern, the basket, a visitor on the left: the project yields, one on the right: it stays, the sitter,
-  // a furnishing on the left or right, your party, three messes), at night, asleep (dim), the small hours
-  // (the evening's, finished) and a day off.
+  // a furnishing on the right, your party, three messes), at night, asleep (dim), the small hours (the
+  // evening's, finished) and a day off; then a furnishing on the left at 300, 330 and 420: the project on
+  // the right, none with both furnished or with a lantern or the basket on the right, faded for a visitor.
   // Each writes `<shot>.json` (bench.info.project: its boxes and every box it overlaps).
   project() {
     const out = [];
@@ -1363,10 +1364,25 @@ const PRESETS = {
     near("visitor-left", "a visitor on the left (yields)", { world: "woodland", visitor: { id: "snail", side: "left", frame: 2 } });
     near("visitor-right", "a visitor on the right", { world: "pond", visitor: { rain: true, side: "right", frame: 2 } });
     near("sitter", "the sitter (yields)", { world: "woodland", sitter: "day" });
-    near("furnished-left", "a furnishing on the left (yields)", { world: "woodland",
-      house: { gameplay: { pet_ref: "bench", habitat: { version: 1, revision: 1, slots: ["hideout", null], cup: true } } } });
     near("furnished-right", "a furnishing on the right only", { world: "woodland",
       house: { gameplay: { pet_ref: "bench", habitat: { version: 1, revision: 1, slots: [null, "cup"], cup: true } } } });
+    // A furnishing on the left: the project on the right, unless the right is taken (the other
+    // furnishing, the season's lantern, the basket): then none.
+    const furnished = (left, right) => ({ gameplay: { pet_ref: "bench", habitat: { version: 1, revision: 1, slots: [left, right], cup: true } } });
+    for (const width of [300, 330, 420]) {
+      const fl = (name, label, shot) => at(`furnished-${name}-${width}`, `project-furnished-${width}`, `${label} ${width}`,
+        { world: "woodland", width, project: 3, ...shot });
+      fl("left", "furnishing left: the right", { house: furnished("hideout", null) });
+      fl("both", "both furnished: none", { house: furnished("hideout", "cup") });
+      fl("left-spring", "left + spring's lantern: none", { house: furnished("hideout", null), season: "spring" });
+      fl("left-winter", "left + winter's lantern: none", { house: furnished("hideout", null), season: "winter" });
+      fl("left-basket", "left + the basket: none", { house: furnished("hideout", null), basket: 2 });
+      fl("left-visitor", "left + a visitor on the right (fades)", { house: furnished("hideout", null), visitor: { id: "snail", side: "right", frame: 2 } });
+    }
+    for (const n of [1, 2]) {
+      at(`furnished-left-${n}-330`, "project-furnished-330", `furnishing left: the right, stage ${n}`,
+        { world: "woodland", width: 330, project: n, house: furnished("hideout", null) });
+    }
     near("party", "your party (yields to the cake)", { world: "woodland", yourBirthdayIn: 0, partyDay: {} });
     near("poop", "three messes on the floor", { world: "hearth", pet: { poop: 3 } });
     near("night", "night", { world: "hearth", scene: "night" });

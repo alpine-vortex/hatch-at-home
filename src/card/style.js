@@ -771,19 +771,26 @@ const STYLE = `
     right: calc(5% + var(--edge, 0%)); width: calc(var(--px, 2px) * 12); padding: 0; border: 0;
     background: none; -webkit-tap-highlight-color: transparent; }
   .screen .basket { cursor: pointer; }
-  /* The pet's little project (daily-variety 7a, _projectSync): on the floor line left of the pet's box
-     (which starts at 26.75%), 20% of the screen (a little under 32 world cells, its 32 art pixels: in
-     percent, as the pet, so whole-pixel rounding of --px never pushes it into the pet), early in the screen so the
-     pet, the poops, a visitor, the season and the basket all stand in front of it. The right is the
-     basket's, the lantern's and the balloons'. It dims with the room. Its spot goes to a visitor
-     standing on the left, the sitter, your party's cake and a left-hand furnishing while they are on. */
+  /* The pet's little project (daily-variety 7a, _projectSync): on the floor line beside the pet's box
+     (26.75% to 73.25%), 23.25% of the screen (32 world cells, so its art pixels are the pet's size; in
+     percent, as the pet, so whole-pixel rounding of --px never pushes it into the pet), early in the
+     screen so the pet, the poops, a visitor, the season and the basket all stand in front of it. Left
+     of the pet; on the right (data-side) when a furnishing has the left spot. It dims with the room.
+     It fades for whatever takes its spot: the sitter and your party on either side; a visitor standing
+     on its side; the left furnishing; on the right, the right furnishing, the basket and its reveal
+     (_projectSync takes it off for those and the season's lantern and sweet at the next tick). */
   .screen .project { left: 2.5%; bottom: 4%; width: 23.25%; transition: opacity .5s; }
+  .screen .project[data-side="right"] { left: auto; right: 2.5%; }
   .porthole .screen .project { left: calc(3% + var(--edge, 0%) * .6); width: 16%; } /* in from the round corner */
+  .porthole .screen .project[data-side="right"] { left: auto; right: calc(3% + var(--edge, 0%) * .6); }
   .screen.night .project { filter: brightness(.85); }
   .screen.dim .project { filter: brightness(.5) saturate(.75); }
   .screen.faded .project { filter: brightness(.55) saturate(.8); }
-  .screen:has(.season .vis.walk.ltr, > .sitter:not([hidden]), .yparty,
-    > .habitat-home:not([hidden]) > .habitat-spot:first-child > .habitat-object:not([hidden])) > .project { opacity: 0; }
+  .screen:has(> .sitter:not([hidden]), .yparty) > .project,
+  .screen:has(.season .vis.walk.ltr,
+    > .habitat-home:not([hidden]) > .habitat-spot:first-child > .habitat-object:not([hidden])) > .project:not([data-side="right"]),
+  .screen:has(.season .vis.walk.rtl, > .basket:not([hidden]), > .reveal:not(.gift),
+    > .habitat-home:not([hidden]) > .habitat-spot:nth-child(2) > .habitat-object:not([hidden])) > .project[data-side="right"] { opacity: 0; }
   .screen.show-status > .project, .screen.fetching > .project { visibility: hidden; }
   .screen .basket::before { content: ""; position: absolute; left: 50%; top: 50%;
     width: max(44px, 100%); height: max(44px, 100%); translate: -50% -50%; }

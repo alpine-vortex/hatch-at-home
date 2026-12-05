@@ -309,8 +309,9 @@ download, restart. HACS replaces the folder you copied.
   fort, a sandcastle, a reed raft, a jar of stardust): just begun in the morning, bigger
   in the afternoon (a teen or adult may tell you how it's coming along) and finished in the
   evening, when it stays out through the night. It grows by the clock, with nothing to tap,
-  and steps aside while a visitor, the sitter, your party's cake or a furnishing on the
-  left needs that spot.
+  and steps aside while a visitor or the sitter needs that spot, and on your party day. With a
+  furnishing in the left spot it moves to the right of the pet, unless the right is taken too
+  (the other furnishing, a season's lantern or the basket of finds).
 - **Seasons** (by the viewing device's date; card option `seasonal: false`, or "Seasonal
   decorations" in the card editor, turns them off): from 20 to 31 October it's **Halloween**. Bunting hangs across the scene, a
   jack-o'-lantern with a new carved face each day sits by the pet and glows at night (it
