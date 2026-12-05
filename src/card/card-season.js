@@ -109,6 +109,7 @@ class HatchPetCardSeason extends HatchPetCardCrate {
         const [lo, hi] = SEASON_VISITOR_MS;
         s.nextVisitor = now + lo + Math.random() * (hi - lo);
         this._seasonVisitor(s, season);
+        this._slowStarted(s, "visitor"); // the day's first look brought it forward (daily-variety 4)
         return;
       }
     }

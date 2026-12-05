@@ -192,7 +192,9 @@ NODE_PATH=/home/poe/nook-e2e/node_modules node scripts/fresh-probe.js   # --days
   of their own (new that day, not the look's hello); `rep7d` lines on two days
   within 7; `hello3d`, `first3d`, `rest3d` the hello, first-look lines and resting lines
   again within 3 days; `open1d` a slot's opening (moves in the first 10 s) on two days
-  running. A line is counted without the sound it may open with ("tweet! ").
+  running; `slow1st` a day's first look with a slow surface in its 45 s (the season's visitor,
+  the link, a glass mark: daily-variety 4). A line is counted without the sound it may open
+  with ("tweet! ").
 - Not seen: finds and the basket, the server's `house.visit` and the dreams it seeds,
   mapped entities, and anything that needs a tap.
 

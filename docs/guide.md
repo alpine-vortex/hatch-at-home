@@ -489,8 +489,10 @@ pet; it's only how the screen looks.
   works from a rain sensor); a storm shows as a storm, not as rain. If the weather is unknown,
   for instance after a restart, nothing is painted and nothing is made up. When you
   see it start or end, it arrives with a short onset; open the card within 90 seconds
-  of a change and a shortened echo plays once. Nothing is stored, and nothing goes on
-  a sensor or into the history.
+  of a change and a shortened echo plays once. If the weather changed while you were
+  away (dry to rain, rain to snow), the day's first look plays that shortened onset once
+  (with reduced motion, just the still picture). Only the last look's weather is stored,
+  in this browser; nothing goes on a sensor or into the history.
 - **The room on the shell.** The room shows in the shell's plastic and glass too,
   while it lasts (set up under "The pet's room" and "The house helps"): *lights* (the
   rim is lit or dimmed, never over the backlight), the *fireplace* (embers along the
@@ -509,8 +511,10 @@ pet; it's only how the screen looks.
   The card works it out from the date, so it needs no sensor and no setting.
 - **Marks on the glass.** About once in 20 minutes of watching the pet, a faint paw,
   smudge or edge shadow shows in the screen's margin for 20 seconds, then fades. It
-  never lands over the pet, the bubble or the buttons, never on your first look, and
-  is only kept in the browser's memory.
+  never lands over the pet, the bubble or the buttons. On your first look it comes at
+  most once a day, 20 to 40 seconds into the day's first look (when it is that day's
+  turn, see below); otherwise never on a first look. The mark itself is only kept in the
+  browser's memory.
 - **Switching them off.** All of the glass, room, bezel, moon and mark effects follow
   the "screen effects here" switch (in the settings' "this screen" part, under "look").
   With reduced motion the weather and the room stay as a still picture, with no onset,
@@ -525,7 +529,8 @@ pet; it's only how the screen looks.
   doesn't turn the lights on, wake the pet or tell Home Assistant anything. With
   sounds on it clicks, except at night and while the pet sleeps.
 - **The infrared link.** With two or more pets on one card, now and then (once a day
-  at most for any pair, 10-25 minutes after you open the page) the pet on show and
+  at most for any pair; the day's first comes 1-3 minutes into a look in which you touch
+  the card, or 20-40 seconds in when it is that day's turn, see below) the pet on show and
   the one next to it visit: a small red beam hops along the tops of the devices,
   the screen shows a band of dots for a moment, and then both pets stand on the
   host's background, wave and hop, say hello and part. The visiting pet's own slide
@@ -536,6 +541,12 @@ pet; it's only how the screen looks.
   greet in their own personality's words, and two of the same type or of partner types
   (mellow and sweet, bouncy and starry, old soul and fancy, charming and plucky)
   sometimes get one more line from the host.
+- **One slow surprise, early.** The day's first look in each browser may bring one of
+  the slow ones forward to 20-40 seconds in, taking turns day by day among those that
+  can come: the season's visitor (the ghost, the turkey, the snow hare), the infrared
+  link (when you touch the card) and a mark on the glass. The others keep their own
+  pace. A care call, a question, a game, a mode, a care scene or the status page still
+  comes first, and a later look that day keeps the usual waits.
 - **Low battery after a restart.** When Home Assistant itself restarts, the pet's
   screen flickers once, a little battery blinks in the corner and the pet says it
   nearly lost power, then perks up and the battery fills and goes (about four

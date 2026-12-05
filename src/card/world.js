@@ -437,6 +437,22 @@ function openingTold(key, id, day = dayOrdinal()) {
     mem.set(full, id);
   }
 }
+// Slow surfaces inside a short look (daily-variety 4): the day's first look on a device may bring one
+// slow surface forward, SLOW_MS into the look, chosen in turn from those that apply at that moment:
+// the season's visitor (first wait 60-120 s, then SEASON_VISITOR_MS), the infrared link (1-3 min of a
+// touched look) and the rare glass mark (never on the first view). The day key `slow-<device>` is spent
+// only when the chosen one starts; the others keep their own timers.
+const SLOW_MS = [20000, 40000];
+const SLOW_SURFACES = ["visitor", "link", "mark"];
+// The ids that apply, in SLOW_SURFACES' order. `facts`: a truthy entry per id that can come now. Pure.
+function slowOptions(facts) {
+  const f = facts || {};
+  return SLOW_SURFACES.filter((id) => !!f[id]);
+}
+// Today's slow surface: turnPick over the options (salt: the device), or null. Pure.
+function slowPick(options, salt, date = turnNow()) {
+  return options?.length ? turnPick(options, salt, date) : null;
+}
 // A beat for each part of the day (daily-variety 3): the one allocation rule for a first look's own
 // beats, the slot's (the afternoon's) and then the thought of the day (3b). `used`: the lines the look
 // holds; `room`: the lines it may hold (FIRST_LOOK_LINES less the places kept for a gift's and a

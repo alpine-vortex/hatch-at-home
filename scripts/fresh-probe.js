@@ -267,6 +267,9 @@ const linesOf = (L) => [...L.said, ...L.rest].map(words);
 const movesOf = (L) => [...new Set(L.acts.flatMap(([a]) => a.split("+")))];
 const OPENING_S = 10; // the opening: the moves of a look's first 10 s (the greeting's perk, _firstMove at 6 s)
 const openingOf = (L) => L.acts.filter(([, s]) => s <= OPENING_S).map(([a]) => a).join(">") || "none";
+// The slow surfaces (daily-variety 4): the season's visitor, the infrared link and the rare glass mark.
+const SLOW = new Set(["season-visitor", "link", "glass-mark"]);
+const slowOf = (L) => L.surfaces.filter((x) => SLOW.has(x));
 const beatsOf = (L) => [...linesOf(L).map((x) => `line:${x}`), ...movesOf(L).map((x) => `move:${x}`), ...L.surfaces.map((x) => `surface:${x}`)];
 
 function report(run, looks) {
@@ -327,6 +330,8 @@ function report(run, looks) {
     restRepeats3d: rest.length,
     openingRepeatsNextDay: openRun.length,
     silentLooks: looks.filter((L) => !L.said.length).length,
+    firstLooks: looks.filter(firstLooks).length,
+    slowFirst: looks.filter((L) => firstLooks(L) && slowOf(L).length).length, // a day's first look with a slow surface in its 45 s
     noMoveLooks: looks.filter((L) => !L.acts.length).length,
     surfaces: [...new Set(looks.flatMap((L) => L.surfaces))],
     lineRepeats, openingRepeats,
@@ -336,11 +341,11 @@ function report(run, looks) {
 function print(opts, results) {
   const pad = (x, n) => String(x).padEnd(n);
   console.log(`fresh probe: ${opts.days} days from ${opts.start}, woodland ${SPECIES} adult (mellow, early_bird), unmapped, season ${opts.season || "off"}`);
-  console.log(`${pad("run", 10)}${pad("looks", 7)}${pad("fresh3d", 9)}${pad("laterNew", 10)}${pad("lineNew", 9)}${pad("rep7d", 7)}${pad("hello3d", 9)}${pad("first3d", 9)}${pad("rest3d", 8)}${pad("open1d", 8)}${pad("silent", 8)}moveless`);
+  console.log(`${pad("run", 10)}${pad("looks", 7)}${pad("fresh3d", 9)}${pad("laterNew", 10)}${pad("lineNew", 9)}${pad("rep7d", 7)}${pad("hello3d", 9)}${pad("first3d", 9)}${pad("rest3d", 8)}${pad("open1d", 8)}${pad("silent", 8)}${pad("slow1st", 9)}moveless`);
   for (const { totals: t } of results) {
     console.log(`${pad(t.run, 10)}${pad(t.looks, 7)}${pad(`${t.fresh3d}/${t.looks}`, 9)}${pad(t.laterLooks ? `${t.laterNew}/${t.laterLooks}` : "-", 10)}` +
       `${pad(t.laterLooks ? `${t.laterLine}/${t.laterLooks}` : "-", 9)}` +
-      `${pad(t.linesRepeated7d, 7)}${pad(t.helloRepeats3d, 9)}${pad(t.firstLookLineRepeats3d, 9)}${pad(t.restRepeats3d, 8)}${pad(t.openingRepeatsNextDay, 8)}${pad(t.silentLooks, 8)}${t.noMoveLooks}`);
+      `${pad(t.linesRepeated7d, 7)}${pad(t.helloRepeats3d, 9)}${pad(t.firstLookLineRepeats3d, 9)}${pad(t.restRepeats3d, 8)}${pad(t.openingRepeatsNextDay, 8)}${pad(t.silentLooks, 8)}${pad(`${t.slowFirst}/${t.firstLooks}`, 9)}${t.noMoveLooks}`);
   }
   console.log("per day, by slot (F: a line or move new in 3 days; N: a later look with a beat new today; .: neither)");
   for (const { totals: t, looks } of results) {

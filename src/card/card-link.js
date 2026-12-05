@@ -41,8 +41,10 @@ class HatchPetCardLink extends HatchPetCardVisitors {
     if (!linkedToday()) {
       const [first, last] = LINK_FIRST_MS;
       this._linkFirstMs ??= first + Math.random() * (last - first);
+      // The day's first look may bring it forward to SLOW_MS (daily-variety 4: host.slowDue), still touched.
+      const early = host.slowDue === "link";
       const watched = !document.hidden && this._visible !== false && this._touchedAt
-        && now - this._touchedAt < LINK_TOUCHED_MS && now - this._lookAt >= this._linkFirstMs;
+        && now - this._touchedAt < LINK_TOUCHED_MS && (early || now - this._lookAt >= this._linkFirstMs);
       if (!watched) return;
     } else {
       this._linkAt ??= now + lo + Math.random() * (hi - lo);
@@ -51,7 +53,9 @@ class HatchPetCardLink extends HatchPetCardVisitors {
     const guest = this._linkPick(host);
     if (!guest) return;
     this._linkAt = now + lo + Math.random() * (hi - lo);
-    if (this._linkStart(host, guest) !== false) this._linkReport(host, guest);
+    if (this._linkStart(host, guest) === false) return;
+    this._linkReport(host, guest);
+    this._slowStarted(host, "link");
   }
 
   // The social meter full (top10 §6): said once a week per pet on this device,

@@ -146,11 +146,13 @@ function pinAwakeFn(el) {
   // Daily-variety 3, 3b: today's afternoon beat and thought of the day count as said here, so a check's
   // first look queues what it always did (they're spent only when said, and checks clear their queues
   // unsaid; an afternoon run would add the beat). The day-beat checks (moments, personality) clear them.
+  // Daily-variety 4: the day's slow surface and the weather-while-away onset count as spent too, so no
+  // visitor, link, mark or onset comes 20-40 s into an unrelated check (winter, infrared and devicefx clear them).
   const day = new Date().toDateString();
   for (const s of el._slides) {
-    Object.assign(s, { asleep: false, lightsOut: false, game: null, power: null, queue: [], sayUntil: 0, lookExtra: null });
+    Object.assign(s, { asleep: false, lightsOut: false, game: null, power: null, queue: [], sayUntil: 0, lookExtra: null, slowAt: 0, slowDue: null });
     try {
-      for (const k of ["thought", "beat-afternoon"]) if (s.ids?.device) localStorage.setItem(`hatch-${k}-${s.ids.device}-${day}`, "1");
+      for (const k of ["thought", "beat-afternoon", "slow", "weatheraway"]) if (s.ids?.device) localStorage.setItem(`hatch-${k}-${s.ids.device}-${day}`, "1");
     } catch (err) {
       // no storage
     }
@@ -1974,6 +1976,9 @@ async function main() {
     for (const s of el._slides || []) {
       if (s.house?.visit?.day) days.add(el._visitDay(s).toDateString());
       for (const day of days) localStorage.setItem(`hatch-visit-${s.ids?.device}-${day}`, "1");
+      // Daily-variety 4: no slow surface 20-40 s into the first look, nor a weather-while-away onset, before a
+      // section's pinAwake (_slowTick reads its key each tick); winter, infrared and devicefx clear them.
+      for (const k of ["slow", "weatheraway"]) localStorage.setItem(`hatch-${k}-${s.ids?.device}-${new Date().toDateString()}`, "1");
     }
   });
   await holdVisits();
@@ -12815,6 +12820,45 @@ async function main() {
   await page.setViewportSize({ width: 420, height: 860 });
   await page.waitForTimeout(300);
 
+  // Daily-variety 4 (owner Q2): weather that changed while you were away. This browser keeps the last weather the
+  // glass showed (hatch-glass-<device>, the ambience class names only); a first look (_firstLook sets s.glassDue,
+  // _glassAway compares once on show) that finds rain where it kept dry plays the shortened onset once, then not
+  // again that day (weatheraway-<device>), and the record follows what shows (_glassKeep, weatherOf, awayCue).
+  // Reduced motion: the still sheen and nothing spent. pinAwake spends the day's key; these put it back.
+  const awayRun = (body) => fx(`await quiet(); cool();
+    const rec = "hatch-glass-" + s.ids.device;
+    const dayKey = "hatch-weatheraway-" + s.ids.device + "-" + new Date().toDateString();
+    const keptRec = localStorage.getItem(rec), keptDay = localStorage.getItem(dayKey);
+    localStorage.removeItem(dayKey);
+    channel(s, { house: rainHouse(false) }, me);
+    localStorage.setItem(rec, ""); // the last look was dry
+    s.glassDue = true; // a new look: nothing is recorded before its compare
+    channel(s, { house: rainHouse(true) }, me); // rain came meanwhile (hours ago: no ring entry, no 90 s echo)
+    const before = localStorage.getItem(rec);
+    el._glassAway(s);
+    const out = { before, first: cls(), spent: !!localStorage.getItem(dayKey), rec: localStorage.getItem(rec), due: s.glassDue };
+    ${body}
+    await quiet(); el._director.cancel(s, "check");
+    if (keptRec === null) localStorage.removeItem(rec); else localStorage.setItem(rec, keptRec);
+    if (keptDay === null) localStorage.removeItem(dayKey); else localStorage.setItem(dayKey, keptDay);
+    return out;`);
+  const awayOnce = await awayRun(`
+    await quiet(); cool();
+    s.glassDue = true; // a later look that day; the weather changed again (rain to snow)
+    channel(s, { house: weatherHouse({ snow: true }) }, me);
+    el._glassAway(s);
+    Object.assign(out, { again: cls(), rec2: localStorage.getItem(rec) });`);
+  check("devicefx away (daily-variety 4): rain since a dry last look plays the shortened onset on the first look; the record waits for the compare, then is the class only",
+    awayOnce.before === "" && awayOnce.first === "dir-drop,dir-echo,dir-wet" && awayOnce.spent && awayOnce.rec === "dir-wet" && awayOnce.due === false,
+    JSON.stringify(awayOnce));
+  check("devicefx away: once that day: rain to snow on a later look paints the frost and plays nothing; the record follows",
+    awayOnce.again === "dir-frost" && awayOnce.rec2 === "dir-frost", JSON.stringify(awayOnce));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const awayCalm = await awayRun("");
+  await page.emulateMedia({ reducedMotion: null });
+  check("devicefx away: reduced motion shows the still sheen, no onset, the day not spent; the record is kept",
+    awayCalm.first === "dir-wet" && !awayCalm.spent && awayCalm.rec === "dir-wet", JSON.stringify(awayCalm));
+
   // Put everything back.
   await fx(`await quiet();
     el._director.cancel(s, "check");
@@ -15527,6 +15571,57 @@ async function main() {
     !hareKept.inGame.text.includes("oh!") && !hareKept.inGame.hare && !hareKept.inGame.on, JSON.stringify(hareKept.inGame));
   check("snacks are cookies in winter", /season_winter_cookie/.test(hare.prop), hare.prop.split("/").pop());
   await shot("05-winter-hare");
+  // Daily-variety 4: the day's first look brings one slow surface forward to 20-40 s (_slowArm, _slowTick, in turn
+  // by slowPick; here only the visitor may apply, the link and the mark pinned off): the hare's own 60-120 s first
+  // wait is pulled to then, it starts by _seasonTick's own gates and only then spends the day's key (slow-<device>);
+  // its repeat stays 4-7 min (SEASON_VISITOR_MS). A later look that day arms nothing and keeps the 60-120 s first wait.
+  const slowHare = await card.evaluate(async (el) => {
+    const s = el._slides[el._index];
+    const key = `hatch-slow-${s.ids.device}-${new Date().toDateString()}`;
+    const kept = localStorage.getItem(key);
+    localStorage.removeItem(key);
+    const realFacts = el._slowFacts;
+    el._slowFacts = (x) => ({ ...realFacts.call(el, x), link: false, mark: false });
+    el._basketShows = () => false; // a walker waits while the basket shows: not this check's
+    el._seasonVisitEnd(s);
+    s.screen.querySelector(".costume")?.remove();
+    const far = Date.now() + 600000;
+    Object.assign(s, { sayUntil: 0, flairUntil: 0, visitUntil: 0, movingUntil: 0, poseUntil: 0, propUntil: 0, nextVisitCheck: 0, queue: [],
+      nextVisitor: 0, nextCostume: far, nextFlyer: far, nextNightFlyer: far, counted: true });
+    const t0 = Date.now();
+    el._slowArm(s);
+    const armed = s.slowAt - t0;
+    el._seasonTick(s); // before 20-40 s: the hare keeps its own first wait
+    const own = s.nextVisitor - t0;
+    const early = !!s.seasonVisit;
+    s.slowAt = Date.now() - 1; // 20-40 s on (the card's clock; not waited out here)
+    el._slowTick(s);
+    const due = s.slowDue;
+    const pulled = s.nextVisitor <= Date.now();
+    const unspent = !localStorage.getItem(key);
+    el._seasonTick(s);
+    const started = !!s.seasonVisit;
+    const spent = !!localStorage.getItem(key);
+    const repeat = s.nextVisitor - Date.now();
+    el._seasonVisitEnd(s);
+    el._slowArm(s); // a later look that day
+    const later = s.slowAt;
+    Object.assign(s, { nextVisitor: 0, sayUntil: 0, flairUntil: 0, visitUntil: 0 });
+    el._seasonTick(s);
+    const firstWait = s.nextVisitor - Date.now();
+    const none = !s.seasonVisit;
+    delete el._slowFacts;
+    delete el._basketShows;
+    if (kept === null) localStorage.removeItem(key); else localStorage.setItem(key, kept);
+    Object.assign(s, { nextVisitor: far, slowAt: 0, slowDue: null, sayUntil: 0, flairUntil: 0, visitUntil: 0, nextVisitCheck: 0 });
+    return { armed, own, early, due, pulled, unspent, started, spent, repeat, later, firstWait, none };
+  });
+  check("winter (daily-variety 4): the day's first look brings the snow hare 20-40 s in, before its own 60-120 s; the key is spent when it starts",
+    slowHare.armed >= 20000 && slowHare.armed <= 40000 && slowHare.own >= 60000 && slowHare.own <= 120000 && !slowHare.early &&
+      slowHare.due === "visitor" && slowHare.pulled && slowHare.unspent && slowHare.started && slowHare.spent, JSON.stringify(slowHare));
+  check("winter: after the early hare the repeat is 4-7 min; a later look that day arms nothing and keeps the 60-120 s first wait",
+    slowHare.repeat >= 235000 && slowHare.repeat <= 420000 && slowHare.later === 0 && slowHare.firstWait >= 60000 &&
+      slowHare.firstWait <= 120000 && slowHare.none, JSON.stringify(slowHare));
   const treat = await card.evaluate(async (el) => {
     const s = el._slides[el._index];
     const season = el.constructor.seasons.find((x) => x.key === "winter");
@@ -16593,6 +16688,48 @@ async function main() {
     check(`the day's first link waits for a touched, shown look 1-3 min in (${width}px)`,
       first.tries.watched && !first.tries.untouched && !first.tries.soon && !first.tries.stale && !first.tries.hidden && !first.tries.offscreen
       && first.lo >= 60000 && first.hi <= 180000, JSON.stringify(first));
+    // Daily-variety 4: on the day's first look the link may be the slow surface brought forward to 20-40 s
+    // (_slowTick's pick, here the only one let apply), long before its 1-3 min: still only a touched, shown look,
+    // and the day's key (slow-<device>) is spent when it starts, not when it is picked.
+    await prep();
+    const early = await card.evaluate((el) => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith("hatch-link-")) localStorage.removeItem(k);
+      for (const s of el._slides) Object.assign(s, { queue: [], sayUntil: 0, poseUntil: 0, propUntil: 0, flairUntil: 0, movingUntil: 0 });
+      const h = el._slides[el._index];
+      const key = `hatch-slow-${h.ids.device}-${new Date().toDateString()}`;
+      const kept = localStorage.getItem(key);
+      localStorage.removeItem(key);
+      const realFacts = el._slowFacts;
+      el._slowFacts = (x) => ({ ...realFacts.call(el, x), visitor: false, mark: false });
+      el._linkEnd();
+      const now = Date.now();
+      el._touchedAt = now - 1000; el._lookAt = now - 30000; el._linkFirstMs = 150000; // 30 s into a touched look
+      el._slowArm(h);
+      const armed = h.slowAt - now;
+      el._linkTick(h);
+      const before = !!el._link; // not yet: 1-3 min, and no pick yet
+      h.slowAt = Date.now() - 1;
+      el._slowTick(h);
+      const due = h.slowDue;
+      const unspent = !localStorage.getItem(key);
+      el._touchedAt = null;
+      el._linkTick(h);
+      const untouched = !!el._link;
+      el._touchedAt = Date.now() - 1000;
+      el._linkTick(h);
+      const started = !!el._link;
+      const spent = !!localStorage.getItem(key);
+      el._linkEnd();
+      delete el._slowFacts;
+      if (kept === null) localStorage.removeItem(key); else localStorage.setItem(key, kept);
+      Object.assign(h, { slowAt: 0, slowDue: null });
+      el._linkAt = Date.now() + 1e9;
+      localStorage.setItem(`hatch-link-cardcheck-${new Date().toDateString()}`, "1");
+      return { armed, before, due, unspent, untouched, started, spent };
+    });
+    check(`the day's first look may bring the link to 20-40 s, touched only, its key spent when it starts (${width}px)`,
+      early.armed >= 20000 && early.armed <= 40000 && !early.before && early.due === "link" && early.unspent && !early.untouched &&
+        early.started && early.spent, JSON.stringify(early));
 
     // A full visit, with frames along the way.
     await prep();

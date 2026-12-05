@@ -522,6 +522,67 @@ own (new that day, not the hello). Before is HEAD at slice 2 with the 13:00 look
 - No storage: the in-memory keys die with the page, so the evening says the morning's thought again
   (as the dream and wish already do).
 
+### Slice 4 (slow surfaces)
+
+Built (card only, no new timer, no copy):
+
+- **One slow surface early.** The day's first look on a device (`slow-<device>` unspent: `_firstLook`
+  calls `_slowArm`) arms one 20-40 s in (`SLOW_MS`). Then, with the body free and no question up,
+  `_slowTick` picks in turn (`slowPick`: `turnPick` over `slowOptions`, salt the device) from what
+  applies at that moment: the season's visitor (not under reduced motion, not a walker while the basket
+  shows, not over your party), the infrared link (2+ pets, none today, a touched look: owner Q7 holds) and
+  the glass mark (the switch on, not calm). Only the chosen one's wait moves: the visitor's `nextVisitor`
+  to now (its repeat stays 4-7 min), the link's 1-3 min (`host.slowDue`), the mark's first-view and
+  20-minute gates (`s.slowDue`; every other gate stands, owner Q1). Each starts by its own gates (`_free`,
+  `_linkFree`, the director's busy owners), so a call, a question, a mode, a game, the status or a scene
+  still wins. The day key is spent in `_slowStarted` when the surface starts; a look where it never could
+  leaves it to the day's next look. A later look keeps the usual waits.
+- **Weather that changed while away** (owner Q2). `hatch-glass-<device>` holds the weather classes the
+  glass last showed in this browser (`weatherOf`: e.g. `dir-wet`, `""` when dry; nothing else). A first look
+  on show compares once (`s.glassDue`, `_glassAway`); a class new since then plays the 90 s echo's
+  shortened onset (`awayCue`, `away` in device-fx, offered through the director), at most once that day
+  (`weatheraway-<device>`, spent when it plays). Rain to dry plays nothing. Reduced motion, the switch off,
+  a busy body or an onset already on the glass: the still picture, nothing spent. The record then follows
+  the glass while on show (`_glassKeep`, from `_dirSync`), never before the look's compare, so a snapshot
+  or a tab back that paints first can't hide the change. Weather not known yet (none reported since a
+  restart) waits, still due, and is never kept as dry. A wall tablet records what it shows while a look is
+  on; weather that starts overnight (after midnight's new look, before the wake's first look) plays at the
+  wake, usually to nobody.
+- Guide: the marks and weather lines (owner answers 1, 2), the link's first-visit timing, and a "One slow
+  surprise, early" bullet. card-check's `pinAwakeFn` spends both day keys, so nothing comes 20-40 s into an
+  unrelated section.
+
+`slow1st` (new probe column): a day's first look with the season's visitor, the link or a glass mark in its
+45 s. Before is HEAD at 71141eb4 (with slice 6 in progress in the tree); after has slice 6 (deafd850).
+
+| run | season, before | season, after | no season, before | no season, after |
+|---|---|---|---|---|
+| reload | 0/14 | 14/14 | 0/14 | 14/14 |
+| resumed | 13/14 | 14/14 | 0/14 | 14/14 |
+| tablet | 6/14 | 10/14 | 0/14 | 1/14 |
+| nostorage | 0/14 | 14/14 | 0/14 | 14/14 |
+
+- **Target met:** in season (from 2026-12-07, winter), every reloaded first look has one inside 45 s (was
+  none): the glass mark and the snow hare on alternate days. A resumed tab already got the hare at once (its
+  60-120 s first wait passed while hidden); it now gets the mark on the hare's off days too.
+- **No season, one pet:** the mark is the only slow surface that applies, so it comes on every day's first
+  look (at most once a day, as owner Q1 allows); with 2+ pets or in season it takes turns.
+- **Tablet:** its day's first look is the 07:00 wake (nobody watching), so the 07:30 look gets one only on
+  day 1. Its line columns move (no season: fresh3d 26 → 22, silent 21 → 24, open1d 1 → 6) with the random
+  stream, not with what is said: with the arm off the run matches the baseline exactly, and a fixed 30 s
+  delay instead of a random one gives a different spread (24, 27, 3). The reload, resumed and no-storage
+  line columns are within one of before.
+- Not exercised by the probe: the link (one pet) and the weather while away (the shot has no `device_fx`).
+- **Tests:** `tests/js/slow_surfaces.test.js` (the chooser's turns, `_slowArm`/`_slowTick`/`_slowStarted`
+  over fakes, the source hooks; `weatherOf`, `awayCue`, and `_glassAway`/`_glassKeep` with the real director:
+  once a day, nothing kept, dry, weather not known yet, reduced motion, the switch off, a busy body, the
+  record waiting for the compare); `rare_glass.test.js` (the early mark on the first view, its gates, then the usual wait).
+  card-check (not run here): `winter` (the day's first look brings the hare 20-40 s in, before its own
+  60-120 s, the key spent at its start; then the 4-7 min repeat; a later look arms nothing), `infrared` (the
+  link at 20-40 s, touched only, its key spent at its start), `devicefx` (dry to rain plays the shortened
+  onset once, the record waits for the compare; rain to snow later that day plays nothing; reduced motion
+  shows the still sheen, nothing spent).
+
 ### Slice 6 (find dreams)
 
 - **Seed:** `model.add_find` (now takes `now`) seeds `{kind: "find", id, world}` for every find,

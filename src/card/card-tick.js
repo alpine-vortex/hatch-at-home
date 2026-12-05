@@ -70,12 +70,14 @@ class HatchPetCardTick extends HatchPetCardSitter {
           this._birthdaySoonTick(s);
           this._openingTick(s);
           this._firstMove(s);
+          this._slowTick(s); // before the season's, the link's and the mark's own ticks (daily-variety 4)
         }
         this._seasonTick(s, holdBirthday);
         this._partyTick(s, holdBirthday);
         this._linkTick(s);
         this._visitorTick(s, holdBirthday);
       }
+      if (s === this._slides[this._index]) this._glassAway(s); // the weather that changed while you were away (daily-variety 4)
       if (s === this._slides[this._index]) this._rareGlass(s, Date.now()); // the rare glass mark's gate (slice 6)
       if (!s.sayUntil && s.species && !s.reloading && !s.empty) {
         const mood = this._state(s, "sensor.mood");
@@ -276,6 +278,60 @@ class HatchPetCardTick extends HatchPetCardSitter {
       pose: !!this._openingPose(s),
       yawn: !!this._openingYawn(s),
     };
+  }
+
+  // --- Slow surfaces inside a short look (daily-variety 4) -----------------------------------
+
+  // At a first look: the day's first on this device (`slow-<device>` unspent) arms one slow surface
+  // SLOW_MS in. Read only: the key is spent when the chosen surface starts (_slowStarted), so a look
+  // where it never could leaves it for the next.
+  _slowArm(s) {
+    s.slowDue = null;
+    const [lo, hi] = SLOW_MS;
+    s.slowAt = s.ids?.device && !usedToday(`slow-${s.ids.device}`) ? Date.now() + lo + Math.random() * (hi - lo) : 0;
+  }
+
+  // What could come now (slowOptions' facts): the season's visitor (not under reduced motion, not a
+  // walker while the basket shows, not over your own party); the link (2+ pets, none today on this
+  // browser, someone touching the card, as the day's first link always asks: gaps-seams 5a); the glass
+  // mark (the switch on, not under reduced motion, none showing).
+  _slowFacts(s) {
+    const now = Date.now();
+    const visitor = seasonNow(this._config)?.visitor;
+    return {
+      visitor: !!visitor && !calm() && !(visitor.walk && this._basketShows(s)) && !this._yourPartyOn?.(s),
+      link: (this._slides?.length || 0) >= 2 && !this._link && !linkedToday() &&
+        !!this._touchedAt && now - this._touchedAt < LINK_TOUCHED_MS,
+      mark: !!s.mark && lcdOn() && !calm() && !(s.markUntil > now),
+    };
+  }
+
+  // SLOW_MS in, with the body free and no question up: today's pick, in turn (slowPick), and only its
+  // own wait is pulled to now (the visitor's nextVisitor; the link's and the mark's read s.slowDue). It
+  // then starts by its own gates (_seasonTick, _linkTick, _rareGlass), so a care call, a question, a
+  // mode, a game, the status page or a scene still wins. None applies: nothing comes early this look.
+  _slowTick(s) {
+    if (!s.slowAt || s.slowDue) return;
+    if (usedToday(`slow-${s.ids?.device}`)) { // spent meanwhile (another tab, another card): nothing early
+      s.slowAt = 0;
+      return;
+    }
+    const now = Date.now();
+    if (now < s.slowAt || this._booting || !this._freeBody(s) || this._questionOn(s)) return;
+    s.slowAt = 0;
+    const id = slowPick(slowOptions(this._slowFacts(s)), `${s.ids?.device}|slow`);
+    if (!id) return;
+    s.slowDue = id;
+    if (id === "visitor") s.nextVisitor = now;
+  }
+
+  // The chosen surface started on this slide: the day's key is spent (the bench and the probe read
+  // s.slowShown).
+  _slowStarted(s, id) {
+    if (!s || s.slowDue !== id) return;
+    s.slowDue = null;
+    s.slowShown = { id, at: Date.now() };
+    oncePerDay(`slow-${s.ids?.device}`);
   }
 
   // Play one opening; returns how long it holds the body (ms). Moves that compose (AGENTS.md): a held
@@ -1386,6 +1442,9 @@ class HatchPetCardTick extends HatchPetCardSitter {
     for (const x of slides) {
       x.lookedFirst = x.greeted = false;
       x.openingDue = null;
+      x.slowAt = 0; // the next first look arms its own (daily-variety 4)
+      x.slowDue = null;
+      x.glassDue = false;
       x.visitedAt = x.nextWish = 0;
       x.birthdayHold = null;
       if (resumed) {

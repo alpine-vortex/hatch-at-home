@@ -881,6 +881,47 @@ class HatchPetCardVisit extends HatchPetCardLooks {
   // A house view arrived (the snapshot, or a diff): the ambient state, painted.
   _dirSync(s) {
     HATCH_DEVICE_FX.sync(this._director, s, s.house, this._dirEnv());
+    this._glassKeep(s); // on show after its look's compare: this browser saw it
+  }
+
+  // The weather changed while you were away (daily-variety 4, owner Q2). This browser keeps the last
+  // weather it showed on a pet's glass, `hatch-glass-<device>` (the ambience class names only, "" when dry;
+  // nothing else about the weather). A first look (s.glassDue, set by _firstLook) on show compares once:
+  // weather that is new since then plays its short onset (the 90 s echo's), at most once that day
+  // (`weatheraway-<device>`, spent when it plays). Reduced motion or the switch off: the still picture only.
+  // An onset already on the glass (the first view's own echo) wins. Then the record is what shows. Weather
+  // not known yet (a restart: weatherOf is null) waits, still due: unknown is never compared or kept as dry.
+  _glassAway(s) {
+    if (!s?.glassDue || !this._director || !this._dirShown(s) || !s.subscribed) return;
+    if (lcdOn() && HATCH_DEVICE_FX.weatherOf(this._director.ambient(s)) === null) return;
+    s.glassDue = false;
+    const device = s.ids?.device;
+    if (!device || !lcdOn()) return;
+    let stored = null;
+    try {
+      stored = localStorage.getItem(`hatch-glass-${device}`);
+    } catch (err) {
+      // no storage: nothing to compare with
+    }
+    if (stored !== null && !usedToday(`weatheraway-${device}`) && !this._director.inspect(s)?.tracks?.shellImpulse) {
+      const r = HATCH_DEVICE_FX.away(this._director, s, stored, `away-${device}-${dayOrdinal()}`, this._dirEnv());
+      if (r.accepted) oncePerDay(`weatheraway-${device}`);
+    }
+    this._glassKeep(s);
+  }
+
+  // The record follows what the glass shows: only the slide on show with the switch on, and only once its
+  // look has compared (a paint before that, a snapshot or a tab back, must not hide the change).
+  _glassKeep(s) {
+    const device = s?.ids?.device;
+    if (!device || !s.lookedFirst || s.glassDue || !this._director || !this._dirShown(s) || !lcdOn()) return;
+    const shown = HATCH_DEVICE_FX.weatherOf(this._director.ambient(s));
+    if (shown === null) return; // unknown: the last known stays
+    try {
+      localStorage.setItem(`hatch-glass-${device}`, shown);
+    } catch (err) {
+      // no storage: nothing kept
+    }
   }
 
   // A live {"fx": entry}: a pulse now, or the best one held for the first view. It never redraws.
@@ -948,7 +989,10 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     s.glassViewed = (s.glassViewed || 0) + credit;
     const first = !s.glassSeen;
     s.glassSeen = true; // a mark is never drawn on the first view
-    if (first || s.glassViewed < M.everyMs) return;
+    // ...but for the day's first look, which may bring one forward 20-40 s in (daily-variety 4, owner Q1: at
+    // most once a day). Every other gate stands.
+    const early = s.slowDue === "mark";
+    if (!early && (first || s.glassViewed < M.everyMs)) return;
     // Due. Waits (still due) while reduced motion is on, an onset or echo is on the glass or the rim, or no spot is clear.
     if (calm() || this._director?.inspect(s)?.tracks?.shellImpulse) return;
     const kind = choose(M.kinds.filter((k) => k !== s.markLast));
@@ -958,6 +1002,7 @@ class HatchPetCardVisit extends HatchPetCardLooks {
       return;
     }
     HATCH_DEVICE_FX.markStart(s);
+    if (early) this._slowStarted(s, "mark"); // the day's key: spent by the card, not here
     s.markLast = kind;
     s.glassViewed = 0;
     s.markUntil = now + M.showMs + M.fadeMs;

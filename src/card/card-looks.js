@@ -21,6 +21,8 @@ class HatchPetCardLooks extends HatchPetCardTick {
     followTextSweep(); // M1, again at each first look
     s.firstMoveAt = Date.now() + FIRST_MOVE_MS;
     s.openingDue = this._openingDue(s); // a slot's first look: the pet is mid-something from ~0 s (daily-variety 2)
+    this._slowArm(s); // the day's first look: one slow surface 20-40 s in (daily-variety 4)
+    s.glassDue = true; // the weather changed while you were away: _glassAway compares, once on show (daily-variety 4)
     const stage = this._state(s, "sensor.life_stage")?.attributes || {};
     const device = s.ids?.device;
     // At most FIRST_LOOK_LINES lines, in this order, the newest first; what doesn't fit isn't said

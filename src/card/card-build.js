@@ -959,6 +959,9 @@ class HatchPetCardBuild extends HatchPetCardBase {
     s.visitedAt = 0;
     s.lookedFirst = false;
     s.openingDue = null;
+    s.slowAt = 0; // daily-variety 4: the last pet's slow surface and weather compare are not this one's
+    s.slowDue = null;
+    s.glassDue = false;
     s.giftAgain = false;
     s.wishDay = null;
     this._dropPhotos(s);
