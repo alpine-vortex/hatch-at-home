@@ -56,7 +56,7 @@ Cheapest first: card only with no art or copy, then copy, then server, then the 
 | 0 | A freshness probe: measure 14 days of looks | M | dev | none |
 | 1 | Recency everywhere: turns instead of hashes, a remembered no-repeat bag | S-M | 1 | none |
 | 2 | Arrive mid-something: a varied opening, from what the pet has today | M | 1 | none |
-| 3 | A beat for each part of the day | M | 1 | ~10 |
+| 3 | A beat for each part of the day | M | 1 + 2 | ~10 |
 | 3b | A thought of the day | S + copy | 1 | ~60 |
 | 4 | Slow surfaces once a day inside a short look | S-M | 1 | none |
 | 5 | Grow the most-seen pools (hello, away note, resting line) | S + copy | 1 | ~60 |
@@ -79,6 +79,15 @@ Tier 1 is card only, tier 2 touches the server and its save, as in earlier plans
   - per look, whether it had a line or move this device hadn't shown in 3 days;
   - every line or opening repeated within 7 days;
   - for later looks, whether there was a beat not already seen that day.
+- `__hatchDayShift` moves only `turnNow()` picks; `oncePerDay` and the slot clock read the
+  real `Date`. So the probe advances the bench's **pinned clock** (`time`) for each day and
+  look, never the day shift, and carries one browser storage from look to look (the
+  bench's `shot.storage`, read back after each shot) as one device would. The wall
+  tablet keeps one page alive across its three looks. One extra run has no storage,
+  to cover the in-memory fallback.
+- The server's daily choices come from the server's own code: a small Python helper
+  prints each day's plain dream (`model.plain_dream`) and a wish sequence that never
+  repeats yesterday's kind, and the probe feeds them in as the shot's `dream` and `wish`.
 - It's a dev tool, not a gate. Its table goes in this plan's build log before slice 1 and
   after each slice.
 - **Test:** the probe runs locally with the bench's Playwright
@@ -136,15 +145,25 @@ Tier 1 is card only, tier 2 touches the server and its save, as in earlier plans
 - **Afternoon** is new. The first of these that applies, unless the first look already
   said it:
   1. A find from today, not yet revealed here: the pet looks to the basket and says a
-     find line. Babies use the reveal's `find` pool; teens and adults get 2 new lines,
+     find line. Basket entries carry no date today (`model.add_find`), so this needs a
+     small server change: `add_find` writes `day` on each new basket entry; the card
+     treats an entry without `day` (an older save or server) as not today, so this branch
+     just doesn't fire there. The basket's reveal on tap is unchanged. Babies use the reveal's `find` pool; teens and adults get 2 new lines,
      DRAFT: "look what I found today! ♪", "I found a little something ♥".
   2. A kept house moment from today that this device hasn't told (a bit, as the today
      line uses).
   3. The day's wish, mentioned now if the wish mention hasn't fired yet (it waits 10-15
      min today). It uses the wish's own line, never "still".
   4. A persona line about the afternoon (the new copy below, about 2 per type turned).
-- A first look that already has 3 lines doesn't add the beat. The probe checks how often
-  that happens.
+- **One allocation rule for the first look** (it replaces the ad-hoc "when there's room"):
+  the existing order fills the 3 lines (`FIRST_LOOK_LINES`) as now. The slot beat
+  (afternoon) and the thought of the day (3b) go into the last free line, beat first. If
+  there's no free line, they're said as their own line after the queue drains (the way
+  the today line's fallback works), at most one such extra a look. A `oncePerDay` key is
+  spent only when its line is actually said, never when it's dropped, so a full look
+  passes it to the next look.
+- A 13:00 look that is the day's first gets the dream and wish as now; the afternoon beat
+  then uses the extra line, so the first afternoon look still gets its beat.
 - **DRAFT** afternoon lines (one per type to start, ≤ 40, no question):
   - mellow: "a lazy sort of afternoon ♪"
   - sweet: "an afternoon hello, just for you ♥"
@@ -175,7 +194,8 @@ Tier 1 is card only, tier 2 touches the server and its save, as in earlier plans
 
 - The first look of the day may bring **one** slow surface forward into 20-40 s, chosen in
   turn from those that apply:
-  - the season visitor (Halloween ghost, turkey, snow hare), today at 60-120 s;
+  - the season visitor (Halloween ghost, turkey, snow hare): today the first comes 60-120 s
+    into a page and the next every 4-7 min (`SEASON_VISITOR_MS`), so only the first moves;
   - the infrared link with 2+ pets, today at 1-3 min of a touched look;
   - a glass mark (paw, smudge), today never on the first view (**owner Q1**).
 - **Weather that changed while you were away.** The card remembers the last ambience
@@ -185,8 +205,9 @@ Tier 1 is card only, tier 2 touches the server and its save, as in earlier plans
   (**owner Q2**: the guide says "nothing is stored" today).
 - The rest keep their own timers after that, as now. A care call, a question with
   buttons or a mode still wins.
-- **Test:** card-check `winter` (in season, a first look's visitor arrives by 40 s, a
-  second look's on its usual timer); card-check `infrared` for the link; card-check `devicefx` for the stored-ambience echo
+- **Test:** card-check `winter` (in season, the day's first look brings its visitor by 40 s;
+  a later look keeps today's 60-120 s first wait and 4-7 min repeat, and nothing in this
+  slice promises it a visitor); card-check `infrared` for the link; card-check `devicefx` for the stored-ambience echo
   (changes once, then not again that day; reduced motion shows the still picture); the
   timer rule for the new scheduled starts. Probe: a slow surface plays in at least 4 of 7
   first looks in season.
@@ -196,7 +217,10 @@ Tier 1 is card only, tier 2 touches the server and its save, as in earlier plans
 The copy slice. It ships within the copy rules (owner, 2026-12-05).
 
 - **Hellos.** `_hourHello` turns (via `freshPick`) through 4 per slot for teens and adults.
-  Babies keep their own. DRAFT:
+  Babies keep their own. The bag keeps template indices, never rendered lines, and the
+  line is rendered at greeting time from the name and bond in force then. A shared
+  screen keeps its own nameless pool, and the warm, nickname and persona branches stay
+  behind their bond conditions (`card-visit.js` `_greet`). Test both screens. DRAFT:
   - morning: "morning, {n}!", "oh! morning, {n} ♪", "{n}! good morning ♥", "*yawn* morning, {n}"
   - afternoon: "hi, {n}!", "oh, hi {n}! ♥", "{n}'s here! ♪", "hello, hello, {n}!"
   - evening: "evening, {n}!", "{n}! good evening ♥", "oh, {n}! hi! ♪", "*wave* evening, {n}"
@@ -213,8 +237,12 @@ The copy slice. It ships within the copy rules (owner, 2026-12-05).
 
 ### 6. Dreams about the pet's own finds (server)
 
-- A find added to the basket leaves a dream seed `{kind: "find", find: <id>}` through
-  `model.dream_seed`, as a visitor does. `dream_on_waking` already prefers a non-visitor
+- New: no find path seeds a dream today (`roll_find` returns a `found` event and the
+  coordinator has no seed for it). The seed goes in `model.add_find`, the one point where
+  every find (a roll, a visitor's, a gift, a game's) enters the basket or the collection:
+  `{kind: "find", id, world}` through `model.dream_seed`, as a visitor's is. The label is
+  not stored: the card looks up `worlds.json` by world and id, as the collection page
+  does, and an unknown id falls back to the plain dream line. `dream_on_waking` already prefers a non-visitor
   seed. Finds come about 2.4 a day, so a find dream would beat a plain one most mornings:
   a find seed is chosen on 1 morning in 3 by the day (the plain cycle keeps the rest).
 - The card's DREAMS gets a `find` line with the find's label. DRAFT (turned):
@@ -222,7 +250,9 @@ The copy slice. It ships within the copy rules (owner, 2026-12-05).
   - "I dreamed my {find} could talk ♪"
   - "in my dream I found a giant {find}!"
 - A label longer than fits drops to the plain dream. The event says only the kind, as now.
-- Old saves have no find seeds and dream as before.
+- Old saves have no find seeds and dream as before. An older card that gets a `find`
+  dream it has no line for shows its generic dream line (check `DREAMS` lookup's fallback
+  in the slice; add one if missing).
 - **Test:** pytest `tests/test_model.py` (a find leaves a seed; 1 morning in 3 by day; the
   seed is used up; a picked dream wins); node `tests/js/dream_lines.test.js` covers
   `find`; card-check `moments` (a find dream's line names the find).
@@ -287,6 +317,14 @@ For an unmapped steady adult over 14 days:
 - Every look in a new slot (morning, afternoon, evening) has at least one beat not seen
   that day on that device, reload or resumed.
 - In season, a slow surface plays inside 45 s on at least 4 of 7 first looks.
+
+## Review (Luna, 2026-12-05)
+
+Six findings, all confirmed in the code and folded in above: the find dream needs its
+seed in `add_find` (no find seeds a dream today); basket entries have no day; one
+allocation rule for the first look's lines; the season visitor's first and repeat
+waits; the probe must move the pinned clock and carry storage; hellos rotate template
+indices and keep the shared-screen pool.
 
 ## Build log
 
