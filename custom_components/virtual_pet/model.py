@@ -460,7 +460,7 @@ def _visit(v: Any) -> dict[str, Any] | None:
 
 def _after_rain(v: Any) -> dict[str, Any] | None:
     """The snail-after-rain window as loaded (daily-variety 7b): an ISO day, a
-    world and a numeric window, else None (no snail; the next rain stopping in
+    world and a numeric window no longer than one, else None (no snail; the next rain stopping in
     the day sets one). A later version's keys are kept."""
     if not (
         isinstance(v, dict)
@@ -473,6 +473,10 @@ def _after_rain(v: Any) -> dict[str, Any] | None:
     try:
         date.fromisoformat(v["day"])
     except ValueError:
+        return None
+    # A window that ends before it starts, or runs longer than one, is damage, not a
+    # snail: it would credit on the next tick (Luna, 7b).
+    if not 0 < float(v["until"]) - float(v["from"]) <= R.AFTER_RAIN_HOURS * 3600 + 1:
         return None
     out = dict(v)
     out["from"], out["until"] = float(v["from"]), float(v["until"])

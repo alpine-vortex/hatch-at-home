@@ -696,6 +696,9 @@ def test_the_window_survives_save_and_load() -> None:
         {"day": "nope", "world": "woodland", "from": 1, "until": 2},
         {"day": "2026-12-05", "world": "woodland", "from": "1", "until": 2},
         {"day": "2026-12-05", "from": 1, "until": 2},
+        {"day": "2026-12-05", "world": "woodland", "from": 2, "until": 2},
+        {"day": "2026-12-05", "world": "woodland", "from": 9, "until": 2},
+        {"day": "2026-12-05", "world": "woodland", "from": 1, "until": 86401},
     ):
         data = {**pet.to_dict(), "after_rain": bad}
         assert model.PetState.from_dict(data, "Pip", now).after_rain is None, bad

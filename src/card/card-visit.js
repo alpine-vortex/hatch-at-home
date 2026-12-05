@@ -229,11 +229,11 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     // picks the pool it prefers; when all of that pool is recent, the other's. The bag keeps
     // indices, so the pools' shape is in the key: a bond step or a nickname that grows a pool
     // starts a fresh bag rather than shifting the old one's indices (Luna, slice 1). A shared
-    // screen and a named one, a baby's and a grown pet's, have their own. Counts only, nothing
-    // personal.
+    // screen and a named one, a baby's and a grown pet's, and each part of the day (its own hellos,
+    // Luna 5) have their own. Counts only, nothing personal.
     const all = [...lines, ...own];
     const prefer = own.length && Math.random() < 0.5 ? own.map((_, i) => lines.length + i) : lines.map((_, i) => i);
-    const bag = `greet|${shared ? "shared" : "named"}|${this._babyStage(s) || ""}|${lines.length}.${own.length}`;
+    const bag = `greet|${shared ? "shared" : "named"}|${this._babyStage(s) || ""}|${this._daySlot()}|${lines.length}.${own.length}`;
     this._speak(s, daydream || this._bag(s, bag, all, undefined, prefer), 4000);
     const isCalm = calm();
     const opening = s.openingUntil > Date.now(); // a slot's opening is on the body: the hello is words only
