@@ -1,7 +1,9 @@
 # Plan: more variety in the daily check-in, with nothing more asked of the player
 
-**Status: proposal, 2026-12-05.** Nothing is built. Every player-facing line below is a
-**DRAFT** until the owner approves it. Baseline: main at `26587e56` (0.53.2).
+**Status: approved, 2026-12-05; building.** The owner approved the plan, the art and the
+answers under *Owner answers*. New copy ships within the copy rules below with no separate
+approval step (owner, 2026-12-05); lines marked DRAFT are starting points. Baseline: main
+at `26587e56` (0.53.2).
 
 **Goal.** A player who opens the card once or twice a day for under a minute, and taps
 nothing, sees something they didn't see yesterday on every look. That means a different
@@ -55,10 +57,13 @@ Cheapest first: card only with no art or copy, then copy, then server, then the 
 | 1 | Recency everywhere: turns instead of hashes, a remembered no-repeat bag | S-M | 1 | none |
 | 2 | Arrive mid-something: a varied opening, from what the pet has today | M | 1 | none |
 | 3 | A beat for each part of the day | M | 1 | ~10 |
+| 3b | A thought of the day | S + copy | 1 | ~60 |
 | 4 | Slow surfaces once a day inside a short look | S-M | 1 | none |
 | 5 | Grow the most-seen pools (hello, away note, resting line) | S + copy | 1 | ~60 |
 | 6 | Dreams about the pet's own finds | S | 2 | 3 |
-| 7 | The art track: spring, summer and new year, weather visitors, a daily project | L | art | per plan |
+| 7a | The pet's little project (props per world, 3 stages) | L | art + 1 | few |
+| 7b | A snail after rain (a weather visitor) | M | art + 2 | ~6 |
+| 7c | Spring, summer and new year (its own plan) | L | art + 1 | per plan |
 
 Tier 1 is card only, tier 2 touches the server and its save, as in earlier plans.
 
@@ -152,6 +157,20 @@ Tier 1 is card only, tier 2 touches the server and its save, as in earlier plans
   day's first gets the dream and wish as now, and no afternoon beat on top. Copy scans for the new
   lines. Probe: every later look in a new slot has at least one beat not seen that day.
 
+### 3b. A thought of the day (owner, 2026-12-05)
+
+- One line a day about the day itself, said once per device as the last line of the
+  day's first look when there's room, else as the afternoon beat's fallback (slice 3), so
+  the two never both play.
+- Pool: about 5 per persona type (40) plus about 20 shared lines tied to the weekday or the
+  part of the year ("Fridays feel bouncy!", "the days are getting shorter…"). Babies and
+  children say nothing new.
+- Picked by `turnPick` with the pet's salt over the type's lines; a weekday or season line
+  stands in on its own day by the day's hash. No name, nothing personal: fine on a shared
+  screen.
+- **Test:** card-check `personality` (said once a day, never alongside the afternoon
+  fallback, no repeat over shifted days); copy scans.
+
 ### 4. Slow surfaces once a day inside a short look (G6)
 
 - The first look of the day may bring **one** slow surface forward into 20-40 s, chosen in
@@ -174,7 +193,7 @@ Tier 1 is card only, tier 2 touches the server and its save, as in earlier plans
 
 ### 5. Grow the most-seen pools (G2)
 
-The copy slice. The owner approves drafts in batches; the slice ships with what's approved.
+The copy slice. It ships within the copy rules (owner, 2026-12-05).
 
 - **Hellos.** `_hourHello` turns (via `freshPick`) through 4 per slot for teens and adults.
   Babies keep their own. DRAFT:
@@ -208,17 +227,33 @@ The copy slice. The owner approves drafts in batches; the slice ships with what'
   seed is used up; a picked dream wins); node `tests/js/dream_lines.test.js` covers
   `find`; card-check `moments` (a find dream's line names the find).
 
-### 7. The art track (separate plans)
+### 7a. The pet's little project (art, owner 2026-12-05)
 
-Listed so the arc gap (G7) has an owner, not built here:
+- A day-seeded thing the pet works on by itself, shown at its stage in each slot: begun
+  in the morning, bigger by afternoon, finished and enjoyed by evening (a leaf pile it
+  jumps in, a pebble stack, a sandcastle…). One per world to start (6), 3 stages each.
+- Card-seeded by `turnPick` over the world's projects (1 at first, more later), on about 3
+  days in 7 so it stays a treat. Its stage follows the clock, never a tap. It sits on the
+  floor beside the deco, never over the pet, the bubble or the buttons.
+- Art: 18 prop stages, made with Sol or Luna one call at a time within the image budget
+  (`private-content/art/runs/project-2026-12-05/`, nothing of the run committed).
+- **Test:** bench `--preset decor` plus a `project` shot strip per world and slot at 300,
+  330 and 420 px; card-check `decor` (stage by slot, absent on off days); the frontend
+  palette test.
 
-- Spring, summer and a new-year season (gaps-seams 2.8, winter-lights; art-bound).
-- Weather visitors, such as a snail after rain (visitors-v2 §14).
-- Bond level 5's unlock (gaps-seams, "yes, later").
-- **New:** the pet's little project. A day-seeded thing the pet works on by itself, shown
-  at its stage in each slot (a leaf pile in the morning, bigger by afternoon, jumped in
-  by evening). It needs a few props per world, so it waits for an art run. It is the
-  strongest zero-tap reason to look twice in a day.
+### 7b. A snail after rain (art, owner 2026-12-05)
+
+- A weather visitor: on a day the house saw rain (the rain flag or a rain moment), a snail
+  may cross the floor after the rain stops, in any world with a ground. It uses the
+  visitor system (`card-visitors.js`, a server window and collection credit).
+- Art: a small walk cycle (2-3 frames). Lines: 2 of its own, the shared and persona greets.
+- **Test:** pytest for the window and credit; card-check `visitors`; bench shot.
+
+### 7c. Spring, summer and new year (art, owner 2026-12-05)
+
+- Seasons in the card's SEASONS, each with costumes, a visitor and lines, as winter has.
+  Big enough for its own plan (`docs/plan-2026-12-xx-more-seasons.md`), written when 7a
+  and 7b are done. Bond level 5's unlock stays out (not about daily variety).
 
 ## Left out on purpose
 
@@ -231,21 +266,17 @@ Listed so the arc gap (G7) has an owner, not built here:
   visible invitation that already stays through the next day).
 - Anything that needs a mapped entity or a new setting.
 
-## Owner questions (each with a recommendation)
+## Owner answers (2026-12-05)
 
-1. **A glass mark on the first view, once a day (slice 4).** The guide says a mark never
-   lands on the first look. *Recommendation: yes, once a day at most, at 20-40 s, so it
-   isn't a startle on open.*
-2. **Remember the last weather this browser showed (slice 4).** The class name only, in
-   localStorage, to replay the onset when the weather changed while you were away. The
-   guide says nothing about the weather is stored. *Recommendation: yes; the guide line
-   becomes "only the last look's weather, in this browser".*
-3. **Thought of the day: a re-ask.** On 2026-11-01 the owner said "not now" to a daily
-   thought (fresh-moment Q5). Slice 3's afternoon persona line is the nearest thing here,
-   and it only plays when nothing real happened. *Recommendation: leave the thought of the
-   day out; slice 3's fallback covers it.*
-4. **Build order.** *Recommendation: 0, then 1 and 2 (no copy, no art), then 3 and 4,
-   then 5 and 6 as their copy is approved.*
+1. **A glass mark on the first view, once a day (slice 4):** yes, at most once a day,
+   20-40 s in. The guide changes with it.
+2. **Remember the last weather this browser showed (slice 4):** yes, the class name only,
+   in localStorage. The guide line becomes "only the last look's weather, in this browser".
+3. **Thought of the day:** yes, add it (slice 3b), reversing 2026-11-01's "not now".
+4. **Copy:** ship within the rules, no approval step; the owner can edit in the PR.
+5. **Art:** the pet's little project (7a), a snail after rain (7b), and spring, summer and
+   new year (7c). Bond level 5 stays out.
+6. **Build order:** 0, 1, 2, 3, 3b, 4, 5, 6, then 7a, 7b, 7c.
 
 ## Target (checked by the probe)
 
