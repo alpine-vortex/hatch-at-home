@@ -264,7 +264,7 @@ const SEASONS = [
     treatLine: "sunshine all day! ☀ ♥",
     treatSay: "cold lemonade! ♪",
     costumes: [
-      { art: "sun_hat", sink: 6, width: 64 },
+      { art: "sun_hat", sink: 6, width: 72 }, // a low brim: drawn wider
       { art: "sailor_cap", sink: 8, width: 60 },
       { art: "lei", sink: 9, width: 76 },
     ],
