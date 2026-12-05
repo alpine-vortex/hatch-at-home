@@ -62,7 +62,7 @@ Cheapest first: card only with no art or copy, then copy, then server, then the 
 | 5 | Grow the most-seen pools (hello, away note, resting line) | S + copy | 1 | ~60 |
 | 6 | Dreams about the pet's own finds | S | 2 | 3 |
 | 7a | The pet's little project (props per world, 3 stages) | L | art + 1 | few |
-| 7b | A snail after rain (a weather visitor) | M | art + 2 | ~6 |
+| 7b | A snail after rain (a weather visitor; reuses the snail art) | M | 2 | ~6 |
 | 7c | Spring, summer and new year (its own plan) | L | art + 1 | per plan |
 
 Tier 1 is card only, tier 2 touches the server and its save, as in earlier plans.
@@ -276,14 +276,15 @@ The copy slice. It ships within the copy rules (owner, 2026-12-05).
 - A weather visitor: on a day the house saw rain (the rain flag or a rain moment), a snail
   may cross the floor after the rain stops, in any world with a ground. It uses the
   visitor system (`card-visitors.js`, a server window and collection credit).
-- Art: a small walk cycle (2-3 frames). Lines: 2 of its own, the shared and persona greets.
+- Art: none new. Woodland already has a garden snail visitor (`visitor_woodland_snail_1/2`);
+  the rain snail reuses it in every world. Lines: 2 of its own, the shared and persona greets.
 - **Test:** pytest for the window and credit; card-check `visitors`; bench shot.
 
 ### 7c. Spring, summer and new year (art, owner 2026-12-05)
 
 - Seasons in the card's SEASONS, each with costumes, a visitor and lines, as winter has.
-  Big enough for its own plan (`docs/plan-2026-12-xx-more-seasons.md`), written when 7a
-  and 7b are done. Bond level 5's unlock stays out (not about daily variety).
+  Its own plan: [plan-2026-12-05-more-seasons.md](plan-2026-12-05-more-seasons.md). New year
+  (1-7 Jan) first. Bond level 5's unlock stays out (not about daily variety).
 
 ## Left out on purpose
 
@@ -449,3 +450,15 @@ left on gets no opening at 13:00 or 18:30 (it has no new look then; slice 3's sl
   `oncePerDay` reads the real `Date`, so a day-shifted check needs the key cleared to re-arm.
 - Bench: `--preset look` has a `look-opening` strip, each opening pinned (`look.opening`) at
   0.75, 2 and 6 s on the probe's virtual clock (`look.virtual`).
+
+### Art (2026-12-05)
+
+- 7a: all six worlds' projects drawn with Luna (6 calls, one each, no retries) and cut to
+  32×32 canvases (4 px art pixels, like the floor decor): a twig den, a pebble cairn, a
+  cushion fort, a sandcastle, a reed raft, a stardust jar. Not committed until slice 7a
+  wires them.
+- 7c new year: 3 lanterns (a red paper lantern, a pot of sparklers, a bell on a post) on
+  winter's 120×104 canvas, and an iced bun (2 calls). Not committed until 7c S1.
+- 7b needs no art (the woodland snail).
+- Slice 1 fix after Luna's review: the greeting bag's key carries its pools' sizes, so a
+  bond step or a new nickname starts a fresh bag instead of shifting indices.
