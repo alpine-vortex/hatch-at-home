@@ -142,8 +142,9 @@
           put("sensor", "mood", "away", { ...moodAttrs, flags: ["away", ...flags], reason: "the sitter's here", reason_key: "away" });
         }
       } else put("sensor", "mood", mood, moodAttrs);
-      // `moments`: [{type, ago (minutes), ...}], the public moments the away note reads.
-      const moments = (pet.moments || []).map(({ ago = 30, ...m }) => ({ ...m, at: iso(-ago) }));
+      // `moments`: [{type, ago (minutes), ...}], the public moments the away note reads; an `at`
+      // (ISO) instead of `ago` holds still across a rehass (the fresh probe's kept page).
+      const moments = (pet.moments || []).map(({ ago = 30, ...m }) => ({ ...m, at: m.at || iso(-ago) }));
       put("sensor", "last_care", iso(-45), { log: pet.log || [], ...(pet.moments ? { moments } : {}) });
       put("sensor", "energy", String(pet.energy ?? 80));
       if (pet.weight !== undefined) put("sensor", "weight", String(pet.weight));
@@ -342,10 +343,13 @@
   // `look`: a look played over time by the card's own tick (the driver moves the pinned
   // clock and calls bench.step): {at: seconds in, resumed: a tab back after 3 h hidden
   // (fresh-moment 1), seenAgo: hours since this device last looked (the away note)}.
-  // The first look, greeting, idle and flair run; the channel counts as heard.
+  // The first look, greeting, idle and flair run; the channel counts as heard. `carry: true`
+  // (scripts/fresh-probe.js) keeps this browser's greet keys, as one device would.
+  let petBase = new Set(); // the pet's classes at rest (a look's start): a class beyond these is a move
   function lookStart(card, s, look) {
-    for (const k of Object.keys(localStorage)) if (/^hatch-greet-/.test(k)) localStorage.removeItem(k);
-    window.bench.info = { said: [], moves: [], t0: Date.now() };
+    if (!look.carry) for (const k of Object.keys(localStorage)) if (/^hatch-greet-/.test(k)) localStorage.removeItem(k);
+    petBase = new Set(s.pet.classList);
+    mark();
     if (look.seenAgo !== undefined) {
       localStorage.setItem(`hatch-seen-${s.ids.device}`, JSON.stringify({ seen: Date.now() - look.seenAgo * 3600e3, said: Date.now() }));
     }
@@ -363,6 +367,7 @@
   // One step of a `look`: a tick, each line written whole (typing needs a running clock).
   function step() {
     const card = document.querySelector("hatch-pet-card");
+    if (probeClock.on) runDue();
     card._tick();
     card._slides.forEach((x) => card._stopTyping(x));
     // What the bubble said and the moves made, in order (written beside the shot).
@@ -373,6 +378,100 @@
     const move = s.screen.querySelector(".flair") ? "flair" : s.poseUntil > Date.now() ? "pose" : s.movingUntil > Date.now() ? "move" : null;
     if (move && info.moves.at(-1)?.[0] !== move) info.moves.push([move, Date.now()]);
     if (move === "flair" && !info.flairAt) info.flairAt = Date.now();
+    observe(card, s, info);
+  }
+
+  // The fresh probe's finer log (scripts/fresh-probe.js), beside `said` and `moves`: `rest`, the
+  // resting line the tick writes with no hold; `acts`, each move by name (a flair, the pose's sprite,
+  // a class on the pet beyond its resting ones, a speck); `surfaces`, the passive things on show (a
+  // visitor, the season's visitor, the basket, a link, a glass mark, the glass's dir-* cue).
+  function observe(card, s, info) {
+    const now = Date.now();
+    const text = s.bubble.textContent;
+    if (text && !(s.sayUntil > now) && !info.said.includes(text) && (info.rest ||= []).at(-1) !== text) info.rest.push(text);
+    const parts = [];
+    const flair = s.screen.querySelector(".flair");
+    if (flair) parts.push(flair.classList.contains("costume") ? "costume" : "flair");
+    if (s.poseUntil > now) parts.push(`pose:${(s.pet.getAttribute("src") || "").split("/").pop().replace(/(_\d)?\.png.*$/, "")}`);
+    for (const c of s.pet.classList) if (!petBase.has(c)) parts.push(c);
+    if (s.screen.querySelector(".speck")) parts.push("speck");
+    const act = parts.join("+");
+    if (act && (info.acts ||= []).at(-1)?.[0] !== act) info.acts.push([act, now]);
+    const glass = s.screen.closest(".slide")?.querySelector(".hw.glass");
+    const on = [
+      s.visitor && `visitor:${s.visitor.v?.id || "?"}`,
+      s.seasonVisit && "season-visitor",
+      card._basketShows?.(s) && "basket",
+      (s.linking || card._link) && "link",
+      s.markUntil > now && "glass-mark",
+      ...[...(glass?.classList || [])].filter((c) => c.startsWith("dir-")).map((c) => `glass:${c}`),
+    ].filter(Boolean);
+    for (const x of on) if (!(info.surfaces ||= []).includes(x)) info.surfaces.push(x);
+  }
+
+  // The fresh probe's timers on the pinned clock (`virtual(true)`, after mount, for the page's life): the page's
+  // setTimeout and setInterval queue on Date.now and run at the next step() past their time, so a
+  // class taken off, a visitor's beat or a ledger entry lands inside the look it belongs to, not on
+  // the wall clock after it. An interval more than 10 s behind (a gap between looks) runs once and
+  // starts again from now. Off by default: every other shot runs on real timers.
+  const probeClock = { on: false, queue: [], next: 1 };
+  function virtual(on) {
+    const c = probeClock;
+    if (on && !c.on) {
+      Object.assign(c, { realClear: window.clearTimeout, realStop: window.clearInterval });
+      const add = (fn, ms, args, every) => {
+        const id = `probe-${c.next++}`;
+        c.queue.push({ id, seq: c.next, due: Date.now() + Math.max(0, Number(ms) || 0), every, fn: () => fn(...args) });
+        return id;
+      };
+      window.setTimeout = (fn, ms = 0, ...args) => add(fn, ms, args, 0);
+      window.setInterval = (fn, ms = 0, ...args) => add(fn, Math.max(10, Number(ms) || 0), args, Math.max(10, Number(ms) || 0));
+      const drop = (real) => (id) => {
+        const i = c.queue.findIndex((q) => q.id === id);
+        if (i >= 0) c.queue.splice(i, 1);
+        else real(id);
+      };
+      window.clearTimeout = drop(c.realClear);
+      window.clearInterval = drop(c.realStop);
+    }
+    c.on = c.on || !!on; // once on, for the page's life (the probe reloads or closes the page)
+  }
+  function runDue() {
+    const c = probeClock;
+    const now = Date.now();
+    for (let n = 0; n < 5000; n++) {
+      c.queue.sort((a, b) => a.due - b.due || a.seq - b.seq);
+      const q = c.queue[0];
+      if (!q || q.due > now) return;
+      if (q.every) {
+        q.due += q.every;
+        if (now - q.due > 10000) q.due = now + q.every;
+      } else c.queue.shift();
+      q.fn();
+    }
+  }
+
+  // A fresh log for the next watched look on a kept page (the fresh probe's resumed and tablet runs).
+  function mark() {
+    window.bench.info = { said: [], moves: [], rest: [], acts: [], surfaces: [], t0: Date.now() };
+  }
+
+  // New states on the mounted card (a later day's wish, dream, moments or mood), as HA pushes them.
+  function rehass(shot) {
+    const card = document.querySelector("hatch-pet-card");
+    card.hass = buildHass(shot, WORLDS);
+  }
+
+  // The tab hidden or shown: document.hidden as the browser would say it, and its visibilitychange.
+  let hiddenNow = false;
+  function hide(flag) {
+    if (!hide.patched) {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => hiddenNow });
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (hiddenNow ? "hidden" : "visible") });
+      hide.patched = true;
+    }
+    hiddenNow = !!flag;
+    document.dispatchEvent(new Event("visibilitychange"));
   }
 
   // The end of a `look`: a flair's CSS runs on the real clock, so it is seeked to the
@@ -1566,5 +1665,5 @@
   }
 
   const HATCH_HOP_LETTERS = "abcdefghijklmnopqrstuvwx";
-  window.bench = { mount, step, lookEnd };
+  window.bench = { mount, step, lookEnd, mark, rehass, hide, virtual };
 })();

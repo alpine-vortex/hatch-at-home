@@ -328,4 +328,35 @@ indices and keep the shared-screen pool.
 
 ## Build log
 
-(empty)
+### Slice 0 baseline (main 26587e56 + probe)
+
+`scripts/fresh-probe.js`, 14 days from 2027-01-11 (no season), woodland bird adult
+(mellow, early_bird, 150 days old), unmapped, nobody tapping; about a minute for all four
+runs. Columns as in `dev/bench/README.md` ("The fresh probe").
+
+| run | looks | fresh3d | laterNew | rep7d | hello3d | first3d | rest3d | open1d | silent |
+|---|---|---|---|---|---|---|---|---|---|
+| reload | 28 | 26/28 | 14/14 | 15 | 3 | 5 | 2 | 2 | 0 |
+| resumed | 28 | 23/28 | 14/14 | 14 | 2 | 3 | 2 | 2 | 0 |
+| tablet | 42 | 23/42 | 24/28 | 5 | 1 | 1 | 2 | 3 | 29 |
+| nostorage | 28 | 24/28 | 14/14 | 13 | 3 | 6 | 2 | 3 | 0 |
+
+- **Fresh mostly by the server's day.** Each first look gets a new dream and wish, so
+  `fresh3d` is high; what's around them repeats.
+- **Most repeated (G2):** the resting line "all good" on 9 of 14 days, two days in a row;
+  "today I watched the sunset! ♪", the evening's today line on all 14 evenings (an unmapped
+  house's only kept moment); the hello "morning, Sam!" on 8 days (reload). "evening, Sam!",
+  "mm, Sam! comfy day ♪" and "Sam... hi hi ♥" each come back within a day. Trick news
+  ("I can hop higher now ♪") still comes at 150 days (4 mornings with no storage).
+- **Opening (G5):** "perk>flair" (the greeting's perk, then the early_bird flair at 7 s)
+  on 13-14 of 14 days in each slot, reload and resumed.
+- **A wall tablet (G4):** the morning's dream and wish play at 07:00, when the pet wakes and
+  nobody is watching. The 07:30 look got them on day 1 only. 29 of 42 looks said nothing
+  (12 of 14 at 18:30), and 13:00 opened with the same flair on 7 days.
+- **No storage:** the 18:30 reload says the morning's dream and wish again on every
+  evening. In-memory keys die with the page.
+- **Surfaces:** a live visitor fell inside a look only on the tablet, twice at 13:00. The
+  evening's "a … came by today ♪" catch-up came on 8 of 14 days (not with no storage). The
+  only other surface seen was the rare glass mark, 3 times.
+- **Not measured:** finds and the basket, the server's `house.visit` and the visitor dreams it
+  seeds, the wish mention (10-15 min in), any season, and mapped entities.

@@ -146,7 +146,7 @@ A shot (all optional):
 | `seasonVisitor` | the season's own visitor (the turkey, the snow hare) through the card's own `_seasonFly`, paused: `{season, at, frame, side}` (`at` 0-1 of its crossing, default .45; its first greet in the bubble) ; `party: true` in its party hat (birthday plan 7.3) |
 | `collection` | the finds page's `virtual_pet/collection` reply (`--collection` also sets `view: "collection"`): `true`, part met (two visitors; three plain finds and one with a `when`; gifts on a met find, an unfound one and the gift-only one), `"empty"`, `"error"` (an older server: the page goes back to the journal), or `{visitors, finds, gifts}` (`finds` ids or an `{id: day}` map). `gifts` reach only an unshared screen, as from the server. `scrollEnd: true` scrolls the status box to its foot |
 | `house`, `basket` | the house view the private channel would send (`house`, an object over it), and `basket`: how many finds wait (`house.basket`, 0-3), so the basket shows (visitors v2 §3) |
-| `look` | a look played over time by the card's own tick: `{at, resumed, seenAgo}`. The driver moves the pinned clock in 250 ms steps to `at` seconds and ticks each step (the first look, greeting, idle and flair run; the channel counts as heard). `resumed: true` is a tab back after 3 h hidden (fresh-moment 1); `seenAgo` is hours since this device last looked (the away note). Writes `<shot>.json`: `{said, moves}`. The pet's `wish`, `dream`, `traits`, `trait_levels` and `moments` (`[{type, ago}]`, minutes) fill it |
+| `look` | a look played over time by the card's own tick: `{at, resumed, seenAgo}`. The driver moves the pinned clock in 250 ms steps to `at` seconds and ticks each step (the first look, greeting, idle and flair run; the channel counts as heard). `resumed: true` is a tab back after 3 h hidden (fresh-moment 1); `seenAgo` is hours since this device last looked (the away note); `carry: true` keeps this browser's greet keys (the fresh probe). Writes `<shot>.json`: `{said, moves}`, and the probe's finer `rest` (the resting line), `acts` (each move by name) and `surfaces` (a visitor, the basket, a glass mark...). The pet's `wish`, `dream`, `traits`, `trait_levels` and `moments` (`[{type, ago}]`, minutes) fill it |
 | `gift` | a gift waiting for the viewer (visitors v2 §5): `{id, world}` set as `mine.gift`, the card's own first look forced (its other lines dropped), the take answered by the fake `callWS` (only `collect {gift: true, shared: false}`), the line said and the pop paused just in. `--gift woodland/pinecone` on the command line. Writes `<shot>.json` beside the PNG: `{lookedFirst, said, pop}`. An asleep, away or egg pet's first look doesn't run, so nothing is said |
 | `giftOpen` | with `gift`: the second queued line said too (birthday plan 8.3: on a party day the present's box, then the find) |
 | `lookLine` | `n`: the card's own first look run, its line `n` said (0 the first); `<shot>.json` gets `{look: [every line queued]}` (plan 8.2's party dream) |
@@ -166,6 +166,34 @@ grid and ghosting off, anything else leaves them on. `mono` (`--mono on`; `--mon
 leaves it off) sets `hatch-mono` to `"4"`, the mono screen switch, and the shot is
 measured for the pass rule below. `storage` seeds any other key. If the card changes these keys or values, update `normalize` in
 `scripts/bench.js`.
+
+## The fresh probe
+
+`scripts/fresh-probe.js` (daily-variety slice 0) measures how fresh the daily check-in is
+for an unmapped steady adult: 14 days of 45 s looks on the real card, nobody tapping. A
+dev tool, not a gate. About a minute for all four runs:
+
+```sh
+NODE_PATH=/home/poe/nook-e2e/node_modules node scripts/fresh-probe.js   # --days N, --run reload|resumed|tablet|nostorage|all, --start YYYY-MM-DD, --season auto
+```
+
+- Runs: `reload` (a 07:30 and an 18:30 look, a page load each), `resumed` (one page, the tab
+  hidden between looks and shown again), `tablet` (one page left on, ticked a minute at a
+  time unwatched, asleep 23:00-07:00, looked at 07:30, 13:00 and 18:30) and `nostorage`
+  (reload with the storage cleared before each look). Each run is one browser's storage.
+- Each look moves the pinned clock (`time`), never `__hatchDayShift`; the page's timers run
+  on that clock (`bench.virtual`, probe only) and the card ticks every 700 ms, as it does.
+- The server's day comes from `model.py` (a Python helper: the venv's, else the main
+  checkout's, or `HATCH_PYTHON`): `plain_dream`, and `pick_wish` over an unmapped house's
+  wishes. The visitor is the card's own fallback (no `house.visit`).
+- It prints a table and writes `out/fresh-probe.json` (every look's `said`, `rest`, `acts`,
+  `surfaces`). Columns: `fresh3d` looks with a line or move not shown in 3 days; `laterNew`
+  later looks that day with a beat not shown earlier that day; `rep7d` lines on two days
+  within 7; `hello3d`, `first3d`, `rest3d` the hello, first-look lines and resting lines
+  again within 3 days; `open1d` a slot's opening (moves in the first 10 s) on two days
+  running. A line is counted without the sound it may open with ("tweet! ").
+- Not seen: finds and the basket, the server's `house.visit` and the dreams it seeds,
+  mapped entities, and anything that needs a tap.
 
 ## The mono preset
 

@@ -2210,4 +2210,6 @@ async function main() {
   }
 }
 
-main().catch((err) => { console.error(err.message); process.exit(1); });
+// scripts/fresh-probe.js drives the same page with its own loop: it takes the shot's defaults and normalize.
+if (require.main === module) main().catch((err) => { console.error(err.message); process.exit(1); });
+module.exports = { DEFAULTS, normalize };
