@@ -207,7 +207,9 @@ const SEASONS = [
     treat: [1, 1],
     treatLine: "happy new year!! ★",
     treatSay: "a sweet bun to start ♪",
-    costumes: [{ art: "ui/season_party_hat", sink: 7, width: 56 }],
+    costumes: [
+      { art: "ui/season_party_hat", sink: 7, width: 56 },
+    ],
     lanterns: ["red_lantern", "sparklers", "bell"],
     snack: "bun",
     snackLines: ["a sweet bun! ♪", "a lucky bun, yum ♥"],

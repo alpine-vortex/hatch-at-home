@@ -338,8 +338,8 @@ download, restart. HACS replaces the folder you copied.
   first visit gets "so many lights! ♥" and a little treat. There's no countdown. The
   season goes by the device's date, so it's winter lights in a southern December too.
   **New year** runs from 1 to 7 January, straight after. The birthday party's bunting
-  hangs across the scene and its party hat is the costume, with confetti each time the
-  pet puts it on; a red lantern, sparklers or a bell sits by the pet and glows at night;
+  hangs across the scene and its party hat is the costume, often with a burst of
+  confetti; a red lantern, sparklers or a bell sits by the pet and glows at night;
   little lights drift across the night sky; snacks are sweet buns; and on 1 January the
   first visit gets "happy new year!! ★" and a little treat.
   **Spring** runs from 20 March to 20 May: a blossom garland, petals drifting down, a

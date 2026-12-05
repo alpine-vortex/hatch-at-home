@@ -114,6 +114,19 @@ test("_seasonTick: a confetti season (new year) throws the confetti with the tre
   assert.deepStrictEqual(calls(plain, "_costume", "_confetti"), ["0 _costume"]);
 });
 
+test("_seasonTick: the day's first costume says \"new costume today!\" only where the hats take turns (not new year's one)", () => {
+  const said = (costumes) => {
+    const w = world({ ...TICK, globals: { ...TICK.globals, oncePerDay: () => true,
+      seasonNow: () => ({ key: "x", costumes, chirp: "c" }), localStorage: { getItem: () => "1", setItem: () => {} } } });
+    w.card._config = {};
+    w.slide.nextCostume = 1;
+    w.card._seasonTick(w.slide);
+    return [w.calls.find((c) => c.name === "_costume")?.args[2], calls(w, "_chirp").length];
+  };
+  assert.deepStrictEqual(said([{ art: "a" }, { art: "b" }]), ["new costume today! look at me ♪", 1]);
+  assert.deepStrictEqual(said([{ art: "ui/season_party_hat" }]), ["t", 1]);
+});
+
 // ---- R46: _confetti ----
 
 test("_confetti: the box goes up with 18 bits and is removed 3600 ms later; under calm there is nothing", () => {

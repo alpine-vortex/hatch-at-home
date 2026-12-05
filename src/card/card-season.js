@@ -142,12 +142,13 @@ class HatchPetCardSeason extends HatchPetCardCrate {
     if (now < s.nextCostume) return;
     const [lo, hi] = SEASON_COSTUME_MS;
     s.nextCostume = now + lo + Math.random() * (hi - lo);
-    const fresh = season.costumes && oncePerDay(`costume-${season.key}-${s.ids?.device}`);
+    const first = season.costumes && oncePerDay(`costume-${season.key}-${s.ids?.device}`);
+    const fresh = first && season.costumes.length > 1; // one hat all season (new year): no "new costume" line
     const line = fresh ? { text: "new costume today! look at me ♪", baby: false }
       : this._lines(s, `season.${season.key}`, seasonLine(season, today, undefined, (k, list) => this._bag(s, `season|${season.key}|${k}`, list)));
     this._costume(s, season, line.text, !line.baby);
     if (season.confetti) this._confetti(s); // new year: the party's confetti with the hat
-    if (fresh && season.chirp) this._chirp(s, season.chirp);
+    if (first && season.chirp) this._chirp(s, season.chirp);
   }
 
   // Its yearly birthday (the server's date): confetti and the party hat at
