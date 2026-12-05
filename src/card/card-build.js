@@ -1136,6 +1136,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
       // A game stops on the slide being left: nobody plays it unseen.
       if (x.game && i !== to) this._quitGame(x, null);
       if (i !== to) this._modeExit(x, "slide"); // and a shell mode (a no-op once the game's end has left it)
+      if (i !== to) this._stop(x, { group: "opening" }); // an opening's later beat never plays on a pet left (daily-variety 2)
       this._stopTyping(x);
       if (x.laySheet && i !== to) this._closeLay(x); // the lay sheet stays with its pet
       if (x.nameSheet && i !== to) this._closeName(x); // and so does the name sheet (S3)

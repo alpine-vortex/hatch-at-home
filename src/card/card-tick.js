@@ -279,7 +279,8 @@ class HatchPetCardTick extends HatchPetCardSitter {
     const isCalm = calm();
     const device = s.ids?.device;
     // A later beat of the opening plays only while nothing else took the screen or the body.
-    const still = () => !s.scene && !s.calling && !s.asleep && !this._owned(s) && !this._petOneShot(s);
+    // And only on the slide still on show: _go stops the group on a slide left (Luna, slice 2).
+    const still = () => this._slides?.[this._index] === s && !s.scene && !s.calling && !s.asleep && !this._owned(s) && !this._petOneShot(s);
     const pose = (frames, ms) => {
       s.poseFrames = frames;
       s.poseUntil = now + ms;
