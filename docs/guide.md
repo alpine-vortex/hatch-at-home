@@ -299,7 +299,10 @@ download, restart. HACS replaces the folder you copied.
   visitor seen on a screen on three days becomes a friend there and greets it with its
   own lines; a visitor stays longer on a shared screen; on rare days two come together,
   or one drops in from another world. On a visitor day the pet may save it a crumb, let
-  it watch a Berry dig, or tell a linked pet about it.
+  it watch a Berry dig, or tell a linked pet about it. When the house's rain stops in the
+  daytime (with a weather entity or rain sensor mapped), a garden snail may cross the floor
+  in any world within the next two hours, once on each screen, never on the same look
+  as the day's visitor; in the woodland it counts as a snail visit for the finds page.
 - **Seasons** (by the viewing device's date; card option `seasonal: false`, or "Seasonal
   decorations" in the card editor, turns them off): from 20 to 31 October it's **Halloween**. Bunting hangs across the scene, a
   jack-o'-lantern with a new carved face each day sits by the pet and glows at night (it

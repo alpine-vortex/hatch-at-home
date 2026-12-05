@@ -1451,7 +1451,11 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             finds=self.finds,
             known=self.known_finds,
         )
-        if visit_changed or offer_changed:
+        # The snail after rain's credit at its window's end (daily-variety 7b).
+        rain_changed = model.credit_after_rain(
+            self.state, now, self.world, self.visitors
+        )
+        if visit_changed or offer_changed or rain_changed:
             self._save()
 
     def _roll_find(self, now: float) -> None:
@@ -1633,6 +1637,15 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             return None
         return {k: visit[k] for k in ("day", "id", "hours", "from", "until")}
 
+    def _after_rain_view(self) -> dict[str, Any] | None:
+        """The snail after rain's window for every screen (daily-variety 7b):
+        {day, from, until} (epoch seconds; day: HA's, for the card's once-a-day
+        key), only while it is open. It names nobody."""
+        if self.state is None:
+            return None
+        rain = model.live_after_rain(self.state, self._now())
+        return {k: rain[k] for k in ("day", "from", "until")} if rain else None
+
     def _daily_wish(self, now: float) -> list[model.Event]:
         """Today's wish, once the pet is up for the day (a morning moment, or the
         first tick after wake time)."""
@@ -1714,12 +1727,17 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                     granted += self._grant("tuck_in", None, now)
             elif kind in ("watching", "listening") and e.get("title"):
                 model.dream_seed(state, {"kind": kind, "title": e["title"]}, now)
-            elif kind == "weather" and e.get("change") in (
-                "rain_started",
-                "rainbow",
-                "snow_started",
-            ):
-                model.dream_seed(state, {"kind": e["change"]}, now)
+            elif kind == "weather":
+                change = e.get("change")
+                if change in ("rain_started", "rainbow", "snow_started"):
+                    model.dream_seed(state, {"kind": change}, now)
+                if change in ("rain_stopped", "rainbow"):
+                    # The snail after rain's window (daily-variety 7b).
+                    today, hour = self._today(now)
+                    if model.after_rain_start(
+                        state, now, today, hour, self.world, self.visitors
+                    ):
+                        self._save()
             elif kind in DREAM_OF:
                 model.dream_seed(state, {"kind": DREAM_OF[kind]}, now)
         if granted:
@@ -3381,6 +3399,9 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         # Always present (None on a day with no visit), so a card can tell a
         # no-visit day from an older server that sends none (v1's fallback).
         view["visit"] = self._visit_view()
+        # Only while open: a card with none plays no snail after rain (7b).
+        if (after_rain := self._after_rain_view()) is not None:
+            view["after_rain"] = after_rain
         # Always present: how many known finds wait (0-3), never which; a card
         # picks basket_<n>.png from it (review V-B #12).
         view["basket"] = (

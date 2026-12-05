@@ -1,3 +1,8 @@
+// The snail after rain (daily-variety 7b): woodland's garden snail, in every world, on the
+// floor once the house's rain stops in the day (house.after_rain: {day, from, until}, the
+// server's window, sent only while it is open). Its play is VISITOR_PLAY.snail's, its art
+// visitor_woodland_snail_<n>; its greet: its own two lines and VISIT_LINES.
+const RAIN_SNAIL_LINES = ["a snail! the rain brought it ♪", "hello, rainy-day snail~"];
 class HatchPetCardVisitors extends HatchPetCardSeason {
   // --- World visitors (docs/plan-2026-10-31-visitors.md, v2) ----------------
   // Flavour only: nothing is sent or counted (the server credits the visit at its
@@ -60,6 +65,10 @@ class HatchPetCardVisitors extends HatchPetCardSeason {
     late.after ??= Math.max(s.sayUntil || 0, now); // the line on show is done
     if (now < late.after || s !== this._slides[this._index] || this._booting || this._link || s.linking ||
       s.power || s.calling || this._basketShows(s) || !this._freeBody(s)) return false;
+    if (s.lookVisit === "rain") { // the snail after rain came on this look: no visitor too (7b)
+      s.lateVisit = null;
+      return false;
+    }
     s.lateVisit = null;
     const v = this._visitorLate(s);
     if (!v || !oncePerDay(`visit-${s.ids?.device}`, this._visitDay(s))) return false;
@@ -125,14 +134,43 @@ class HatchPetCardVisitors extends HatchPetCardSeason {
     if (now < (s.nextVisitCheck || 0)) return;
     s.nextVisitCheck = now + VISIT_CHECK_MS;
     if (!this._visitorFree(s, now)) return;
+    if (s.lookVisit === "rain") return; // the snail after rain came on this look: no visitor too (7b)
     const v = this._visitorDue(s) || this._visitorLate(s);
     if (v && oncePerDay(`visit-${s.ids?.device}`, this._visitDay(s))) {
       this._visitorStart(s, v);
       return;
     }
+    // The snail after rain (7b): once a day on this screen, in the server's window, on a look
+    // the day's visitor isn't due on.
+    const r = !v && !s.lookVisit && !s.seasonVisit && this._rainSnailDue(s);
+    if (r && oncePerDay(`visit-rain-${s.ids?.device}`, this._rainDay(s))) {
+      this._visitorStart(s, r, { world: "woodland", count: false, rain: true });
+      return;
+    }
     // A no-visit day's rare guest from another world (E10 V-c): once a day, in its window.
     const g = !v && this._visitorGuest(s);
     if (g && oncePerDay(`guest-${s.ids?.device}`, this._visitDay(s))) this._visitorStart(s, g.v, { world: g.world, guest: true });
+  }
+
+  // The snail after rain if it may come now (7b): the server's window open (house.after_rain)
+  // and a day screen. Null otherwise, and with no window (an older server sends none).
+  _rainSnailDue(s, date) {
+    const w = s.house?.after_rain;
+    if (!w || !Number.isFinite(w.from) || !Number.isFinite(w.until) || this._screenDark(s)) return null;
+    const t = (date ? date.getTime() : serverNow()) / 1000;
+    return t >= w.from && t < w.until ? this._rainSnail() : null;
+  }
+
+  // The rain snail: woodland's roster entry with its play data, wherever the pet lives.
+  _rainSnail() {
+    return visitorList(this._worlds?.woodland).find((v) => v.id === "snail") ||
+      { ...VISITOR_PLAY.snail, id: "snail", name: "snail", hours: "day" };
+  }
+
+  // The day its once-a-day flag is keyed by: the window's (HA's) day, else the browser's.
+  _rainDay(s) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.house?.after_rain?.day || "");
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date();
   }
 
   // --- Party guests (birthday plan 7.3) ---------------------------------------------
@@ -275,9 +313,11 @@ class HatchPetCardVisitors extends HatchPetCardSeason {
   // One visit: in from a side to the edge, the pet looks, then greets it (one line),
   // and it goes back the way it came; a crosser streaks straight over. Reduced motion:
   // the first frame, standing still at the edge for VISIT_CALM_MS; the greet's frame
-  // and the line, no look or hop.
-  _visitorStart(s, v, { ltr = Math.random() < 0.5, count = true, world = s.worldKey, guest = false, party = false } = {}) {
+  // and the line, no look or hop. `rain`: the snail after rain (7b): woodland's art (`world`),
+  // never counted, no pair, no "seen today", its own greet.
+  _visitorStart(s, v, { ltr = Math.random() < 0.5, count = true, world = s.worldKey, guest = false, party = false, rain = false } = {}) {
     this._visitorEnd(s);
+    if (!party) s.lookVisit = rain ? "rain" : "visit"; // one a look with the snail after rain (7b)
     if (count && !guest && !party) this._visitFriendCount(s, v);
     if (count && !guest && !party && !v.cross) this._visitorReport(s);
     const isCalm = calm();
@@ -296,8 +336,8 @@ class HatchPetCardVisitors extends HatchPetCardSeason {
     if (v.srcs) el.classList.add("petguest"); // a stranger pet (plan 7.5): its art drawn on the card
     s.seasonBox.append(el);
     const now = Date.now();
-    const V = s.visitor = { el, els: [el], v, until: now + total, greetAt, guest: guest ? world : null, party };
-    if (!v.cross && !guest && !party) { // seen here today, for the evening's today line (fresh-moment 4)
+    const V = s.visitor = { el, els: [el], v, until: now + total, greetAt, guest: guest ? world : null, party, rain };
+    if (!v.cross && !guest && !party && !rain) { // seen here today, for the evening's today line (fresh-moment 4)
       try {
         localStorage.setItem(`hatch-visitseen-${s.ids?.device}`, JSON.stringify({ day: this._visitDay(s).toDateString(), name: v.name }));
       } catch (err) {
@@ -315,7 +355,7 @@ class HatchPetCardVisitors extends HatchPetCardSeason {
     // the greet and the stay, never turned away from one coming in on the right.
     if (!isCalm && !v.cross && ltr) at(inMs, () => this._look(s, greetAt + stay - inMs));
     // A friend of its world along, now and then (E10 V-b): the other side, a little behind.
-    const pal = !guest && !party && this._visitorPair(s, v);
+    const pal = !guest && !party && !rain && this._visitorPair(s, v);
     if (pal) {
       V.pair = pal;
       at(isCalm ? 0 : PAIR_BEHIND_MS, () => {
@@ -355,6 +395,9 @@ class HatchPetCardVisitors extends HatchPetCardSeason {
     }
     if (asking) return;
     const V = s.visitor;
+    // The snail after rain (7b) greets as its own visitor: its two lines and everyone's, in a bag
+    // of its own; never the favourite's or a friend's (no roster id "rainsnail").
+    if (V?.rain) v = { ...v, id: "rainsnail", lines: RAIN_SNAIL_LINES };
     const baby = this._babySet(s, "visit");
     // A guest says where it's from; a pair, that there are two (E10); else the viewer's
     // favourite (F4); else a friend's line (E3), else the usual. Baby talk stays.

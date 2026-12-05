@@ -616,6 +616,10 @@ const PRESETS = {
       extra(`beat-tidepool-gull-${beat}`, `gull ${beat} (right)`, { world: "tidepool", visitor: { id: "gull", beat, side: "right" } });
     }
     extra("night-hearth-mouse", "hearth mouse, night", { world: "hearth", scene: "night", visitor: { id: "mouse" } });
+    // The snail after rain (daily-variety 7b): woodland's snail on the floor of every world.
+    for (const world of Object.keys(VISITORS)) {
+      extra(`rain-${world}`, `${world}: snail after rain`, { world, visitor: { rain: true, frame: 2 } });
+    }
     extra("calm-pond-heron", "pond heron, calm", { world: "pond", motion: "reduce", visitor: { id: "heron" } });
     extra("baby-terrarium-ladybird", "baby, ladybird", { world: "terrarium", stage: "baby", visitor: { id: "ladybird" },
       storage: { "hatch-baby-talk-bench-user": "on" } }); // baby talk is the viewer's own switch

@@ -1446,6 +1446,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
       x.slowDue = null;
       x.glassDue = false;
       x.visitedAt = x.nextWish = 0;
+      x.lookVisit = null; // one world visitor a look, with the snail after rain (daily-variety 7b)
       x.birthdayHold = null;
       if (resumed) {
         x.giftAgain = true;

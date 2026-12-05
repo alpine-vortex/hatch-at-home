@@ -669,3 +669,45 @@ Built (card only, copy):
 - 7b needs no art (the woodland snail).
 - Slice 1 fix after Luna's review: the greeting bag's key carries its pools' sizes, so a
   bond step or a new nickname starts a fresh bag instead of shifting indices.
+
+### Slice 7b (snail after rain)
+
+- **Window (server):** `model.after_rain_start` from the coordinator's `_check_ins` on a weather
+  change `rain_stopped` or `rainbow` (home.py sends them only while the pet is awake and out of its
+  egg): in the day visitors' hours, HA local 09:00-18:00 (`VISIT_DAY_STARTS[0]` to
+  `VISIT_DAY_STARTS[1] + VISIT_HOURS`), the state gets `after_rain = {day, world, from: now,
+  until: now + AFTER_RAIN_HOURS (2) h, credited}`, at most one a local day (a later stop that day
+  keeps the first window). Saved and loaded like `visit` (`_after_rain` sanitizer: an old or
+  damaged save loads None; salvage keeps it; `lay_egg` carries it). Not dependent on the day's
+  regular visit.
+- **View:** `house.after_rain = {day, from, until}` only while open (absent otherwise, never on a
+  sensor); `day` is HA's, for the card's once-a-day key.
+- **Credit (decision):** at the window's end (the `_daily_visit` tick, seen or not, any stage) the
+  snail joins the collection with `setdefault` (a first meeting keeps its day), only in a world whose
+  roster has a `snail`: today woodland. The other worlds get no credit, since their finds pages
+  have no snail art. A window from another world (the device moved worlds) credits nothing.
+- **Worlds with a ground:** all six. Every world in worlds.json has a `ground` and walkers on the
+  `.vis.walk` floor line, so none is left out, nightsky included: the screen's night or dim class
+  comes from the scene (the clock and sleep), not the world, so by day its screen is a day screen
+  like any other. The snail plays only on a day screen (`_screenDark`), as a day visitor does.
+- **Card:** `_visitorTick` after the day's visitor fails: `_rainSnailDue` (the window open by
+  `serverNow`, a day screen, no season visitor on), then `oncePerDay("visit-rain-<device>")` on the
+  window's day, then `_visitorStart(s, snail, {world: "woodland", count: false, rain: true})`. That
+  uses woodland's art in every world, VISITOR_PLAY.snail's walk and pace, and the visitor's guards,
+  ledger timers and reduced motion (the still visit). Under `rain` there is no pair, no
+  `virtual_pet/greeted`, no friend count and no "seen today" entry. The greet is its own
+  `rainsnail` (its two lines `RAIN_SNAIL_LINES` and `VISIT_LINES` in a bag of their own, baby talk
+  and persona through `_lines`; never the favourite's or a friend's line).
+- **One a look:** `_visitorStart` marks `s.lookVisit` ("visit" or "rain"; a party guest doesn't), and
+  `_newLook` clears it. While it is set, no other world visitor starts on that look: the snail
+  never comes on the day's visitor's look, and the reverse holds too (a late visit is dropped). On a
+  wall tablet that never starts a new look, that means one or the other that day.
+- **Tests:** pytest `tests/test_visit.py` (once a day, not before 09:00 or from 18:00, kept on a
+  second stop, credit in woodland at the end and its first day kept, none in pond or from another
+  world, credit before the next day's window, save, load, salvage and damage, HA: the view, a
+  reload, expiry and credit). `tests/js/rain_snail.test.js` (live, once, reload, before, after,
+  none sent, dark, season visitor, the day's visitor's look, not free; the start's options and
+  art; the greet's bag; copy rules). Bench: `--preset visitors --only visitors/rain-` (all six
+  worlds; pond and terrarium checked: the snail sits on the floor line). card-check `visitors`:
+  one row (in the window, once, woodland's snail walking; none after it), and `hush` pins
+  `_rainSnailDue` off for the other sections. Not run here.

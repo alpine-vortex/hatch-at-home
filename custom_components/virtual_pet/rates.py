@@ -422,6 +422,10 @@ SOCIAL_LINK = 1
 VISIT_DAY_STARTS = (9, 15)  # a day visitor's window starts in this hour range (local)
 VISIT_NIGHT_STARTS = (19, 20)  # a night visitor's
 VISIT_LEAVES_FIND = 0.33  # a visitor leaves a find when its window ends
+# The snail after rain (daily-variety 7b): when the house's rain stops in the day
+# visitors' hours (VISIT_DAY_STARTS' first hour to its last start + VISIT_HOURS), a
+# window this long, at most one a local day.
+AFTER_RAIN_HOURS = 2
 # Finds and the basket (plan visitors v2 §2-§3).
 FIND_EVERY_HOURS = (3.0, 5.0)  # between rolls: about 4 h, jittered ±1 h
 FIND_CHANCE = 0.6  # a roll finds something (about 2.4 finds on a normal day)

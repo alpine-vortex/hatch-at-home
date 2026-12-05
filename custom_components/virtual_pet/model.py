@@ -458,6 +458,28 @@ def _visit(v: Any) -> dict[str, Any] | None:
     return out
 
 
+def _after_rain(v: Any) -> dict[str, Any] | None:
+    """The snail-after-rain window as loaded (daily-variety 7b): an ISO day, a
+    world and a numeric window, else None (no snail; the next rain stopping in
+    the day sets one). A later version's keys are kept."""
+    if not (
+        isinstance(v, dict)
+        and _str(v.get("day"))
+        and _str(v.get("world"))
+        and _num(v.get("from"))
+        and _num(v.get("until"))
+    ):
+        return None
+    try:
+        date.fromisoformat(v["day"])
+    except ValueError:
+        return None
+    out = dict(v)
+    out["from"], out["until"] = float(v["from"]), float(v["until"])
+    out["credited"] = v.get("credited") is True
+    return out
+
+
 def collection_from(v: Any) -> dict[str, dict[str, Any]]:
     """The device's collection, {world: {visitors: {id: day}, finds: {id: day}}}:
     a world that isn't a str key with a dict page is dropped, the rest kept.
@@ -684,6 +706,9 @@ class PetState:
     # device's, kept across generations; no person is in either.
     visit: dict[str, Any] | None = None
     collection: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # The snail after rain (daily-variety 7b): the day's window once the house's
+    # rain stopped, {day, world, from, until, credited}; the device's, like visit.
+    after_rain: dict[str, Any] | None = None
     # Finds (plan visitors v2 §2-§3): up to BASKET_SIZE known finds waiting for
     # a tap, [{id, world, new, from?}] (credited to the collection when rolled;
     # `new`: first of its kind then), and when the next roll is due (None:
@@ -848,6 +873,7 @@ class PetState:
         kwargs["bonds"] = bonds_from(kwargs.get("bonds"))
         kwargs["favourites"] = _str_map(kwargs.get("favourites"))
         kwargs["visit"] = _visit(kwargs.get("visit"))
+        kwargs["after_rain"] = _after_rain(kwargs.get("after_rain"))
         kwargs["collection"] = collection_from(kwargs.get("collection"))
         kwargs["basket"] = basket_from(kwargs.get("basket"))
         kwargs["social"] = social_from(kwargs.get("social"))
@@ -905,6 +931,7 @@ class PetState:
             "bonds": bonds_from,
             "collection": collection_from,  # the device's, lifelong
             "visit": _visit,  # an uncredited visit still gets its credit
+            "after_rain": _after_rain,  # and the snail's (7b)
             "basket": basket_from,  # finds waiting for a tap
         }
         for key, read in readers.items():
@@ -2329,6 +2356,7 @@ def lay_egg(
     # its world no longer matches) and the collection, across generations.
     egg.visit = copy.deepcopy(state.visit)
     egg.collection = copy.deepcopy(state.collection)
+    egg.after_rain = copy.deepcopy(state.after_rain)  # its snail's credit too (7b)
     # Finds wait in the basket, even across a world change; the egg can't roll,
     # so the find clock starts again when the hatchling can (review V-B #8).
     egg.basket = copy.deepcopy(state.basket)
@@ -3450,6 +3478,66 @@ def daily_visit(
         "credited": False,
     }
     return True
+
+
+# --- The snail after rain (daily-variety 7b) ----------------------------------
+
+RAIN_SNAIL = "snail"  # the roster id it is credited as, where the world has one
+
+
+def after_rain_start(
+    state: PetState,
+    now: float,
+    today: str,
+    hour: int,
+    world: str,
+    visitors: list[dict[str, Any]],
+) -> bool:
+    """The house's rain stopped: in the day visitors' hours, today's window for
+    the snail, from now for R.AFTER_RAIN_HOURS. At most one a local day; an
+    older window ready for its credit gets it first. True if the save changed."""
+    first, last = R.VISIT_DAY_STARTS
+    if not first <= hour < last + R.VISIT_HOURS:
+        return False
+    changed = credit_after_rain(state, now, world, visitors)
+    if state.after_rain and state.after_rain.get("day") == today:
+        return changed
+    state.after_rain = {
+        "day": today,
+        "world": world,
+        "from": now,
+        "until": now + R.AFTER_RAIN_HOURS * 3600,
+        "credited": False,
+    }
+    return True
+
+
+def credit_after_rain(
+    state: PetState, now: float, world: str, visitors: list[dict[str, Any]]
+) -> bool:
+    """At its window's end the snail joins the collection, seen or not, as a
+    visit does, but only in a world whose roster has it (woodland: the other
+    collection pages have no snail). Never overwrites a first meeting's day.
+    True if the save changed."""
+    rain = state.after_rain
+    if (
+        not rain
+        or rain.get("credited")
+        or rain.get("world") != world
+        or now < rain["until"]
+        or not any(v.get("id") == RAIN_SNAIL for v in visitors)
+    ):
+        return False
+    page = state.collection.setdefault(world, {"visitors": {}, "finds": {}})
+    page.setdefault("visitors", {}).setdefault(RAIN_SNAIL, rain["day"])
+    rain["credited"] = True
+    return True
+
+
+def live_after_rain(state: PetState, now: float) -> dict[str, Any] | None:
+    """The snail's window while it is open, else None."""
+    rain = state.after_rain
+    return rain if rain and rain["from"] <= now < rain["until"] else None
 
 
 # --- Finds and the basket (plan visitors v2 §2-§3) --------------------------

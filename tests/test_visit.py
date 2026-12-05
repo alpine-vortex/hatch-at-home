@@ -600,3 +600,144 @@ def test_a_credited_visitor_seeds_a_dream_that_other_seeds_beat() -> None:
         again = model.PetState.from_dict(pet.to_dict())
         model.dream_on_waking(again, morning, "d2", random.Random(seed))
         assert again.dream["kind"] == "snow_started"
+
+
+# --- The snail after rain (daily-variety 7b) ---------------------------------
+
+POND = load_catalog().visitors["pond"]
+
+
+def rain_stops(pet: model.PetState, day: str, hour: int, world: str = "woodland"):
+    visitors = load_catalog().visitors[world]
+    now = stamp(day, hour) + 17 * 60
+    return model.after_rain_start(pet, now, day, hour, world, visitors), now
+
+
+def test_rain_stopping_in_the_day_opens_one_window_a_day() -> None:
+    pet = model.PetState.new("Pip", 0)
+    for hour in (0, 6, 8, 18, 19, 23):  # before the day visitors' hours, or after
+        assert rain_stops(pet, "2026-12-05", hour) == (
+            False,
+            stamp("2026-12-05", hour) + 1020,
+        )
+        assert pet.after_rain is None, hour
+    changed, now = rain_stops(pet, "2026-12-05", 11)
+    assert changed
+    assert pet.after_rain == {
+        "day": "2026-12-05",
+        "world": "woodland",
+        "from": now,
+        "until": now + R.AFTER_RAIN_HOURS * HOUR,
+        "credited": False,
+    }
+    first = dict(pet.after_rain)
+    # It rains and stops again: the day's window is kept (once it is over, the
+    # later stop only credits it).
+    assert not rain_stops(pet, "2026-12-05", 12)[0]
+    assert pet.after_rain == first
+    for hour in (15, 17):
+        rain_stops(pet, "2026-12-05", hour)
+        assert pet.after_rain == {**first, "credited": True}
+    changed, now = rain_stops(pet, "2026-12-06", 9)
+    assert changed and pet.after_rain["day"] == "2026-12-06"
+    assert pet.after_rain["from"] == now
+
+
+def test_the_snail_is_credited_in_woodland_at_its_windows_end() -> None:
+    pet = model.PetState.new("Pip", 0)
+    _, now = rain_stops(pet, "2026-12-05", 10)
+    until = pet.after_rain["until"]
+    assert model.live_after_rain(pet, now) is pet.after_rain
+    assert not model.credit_after_rain(pet, until - 1, "woodland", WOODLAND)
+    assert pet.collection == {}
+    assert model.live_after_rain(pet, until) is None
+    assert model.credit_after_rain(pet, until, "woodland", WOODLAND)
+    assert pet.collection["woodland"]["visitors"] == {"snail": "2026-12-05"}
+    assert not model.credit_after_rain(pet, until + 60, "woodland", WOODLAND)
+    # A snail met before keeps its first day.
+    _, now = rain_stops(pet, "2026-12-09", 10)
+    assert model.credit_after_rain(pet, pet.after_rain["until"], "woodland", WOODLAND)
+    assert pet.collection["woodland"]["visitors"] == {"snail": "2026-12-05"}
+
+
+def test_no_snail_credit_where_the_roster_has_none() -> None:
+    pet = model.PetState.new("Pip", 0)
+    _, now = rain_stops(pet, "2026-12-05", 10, "pond")
+    assert pet.after_rain["world"] == "pond"
+    assert model.live_after_rain(pet, now)  # it still plays on the pond's screens
+    assert not model.credit_after_rain(pet, now + 3 * HOUR, "pond", POND)
+    assert pet.collection == {}
+    # A window from another world (the device moved) credits nothing here.
+    _, now = rain_stops(pet, "2026-12-06", 10, "pond")
+    assert not model.credit_after_rain(pet, now + 3 * HOUR, "woodland", WOODLAND)
+    assert pet.collection == {}
+
+
+def test_an_unread_credit_is_given_before_the_next_days_window() -> None:
+    pet = model.PetState.new("Pip", 0)
+    rain_stops(pet, "2026-12-05", 16)  # HA down from 17:00 to the next day
+    assert rain_stops(pet, "2026-12-06", 10)[0]
+    assert pet.collection["woodland"]["visitors"] == {"snail": "2026-12-05"}
+    assert pet.after_rain["day"] == "2026-12-06" and not pet.after_rain["credited"]
+
+
+def test_the_window_survives_save_and_load() -> None:
+    pet = model.PetState.new("Pip", 0)
+    _, now = rain_stops(pet, "2026-12-05", 10)
+    back = model.PetState.from_dict(pet.to_dict(), "Pip", now)
+    assert back.after_rain == pet.after_rain
+    salvaged = model.PetState.salvage(pet.to_dict(), "Pip", now)
+    assert salvaged.after_rain == pet.after_rain
+    old = pet.to_dict()
+    del old["after_rain"]
+    assert model.PetState.from_dict(old, "Pip", now).after_rain is None
+    for bad in (
+        "x",
+        {"day": "nope", "world": "woodland", "from": 1, "until": 2},
+        {"day": "2026-12-05", "world": "woodland", "from": "1", "until": 2},
+        {"day": "2026-12-05", "from": 1, "until": 2},
+    ):
+        data = {**pet.to_dict(), "after_rain": bad}
+        assert model.PetState.from_dict(data, "Pip", now).after_rain is None, bad
+    later = {**pet.to_dict(), "after_rain": {**pet.after_rain, "later": 1}}
+    assert model.PetState.from_dict(later, "Pip", now).after_rain["later"] == 1
+
+
+async def test_rain_stopping_shows_the_snail_window_then_credits_it(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, hass_storage: dict[str, Any]
+) -> None:
+    freezer.move_to("2026-12-05 21:00:00+00:00")
+    now = dt_util.utcnow().timestamp()
+    hass_storage[STORE_KEY] = hatched_pet(now)
+    config = await setup(hass)
+    pet = config.runtime_data
+    pet._check_ins([{"type": "weather", "change": "rain_stopped"}])
+    assert pet.state.after_rain is None, "not in the evening"
+    assert "after_rain" not in pet._house_view()
+    freezer.move_to("2026-12-06 11:00:00+00:00")
+    now = dt_util.utcnow().timestamp()
+    pet._check_ins([{"type": "weather", "change": "rainbow"}])
+    rain = pet.state.after_rain
+    assert rain["day"] == "2026-12-06" and rain["from"] == now
+    assert pet._house_view()["after_rain"] == {
+        "day": "2026-12-06",
+        "from": now,
+        "until": now + R.AFTER_RAIN_HOURS * HOUR,
+    }
+    # Not on any sensor.
+    for state in hass.states.async_all():
+        assert "after_rain" not in state.attributes
+    # A restart keeps it.
+    assert await hass.config_entries.async_reload(config.entry_id)
+    await hass.async_block_till_done()
+    pet = config.runtime_data
+    assert pet.state.after_rain == rain
+    # Its window ends: off the house view, and the snail is in woodland's collection
+    # (no day's visit and nothing met before, so the credit is the rain snail's).
+    pet.state.visit = {"day": "2026-12-06", "world": "woodland", "id": None}
+    pet.state.collection = {}
+    freezer.move_to(datetime.fromtimestamp(rain["until"] + 60, UTC))
+    await pet.async_refresh()
+    assert "after_rain" not in pet._house_view()
+    assert pet.state.after_rain["credited"] is True
+    assert pet.state.collection["woodland"]["visitors"]["snail"] == "2026-12-06"

@@ -1294,6 +1294,8 @@ async function main() {
     // A check that needs one calls the prototype's (protoCall) or sets its own.
     Object.assign(el, { _lucky: () => 0, _rareDay: () => false, _promiseLook: () => null,
       _promisePractice: () => false, _visitorGuest: () => null,
+      // The snail after rain (daily-variety 7b): the dev house's rain could open its window mid-run.
+      _rainSnailDue: () => null,
       // Species nature: the dev house may have the pet's sky up, and its once-a-day reaction would
       // take an idle and its draws. The sky cases are on the bench and in the JS tests.
       _skyReact: () => false });
@@ -15423,6 +15425,43 @@ async function main() {
     return bad;
   }, Object.entries(VIS).flatMap(([w, l]) => l.flatMap((v) => [1, 2].map((n) => `visitor_${w}_${v.id}_${n}`))));
   check("visitors: all 36 visitor frames load", frames.length === 0, frames.join(", "));
+  // The snail after rain (daily-variety 7b): with the server's window open (house.after_rain) it comes
+  // once a day on this screen, woodland's snail on the floor in any world, and not after the window.
+  await vprep(null);
+  const rainSnail = await card.evaluate((el) => {
+    const s = el._slides[el._index];
+    const real = { house: s.house, due: el._rainSnailDue };
+    delete el._rainSnailDue; // the real one (hush pins it off)
+    const out = {};
+    const go = () => {
+      el._visitorEnd(s);
+      s.lookVisit = null;
+      el.__vtick(s);
+      const vis = s.visitor && s.visitor.rain ? s.visitor.el : null;
+      return vis ? { who: vis.dataset.visitor, walk: vis.classList.contains("walk") } : null;
+    };
+    try {
+      s.screen.classList.remove("night", "dim");
+      const now = Date.now() / 1000;
+      const day = new Date().toISOString().slice(0, 10);
+      s.house = { ...(s.house || {}), after_rain: { day, from: now - 600, until: now + 3600 } };
+      out.first = go();
+      out.again = go();
+      for (const k of Object.keys(localStorage)) if (k.startsWith("hatch-visit-rain-")) localStorage.removeItem(k);
+      s.house = { ...s.house, after_rain: { day, from: now - 7200, until: now - 60 } };
+      out.over = go();
+    } finally {
+      el._visitorEnd(s);
+      el._rainSnailDue = real.due;
+      s.house = real.house;
+      s.lookVisit = null;
+      for (const k of Object.keys(localStorage)) if (k.startsWith("hatch-visit-rain-")) localStorage.removeItem(k);
+    }
+    return out;
+  });
+  check("visitors: the snail after rain comes in its window, once a day here, woodland's on the floor; none after it",
+    rainSnail.first?.who === "woodland/snail" && rainSnail.first.walk && !rainSnail.again && !rainSnail.over,
+    JSON.stringify(rainSnail));
   await card.evaluate((el) => {
     const s = el._slides[el._index];
     el._visitorEnd(s);

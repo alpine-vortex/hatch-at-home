@@ -735,7 +735,9 @@
     if (vis.guest && !home) throw new Error(`no world ${vis.guest}`);
     const list = visitorList(home);
     // `pet: "<species>"` (birthday plan 7.5): a stranger pet at this pet's stage, in its party hat.
-    const v = vis.pet ? await card._partyPetArt(vis.pet, s.drawn || "adult") : list.find((x) => x.id === vis.id) || list[0];
+    // `rain: true` (daily-variety 7b): the snail after rain, woodland's snail in this pet's world.
+    const v = vis.rain ? card._rainSnail() : vis.pet ? await card._partyPetArt(vis.pet, s.drawn || "adult")
+      : list.find((x) => x.id === vis.id) || list[0];
     if (!v) throw new Error(`no visitor ${vis.id} in ${vis.guest || s.worldKey}`);
     // `friend` (fresh-expand E3): seen here on enough days already, so the greet is a
     // friend line (the coin pinned to the friend side).
@@ -746,7 +748,7 @@
     if (vis.pair) card._rareDay = (sl, kind, odds) => kind === "pair" || rare.call(card, sl, kind, odds);
     let V;
     try {
-      V = card._visitorStart(s, v, vis.guest
+      V = card._visitorStart(s, v, vis.rain ? { ltr: vis.side !== "right", world: "woodland", count: false, rain: true } : vis.guest
         ? { ltr: vis.side !== "right", world: vis.guest, guest: true }
         : { ltr: vis.side !== "right", ...(vis.party ? { count: false, party: true } : {}) }); // `party` (plan 7.3): in a hat
     } finally {
