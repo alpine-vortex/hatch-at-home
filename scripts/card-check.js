@@ -7079,8 +7079,8 @@ async function main() {
     dayBeats.morning.beat.length === 0 && dayBeats.noon.beat.length === 1 && dayBeats.later.beat.length === 0 &&
       !dayBeats.later.own.inline.includes("thought") && !dayBeats.later.own.extra,
     JSON.stringify([dayBeats.morning, dayBeats.noon, dayBeats.later]));
-  check("daily-variety 3: the afternoon's wish beat is in other words than the morning's, and spends the mention",
-    dayBeats.noon.beat[0] !== "afternoon:wish" ||
+  check("daily-variety 3: with no find and no moment, the afternoon's beat is the wish, in other words than the morning's, and spends the mention (Luna, 3)",
+    dayBeats.noon.beat[0] === "afternoon:wish" &&
       (!!dayBeats.noon.beatText && ![...dayBeats.morning.lines, dayBeats.morning.extra].includes(dayBeats.noon.beatText) &&
         dayBeats.later.beat.length === 0),
     JSON.stringify([dayBeats.morning.lines, dayBeats.noon.lines]));

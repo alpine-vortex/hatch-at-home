@@ -3390,13 +3390,13 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         # afternoon beat says one waits (daily-variety 3). An older save's entry
         # has no day and doesn't count; at midnight the count is yesterday's until
         # the next publish.
+        today = dt_util.now().date().isoformat()
         view["basket_today"] = (
-            model.basket_today(
-                self.state, self.known_finds, dt_util.now().date().isoformat()
-            )
-            if self.state
-            else 0
+            model.basket_today(self.state, self.known_finds, today) if self.state else 0
         )
+        # Which day that count is for (HA's), so a browser in another time zone
+        # doesn't call yesterday's find today's (Luna, daily-variety 3).
+        view["basket_day"] = today
         if self._powered_on:
             view["powered_on"] = {"at": self._powered_on}
         # What the house is now, for the device's ambience: whitelisted booleans

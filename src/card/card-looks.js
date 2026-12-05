@@ -195,7 +195,11 @@ class HatchPetCardLooks extends HatchPetCardTick {
     const want = (branch, text, more = {}) => ({ id: `afternoon:${branch}`, text, ms: 4500, ...more, keys: [key, ...(more.keys || [])] });
     // 1. A find that came today (house.basket_today: an older server sends none, an older save's entry
     // has no day) and still waits in the basket. A child (no name for it: the basket says no ids) skips it.
-    if (s.house?.basket_today > 0 && this._basketCount(s) > 0) {
+    // basket_day is the day HA counted for; a browser whose own date differs (another time zone, or
+    // the count from before midnight) skips the branch rather than call another day's find today's.
+    const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const sameDay = !s.house?.basket_day || s.house.basket_day === ymd(new Date());
+    if (s.house?.basket_today > 0 && sameDay && this._basketCount(s) > 0) {
       const baby = this._babySet(s, "find");
       const text = grown ? this._fresh(s, "afternoon|find", AFTERNOON_LINES.find) : baby && pick(baby);
       if (text) return want("find", text, { then: () => this._later(s, BASKET_GLANCE_MS, () => this._basketGlance(s)) });
