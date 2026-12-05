@@ -223,6 +223,10 @@ class HatchPetCardLooks extends HatchPetCardTick {
       const text = this._wishSaid(s, wish, line, told ? new Date(turnNow().getTime() + 864e5) : undefined);
       return want("wish", text, { keys: [`wishmention-${device}`], type: "wish" });
     }
+    // 3b. The little project (daily-variety 7a), out on the floor today and on show now (_projectSync's
+    // s.projectOn): how it is coming along. Teens and adults; after the wish, so it never pushes that back.
+    const project = grown && s.projectOn && AFTERNOON_LINES.project?.[s.projectOn.id];
+    if (project) return want("project", project);
     // 4. The type's afternoon line, on a day the thought hasn't been said here (one or the other).
     const type = this._persona(s);
     const day = `thought-${device}`;

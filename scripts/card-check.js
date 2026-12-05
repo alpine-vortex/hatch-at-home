@@ -1296,6 +1296,9 @@ async function main() {
       _promisePractice: () => false, _visitorGuest: () => null,
       // The snail after rain (daily-variety 7b): the dev house's rain could open its window mid-run.
       _rainSnailDue: () => null,
+      // The little project (daily-variety 7a): out by device and day; its afternoon line would take the
+      // beat's last turn. The decor section turns the real one on for its own rows.
+      _projectDay: () => false,
       // Species nature: the dev house may have the pet's sky up, and its once-a-day reaction would
       // take an idle and its draws. The sky cases are on the bench and in the JS tests.
       _skyReact: () => false });
@@ -15498,6 +15501,47 @@ async function main() {
   });
   check("decor: the left floor piece changes as the day moves (0..4)", new Set(decor.seen).size > 1, JSON.stringify(decor.seen));
   check("decor: in a season the right piece is season_*_deco", /\/ui\/season_winter_deco\.png/.test(decor.right), decor.right);
+  // Daily-variety 7a: the pet's little project on the floor. Out on about 3 days in 7 (projectDay over the
+  // turn day, moved by __hatchDayShift), never two running; its stage follows the slot (_daySlot pinned):
+  // morning 1, afternoon 2, evening 3 (a morning before 05:00 by the real clock is the evening before's: 3).
+  const project = await card.evaluate(async (el) => {
+    const s = el._slides[el._index];
+    const art = () => (s.project.style.display === "none" ? null : s.project.getAttribute("src").replace(/^.*\/ui\/|\.png.*$/g, ""));
+    const was = globalThis.__hatchDayShift;
+    const slot = el._daySlot;
+    const pinned = Object.hasOwn(el, "_projectDay") ? el._projectDay : null;
+    delete el._projectDay; // the real one (hush pins it off)
+    const days = [];
+    const stages = {};
+    try {
+      el._daySlot = () => "afternoon";
+      for (let d = 0; d < 14; d++) {
+        globalThis.__hatchDayShift = (Number(was) || 0) + d;
+        el._projectSync(s);
+        days.push(art());
+      }
+      globalThis.__hatchDayShift = (Number(was) || 0) + Math.max(0, days.findIndex(Boolean));
+      for (const sl of ["morning", "afternoon", "evening"]) {
+        el._daySlot = () => sl;
+        el._projectSync(s);
+        stages[sl] = art();
+      }
+    } finally {
+      globalThis.__hatchDayShift = was;
+      el._daySlot = slot;
+      if (pinned) el._projectDay = pinned;
+      el._projectSync(s);
+    }
+    return { days, stages, world: s.worldKey, small: new Date().getHours() < 5,
+      why: { egg: !!s.egg, scene: !!s.scene, owned: el._owned(s), linking: !!s.linking } };
+  });
+  const on = project.days.map(Boolean);
+  check("decor: the little project is out on some of 14 days and off on others, never two running",
+    on.includes(true) && on.includes(false) && !on.some((x, i) => x && on[i - 1]), JSON.stringify(project));
+  const want = (n) => `project_${project.world}_${n}`;
+  check("decor: the project's stage follows the slot (morning 1, afternoon 2, evening 3)",
+    project.stages.morning === want(project.small ? 3 : 1) && project.stages.afternoon === want(2) &&
+    project.stages.evening === want(3), JSON.stringify(project));
   }
   if (enter("winter")) {
   // Winter lights (docs/plan-2026-10-31-winter-lights.md): 1-31 December after

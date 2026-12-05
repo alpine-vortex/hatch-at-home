@@ -1336,6 +1336,46 @@ const PRESETS = {
     }
     return out;
   },
+  // Daily-variety 7a, the pet's little project: every world at its three stages at 330, woodland and
+  // tidepool (the porthole) at 300 and 420, then beside what else stands on the floor (a season's
+  // lantern, the basket, a visitor on the left: the project yields, one on the right: it stays, the sitter,
+  // a furnishing on the left or right, your party, three messes), at night, asleep (dim), the small hours
+  // (the evening's, finished) and a day off.
+  // Each writes `<shot>.json` (bench.info.project: its boxes and every box it overlaps).
+  project() {
+    const out = [];
+    const worlds = ["woodland", "terrarium", "hearth", "tidepool", "pond", "nightsky"];
+    const at = (name, group, label, shot) => out.push({ name: `project/${name}`, group, label, say: "", ...shot });
+    for (const world of worlds) {
+      for (const n of [1, 2, 3]) at(`${world}-${n}-330`, "project-330", `${world} ${n}`, { world, width: 330, project: n });
+    }
+    for (const world of ["woodland", "tidepool"]) {
+      for (const width of [300, 420]) {
+        for (const n of [1, 2, 3]) at(`${world}-${n}-${width}`, `project-${width}`, `${world} ${n} ${width}`, { world, width, project: n });
+      }
+    }
+    const near = (name, label, shot) => at(name, "project-near", label, { width: 330, project: 3, ...shot });
+    near("spring", "spring's lantern", { world: "woodland", season: "spring" });
+    near("winter", "winter's lantern", { world: "woodland", season: "winter" });
+    near("winter-tidepool-300", "winter, porthole 300", { world: "tidepool", width: 300, season: "winter" });
+    near("basket", "basket 3", { world: "woodland", basket: 3 });
+    near("basket-porthole", "basket 3, porthole", { world: "tidepool", basket: 3 });
+    near("visitor-left", "a visitor on the left (yields)", { world: "woodland", visitor: { id: "snail", side: "left", frame: 2 } });
+    near("visitor-right", "a visitor on the right", { world: "pond", visitor: { rain: true, side: "right", frame: 2 } });
+    near("sitter", "the sitter (yields)", { world: "woodland", sitter: "day" });
+    near("furnished-left", "a furnishing on the left (yields)", { world: "woodland",
+      house: { gameplay: { pet_ref: "bench", habitat: { version: 1, revision: 1, slots: ["hideout", null], cup: true } } } });
+    near("furnished-right", "a furnishing on the right only", { world: "woodland",
+      house: { gameplay: { pet_ref: "bench", habitat: { version: 1, revision: 1, slots: [null, "cup"], cup: true } } } });
+    near("party", "your party (yields to the cake)", { world: "woodland", yourBirthdayIn: 0, partyDay: {} });
+    near("poop", "three messes on the floor", { world: "hearth", pet: { poop: 3 } });
+    near("night", "night", { world: "hearth", scene: "night" });
+    near("night-nightsky", "night, the night sky", { world: "nightsky", scene: "night" });
+    near("dim", "asleep (dim)", { world: "woodland", scene: "dim", pet: { mood: "asleep" } });
+    near("small-hours", "02:00: the evening's", { world: "pond", scene: "dim", pet: { mood: "asleep" }, time: "2026-06-15T02:00:00Z", projectSmall: true });
+    near("off", "a day off", { world: "woodland", project: false });
+    return out;
+  },
   // Your birthday (docs/plan-2026-11-20-your-birthday.md 2 and 3.6): the countdown at 5 and 1 days, the
   // party day by day and by night, and the party day with Thanksgiving pinned and its treat forced to
   // today (no turkey costume: bench.info.party.costumes is empty of season_thanksgiving).
@@ -1835,7 +1875,7 @@ async function runShots(browser, base, shots, outDir, workers) {
           }, shot.lines);
           fs.writeFileSync(file.replace(/\.png$/, ".json"), JSON.stringify(n));
         }
-        if (shot.costume || shot.partyDay || shot.deviceFx || shot.glassMark || shot.momentCue || shot.gift || shot.look || shot.care || shot.lightsAlign || shot.mode || shot.view === "crate" || shot.view === "board" || shot.view === "games") {
+        if (shot.costume || shot.partyDay || shot.deviceFx || shot.glassMark || shot.momentCue || shot.gift || shot.look || shot.care || shot.lightsAlign || shot.mode || shot.project !== undefined || shot.view === "crate" || shot.view === "board" || shot.view === "games") {
           const info = await page.evaluate(() => window.bench.info);
           fs.writeFileSync(file.replace(/\.png$/, ".json"), JSON.stringify(info));
         }

@@ -44,6 +44,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
       if (seen) this._sitterTick(s); // the sitter's frame, step and idle: the one timer (sitter plan S3a)
       this._patSync(s);
       this._basketSync(s);
+      this._projectSync(s); // the slot may have turned (a wall tablet): the next stage, no timer of its own
       if (s === this._slides[this._index] && !s.reloading && !s.empty) { // a reloading pet greets and asks nothing
         const birthdayFirst = !this._booting && this._birthdayFirst(s);
         const birthdayGift = !this._booting && !birthdayFirst && this._birthdayGiftTick(s);

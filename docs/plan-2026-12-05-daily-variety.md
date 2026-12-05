@@ -711,3 +711,50 @@ Built (card only, copy):
   worlds; pond and terrarium checked: the snail sits on the floor line). card-check `visitors`:
   one row (in the window, once, woodland's snail walking; none after it), and `hush` pins
   `_rainSnailDue` off for the other sections. Not run here.
+
+### Slice 7a (little project)
+
+- **Days:** `projectDay(device, date)` (world.js): each device's 7-day cycle starts on a weekday of
+  its own and takes one of the four ways to put 3 days in its first 6 with a gap between each
+  (`PROJECT_WEEKS`), picked by a mixed hash of the cycle; the 7th is always off, so exactly 3 in 7
+  and never two days running, across cycles too. By `dayOrdinal(turnNow())`, so card-check's day
+  shift moves it. (Plain `turnHash % 4` was not enough: FNV's low bits barely move between cycle
+  numbers one apart, so most devices shared the same weeks; the hash is mixed once more.)
+- **Which and what stage:** `PROJECTS` (one per world: twig den, pebble cairn, cushion fort,
+  sandcastle, reed raft, stardust jar; art `project_<world>_<1|2|3>`), picked by `turnPick` over the
+  world's list so more can join. `projectAt(world, device, slot, date)`: the stage is the slot's
+  (`_daySlot`: morning 1, afternoon 2, evening 3). Night: stage 3 stays, dimmed with the room
+  (`.night`, `.dim`, `.faded` filters as the background's); the bench's night, asleep and night-sky
+  shots read naturally (the stardust jar glows). The small hours (a "morning" before 05:00) are the
+  evening before's: its project finished, or none, never a new one begun at midnight.
+- **Card:** `<img class="project">` right after the screen's background, so the pet, poops,
+  visitors, the season and the basket all stand in front of it. `_projectSync` (card-layout) from
+  `_renderSlide` and every `_tick`, so a slot turning on a wall tablet grows it with no timer of its
+  own; none on an empty, reloading or egg slide, in a care scene, a game or mode (`_owned`), or the
+  infrared link; hidden under the status page and in fetch (CSS). Shown on shared screens (not
+  personal). Static, so reduced motion changes nothing (its .5 s fade is a transition the global rule
+  drops).
+- **Placement rule:** the floor line left of the pet's box (which starts at 26.75%): `left: 2.5%`,
+  `bottom: 4%`, 23.25% wide (32 world cells, so its art pixels are the pet's size), in percent so
+  `--px` rounding never pushes it into the pet; the porthole 10.2% in from its round corner and 16%
+  wide. The right side is the basket's, the season's lantern and sweet, a right-hand visitor's and
+  the balloons'. It fades out (`:has`) while a walker visitor stands on the left (`.vis.walk.ltr`).
+  It is off (`_projectSync`, so the afternoon line doesn't name it) while the sitter is in, your party
+  is on (the cake is on the left) or a furnishing stands in the left habitat spot: a woodland home
+  with a left-hand furnishing never sees its project (the owner may prefer it moved right then).
+  Checked on the bench at 300, 330 and 420.
+- **Line:** the afternoon beat's branch 3b, after the wish and before the type's line, teens and
+  adults, while it shows: `AFTERNOON_LINES.project[id]` ("my twig den is coming along ♪"; six lines
+  within the copy rules, scanned by copy-scan as part of AFTERNOON_LINES). No opening change.
+- **Tests:** `tests/js/little_project.test.js` (70 days per device: 28-32 on, never two running;
+  700 days: exactly 300; devices not in step and weeks that vary; stage by slot; the small hours;
+  off days; one project per world and its art on disk; `_projectSync`'s hides; called from render
+  and tick with no timer; the CSS spot clear of the pet's box and its yields; the lines' copy; the
+  beat's order). Bench `--preset project` (47 shots, `project` pin, `<shot>.json` with boxes and
+  overlaps): all six worlds × three stages at 330, woodland and tidepool at 300 and 420, spring and
+  winter lanterns, the basket, visitors left (yields) and right, the sitter, furnishings left (yields)
+  and right, the party (yields), three messes (drawn in front of it; reads fine), night, asleep, 02:00 and a day off; read by eye, no overlap with the
+  pet's drawn body, the bubble, the basket or a lantern. The fresh probe lists `project:<stage>`
+  among a look's surfaces. card-check `decor`: two rows (out on some of 14 shifted days and off on
+  others, never two running; stage by slot), and `hush` pins `_projectDay` off for the other sections.
+  Not run here.

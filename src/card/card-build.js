@@ -219,6 +219,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
           <span class="label"></span>
           <div class="bezel"><i class="hw guts"></i><i class="mould"></i><i class="hw stripes"></i><i class="hw light"></i><i class="hw rim" aria-hidden="true"><b></b><b></b><b></b></i><div class="screen">
             <img class="bg" alt="">
+            <img class="project" alt="" style="display: none">
             <div class="awaylabel"></div>
             <div class="sitter" hidden aria-hidden="true"><img class="sit-seat" alt=""><img class="sit-img" alt=""><i class="sit-head"></i><i class="sit-body"></i><i class="sit-chair"></i></div>
             <div class="season"></div>
@@ -259,7 +260,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
       </div>`;
     const q = (sel) => slide.querySelector(sel);
     Object.assign(s, {
-      el: slide, device: q(".device"), label: q(".label"), screen: q(".screen"), bg: q(".bg"),
+      el: slide, device: q(".device"), label: q(".label"), screen: q(".screen"), bg: q(".bg"), project: q(".project"),
       awaylabel: q(".awaylabel"), sitterEl: q(".sitter"), pet: q(".pet"), prop: q(".prop"),
       perch: q(".perch"), drape: q(".drape"), drapeImg: q(".drape img"), ghost: q(".ghost"), monoGrid: q(".mono-grid"), pat: q(".pat"),
       attention: q(".attention"), bubble: q(".bubble"), status: q(".status"),

@@ -388,7 +388,7 @@
   // The fresh probe's finer log (scripts/fresh-probe.js), beside `said` and `moves`: `rest`, the
   // resting line the tick writes with no hold; `acts`, each move by name (a flair, the pose's sprite,
   // a class on the pet beyond its resting ones, a speck); `surfaces`, the passive things on show (a
-  // visitor, the season's visitor, the basket, a link, a glass mark, the glass's dir-* cue).
+  // visitor, the season's visitor, the basket, a link, a glass mark, the glass's dir-* cue, the little project by stage).
   function observe(card, s, info) {
     const now = Date.now();
     const text = s.bubble.textContent;
@@ -410,6 +410,7 @@
       card._basketShows?.(s) && "basket",
       (s.linking || card._link) && "link",
       s.markUntil > now && "glass-mark",
+      s.projectOn && s.project && getComputedStyle(s.project).opacity !== "0" && `project:${s.projectOn.stage}`, // the little project (7a)
       ...[...(glass?.classList || [])].filter((c) => c.startsWith("dir-")).map((c) => `glass:${c}`),
     ].filter(Boolean);
     for (const x of on) if (!(info.surfaces ||= []).includes(x)) info.surfaces.push(x);
@@ -1065,6 +1066,13 @@
     const moonAt = { full: "2026-11-24T12:00:00Z", new: "2026-11-09T12:00:00Z" }[shot.moon];
     const dirEnv = card._dirEnv.bind(card);
     card._dirEnv = () => ({ ...dirEnv(), now: moonAt ? Date.parse(moonAt) : NaN });
+    // `project` (daily-variety 7a): 1, 2 or 3 pins the pet's little project out at that stage (its slot,
+    // morning, afternoon or evening, through the card's own _daySlot); false pins it off. Unset: off, so
+    // no other shot changes with the pinned day, except a `look` (the fresh probe), where the card's own
+    // day pick stands. `projectSmall: true` (with `time` before 05:00 and a stage) leaves _daySlot alone.
+    const proj = shot.project ?? (shot.look ? "auto" : false);
+    if (proj !== "auto") card._projectDay = () => !!proj;
+    if (proj && proj !== "auto" && !shot.projectSmall) card._daySlot = () => ["morning", "afternoon", "evening"][proj - 1];
     stage.append(card);
     await settled(card);
     await document.fonts.ready;
@@ -1586,8 +1594,57 @@
     if (shot.view === "board" || shot.view === "games" || shot.view === "crate") (window.bench.info ||= {}).hop = hopInfo(card, cur);
     if (shot.lightsAlign) (window.bench.info ||= {}).lights = lightsInfo(cur);
     if (shot.mode) (window.bench.info ||= {}).mode = await modeInfo(card, cur, shot);
+    if (shot.project !== undefined) {
+      card._projectSync(cur); // the next tick's (the bench's timer is stopped): a furnishing or the party set up after the render
+      (window.bench.info ||= {}).project = projectInfo(card, cur);
+    }
     return true;
   }
+
+  // bench.info.project (daily-variety 7a): the little project's art, its stage, whether it shows, its
+  // drawn box (the art's opaque part, from its 32-pixel canvas: projectArt) and every box on the screen it
+  // overlaps (the pet's drawn box, the bubble, the basket, the season's pieces, a visitor, the sitter, the
+  // party, the furnishings), each as [left, top, right, bottom] in screen percent.
+  function projectInfo(card, s) {
+    const img = s.project;
+    const sc = s.screen.getBoundingClientRect();
+    const pct = (b) => [(b.left - sc.left) / sc.width, (b.top - sc.top) / sc.height,
+      (b.right - sc.left) / sc.width, (b.bottom - sc.top) / sc.height].map((v) => Math.round(v * 1000) / 10);
+    const shown = (el) => el && getComputedStyle(el).display !== "none" && getComputedStyle(el).visibility !== "hidden" &&
+      Number(getComputedStyle(el).opacity) > 0 && el.getBoundingClientRect().width > 0;
+    const art = (img.getAttribute("src") || "").replace(/^.*\/ui\/|\.png.*$/g, "");
+    const on = shown(img);
+    const r = img.getBoundingClientRect();
+    const bb = PROJECT_BOXES[art.replace(/^project_/, "")];
+    const drawn = bb && { left: r.left + r.width * bb[0] / 32, top: r.top + r.height * bb[1] / 32,
+      right: r.left + r.width * bb[2] / 32, bottom: r.top + r.height * bb[3] / 32 };
+    const others = {
+      pet: s.pet, bubble: s.bubble.textContent ? s.bubble : null, basket: s.basket, sitter: s.sitterEl,
+      party: s.screen.querySelector(".yparty .yp-cake"), balloons: s.screen.querySelector(".yparty .yp-balloons"),
+    };
+    s.screen.querySelectorAll(".season > *, .habitat-object").forEach((el, i) => { others[`${el.className.split(" ")[0]}-${i}`] = el; });
+    const hits = {};
+    if (on && drawn) {
+      for (const [k, el] of Object.entries(others)) {
+        if (!shown(el)) continue;
+        // The pet's own drawn box: its frame's opaque columns are not known here, so its CSS box (the
+        // pet's box is 64 cells, the art inside it narrower): a hit on it is a near miss, read the shot.
+        const b = el.getBoundingClientRect();
+        if (b.left < drawn.right && b.right > drawn.left && b.top < drawn.bottom && b.bottom > drawn.top) hits[k] = pct(b);
+      }
+    }
+    return { art, stage: s.projectOn?.stage ?? null, on, box: on ? pct(r) : null, drawn: on && drawn ? pct(drawn) : null, hits,
+      screen: [sc.left, sc.top, sc.right, sc.bottom].map(Math.round) };
+  }
+  // The project art's opaque box in its 32 art pixels ([left, top, right, bottom]), measured from the PNGs.
+  const PROJECT_BOXES = {
+    hearth_1: [1, 20, 30, 32], hearth_2: [1, 13, 31, 32], hearth_3: [1, 8, 30, 32],
+    nightsky_1: [5, 11, 26, 32], nightsky_2: [5, 11, 26, 32], nightsky_3: [4, 5, 28, 32],
+    pond_1: [1, 19, 31, 32], pond_2: [1, 23, 31, 32], pond_3: [1, 0, 31, 32],
+    terrarium_1: [2, 19, 29, 32], terrarium_2: [1, 13, 30, 32], terrarium_3: [1, 3, 31, 32],
+    tidepool_1: [3, 21, 29, 32], tidepool_2: [3, 14, 28, 32], tidepool_3: [1, 6, 31, 32],
+    woodland_1: [3, 17, 28, 32], woodland_2: [3, 7, 29, 32], woodland_3: [1, 7, 31, 32],
+  };
 
   // `mode: "probe"` (shell modes slice 1, acceptance 10 and 11): a probe shell mode, an object the bench
   // injects (not a SHELL_MODES entry), entered through the card's own _modeEnter. Its captions are the

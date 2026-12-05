@@ -675,6 +675,15 @@ const MEMORY_PAGE = {
 const AFTERNOON_LINES = {
   find: ["look what I found today! ♪", "I found a little something ♥"],
   bit: (bit) => `earlier I ${bit} ♪`,
+  // Daily-variety 7a: the little project, half built (its afternoon stage), by PROJECTS' id.
+  project: {
+    twig_den: "my twig den is coming along ♪",
+    pebble_cairn: "my pebble stack is getting tall ♪",
+    cushion_fort: "my cushion fort is getting big ♪",
+    sandcastle: "my sandcastle is getting taller ♪",
+    reed_raft: "my little raft is coming along ♪",
+    stardust_jar: "my stardust jar is filling up ♪",
+  },
 };
 // Daily-variety 3b: the thought of the day's shared lines, standing in for the type's on about 1
 // day in 3 that has one (thoughtShared, thoughtPick). days: by weekday, Sunday first; year: a

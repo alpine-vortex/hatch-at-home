@@ -170,7 +170,8 @@ download, restart. HACS replaces the folder you copied.
     before 17:00 it shows today's dream; the journal shows today's dream under its title.
   - **An afternoon hello**: the first time you look in between noon and 5 pm (on each screen), it
     has one thing of its own to say: a find from today waiting in its basket, something
-    that happened earlier, today's wish, or a line about the afternoon.
+    that happened earlier, today's wish, how its little project is coming along, or a line
+    about the afternoon.
   - **A thought of the day**: once a day (on each screen) a teen or adult shares a little
     thought in its own voice, sometimes about the weekday or the time of year ("fridays
     feel bouncy! ♪"). On a day it says the afternoon line, it keeps the thought to itself.
@@ -303,6 +304,13 @@ download, restart. HACS replaces the folder you copied.
   daytime (with a weather entity or rain sensor mapped), a garden snail may cross the floor
   in any world within the next two hours, once on each screen, never on the same look
   as the day's visitor; in the woodland it counts as a snail visit for the finds page.
+- **Its little project**: on about 3 days in 7 (never two days running) the pet builds
+  something of its own on the floor to its left (a twig den, a pebble stack, a cushion
+  fort, a sandcastle, a reed raft, a jar of stardust): just begun in the morning, bigger
+  in the afternoon (a teen or adult may tell you how it's coming along) and finished in the
+  evening, when it stays out through the night. It grows by the clock, with nothing to tap,
+  and steps aside while a visitor, the sitter, your party's cake or a furnishing on the
+  left needs that spot.
 - **Seasons** (by the viewing device's date; card option `seasonal: false`, or "Seasonal
   decorations" in the card editor, turns them off): from 20 to 31 October it's **Halloween**. Bunting hangs across the scene, a
   jack-o'-lantern with a new carved face each day sits by the pet and glows at night (it

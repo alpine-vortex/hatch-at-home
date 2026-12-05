@@ -478,6 +478,52 @@ function daySlot(date = new Date()) {
   const h = date.getHours();
   return h < 12 ? "morning" : h < 17 ? "afternoon" : "evening";
 }
+// The pet's little project (daily-variety 7a): a thing it builds by itself on the floor, begun in
+// the morning, bigger by the afternoon, finished in the evening. Per world, picked by turnPick (one
+// each for now, so more can join); its art is ui/<art>_<stage>.png (a 128 canvas, 32 art pixels).
+const PROJECTS = {
+  woodland: [{ id: "twig_den", art: "project_woodland" }],
+  terrarium: [{ id: "pebble_cairn", art: "project_terrarium" }],
+  hearth: [{ id: "cushion_fort", art: "project_hearth" }],
+  tidepool: [{ id: "sandcastle", art: "project_tidepool" }],
+  pond: [{ id: "reed_raft", art: "project_pond" }],
+  nightsky: [{ id: "stardust_jar", art: "project_nightsky" }],
+};
+const PROJECT_STAGE = { morning: 1, afternoon: 2, evening: 3 };
+// The days of a 7-day cycle it is out: 3, never two running. Each cycle takes one of the four ways to
+// place 3 days in its first 6 with a gap between each, and its 7th day is always off, so two cycles
+// never join up either.
+const PROJECT_WEEKS = [[0, 2, 4], [0, 2, 5], [0, 3, 5], [1, 3, 5]];
+// Is the project out on this day for this device? 3 days in 7, by the day (dayOrdinal, so card-check's
+// day shift moves it) and the device: the cycle starts on a weekday of its own and picks its days by a
+// hash of the cycle, so the days move week to week and two pets are not in step. Pure.
+function projectDay(device, date = turnNow()) {
+  // turnHash mixed once more: its low bits barely move between cycle numbers one apart.
+  const hash = (text) => {
+    let h = turnHash(text);
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+    h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+    return (h ^ (h >>> 16)) >>> 0;
+  };
+  const day = dayOrdinal(date) + (hash(`project|${device || ""}`) % 7);
+  const week = PROJECT_WEEKS[hash(`project|${device || ""}|${Math.floor(day / 7)}`) % PROJECT_WEEKS.length];
+  return week.includes(((day % 7) + 7) % 7);
+}
+// Today's project for a world, device and part of the day ({id, stage, art}), or null on a day off or
+// in a world with none. Its stage follows the slot. The small hours (a "morning" before 05:00) are
+// still the evening before: its project, finished, not a new one begun at midnight. `on` is
+// projectDay (the card passes its own, so the bench can pin a day). Pure.
+function projectAt(world, device, slot, date = turnNow(), on = projectDay) {
+  if (slot === "morning" && date.getHours() < 5) {
+    date = new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1, 20);
+    slot = "evening";
+  }
+  const list = PROJECTS[world];
+  if (!list?.length || !on(device, date)) return null;
+  const { id, art } = turnPick(list, `project|${world}|${device || ""}`, date);
+  const stage = PROJECT_STAGE[slot] ?? 3;
+  return { id, stage, art: `${art}_${stage}` };
+}
 // Arrive mid-something (daily-variety 2): the first look of a slot opens with the pet already doing
 // one of these, from what applies now. A fixed order, so turnPick takes turns over a steady list:
 // the weather on the glass (a held look), a furnishing in use, a walk to the basket, today's costume,

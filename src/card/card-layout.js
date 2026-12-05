@@ -406,6 +406,45 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     s.screen.classList.toggle("dim", scene === "dim");
   }
 
+  // --- The pet's little project (daily-variety 7a) ---------------------------------------
+
+  // Today's project for this slide ({id, stage, art}) or null: projectAt on the turn day, at the part
+  // of the day _daySlot gives (bench and card-check stand in a slot through it).
+  _project(s) {
+    return projectAt(s.worldKey, s.ids?.device, this._daySlot(), turnNow(), (device, date) => this._projectDay(device, date));
+  }
+
+  // Is it out on that day (projectDay)? A method, so the bench can pin a day on or off.
+  _projectDay(device, date) {
+    return projectDay(device, date);
+  }
+
+  // The project on the floor (left of the pet, style.js), at its stage. From _renderSlide and every
+  // _tick, so a slot that turns while the card stays open (a wall tablet) grows it with no timer of its
+  // own. Not on an empty, reloading or egg slide, a scene, a game or a mode (as the basket), nor while
+  // something else holds its spot for a while: the sitter, your party (the cake) or a furnishing on the
+  // left (so the afternoon line never names a project that isn't there). The CSS also hides it under the
+  // status page and yields the spot to a visitor standing on the left (a short stay), and to those three
+  // at once, before the next tick. Static: nothing to calm. `s.projectOn` is what shows (the beat, the bench).
+  _projectSync(s) {
+    const img = s.project;
+    if (!img) return;
+    const home = s.habitatHome;
+    const held = !!s.sitter || !!s.screen?.querySelector(".yparty") || (!!home && !home.layer.hidden && !!home.spots[0]?.id);
+    const show = !s.empty && !s.reloading && !s.pendingArt && !s.egg && !!s.species && !s.scene &&
+      !this._owned(s) && !s.linking && !held;
+    const p = show ? this._project(s) : null;
+    s.projectOn = p;
+    if (!p) {
+      if (img.style.display !== "none") img.style.display = "none";
+      return;
+    }
+    const src = `${BASE}/ui/${p.art}.png?v=${VERSION}`;
+    if (img.getAttribute("src") !== src) img.setAttribute("src", src);
+    img.dataset.stage = String(p.stage);
+    if (img.style.display) img.style.display = "";
+  }
+
   _show(s, img, sprite) {
     if (!sprite) {
       img.style.display = "none";
@@ -522,6 +561,7 @@ class HatchPetCardLayout extends HatchPetCardBuild {
       this._show(s, s.perch, null);
       s.sitterEl.hidden = true;
       for (const img of [...s.poops, s.murk, s.attention, s.prop]) this._show(s, img, null);
+      this._projectSync(s); // none on the empty card
       s.frames = [];
       this._show(s, s.pet, sp.egg?.idle?.[0]);
       s.pet.alt = "";
@@ -583,6 +623,7 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     const scene = this._sceneKey(this._hass.states, flags, asleep || lightsOut);
     if (!lightsScene) this._bgApply(s, scene);
     this._renderSeason(s);
+    this._projectSync(s); // s.egg is set above
 
     this._show(s, s.perch, sp.perch);
     // Resting (R1): a quiet label, and slow breathing on the idle pose; asleep, sick and the egg
