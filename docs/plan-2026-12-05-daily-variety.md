@@ -173,7 +173,7 @@ Tier 1 is card only, tier 2 touches the server and its save, as in earlier plans
   - charming, fancy, plucky: written with the slice, same rules.
 - **Test:** card-check `moments`: a 13:00 look after a 07:30 look gets one afternoon beat;
   a second 14:00 look gets none; a find waiting gives the find beat; a 13:00 look that is the
-  day's first gets the dream and wish as now, and no afternoon beat on top. Copy scans for the new
+  day's first gets the dream and wish as now, and its afternoon beat as the look's one extra line (the allocation rule). Copy scans for the new
   lines. Probe: every later look in a new slot has at least one beat not seen that day.
 
 ### 3b. A thought of the day (owner, 2026-12-05)
