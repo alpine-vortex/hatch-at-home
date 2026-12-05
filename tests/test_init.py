@@ -4285,7 +4285,7 @@ async def test_a_visitor_dream_names_its_visitor_and_no_other_dream_grows(
         "world": "woodland",
     }
     find = {"kind": "find", "id": "acorn", "world": "woodland", "plain": "flying"}
-    assert shown(find) == find
+    assert shown(find) == {**find, "day": today}
     assert shown({"kind": "flying", "id": "acorn", "plain": "x"}) == {"kind": "flying"}
     assert shown({"kind": "picked", "pick": "sea", "user": "abc", "id": "x"}) == {
         "kind": "picked",

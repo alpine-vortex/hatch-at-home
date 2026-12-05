@@ -199,14 +199,17 @@ class LifeStageSensor(PetEntity, SensorEntity):
     def _dream(self) -> dict[str, Any] | None:
         """This morning's dream, its kind only (a visitor's dream adds which
         visitor and world, top10 6d: nobody's, like the day's visit; a find's
-        adds which find and world, and the morning's plain dream for a card
-        that can't name it, daily-variety 6: the basket's, nobody's; a picked
+        adds which find and world, the house's day (so every card picks the
+        same line) and the morning's plain dream for a card that can't name
+        it, daily-variety 6: the basket's, nobody's; a picked
         dream adds what was picked, never who picked it, fresh-expand F2). A dream
         of a show or song is the house's (its title is on the private channel),
         so none here."""
         dream = self._today_only(
-            self.pet.dream, ("kind", "id", "world", "pick", "plain")
+            self.pet.dream, ("kind", "id", "world", "pick", "plain", "day")
         )
+        if dream is not None and dream.get("kind") != "find":
+            dream.pop("day", None)  # a find's day picks its line on every card alike
         if dream is not None and dream.get("kind") == "picked":
             pick = dream.get("pick")
             dream = {"kind": "picked"} | ({"pick": pick} if pick in DREAM_PICKS else {})

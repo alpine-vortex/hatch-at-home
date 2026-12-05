@@ -459,8 +459,11 @@ const DREAMS = {
   },
   // One of its own finds (daily-variety 6): this find morning's turn of FIND_DREAMS, the
   // next turn when a name won't fit 40; an unknown find or none that fits: the morning's
-  // plain dream (the server sends `plain` with it), else no line.
+  // plain dream (the server sends `plain` with it), else no line. The turn follows the house's
+// day (`d.day`, the server's) when it came, so every card says the same line.
   find: (d, w, worlds, date) => {
+    const day = typeof d.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.day) ? d.day.split("-").map(Number) : null;
+    if (day) date = new Date(day[0], day[1] - 1, day[2], 12);
     const f = findOf(worlds, d.world, d.id);
     const name = typeof f?.name === "string" ? f.name : "";
     const turn = new Date(1970, 0, 1 + Math.floor(dayOrdinal(date) / FIND_DREAM_EVERY));

@@ -106,6 +106,18 @@ test("find dreams turn by find morning (every FIND_DREAM_EVERY days), the same o
   // "some" stardust: a giant one has no "a".
   const star = [0, 1, 2].map((n) => DREAMS.find({ ...d, id: "stardust", world: "nightsky" }, {}, WORLDS, day(FIND_DREAM_EVERY * n)));
   assert.ok(star.includes("in my dream I found giant stardust!"), star.join(" | "));
+  // The house's day, when the server sends it, wins over the card's own date (two cards
+  // either side of midnight, or a browser in another zone, say the same line).
+  const iso = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  for (let n = 0; n < 3; n++) {
+    const house = day(FIND_DREAM_EVERY * n);
+    const want = DREAMS.find(d, {}, WORLDS, house);
+    for (const shift of [-1, 1, FIND_DREAM_EVERY]) {
+      assert.strictEqual(DREAMS.find({ ...d, day: iso(house) }, {}, WORLDS, day(FIND_DREAM_EVERY * n + shift)), want);
+    }
+  }
+  // A malformed day is ignored: the card's date stands.
+  assert.strictEqual(DREAMS.find({ ...d, day: "soon" }, {}, WORLDS, day(0)), run[0]);
 });
 
 test("dreamText: a kind with no line says the plain dream, else a dream with no subject; a known null stays unsaid", () => {
