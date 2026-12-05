@@ -233,6 +233,36 @@ function check(name, ok, detail = "") {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` (${detail})` : ""}`);
 }
 
+// Daily-variety 5's turned copy, read from the built card when first asked: the hour's hellos
+// (HOUR_HELLO) and the away note's frames (AWAY_FRAMES).
+let turnedCopy = null;
+function turned() {
+  if (!turnedCopy) {
+    const src = fs.readFileSync(path.join(__dirname, "..", "custom_components", "virtual_pet", "frontend", "hatch-pet-card.js"), "utf8");
+    const vm = require("vm");
+    turnedCopy = {
+      hello: vm.runInNewContext(`(${src.match(/\nconst HOUR_HELLO = (\{[\s\S]*?\n\});/)[1]})`),
+      away: vm.runInNewContext(src.match(/\nconst AWAY_FRAMES = (\[[^\n]*\]);/)[1]),
+    };
+  }
+  return turnedCopy;
+}
+// Any slot's hour hello: named with `name`, or a shared screen's nameless one (name null).
+function hourHello(line, name = "Dev") {
+  const h = turned().hello;
+  return name ? Object.values(h.named).flat().some((f) => f(name) === line) : Object.values(h.shared).flat().includes(line);
+}
+// The bits an away note says, in any of its frames, or null.
+function awayBits(note) {
+  for (const frame of turned().away) {
+    const [pre, post] = frame.split("{bits}");
+    if (typeof note === "string" && note.length > pre.length + post.length && note.startsWith(pre) && note.endsWith(post)) {
+      return note.slice(pre.length, note.length - post.length);
+    }
+  }
+  return null;
+}
+
 async function api(method, url, token, body, form = false) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -6981,7 +7011,7 @@ async function main() {
     .match(/\nconst WISH_MORE = (\{[\s\S]*?\n\});/)[1]})`).sunset];
   check("the first look tells the dream and wish first, then the day's news (fresh-moment 2)",
     firstLook[0] === "I dreamed about Bluey!" && SUNSET_SAID.includes(firstLook[1]) &&
-      /^while you were out, I (napped|watched the rain)/.test(firstLook[2]), firstLook.join(" | "));
+      /^(napped|watched the rain)/.test(awayBits(firstLook[2]) || ""), firstLook.join(" | ")); // any frame (daily-variety 5)
   // P3c: the media dream (sensor null, house.dream titled) is said once a day.
   const dreamAgain = await card.evaluate((el) => {
     const s = el._slides[el._index];
@@ -7238,7 +7268,7 @@ async function main() {
     return el._awayNote(s, Date.now() - 3600 * 1000);
   });
   check("P3c: the recap keeps TV and music (tv_on, music_on)",
-    recap === "while you were out, I watched TV and listened to music!", recap);
+    awayBits(recap) === "watched TV and listened to music", recap); // in any frame (daily-variety 5)
   // Fresh-moment 2 (owner Q2): a note whose only news is a nap isn't said.
   const napAt = new Date(Date.now() - 1800 * 1000).toISOString();
   await inject(pet["sensor.last_care"], {
@@ -8833,7 +8863,8 @@ async function main() {
       }
     }, { fn: fn.toString(), arg });
     // The dev user's bond may be close (the warm lines join in); never a nickname here.
-    const NORMAL_GREET = /^(morning|hi|evening), Dev!$|^Dev!! hi!$|^Dev! I missed you ♥$|^yay, Dev's here!$/;
+    // The hour's hellos turn for a teen or an adult (daily-variety 5): any slot's, from HOUR_HELLO.
+    const NORMAL_GREET = { test: (l) => hourHello(l) || /^Dev!! hi!$|^Dev! I missed you ♥$|^yay, Dev's here!$/.test(l) };
     const BABY_GREET = /^hi hi, Dev!$|^Dev!! hi hi!$|^Dev!! ♥$|^yay yay, Dev!$/;
     // Off (as it starts): a baby's greeting and idle lines are the normal ones.
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -9652,7 +9683,8 @@ async function main() {
       if (!LINK_KEYS.every((k) => keys[k]?.length)) bad.push(`${type}: no link lines`);
       for (const [key, lines] of Object.entries(keys)) {
         if (LINK_KEYS.includes(key)) continue;
-        if (lines.length < 2 || lines.length > 3) bad.push(`${type}.${key}: ${lines.length} lines`);
+        const most = ["mood_content", "mood_cozy"].includes(key) ? 5 : 3; // the resting line's most-seen moods (daily-variety 5)
+        if (lines.length < 2 || lines.length > most) bad.push(`${type}.${key}: ${lines.length} lines`);
         const named = ["hello", "hello_warm", "hello_hearts"].includes(key);
         const food = key === "favourite_snack";
         for (const entry of lines) {
@@ -9673,7 +9705,7 @@ async function main() {
         }
       }
     }
-    check("personality lines: all eight types, every key, 2-3 lines, 40 at most, no nagging, no asking, wishes credit nobody",
+    check("personality lines: all eight types, every key, 2-3 lines (resting content and cozy 5), 40 at most, no nagging, no asking, wishes credit nobody",
       bad.length === 0, bad.join(" | "));
     // Fresh-expand copy (E1): every table in the card's fresh-expand block is named in
     // COPY_TABLES (scripts/copy-scan.js) and scanned: no nagging, 40 at most with the
@@ -9871,7 +9903,7 @@ async function main() {
       return out;
     }, { types: TYPES, moments: MOMENTS });
     const NORMAL = {
-      greet: /^(morning|hi|evening), Dev!$|^Dev!! hi!$/,
+      greet: { test: (l) => hourHello(l) || l === "Dev!! hi!" }, // any slot's hour hello (daily-variety 5)
       // The normal lines, or this species' own clock lines (species nature N1, CLOCK_LINES).
       good_morning: /^morning!! you're up!$|^morning! ♪$|^morning!! what a bright one ♪$|^morning\.\.\. \*stretch\* getting there$|^five more minutes\.\.\. ♥$|^rise and shine ♪ \*bounces\*$|^\*slow blink\* morning, more or less$|^\*curls up tighter\* too early\.\.\.$/,
       sunset: /^ooh, the sunset\.\.\.$|^pretty sky tonight$|^the sun's going down$|^\*winds down for the evening\*$|^ooh, evening! \*perks up\* ♪$|^\*stirs\* the night is starting ♪$|^\*settles in as the light fades\*$|^the evening is here ♪ \*wiggles\*$|^\*wakes right up\* hello, dark ♪$/,
@@ -9951,7 +9983,7 @@ async function main() {
       return out;
     }, TYPES);
     const helloBad = [];
-    const nameless = /^(morning|hi|evening)!$|^hi hi!$/;
+    const nameless = { test: (l) => hourHello(l, null) || l === "hi hi!" }; // a shared screen's hour hellos (daily-variety 5)
     for (const type of TYPES) {
       const h = hellos[type];
       const own = (key) => filled(type, key, "Dev");
@@ -18002,7 +18034,7 @@ async function main() {
     }
   }, { world: basketSeed.world, ids: seedB.map((f) => f.id) });
   check("V-C: the away note says \"found <a find>\", newest first, an unknown find skipped (V8)",
-    note === `while you were out, I found ${aOf(seedB[2].id)} and found ${aOf(seedB[1].id)}!`, JSON.stringify(note));
+    awayBits(note) === `found ${aOf(seedB[2].id)} and found ${aOf(seedB[1].id)}`, JSON.stringify(note)); // any frame (daily-variety 5)
   await card.first().evaluate((el) => { const s = el._slides[el._index]; el._revealEnd(s); s.queue = []; delete el.__calls; });
   }
   }

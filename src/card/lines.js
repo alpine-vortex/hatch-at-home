@@ -207,6 +207,8 @@ const BABY = {
 // life_stage carries a personality (docs/plan-2026-10-28-personality-types.md).
 // A fair coin picks between the type's lines and the normal pick, so the voice
 // is about half of what's said at each key. A function takes the name or food.
+// Two or three lines a key; the resting line's two most-seen moods, mood_content and
+// mood_cozy, have five (daily-variety 5).
 const PERSONA = {
   mellow: {
     reveal: ["I think I'm the mellow kind ♪", "mellow, that's me... ♪"],
@@ -222,9 +224,9 @@ const PERSONA = {
     idle: ["mmm... what's for lunch...", "*yawns*", "la... la... ♪"],
     idle_bored: ["a nap sounds nice...", "*stretches out*"],
     idle_excited: ["hehe! ok, nap now", "mm! that was fun ♪", "hehe, nice ♥"],
-    mood_content: ["taking it easy", "comfy and calm"],
+    mood_content: ["taking it easy", "comfy and calm", "mm, nice and slow today", "just lazing, la la ♪", "all comfy over here..."],
     mood_excited: ["hehe, that was nice", "mm, that was fun"],
-    mood_cozy: ["mm, perfect nap spot", "warm and comfy... ♪"],
+    mood_cozy: ["mm, perfect nap spot", "warm and comfy... ♪", "snug as a sleepy bug ♪", "mm... could nap right here", "toasty and drowsy... ♥"],
     mood_bored: ["a nap sounds nice...", "just lazing about"],
     today: ["a slow, cozy sort of day ♪", "mm, a comfy kind of day", "today was nice and lazy ♪"], // the evening's line about its day (fresh-moment 4)
     visit: ["oh, hi there... ♪", "mm, a visitor... nice"], // a world visitor's greet (gaps-seams 4b)
@@ -246,9 +248,9 @@ const PERSONA = {
     idle: ["♪ tidy tidy ♪", "*smooths its corner*", "hmm hmm ♪"],
     idle_bored: ["*tidies up a little*", "*hums softly*"],
     idle_excited: ["hehe, so happy!", "yay! ♥", "that was lovely ♥"],
-    mood_content: ["all warm and happy", "nice and homey ♥"],
+    mood_content: ["all warm and happy", "nice and homey ♥", "everything's tidy ♥", "happy as can be ♥", "feeling all soft inside ♥"],
     mood_excited: ["that was lovely!", "hehe, that was fun ♥"],
-    mood_cozy: ["all snug ♥", "warm and happy ♥"],
+    mood_cozy: ["all snug ♥", "warm and happy ♥", "wrapped up nice and warm ♥", "cozy and content ♥", "a snug little corner ♥"],
     mood_bored: ["wish someone would visit ♥", "waiting for a friend ♥"],
     today: ["today was a lovely day ♥", "such a warm, homey day ♥", "a nice, gentle day today ♥"], // the evening's line about its day (fresh-moment 4)
     visit: ["a visitor! welcome ♥", "hello, little friend ♥"], // a world visitor's greet (gaps-seams 4b)
@@ -270,9 +272,9 @@ const PERSONA = {
     idle: ["*hops in place*", "hup! hup!", "*jogs on the spot*"],
     idle_bored: ["*bounces around*", "*does a little spin*"],
     idle_excited: ["wheee! hup hup!", "woo! yes!", "*bounce bounce*"],
-    mood_content: ["full of beans", "ready for anything"],
+    mood_content: ["full of beans", "ready for anything", "all charged up! hup!", "feeling zippy today!", "bouncy and good ♪"],
     mood_excited: ["that was great!", "woo! so much fun!"],
-    mood_cozy: ["cozy... but ready to hop!", "warm paws, happy hops"],
+    mood_cozy: ["cozy... but ready to hop!", "warm paws, happy hops", "warm and wiggly!", "resting my hops a bit", "cozy, but my feet tap ♪"],
     mood_bored: ["need to hop about!", "so... much... sitting"],
     today: ["today was a hoppy one!", "what a zippy day! hup!", "today went boing boing! ♪"], // the evening's line about its day (fresh-moment 4)
     visit: ["a visitor! hup hup, hi!", "hiya, friend! *bounce*"], // a world visitor's greet (gaps-seams 4b)
@@ -294,9 +296,9 @@ const PERSONA = {
     idle: ["♪ la la laaa ♪", "*hums a tune*", "*twirls*"],
     idle_bored: ["*practises a bow*", "*sings to itself*"],
     idle_excited: ["ta-da! ★", "what a show! ★", "♪ tra la la! ♪"],
-    mood_content: ["humming a little tune", "ready for my close-up ★"],
+    mood_content: ["humming a little tune", "ready for my close-up ★", "feeling like a star ★", "practising my best smile ★", "all set for the show ♪"],
     mood_excited: ["what a show!", "bravo! that was fun ★"],
-    mood_cozy: ["cozy, like backstage ★", "a warm spotlight ♪"],
+    mood_cozy: ["cozy, like backstage ★", "a warm spotlight ♪", "an encore of cozy ★", "warm as stage lights ♪", "cozy in my dressing room ★"],
     mood_bored: ["no audience today...", "waiting for my cue ★"],
     today: ["today was a little show ★", "a day worth an encore ★", "today had its own sparkle ★"], // the evening's line about its day (fresh-moment 4)
     visit: ["a guest star! ★", "welcome to the show! ★"], // a world visitor's greet (gaps-seams 4b)
@@ -318,9 +320,9 @@ const PERSONA = {
     idle: ["hm, hm.", "*settles in*", "in my day... hm."],
     idle_bored: ["*watches the clouds*", "*sits quietly*"],
     idle_excited: ["heh. not bad at all.", "heh. well, well.", "ha. that was fun."],
-    mood_content: ["all's well", "a fine day"],
+    mood_content: ["all's well", "a fine day", "hm. can't complain.", "steady as she goes.", "all in good order."],
     mood_excited: ["heh. that was nice", "well, that was fun"],
-    mood_cozy: ["a fine warm spot", "cozy. as it should be."],
+    mood_cozy: ["a fine warm spot", "cozy. as it should be.", "hm. warm as a teapot.", "a good spot for a sit.", "warm bones. nice."],
     mood_bored: ["hm. quiet day.", "nothing doing. hm."],
     today: ["hm. a good, quiet day.", "a fine day, all told.", "hm. today was well spent."], // the evening's line about its day (fresh-moment 4)
     visit: ["well, hello there.", "ah. a visitor. welcome."], // a world visitor's greet (gaps-seams 4b)
@@ -342,9 +344,9 @@ const PERSONA = {
     idle: ["*fluffs up*", "*admires its reflection*", "la la, lovely ♪"],
     idle_bored: ["*picks a pretty spot*", "*rearranges a ribbon*"],
     idle_excited: ["oh, how lovely!", "divine! ♥", "*twirls prettily*"],
-    mood_content: ["looking my best", "all pretty and calm ♥"],
+    mood_content: ["looking my best", "all pretty and calm ♥", "simply lovely today ♥", "feeling rather elegant", "every ribbon in place ♥"],
     mood_excited: ["oh, how lovely!", "that was divine ♥"],
-    mood_cozy: ["cozy and fabulous ♥", "warm and lovely ♥"],
+    mood_cozy: ["cozy and fabulous ♥", "warm and lovely ♥", "cozy, but make it chic ♥", "a plush little nest ♥", "warm as a velvet cushion"],
     mood_bored: ["how dull...", "nothing lovely to do"],
     today: ["a rather elegant day ♥", "today was simply divine ♥", "such a stylish day, darling ♥"], // the evening's line about its day (fresh-moment 4)
     visit: ["oh, a visitor! how lovely ♥", "welcome, welcome, dear ♥"], // a world visitor's greet (gaps-seams 4b)
@@ -366,9 +368,9 @@ const PERSONA = {
     idle: ["*strikes a pose*", "*bows to no one*", "splendid, splendid ♪"],
     idle_bored: ["*hums something grand*", "*practises a grand bow*"],
     idle_excited: ["simply splendid!", "marvellous! ♥", "what an occasion!"],
-    mood_content: ["life is splendid", "all quite marvellous"],
+    mood_content: ["life is splendid", "all quite marvellous", "a capital day, really", "all rather delightful ♥", "things are just grand"],
     mood_excited: ["simply splendid!", "what a marvellous time"],
-    mood_cozy: ["splendidly cozy", "warm as a welcome"],
+    mood_cozy: ["splendidly cozy", "warm as a welcome", "cozy as a grand old inn", "a most agreeable warmth ♥", "toasty, and delighted"],
     mood_bored: ["a bit dull today, I must say", "awaiting company"],
     today: ["what a splendid day it was ♥", "a marvellous little day ♥", "today was quite grand ♥"], // the evening's line about its day (fresh-moment 4)
     visit: ["a visitor! what an honour", "do come in, friend ♥"], // a world visitor's greet (gaps-seams 4b)
@@ -390,9 +392,9 @@ const PERSONA = {
     idle: ["*stands guard*", "*looks around, alert*", "all clear ♪"],
     idle_bored: ["*kicks a pebble*", "*paces a little*"],
     idle_excited: ["hah! nailed it!", "yes! heck yes!", "hah! go team!"],
-    mood_content: ["all under control", "all clear here"],
+    mood_content: ["all under control", "all clear here", "all systems go!", "on duty and doing fine", "nothing I can't handle"],
     mood_excited: ["hah! that was great", "heck yes, that was fun"],
-    mood_cozy: ["cozy post, all clear", "warm and on watch"],
+    mood_cozy: ["cozy post, all clear", "warm and on watch", "warm, but alert ♥", "snug at my post", "a cozy shift, all good"],
     mood_bored: ["nothing to guard...", "waiting for orders!"],
     today: ["today was a good run! hah", "all handled today ♥", "today went great. heck yes!"], // the evening's line about its day (fresh-moment 4)
     visit: ["who goes there? oh, hi!", "visitor spotted! hi! ♥"], // a world visitor's greet (gaps-seams 4b)

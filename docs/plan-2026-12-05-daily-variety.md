@@ -583,6 +583,49 @@ Built (card only, no new timer, no copy):
   onset once, the record waits for the compare; rain to snow later that day plays nothing; reduced motion
   shows the still sheen, nothing spent).
 
+### Slice 5 (pools)
+
+Built (card only, copy):
+
+- **Hellos.** `HOUR_HELLO` (lines-fresh, in the copy scan): four per part of the day, named and a
+  shared screen's nameless four. `_hourHellos` reads the part of the day through `_daySlot`, so the
+  evening's hello now starts at 17:00 (was 18:00). A teen or an adult puts the four in the greeting's
+  one bag (`[...four, "<name>!! hi!"]`): the bag keeps indices, the line is rendered at greeting time,
+  and the pool's new size in the key starts a fresh bag. Babies keep their own set; a child keeps the
+  slot's first hello, twice, as before (`_hourHello`, also the baby-talk sheet's). The bond and
+  nickname lines and the type's hellos are unchanged.
+- **Away-note frames.** `AWAY_FRAMES`, four, in turns (`_bag(s, "away")`), the bits unchanged; the
+  sitter's sentence keeps its own. The plan's "today so far: I {bits}!" became "meanwhile, I {bits}!":
+  the note covers the time since this device last looked, which for a morning look is mostly
+  yesterday. The longest note ("I felt the first warm day and got a chore treat while you were
+  gone!") takes 4 lines at 300 px, as the old frame did, and 5 with big text.
+- **Resting lines.** Three more per type for `mood_content` and `mood_cozy` (48 lines), so the
+  resting line turns over six (the server's sentence and five).
+- Not touched: the type's own hellos (3 a type), which are now the top repeats.
+
+| run | fresh3d | rep7d | hello3d | first3d | rest3d |
+|---|---|---|---|---|---|
+| reload | 39 → 41/42 | 26 → 27 | 4 → 3 | 6 → 5 | 3 → 2 |
+| resumed | 38 → 41/42 | 29 → 31 | 3 → 2 | 5 → 4 | 3 → 2 |
+| tablet | 22 → 24/42 | 9 → 10 | 0 → 0 | 0 → 0 | 3 → 2 |
+| nostorage | 30 → 33/42 | 21 → 23 | 3 → 3 | 6 → 6 | 3 → 2 |
+
+- **Top repeats, before:** "today I watched the sunset! ♪" (14 days), "mm, Sam! comfy day ♪" (10), "Sam!!
+  hi!" (9), "Sam... hi hi ♥" (9), "oh hey, Sam... ♪" (8), "morning, Sam!" and "evening, Sam!" (7), "mm,
+  prime nap hours now..." (7, gap 2). **After:** the sunset (14), "Sam... hi hi ♥" and "mm, Sam! comfy day
+  ♪" (8), "oh hey, Sam... ♪" (7), "mm, prime nap hours now..." and "a lazy sort of afternoon ♪" (7, gap 2),
+  "Sam!! hi!" (6), "la... la... ♪" (5). The hour's hellos left the list: 13 distinct hellos in the reload
+  run's 42 looks (was 7), none on more than 4. What repeats now is the mellow type's own three hellos
+  (the coin's half). The resting line spreads over six (was "all good" and "taking it easy" 15 looks
+  each, now no line over 9).
+- The away note never comes up in the probe (an unmapped home's only bits are naps, and the evening
+  has the today line): its frames are covered by `tests/js/sitter_life.test.js` and card-check.
+- Both runs had the season work's uncommitted files in the tree (the probe runs with no season).
+- card-check (not run here): `types` (personality lines allow five for the two moods; the half rule's
+  and the shared screen's hellos read `HOUR_HELLO`), `moments` (the away note's
+  bits in any frame: the first look, the recap) and `finds` (the found bits); `photos` (the baby-talk
+  greeting, any hour hello).
+
 ### Slice 6 (find dreams)
 
 - **Seed:** `model.add_find` (now takes `now`) seeds `{kind: "find", id, world}` for every find,

@@ -59,7 +59,8 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     // A nap alone isn't news (fresh-moment 2, owner Q2): no note.
     if (bits.every((b) => b === "napped")) return null;
     const list = bits.slice(0, 2); // two at most: a bubble on a 330 px card
-    return `while you were out, I ${list.join(" and ")}!`;
+    // The frame takes turns (daily-variety 5): never one of the last few here; the bits unchanged.
+    return this._bag(s, "away", AWAY_FRAMES).replace("{bits}", list.join(" and "));
   }
 
   // What the pet did since then, newest first, as bits ("watched TV"): its moments, the
@@ -158,11 +159,17 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     }
   }
 
+  // The hour's hellos (daily-variety 5): HOUR_HELLO's for this part of the day (_daySlot), with
+  // the first name or a shared screen's nameless ones. A teen's or an adult's four go in the
+  // greeting's bag (rendered now, the bag keeps indices); anyone younger has the slot's first.
+  _hourHellos(first, grown = false) {
+    const slot = this._daySlot();
+    const list = first ? HOUR_HELLO.named[slot].map((line) => line(first)) : HOUR_HELLO.shared[slot];
+    return grown ? list : list.slice(0, 1);
+  }
+
   _hourHello(first) {
-    const hour = new Date().getHours();
-    return !first
-      ? (hour < 12 ? "morning!" : hour < 18 ? "hi!" : "evening!")
-      : hour < 12 ? `morning, ${first}!` : hour < 18 ? `hi, ${first}!` : `evening, ${first}!`;
+    return this._hourHellos(first)[0];
   }
 
   // Today's greeting is said already (the hatch's hello): no "hi, <name>!" for this person on this device.
@@ -196,11 +203,16 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     } catch (err) {
       // no storage (private window): greet anyway, once per page load
     }
-    const hello = this._hourHello(first);
+    // A teen or an adult turns through the hour's four hellos (daily-variety 5); anyone younger
+    // has the one, twice, as before.
+    const stage = this._state(s, "sensor.life_stage")?.state;
+    const hellos = this._hourHellos(first, stage === "teen" || stage === "adult");
+    const hi = first ? `${first}!! hi!` : "hi hi!";
+    const plain = hellos.length > 1 ? [...hellos, hi] : [hellos[0], hi, hellos[0]];
     // Baby talk (never on a shared screen, so only with a name): each set swaps
     // on its own, and names go in after the choice.
     const baby = (key, name, normal) => this._babySet(s, key)?.map((line) => line(name)) || normal;
-    const lines = first ? baby("greet", first, [hello, `${first}!! hi!`, hello]) : [hello, "hi hi!", hello];
+    const lines = first ? baby("greet", first, plain) : plain;
     if (level >= BOND.warm) lines.push(...baby("greet.warm", first, [`${first}! I missed you ♥`, `yay, ${first}'s here!`]));
     if (nickname) lines.push(...baby("greet.nickname", nickname, [`hi, ${nickname}!`, `${nickname}!! ♥`, `there's my ${nickname}!`]));
     // Its personality's hellos, filled the same way: half the time, one of

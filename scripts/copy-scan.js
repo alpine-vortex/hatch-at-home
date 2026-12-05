@@ -91,6 +91,8 @@ const COPY_TABLES = {
   SITTER_LINES: {}, // sitter plan 9 (S3a): Pip's lines about the sitter
   AFTERNOON_LINES: { fill: "bit" }, // daily-variety 3: the afternoon beat's find and bit lines
   DAY_THOUGHTS: {}, // daily-variety 3b: the thought of the day's weekday and year lines
+  HOUR_HELLO: {}, // daily-variety 5: the hour's hellos (the name's fill)
+  AWAY_FRAMES: {}, // daily-variety 5: the away note's frames ({bits} unfilled: the bench checks the width)
   MEMORY_PAGE: { // memory plan M3a: the "things you told me" page
     asks: ["gate_q", "forget_sure", "forget_pattern_sure"],
     aria: ["aria_forget"], // aria labels are not on screen: length only is exempt (first mate 2026-11-05)

@@ -44,10 +44,11 @@ vm.runInNewContext([
   grab(/\nconst SITTER_LINES = \{[\s\S]*?\n\};\n/),
   grab(/\nconst SITTER_ROWS = [^\n]*\n/),
   grab(/\nconst SITTER_NOTE = Object\.freeze\(\{[\s\S]*?\n\}\);\n/),
+  grab(/\nconst AWAY_FRAMES = [^\n]*\n/),
   `const o = {${names.map(method).join(",\n")}};`,
-  "this.out = { o, SITTER_LINES, HATCH_SITTER };",
+  "this.out = { o, SITTER_LINES, HATCH_SITTER, AWAY_FRAMES };",
 ].join("\n"), sandbox);
-const { o, SITTER_LINES, HATCH_SITTER } = sandbox.out;
+const { o, SITTER_LINES, HATCH_SITTER, AWAY_FRAMES } = sandbox.out;
 const base = manifest.sitters[manifest.base];
 
 const el = () => {
@@ -321,8 +322,10 @@ test("a pose the sitter lacks stands and the prop works; its own frames are used
 
 // ---- F9: the away note -------------------------------------------------------------------------
 const NOW = Date.parse("2026-11-04T12:00:00Z");
-const note = (rows, moments = []) => {
+// The frame takes turns (daily-variety 5): here the bag gives the first, today's wording.
+const note = (rows, moments = [], frame = 0) => {
   const { card } = make();
+  card._bag = (s, key, list) => (key === "away" ? list[frame] : list[0]);
   card._state = () => ({ attributes: { log: rows.map(([action, mins]) => ({ action, at: new Date(NOW - mins * 60000).toISOString(), result: "ok" })),
     moments: moments.map(([type, mins]) => ({ type, at: new Date(NOW - mins * 60000).toISOString() })) } });
   return card._awayNote({}, NOW - 600 * 60000);
@@ -349,6 +352,13 @@ test("F9: mixed with a person's or a moment's bits the template runs on the othe
 
 test("F9: privacy on shows the plain rows: the existing wording stays", () => {
   assert.strictEqual(note([["feed", 60]]), "while you were out, I had a meal!");
+});
+
+test("daily-variety 5: the away note's four frames carry the same bits; the sitter's sentence keeps its own", () => {
+  const said = Array.from(AWAY_FRAMES, (_, i) => note([["play", 60]], [["watching", 30]], i));
+  assert.deepStrictEqual(said, ["while you were out, I watched TV and played!", "news! I watched TV and played ♪",
+    "meanwhile, I watched TV and played!", "I watched TV and played while you were gone!"]);
+  assert.strictEqual(note([["sitter_feed", 60]], [], 2), "while you were out, the sitter fed me!");
 });
 
 // ---- S3b: a look (docs/plan-2026-11-04-sitter-visits.md 6.2, 6.6) ----

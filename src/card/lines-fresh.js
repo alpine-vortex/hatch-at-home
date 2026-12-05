@@ -696,4 +696,23 @@ const DAY_THOUGHTS = {
     year_end: ["the year's winding down ♪", "the year's nearly wrapped up ♪"],
   },
 };
+// Daily-variety 5: the hour's hello, four per part of the day (daySlot) for a teen or an adult, in
+// the greeting's bag; anyone younger says the slot's first. named: with the viewer's first name;
+// shared: a shared screen's, nameless.
+const HOUR_HELLO = {
+  named: {
+    morning: [(n) => `morning, ${n}!`, (n) => `oh! morning, ${n} ♪`, (n) => `${n}! good morning ♥`, (n) => `*yawn* morning, ${n}`],
+    afternoon: [(n) => `hi, ${n}!`, (n) => `oh, hi ${n}! ♥`, (n) => `${n}'s here! ♪`, (n) => `hey there, ${n}!`],
+    evening: [(n) => `evening, ${n}!`, (n) => `${n}! good evening ♥`, (n) => `oh, ${n}! hi! ♪`, (n) => `*wave* evening, ${n}`],
+  },
+  shared: {
+    morning: ["morning!", "oh! morning ♪", "good morning ♥", "*yawn* morning!"],
+    afternoon: ["hi!", "oh, hi! ♥", "hiya! ♪", "hey there!"],
+    evening: ["evening!", "good evening ♥", "oh! hi! ♪", "*wave* evening!"],
+  },
+};
+// Daily-variety 5: the away note's frames, in turns (the card's bag); {bits} is up to two of
+// _dayBits' bits joined by "and". The note is a wide bubble by design (fresh-moment 2), so the scan
+// holds the frame itself to 40; the bench checks the filled note at 300 and 330 px.
+const AWAY_FRAMES = ["while you were out, I {bits}!", "news! I {bits} ♪", "meanwhile, I {bits}!", "I {bits} while you were gone!"];
 // --- end fresh-expand copy ---
