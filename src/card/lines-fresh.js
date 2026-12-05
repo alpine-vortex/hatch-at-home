@@ -431,7 +431,8 @@ const SETUP_COPY = {
   layAdmin: "Home Assistant admin required.",
   layBack: "cancel",
   layLater: "not now", // owner, 2026-12-04: the chip moves to the status page for this pet
-  layLaterAria: "not now: keep it on the status page",
+  layLaterAria: "not now: move lay an egg to Status",
+  layLaterSaid: "the egg can wait! it's in Status ♪", // the chip's ✕: where it went
   layLink: "lay an egg ›", // the status page's way back to the sheet
   layOutside: "set in home assistant", // N25
   eggSurprise: "surprise", // N7

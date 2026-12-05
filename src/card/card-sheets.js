@@ -240,8 +240,9 @@ class HatchPetCardSheets extends HatchPetCardStatus {
   _layLaterSet(s) {
     onceEver(this._layLaterName(s));
     if (s.request.dataset.key === "lay_egg") { // now, not at the next push (_renderSlide reads it)
-      s.request.classList.remove("show");
+      s.request.classList.remove("show", "closable");
       delete s.request.dataset.key;
+      s.reqx.hidden = true;
     }
   }
 

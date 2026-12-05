@@ -21,7 +21,7 @@ const ACTIVITY_STYLE = `
   .compact .activity-panel > header p { font-size: 11px; }
   ha-card.bigtext .activity-panel > header p { font-size: 15px; }
   .screen:has(.activity-panel) :is(.pat, .bubble, .basket, .attention) { visibility: hidden; }
-  .screen:has(.activity-panel) ~ .request { display: none !important; }
+  .screen:has(.activity-panel) ~ :is(.request, .reqx) { display: none !important; }
   .screen:has(> .game.activity-picker-crowded:not([hidden])) .bubble { visibility: hidden; }
 `;
 

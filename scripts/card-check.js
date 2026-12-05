@@ -3051,6 +3051,19 @@ async function main() {
       out.laterNoLink = !s.status.querySelector(".laylink");
       el._toggleStatus(s);
       localStorage.removeItem(laterKey);
+      // The chip's own ✕: the same "not now" without opening the sheet, and the pet says where it went.
+      put({ raised: [a.id, c.id] });
+      el._redraw(s);
+      out.laterX = await until(() => chip() && !s.reqx.hidden && s.request.classList.contains("closable"))
+        && s.reqx.getAttribute("aria-label") === "not now: move lay an egg to Status";
+      s.reqx.click();
+      out.laterXHides = !chip() && s.reqx.hidden && localStorage.getItem(laterKey) !== null && !s.laySheet
+        && calls.length === sent + 1;
+      out.laterXSays = await until(() => /the egg can wait/.test(s.bubble.textContent), 3000);
+      el._redraw(s);
+      await wait(100);
+      out.laterXStays = !chip() && s.reqx.hidden;
+      localStorage.removeItem(laterKey);
       // A waiting world change: the offer is that world's, raised by this card's pets there.
       const worlds = el._worlds, own = life.attributes.world;
       const other = Object.keys(worlds).find((k) => k !== own);

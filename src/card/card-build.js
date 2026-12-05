@@ -251,7 +251,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
             <div class="status" tabindex="-1"></div>
             <i class="batt" data-level="1" aria-hidden="true" hidden><b></b><b></b><b></b></i>
             <button class="boot" hidden><span class="logo"><span class="ink">HATCH</span><span class="fill" aria-hidden="true">HATCH</span></span><span class="go">▶ tap to start</span></button>
-          </div><div class="mono-grid"></div><button class="request"></button></div>
+          </div><div class="mono-grid"></div><button class="request"></button><button class="reqx" hidden></button></div>
           <div class="buttons"></div>
           <img class="trim-corner left" alt=""><img class="trim-corner right" alt="">
         </div>
@@ -264,7 +264,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
       perch: q(".perch"), drape: q(".drape"), drapeImg: q(".drape img"), ghost: q(".ghost"), monoGrid: q(".mono-grid"), pat: q(".pat"),
       attention: q(".attention"), bubble: q(".bubble"), status: q(".status"),
       poops: [...slide.querySelectorAll(".poop")], murk: q(".murk"), buttons: {}, frame: 0,
-      request: q(".request"), gameBox: q(".game"), gameScore: q(".gscore"), gameNum: q(".gnum"),
+      request: q(".request"), reqx: q(".reqx"), gameBox: q(".game"), gameScore: q(".gscore"), gameNum: q(".gnum"),
       propEl: q(".gprop"), live: q(".sr[role=status]"), modeLive: q(".modelive"), seasonBox: q(".season"),
       basket: q(".basket"), glass: q(".glass"), mark: q(".glass .mark"), rim: q(".rim"),
     });
@@ -416,6 +416,16 @@ class HatchPetCardBuild extends HatchPetCardBase {
         return;
       }
       this._press(s, key);
+    });
+    // The lay chip's ✕ (owner, 2026-12-04): "not now" without opening the sheet, so nobody has to
+    // tap "lay an egg?" to find the way out. The chip goes for good; Status keeps the way in.
+    s.reqx.setAttribute("aria-label", SETUP_COPY.layLaterAria);
+    s.reqx.addEventListener("click", () => {
+      if (s.reqx.hidden || s.request.dataset.key !== "lay_egg") return;
+      this._tapped(s.reqx, s);
+      this._layLaterSet(s);
+      this._speak(s, SETUP_COPY.layLaterSaid);
+      this._card.querySelector(".statusbtn")?.focus({ preventScroll: true });
     });
     // The boot screen takes the tap (a button, so a key works too) and nothing under it.
     s.batt = q(".batt");

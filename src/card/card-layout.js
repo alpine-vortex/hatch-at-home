@@ -536,6 +536,7 @@ class HatchPetCardLayout extends HatchPetCardBuild {
       const home = s.careHome || this._careRest();
       this._paintCaps(s, Object.fromEntries(Object.entries(home).map(([k, v]) => [k, { ...v, disabled: true }])));
       s.request.classList.remove("show");
+      s.reqx.hidden = true;
       this._patSync(s);
       if (s.bubble.textContent !== GONE_LINE) this._write(s, GONE_LINE, 60000);
       return;
@@ -730,6 +731,10 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     // The pet can't lay any more (stage, or the entry reloaded after a world change): no sheet.
     if (s.laySheet && !(mood?.attributes.requests || []).includes("lay_egg")) this._closeLay(s);
     s.request.classList.toggle("show", !!wanted && !asleep);
+    // Only the lay chip has a ✕ ("not now", _layLater): a blanket or a fan is answered, not put off.
+    const closable = wanted === "lay_egg" && !asleep;
+    s.request.classList.toggle("closable", closable);
+    s.reqx.hidden = !closable;
     if (wanted) {
       s.request.dataset.key = wanted;
       s.request.textContent = REQUEST_LABELS[wanted] || `${wanted}?`;

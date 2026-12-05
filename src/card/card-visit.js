@@ -945,7 +945,7 @@ class HatchPetCardVisit extends HatchPetCardLooks {
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;
     };
-    const watch = [s.pet, s.attention, s.bubble, s.pat, s.request, s.basket, s.gameBox, s.perch];
+    const watch = [s.pet, s.attention, s.bubble, s.pat, s.request, s.reqx, s.basket, s.gameBox, s.perch];
     return !watch.some(hit);
   }
 
