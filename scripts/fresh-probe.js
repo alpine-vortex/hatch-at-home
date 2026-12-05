@@ -152,7 +152,7 @@ async function watch(page, t0) {
   const info = await page.evaluate(() => window.bench.info);
   return {
     said: info.said || [], rest: info.rest || [], acts: (info.acts || []).map(([a, t]) => [a, Math.round((t - t0) / 100) / 10]),
-    surfaces: info.surfaces || [],
+    surfaces: info.surfaces || [], opening: info.opening || null, // the slot's opening, by id (daily-variety 2)
   };
 }
 

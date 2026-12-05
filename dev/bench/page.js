@@ -354,6 +354,8 @@
       localStorage.setItem(`hatch-seen-${s.ids.device}`, JSON.stringify({ seen: Date.now() - look.seenAgo * 3600e3, said: Date.now() }));
     }
     Object.assign(s, { subscribed: true, queue: [], sayUntil: 0, nextIdle: 0, nextFlair: 0, voicedAt: 0, visitedAt: Date.now() });
+    // `opening` (daily-variety 2): the slot's opening pinned to this id, when it applies (else none).
+    if (look.opening) card._openingPick = (_s, _slot, options) => (options.includes(look.opening) ? look.opening : null);
     if (look.resumed) {
       Object.assign(s, { lookedFirst: true, greeted: true }); // this page looked before it was hidden
       card._hiddenAt = Date.now() - 3 * 3600e3 - 1000;
@@ -373,6 +375,8 @@
     // What the bubble said and the moves made, in order (written beside the shot).
     const s = card._slides[card._index];
     const info = window.bench.info ||= { said: [], moves: [] };
+    info.said ||= []; // a shot's own info (deviceFx's glass) under a look
+    info.moves ||= [];
     const text = s.bubble.textContent;
     if (text && s.sayUntil > Date.now() && info.said.at(-1) !== text) info.said.push(text);
     const move = s.screen.querySelector(".flair") ? "flair" : s.poseUntil > Date.now() ? "pose" : s.movingUntil > Date.now() ? "move" : null;
@@ -395,7 +399,9 @@
     if (s.poseUntil > now) parts.push(`pose:${(s.pet.getAttribute("src") || "").split("/").pop().replace(/(_\d)?\.png.*$/, "")}`);
     for (const c of s.pet.classList) if (!petBase.has(c)) parts.push(c);
     if (s.screen.querySelector(".speck")) parts.push("speck");
+    if (s.screen.dataset.habitatAct) parts.push(`habitat:${s.screen.dataset.habitatAct}`); // a furnishing in use
     const act = parts.join("+");
+    if (s.opened?.at >= (info.t0 ?? 0) && !info.opening) info.opening = s.opened.id; // this look's slot opening (daily-variety 2)
     if (act && (info.acts ||= []).at(-1)?.[0] !== act) info.acts.push([act, now]);
     const glass = s.screen.closest(".slide")?.querySelector(".hw.glass");
     const on = [
@@ -480,6 +486,9 @@
     const card = document.querySelector("hatch-pet-card");
     const s = card._slides[card._index];
     const info = window.bench.info || {};
+    // The pet's transitions (a look's flip, a wander's slide) to their end: the pinned clock ran the look in
+    // a moment of wall time, so the shot would catch them mid-turn.
+    for (const a of s.pet.getAnimations()) if (typeof CSSTransition !== "undefined" && a instanceof CSSTransition) a.finish();
     for (const el of s.screen.querySelectorAll(".flair, .flair *")) {
       for (const a of el.getAnimations()) {
         a.pause();
@@ -1205,6 +1214,7 @@
         s.house = { ...(s.house || {}), ...(typeof shot.house === "object" ? shot.house : {}) };
         if (shot.basket !== undefined) s.house.basket = shot.basket;
         card._basketSync(s);
+        card._habitatSync?.(s); // house.gameplay.habitat: the Woodland furnishings
       });
     }
     // A seasonal costume put on through the card's own _costume: {season, art, frame}.

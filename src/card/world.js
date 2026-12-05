@@ -377,6 +377,66 @@ function freshPick(key, list, keep, prefer) {
   }
   return list[at];
 }
+// The part of the day (daily-variety 2, 3): morning until 12:00, afternoon 12-17, evening from 17:00.
+// The browser's hour, as oncePerDay's day. Pure.
+function daySlot(date = new Date()) {
+  const h = date.getHours();
+  return h < 12 ? "morning" : h < 17 ? "afternoon" : "evening";
+}
+// Arrive mid-something (daily-variety 2): the first look of a slot opens with the pet already doing
+// one of these, from what applies now. A fixed order, so turnPick takes turns over a steady list:
+// the weather on the glass (a held look), a furnishing in use, a walk to the basket, today's costume,
+// a trait's flair, a type's idle move, its habit's idle move, its own pose, the morning's yawn and
+// stretch, the evening's sit-and-watch. Each reuses a move the card already makes.
+const OPENINGS = ["glass", "furnish", "basket", "costume", "flair", "type", "habit", "pose", "stretch", "dusk"];
+// Under reduced motion: only those with a still form (a pose holds its first frame, the flair and
+// the hat stand, the furnishing has its own reduced path; the stretch is then the yawn alone, the
+// sit-and-watch the cosy frames alone).
+const OPENINGS_CALM = new Set(["furnish", "costume", "flair", "pose", "stretch", "dusk"]);
+// The ids that apply, in OPENINGS' order. `facts`: {slot, calm, and a truthy entry per id that the
+// slide can do now (glass, furnish, basket, costume, flair, type, habit, pose, yawn)}; the stretch is
+// the morning's (it opens with the yawn, so it needs the frames), the sit-and-watch the evening's. Pure.
+function openingOptions(facts) {
+  const f = facts || {};
+  const can = {
+    ...f,
+    stretch: f.slot === "morning" && !!f.yawn,
+    dusk: f.slot === "evening",
+  };
+  return OPENINGS.filter((id) => !!can[id] && (!f.calm || OPENINGS_CALM.has(id)));
+}
+// The opening for today: turnPick over the options (salt: device and slot), never the last one this
+// device opened with in that slot while another applies (the options change with the weather, the
+// basket and the season, which turnPick alone can't see). Pure.
+function openingPick(options, salt, last = null, date = turnNow()) {
+  if (!options?.length) return null;
+  const first = turnPick(options, salt, date);
+  if (first !== last || options.length < 2) return first;
+  return turnPick(options.filter((id) => id !== last), salt, date);
+}
+// The last opening per device and slot ("<device>|<slot>"): {t: its day (dayOrdinal), id}, in
+// localStorage `hatch-opening-<key>` (pruned with the day keys), in memory without storage.
+const OPENING_PREFIX = "hatch-opening-";
+function openingLast(key) {
+  const full = `${OPENING_PREFIX}${key}`;
+  try {
+    const rec = JSON.parse(localStorage.getItem(full) || "null");
+    if (rec && typeof rec.id === "string") return rec.id;
+  } catch (err) {
+    // no storage: memory
+  }
+  return openingLast.mem?.get(full) ?? null;
+}
+function openingTold(key, id, day = dayOrdinal()) {
+  const full = `${OPENING_PREFIX}${key}`;
+  const mem = (openingLast.mem ??= new Map()); // only what storage refused
+  try {
+    localStorage.setItem(full, JSON.stringify({ t: day, id }));
+    mem.delete(full);
+  } catch (err) {
+    mem.set(full, id);
+  }
+}
 // World visitors (docs/plan-2026-10-31-visitors.md, v2: plan-2026-11-01-visitors-v2.md):
 // on about 4 days in 7 a small creature from the pet's world drops by at the scene's
 // edge and the pet greets it. The server picks the day's visit and its window
@@ -657,7 +717,8 @@ const WEEK_OLD = ["one week old today! ♥", "a whole week together! ♥"]; // g
 // The card's own per-day keys (oncePerDay's `hatch-<name>-<Date.toDateString()>`, and the
 // treat's `hatch-treat-...-<toDateString>`) older than PRUNE_DAYS go, once at card start.
 // Only keys that start "hatch-" and end in a day like "Fri Oct 31 2026" are touched, and
-// freshPick's `hatch-bag-` rings and the today bit (`hatch-todaybit-`) unused that long.
+// freshPick's `hatch-bag-` rings, the today bit (`hatch-todaybit-`) and the last opening
+// (`hatch-opening-`) unused that long.
 const PRUNE_DAYS = 14;
 const DATED_KEY = /^hatch-.+-((?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{2} \d{4})$/;
 function pruneDatedKeys(now = Date.now()) {
@@ -668,7 +729,7 @@ function pruneDatedKeys(now = Date.now()) {
       const day = key && DATED_KEY.exec(key);
       const at = day && new Date(day[1]).getTime();
       if (at && now - at > PRUNE_DAYS * 86400000) old.push(key);
-      if (key?.startsWith(BAG_PREFIX) || key?.startsWith(TODAY_BIT_PREFIX)) { // freshPick's rings, the today bit: by their own day
+      if (key?.startsWith(BAG_PREFIX) || key?.startsWith(TODAY_BIT_PREFIX) || key?.startsWith(OPENING_PREFIX)) { // freshPick's rings, the today bit, the last opening: by their own day
         let t = null;
         try {
           t = JSON.parse(localStorage.getItem(key))?.t;

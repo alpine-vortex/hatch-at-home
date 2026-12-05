@@ -221,8 +221,9 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     const bag = `greet|${shared ? "shared" : "named"}|${this._babyStage(s) || ""}`;
     this._speak(s, daydream || this._bag(s, bag, all, undefined, prefer), 4000);
     const isCalm = calm();
-    if (level >= BOND.hop && !isCalm) this._animate(s, s.pet, "greethop", 1400);
-    else this._animate(s, s.pet, "perk", 320);
+    const opening = s.openingUntil > Date.now(); // a slot's opening is on the body: the hello is words only
+    if (level >= BOND.hop && !isCalm && !opening) this._animate(s, s.pet, "greethop", 1400);
+    else if (!opening) this._animate(s, s.pet, "perk", 320);
     if (level >= BOND.hearts && !isCalm) this._bondHearts(s);
   }
 
@@ -867,6 +868,11 @@ class HatchPetCardVisit extends HatchPetCardLooks {
   _dirShown(s) {
     return s === this._slides?.[this._index] && !s?.deferred && !s?.pendingArt &&
       this._visible !== false && !document.hidden && !this._booting;
+  }
+
+  // Weather showing on the glass now (rain, snow, fog, a storm, wind: an ambience class painted).
+  _dirWeather(s) {
+    return Object.values(HATCH_DEVICE_FX.WEATHER).some((w) => !!s?.glass?.classList.contains(w.ambient));
   }
 
   // A house view arrived (the snapshot, or a diff): the ambient state, painted.

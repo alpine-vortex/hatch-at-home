@@ -30,7 +30,7 @@ Where things live:
 | part | holds |
 |---|---|
 | prefs | VERSION, BOOT_VERSION, icons, actions, games, sound/lcd/mono/shared prefs, chirps |
-| world | odds, ms, flair, SEASONS, hanukkah, turn/visitor day, once-per-day, season helpers |
+| world | odds, ms, flair, SEASONS, hanukkah, turn/visitor day, once-per-day, season helpers, `daySlot` and the openings (`openingOptions`, `openingPick`) |
 | hop-engine | `HATCH_HOP`, Hop of the Day's rules (one frozen namespace; hop.py's twin, no `this`) |
 | crate-push-engine | `HATCH_CRATE_PUSH`, the crate board's rules (one frozen namespace; crate_push.py's twin, no `this`) |
 | interaction-director | `HATCH_DIRECTOR`, the device-alive director: track leases, generation tokens, `BUSY_OWNERS` (one frozen namespace, pure, no `this`, no DOM; the card creates one per card in `_build`, device-fx.js is its first adapter); and the **ledger** of the card's own timers (docs/plan-2026-11-06-director-migration.md 1.3): `later`, `every`, `frame`, `adopt`, `stop` (silent), `drain` (runs each `undo`), `has`, `hidden(why)`, `pending`, `inspect().timers`, `drainAll` (tests, bench). Undo runs only on a drain; `detach` drains, `reset()` does not. A new card timer goes through it (card-base's `_later`, `_hold`, `_waapi`), not a bare `setTimeout`: `tests/js/timer_rule.test.js` is an allowlist (a reason and a count per part and method; an unused entry fails), so a bare timer needs an entry there. Traces: `tests/js/timer_trace.js` |
@@ -46,7 +46,7 @@ Where things live:
 | card-build | `_build`, `_buildSlide`, low battery, power-on, `_update`, `_forget`, `_go` |
 | card-layout | `_layout`, `_mould`, `_renderShelf`, `_dress`, `_renderSlide`, `_say`, frames |
 | card-sitter | the sitter's life (`HatchPetCardSitter`): the art load (`frontend/sitter/`, `sitters.json`), `_sitterSync` (drawn by `_renderSlide`), beats, cues, idles, the one timer is `_sitterTick` (called by `_tick`), `_sitterAt` (the bench) |
-| card-tick | `_tick`, ghosting, idle, tricks, promise, `_speak`, `_pat`, `_sayLine` |
+| card-tick | `_tick`, ghosting, idle, tricks, promise, `_speak`, `_pat`, `_sayLine`, a slot's opening (`_openingTick`) |
 | card-looks | `_firstLook`, follow-ups, gifts, welcome, wishes |
 | card-visit | `_catchUp`, greet, `_visit`, `_ask`, hearts, chirp, fx |
 | card-moment | `_moment`, `_care`, dreams, night/meal, `_react` |

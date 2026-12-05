@@ -722,6 +722,30 @@ const PRESETS = {
         world: "woodland", width: 330, scene: "night", time: "2026-11-02T19:30:00Z", pet: evening, storage: spent,
         look: { at, seenAgo: 12 } });
     }
+    // The openings (daily-variety 2): a slot's first look with the pet already doing one thing, each
+    // pinned (look.opening), at its start (0.75 s, the hello's perk done), 2 and 6 s, the page's timers on the pinned clock
+    // (look.virtual, as the fresh probe's: a class comes off inside the look). The morning's bird (a mellow early bird,
+    // a performer that sings) unless the row says otherwise; `<shot>.json` has `opening` (what played).
+    const habitat = { gameplay: { pet_ref: "bench", habitat: { version: 1, revision: 1, slots: ["hideout", "cup"], cup: true } } };
+    const openings = [
+      ["glass", "the rain on the glass", { deviceFx: { current: { rain: true } } }],
+      ["furnish", "a furnishing in use", { house: habitat }],
+      ["basket", "over to the basket", { basket: 2 }],
+      ["costume", "today's hat", { season: "winter", time: "2026-12-07T07:30:00Z" }],
+      ["flair", "its flair", {}],
+      ["type", "a plucky type's move", { pet: { ...pet, personality: "plucky" } }],
+      ["habit", "its habit's move (performer)", {}],
+      ["pose", "its own pose (sing)", {}],
+      ["stretch", "a morning yawn and stretch", {}],
+      ["dusk", "sit and watch at dusk", { time: "2026-11-02T17:45:00Z", pet: evening, storage: spent }],
+    ];
+    for (const [id, what, more] of openings) {
+      for (const [at, tag] of [[0.75, "00"], [2, "02"], [6, "06"]]) { // 0.75 s: the first tick after the hello's perk
+        out.push({ group: "look-opening", name: `look/opening-${id}-${tag}s`, label: `${what}, ${at} s`,
+          world: "woodland", width: 330, time: "2026-11-02T07:30:00Z", pet, ...more,
+          look: { at, seenAgo: 12, opening: id, virtual: true } });
+      }
+    }
     return out;
   },
   // Gifts (visitors v2 §5, V-E2): said at the first look, the find popped above the pet.
@@ -1738,6 +1762,10 @@ async function runShots(browser, base, shots, outDir, workers) {
       const [shot] = job;
       try {
         const page = await pageFor(shot.dpr);
+        if (page.virtual) { // the last shot put this page's timers on the pinned clock (look.virtual): a fresh load
+          await page.goto(`${base}/`);
+          page.virtual = false;
+        }
         await page.clock.setFixedTime(new Date(shot.time));
         await page.setViewportSize({ width: shot.width + 40, height: 900 });
         await page.evaluate((storage) => { localStorage.clear(); for (const [k, v] of Object.entries(storage || {})) localStorage.setItem(k, v); }, shot.storage);
@@ -1765,6 +1793,10 @@ async function runShots(browser, base, shots, outDir, workers) {
         try { await page.evaluate((s) => window.bench.mount(s), shot); } finally { if (gate) await page.unroute("**/sprites/**", gate); }
         if (shot.look) { // the look played on: the pinned clock moved on in 250 ms steps, a tick each
           const t0 = new Date(shot.time).getTime();
+          if (shot.look.virtual) { // the page's timers on the pinned clock, for this page load
+            await page.evaluate(() => window.bench.virtual(true));
+            page.virtual = true;
+          }
           for (let ms = 250; ms <= (shot.look.at || 0) * 1000; ms += 250) {
             await page.clock.setFixedTime(new Date(t0 + ms));
             await page.evaluate(() => window.bench.step());

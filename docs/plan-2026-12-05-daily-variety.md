@@ -396,3 +396,56 @@ sunset takes turns with the type's line.
   gap-1 hellos are the no-storage run's only: with storage every hello is 2 or more days
   apart.
 - Unchanged: the opening (slice 2) and the tablet's silent looks (slice 4).
+
+### Slice 2 (openings)
+
+Built: a slot's first look (`daySlot`: morning until 12:00, afternoon 12-17, evening from 17:00)
+on this device opens with the pet already doing one thing, from ~0 s (the first tick after the
+hello's perk). `_firstLook` marks it due when `hatch-opening-<device>-<slot>-<day>` is unspent;
+`_openingTick` plays it once the body is free (`_freeBody`, no question, not the power-on screen,
+no one-shot on the pet or the look's own trick or promise move due at 600 ms)
+and spends the key then, so a look where a scene, a call, a question, a mode, a game or the status
+holds the screen until `_firstMove`'s 6 s leaves it for the next look and gets the usual first move.
+The pick is `openingPick`: `turnPick` over `openingOptions` (a fixed order, salt device + slot),
+never the last opening in that slot on this device (`hatch-opening-<device>|<slot>`, pruned with
+the day keys) while another applies. A line's perk and the hello's move wait it out
+(`openingUntil`). No new copy, art or `.pet` class.
+
+| opening | when it applies | what plays | calm |
+|---|---|---|---|
+| glass | a weather ambience on the glass | a held look (3 s) | skipped |
+| furnish | a Woodland furnishing it can use | card-habitat's own act (`_habitatNext`) | its reduced act |
+| basket | the basket shows a find | a walk right (`wander-r`), a perk on arrival | skipped |
+| costume | in season, a hat seat | today's hat, no line (`_costume(..., null)`) | the hat |
+| flair | a trait with flair | the flair | the flair |
+| type | the type's idle adds (not mumble or perk) | its look, wander or hop | skipped |
+| habit | the habit's idle adds (not speck or perk) | its look, wander, settle, munch or rock | skipped |
+| pose | its signature (a child: its own extras) | the pose, 3 s | still frame |
+| stretch | morning (sleepy frames drawn) | its sleepy frames (a yawn), then `stretch` | the yawn, still |
+| dusk | the evening slot (not the sunset's time) | its cozy frames and a held look | the cozy frames |
+
+Left out: holding a lantern (the lantern is a scene piece; holding needs art). A wall tablet
+left on gets no opening at 13:00 or 18:30 (it has no new look then; slice 3's slot beats).
+
+| run | looks | fresh3d | laterNew | rep7d | hello3d | first3d | rest3d | open1d | silent |
+|---|---|---|---|---|---|---|---|---|---|
+| reload | 28 | 27/28 | 14/14 | 18 | 5 | 7 | 3 | 0 | 0 |
+| resumed | 28 | 26/28 | 14/14 | 17 | 3 | 4 | 3 | 0 | 0 |
+| tablet | 42 | 22/42 | 24/28 | 5 | 0 | 0 | 3 | 3 | 29 |
+| nostorage | 28 | 22/28 | 14/14 | 14 | 3 | 6 | 3 | 0 | 0 |
+
+- **Against the baseline:** no opening repeats on consecutive days in a slot (`open1d` 0 in the
+  reload, resumed and no-storage runs; was 2-3), where "perk>flair" opened 13-14 of 14 days. The
+  bird's morning takes turns among its sing pose, its flair, a yawn and stretch, and a rock
+  (performer); the evening among the cozy sit-and-watch, the sing pose, the flair and the rock,
+  each on 2-4 of 14 days. The tablet is unchanged (only its day's first look is a look).
+- `fresh3d` is up 1 (reload) and down 1-2 (tablet, no storage). No line changed; the idle picks
+  shift with the random stream (an opening other than the flair draws no flair delay). The six
+  no-storage evening looks that count as not fresh re-say the morning's dream and wish (the record
+  dies with the page) and open with a move seen in the last 3 days; slice 3's evening beat is the
+  fix there.
+- Not yet in card-check: the plan's two `moments` checks (the opening differs on two shifted days,
+  never under a scene, a call or a mode). The gate is in `tests/js/opening.test.js`; note that
+  `oncePerDay` reads the real `Date`, so a day-shifted check needs the key cleared to re-arm.
+- Bench: `--preset look` has a `look-opening` strip, each opening pinned (`look.opening`) at
+  0.75, 2 and 6 s on the probe's virtual clock (`look.virtual`).

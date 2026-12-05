@@ -17,6 +17,7 @@ const world = [
   grab(/\nconst dayOrdinal = [^\n]*\n/),
   grab(/\nconst TODAY_BIT_PREFIX = [\s\S]*?\nfunction todayBitTold\([\s\S]*?\n\}\n/),
   grab(/\nconst BAG_PREFIX = [\s\S]*?\nfunction freshPick\([\s\S]*?\n\}\n/),
+  grab(/\nconst OPENING_PREFIX = [^\n]*\n/),
   grab(/\nconst PRUNE_DAYS = [^\n]*\n/),
   grab(/\nconst DATED_KEY = [^\n]*\n/),
   grab(/\nfunction pruneDatedKeys\([\s\S]*?\n\}\n/),
@@ -148,10 +149,12 @@ test("pruned with the day keys: a ring unused for PRUNE_DAYS goes, a recent one 
   store.setItem("hatch-bag-junk", "not json");
   store.setItem("hatch-todaybit-old", JSON.stringify({ t: today - 30, h: 1, a: null }));
   store.setItem("hatch-todaybit-new", JSON.stringify({ t: today, h: 1, a: null }));
+  store.setItem("hatch-opening-d1|morning", JSON.stringify({ t: today - 15, id: "flair" })); // daily-variety 2
+  store.setItem("hatch-opening-d1|evening", JSON.stringify({ t: today - 1, id: "dusk" }));
   store.setItem("hatch-shelf-x", "y");
   store.setItem("hatch-sky-d1-Mon Jan 04 2021", "1");
   load(store).pruneDatedKeys();
-  assert.deepStrictEqual([...store.map.keys()].sort(), ["hatch-bag-new", "hatch-shelf-x", "hatch-todaybit-new"]);
+  assert.deepStrictEqual([...store.map.keys()].sort(), ["hatch-bag-new", "hatch-opening-d1|evening", "hatch-shelf-x", "hatch-todaybit-new"]);
 });
 
 test("the today bit: yesterday's bit is avoided all of today, and a day with none frees it", () => {

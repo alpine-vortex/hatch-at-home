@@ -510,7 +510,8 @@ class HatchPetCardSeason extends HatchPetCardCrate {
     return top === null ? null : { x: p[0], top };
   }
 
-  // The hat sits on top of the head, brim sunk in a little.
+  // The hat sits on top of the head, brim sunk in a little. A null line says nothing (a slot's
+  // opening, daily-variety 2: the first look's lines play over it).
   _costume(s, season, line, catchy = true) {
     const head = s.species?.head?.[s.drawn];
     if (!head) return; // no head point (an egg): no hat
@@ -539,7 +540,7 @@ class HatchPetCardSeason extends HatchPetCardCrate {
     box.append(hat);
     s.screen.appendChild(box);
     s.flairUntil = Date.now() + FLAIR_MS + 1800;
-    this._speak(s, line, 4000, { catch: catchy });
+    if (line !== null) this._speak(s, line, 4000, { catch: catchy });
     this._animate(s, s.pet, "perk", 320);
     this._later(s, FLAIR_MS + 1800, () => box.remove(), { group: "season", hidden: "tab", undo: () => box.remove() });
   }

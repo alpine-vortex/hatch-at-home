@@ -958,6 +958,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
     s.collecting = false; // a reply on its way is the last pet's: dropped
     s.visitedAt = 0;
     s.lookedFirst = false;
+    s.openingDue = null;
     s.giftAgain = false;
     s.wishDay = null;
     this._dropPhotos(s);

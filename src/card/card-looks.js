@@ -20,6 +20,7 @@ class HatchPetCardLooks extends HatchPetCardTick {
     s.lookedFirst = true;
     followTextSweep(); // M1, again at each first look
     s.firstMoveAt = Date.now() + FIRST_MOVE_MS;
+    s.openingDue = this._openingDue(s); // a slot's first look: the pet is mid-something from ~0 s (daily-variety 2)
     const stage = this._state(s, "sensor.life_stage")?.attributes || {};
     const device = s.ids?.device;
     // At most FIRST_LOOK_LINES lines, in this order, the newest first; what doesn't fit isn't said
@@ -121,6 +122,7 @@ class HatchPetCardLooks extends HatchPetCardTick {
       lines.push([turnPick(TRICK_LINES, `${device}|trick`), 4500]);
       s.trickSaid = new Date().toDateString(); // F7's payoff skips this look's (Q5 A)
       if (!calm()) this._later(s, 600, () => this._trickMove(s, trick));
+      s.lookMoveAt = Date.now() + 600; // a slot's opening waits for it (_openingTick)
     }
     // A dream story told here 2-4 days ago, once (F2).
     const callback = !stale && lines.length < capExtras && this._dreamCallback(s);
@@ -129,7 +131,10 @@ class HatchPetCardLooks extends HatchPetCardTick {
     const promise = lines.length < capExtras && this._promiseLook(s);
     if (promise) {
       lines.push([promise.line, 4500]);
-      if (promise.move) this._later(s, 600, () => this._promiseMove(s, promise.move));
+      if (promise.move) {
+        this._later(s, 600, () => this._promiseMove(s, promise.move));
+        s.lookMoveAt = Date.now() + 600; // a slot's opening waits for it (_openingTick)
+      }
     }
     // Last, and only if there is room: an adult on how it was raised, once a week.
     const raised = this._state(s, "sensor.life_stage")?.state === "adult" && UPBRINGING_LINES[stage.upbringing];

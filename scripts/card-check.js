@@ -6704,6 +6704,7 @@ async function main() {
     el._firstLook(s);
     const planned = s.firstMoveAt - t0;
     s.queue = [];
+    s.openingDue = null; // a slot's opening (daily-variety 2) is its own; this checks the usual first move
     s.firstMoveAt = Date.now() - 1;
     el._write(s, "a line on show", 5000);
     el._firstMove(s);
