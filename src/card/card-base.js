@@ -31,6 +31,10 @@ class HatchPetCardBase extends HTMLElement {
   }
 
   set hass(hass) {
+    if (this._hass?.user?.id !== hass?.user?.id) {
+      this._answerSession = {};
+      this._resendAfter = 0;
+    }
     this._hass = hass;
     this._syncTheme();
     if (this._resumedAt && !document.hidden && hass?.states !== this._resumeStates) {
@@ -57,25 +61,35 @@ class HatchPetCardBase extends HTMLElement {
   async _resendAnswers() {
     const user = this._hass?.user?.id;
     if (!user || this._resending || sharedScreen() || Date.now() < (this._resendAfter || 0)) return;
-    let list = stashedAnswers(user);
+    const list = stashedAnswers(user);
     if (!list.length) return;
+    const session = this._answerSession;
+    const epoch = answerEpoch(user);
+    const current = () => session === this._answerSession && this._hass?.user?.id === user &&
+      !sharedScreen() && epoch === answerEpoch(user);
+    const fresh = (a) => a && Date.now() - a.at < ANSWER_KEEP_DAYS * 86400000;
+    const same = (a, b) => a.id ? a.id === b.id :
+      a.at === b.at && a.entity === b.entity && a.question === b.question && a.answer === b.answer;
     this._resending = true;
     try {
-      const fresh = (a) => a && Date.now() - a.at < ANSWER_KEEP_DAYS * 86400000;
-      list = list.filter(fresh);
-      for (const a of [...list]) {
+      if (!list.every(fresh)) saveStashedAnswers(user, list.filter(fresh));
+      for (const a of list.filter(fresh)) {
+        if (!current()) return;
+        if (!stashedAnswers(user).some((b) => b && same(a, b))) continue;
         try {
           await this._hass.callWS({ type: "virtual_pet/answer", entity_id: a.entity, question: a.question, answer: a.answer,
-            shared: false }); // never on a shared screen (above): memory may keep it (plan R3)
+            shared: false }); // never on a shared screen
         } catch (err) {
+          if (!current()) return;
           if (err?.code !== "not_asked" && err?.code !== "invalid_answer") {
             this._resendAfter = Date.now() + ANSWER_RESEND_EVERY_MS;
             break;
           }
         }
-        list = list.filter((x) => x !== a);
+        if (!current()) return;
+        // Read after the await. A different tab may have queued a replacement.
+        saveStashedAnswers(user, stashedAnswers(user).filter((b) => b && !same(a, b)));
       }
-      saveStashedAnswers(user, list);
     } finally {
       this._resending = false;
     }
@@ -110,7 +124,10 @@ class HatchPetCardBase extends HTMLElement {
   // A hidden tab: lines are said whole, and babbles stop.
   _onHidden = () => {
     if (document.hidden) {
-      (this._slides || []).forEach((x) => this._stopTyping(x));
+      for (const x of this._slides || []) {
+        if (x.textStep) this._askTextEnd(x);
+        this._stopTyping(x);
+      }
       const s = this._slides?.[this._index];
       if (s?.scene) s.scene.soundPlayed = true; // the beat passed out of view
       if (s?.sceneFade) s.sceneFade.sound = null;

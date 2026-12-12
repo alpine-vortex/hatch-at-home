@@ -22,29 +22,69 @@ const ACTIVITY_STYLE = `
   ha-card.bigtext .activity-panel > header p { font-size: 15px; }
   .screen:has(.activity-panel) :is(.pat, .bubble, .basket, .attention) { visibility: hidden; }
   .screen:has(.activity-panel) ~ :is(.request, .reqx) { display: none !important; }
+  .game.activity-picker-crowded:not([hidden]) {
+    display: grid; align-content: center; gap: 5px; padding: 0 2% 4px;
+  }
+  .game.activity-picker-crowded .gpick.wrap.snug:not([hidden]) {
+    position: static; gap: 5px 3px; grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .game.activity-picker-crowded .ghop { position: static; width: 100%; }
+  .game .gpick button:disabled, .game .gpick button[aria-disabled="true"] {
+    color: #685e50; background: #ded6c7;
+  }
   .screen:has(> .game.activity-picker-crowded:not([hidden])) .bubble { visibility: hidden; }
 `;
 
 function activityStyle() {
   return ACTIVITY_STYLE + FETCH_STYLE + POND_CHANNEL_STYLE + OUTING_STYLE +
     SHORE_CRAB_STYLE + HABITAT_STYLE + FAMILY_BEDTIME_STYLE + HOUSEHOLD_HOP_STYLE +
-    TASTING_STYLE;
+    TASTING_STYLE + WORLD_PUZZLE_STYLE;
 }
 
 class HatchPetCardActivity extends HatchPetCardLink {
+  // Only explicit local finishes call this. Server-owned routes credit their
+  // successful mutation instead. A delayed finish belongs to the original day.
+  async _activityWon(s, activity, day) {
+    const gameplay = s.house?.gameplay;
+    const id = s.ids?.["sensor.life_stage"];
+    if (!day || day !== gameplay?.play_day || !gameplay.pet_ref || !id) return;
+    try {
+      await this._hass.callWS({ type: "virtual_pet/activity_wish", entity_id: id,
+        pet_ref: gameplay.pet_ref, day, activity });
+    } catch (err) {
+      // Local play remains available offline. Only a server moment announces a wish.
+    }
+  }
+
   _activityPicker(s) {
     const gameplay = s.house?.gameplay;
     const entry = [
       [gameplay?.pond_channel, "Channel", () => this._pondChannel(s, s.buttons.play)],
       [gameplay?.outing, "Outing", () => this._outingOpen(s, s.buttons.play)],
       [gameplay?.tasting, "Make a snack", () => this._tastingOpen(s, s.buttons.play)],
+      [s.worldKey === "nightsky", "Star trail", () => this._worldPuzzle(s)],
+      [s.worldKey === "terrarium", "Sun shelter", () => this._worldPuzzle(s)],
     ].find(([enabled]) => enabled);
     if (!entry) return;
     const button = document.createElement("button");
     button.dataset.gameplay = "";
     button.textContent = entry[1];
-    button.addEventListener("click", entry[2]);
+    button.dataset.label = entry[1];
+    button.addEventListener("click", () => {
+      if (!this._activityReady(s) || !entry[2]()) {
+        this._endGame(s, s.sick ? "medicine first, please" : s.calling ? "answer my call first" : "try again in a moment");
+      }
+    });
     s.gameBox.querySelector(".gpick").append(button);
+  }
+
+  _activityAvailability(s) {
+    const b = s.gameBox.querySelector("[data-gameplay]");
+    if (!b) return;
+    const ready = this._activityReady(s);
+    b.setAttribute("aria-disabled", String(!ready));
+    b.textContent = ready ? b.dataset.label : s.sick ? "medicine first" : s.calling ? "care first" : "not ready";
+    b.setAttribute("aria-label", ready ? b.dataset.label : b.dataset.label + ", " + b.textContent);
   }
 
   _activityReady(s) {
@@ -155,6 +195,7 @@ class HatchPetCardActivity extends HatchPetCardLink {
     if (activity && (s.calling || s.egg || s.asleep && !activity.keepOnSleep?.() ||
         s.sick || activity.ref && ref && ref !== activity.ref)) {
       this._activityClose(s, "unavailable");
+      if (s.sick || s.calling) this._write(s, s.sick ? "medicine first, please" : "answer my call first");
     }
     super._patSync(s, hide);
     this._activityAffordances(s);

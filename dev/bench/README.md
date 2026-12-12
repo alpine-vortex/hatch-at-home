@@ -106,6 +106,7 @@ A shot (all optional):
 | `memory` | memory_get's answer for the "things you told me" page (memory M3a), the shape of `tests/fixtures/memory_get.json`, or `"error"`. With `view: "memory"` (and `mine: {memory_on: true, memory_allowed: true}`) the shot taps the status sheet's link and the gate's one tap, then waits for the rows; `memoryGate: true` stops at the gate |
 | `note` | on `settings` / `picker`: a line shown in the feedback bubble (the pet's head and the note, under the back row), through the card's own `_statusMessage` |
 | `afterChange`, `afterWait` | on `settings`: the sheet closed after that change (a `SETTINGS_REACT` key: `monoOn`, `monoOff`, `effectsOff`, `shell`, `sharedOn`, `notifyOn`), through the card's own `_settingsChanged` and Status chip, so the pet perks and says its line (settings UX F14); `afterWait` ms to let it type (default 1500) |
+| `view: "activity"`, `slots` | Open the world's Play activity and press one-based shell slots in order. Example: `{"world":"terrarium","view":"activity","slots":[2,3,4]}`. Supply `house.gameplay` for server capabilities. |
 | `haDark`, `os` | HA's dark mode (`hass.themes.darkMode`: `true`, `false`; unset = HA says nothing) and the OS's colour scheme (`"dark"` / `"light"`), for the glow finish's dark look (UX7 F6) |
 | `say` | text put in the bubble (`""` clears it) |
 | `fx` | a house effect class held on the screen (`fx-heat`, `fx-cool`, `fx-suds`, `fx-tumble`, `fx-chime`), its animation paused 1 s in; with `motion: reduce` there is none, so it just shows |

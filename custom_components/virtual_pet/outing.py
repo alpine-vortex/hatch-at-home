@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
@@ -21,7 +22,9 @@ MAX_REVISION = 2**53 - 1  # exact on the card too
 
 GRAPH = {
     "landing": {"walk": "fork"},
-    "fork": {"pool": "pool_edge", "ridge": "ridge"},
+    "fork": {"pool": "pool_edge", "ridge": "ridge", "glass": "pool_glass"},
+    "pool_glass": {"shade": "pool_clear", "shine": "pool_early"},
+    "pool_clear": {"look": "pool_ending"},
     "pool_edge": {"wait": "pool_signal", "look": "pool_early"},
     "pool_early": {"wait": "pool_signal", "look": "pool_early"},
     "pool_signal": {"look": "pool_ending"},
@@ -77,6 +80,8 @@ class Checkpoint:
         node = saved.get("node")
         if node is not None and (not isinstance(node, str) or node not in GRAPH):
             return checkpoint
+        if node in ("pool_glass", "pool_clear") and "ridge" not in checkpoint.seen:
+            return checkpoint
         if not valid_revision(rev) or rev == 0:
             return checkpoint
         action = saved.get("last_action")
@@ -95,6 +100,7 @@ class Checkpoint:
             "version": VERSION,
             "revision": self.revision,
             "node": self.place,
+            **({"glass": True} if "ridge" in self.seen else {}),
             "completed": completed,
         }
 
@@ -110,6 +116,8 @@ class Checkpoint:
         }
 
     def move(self, action: str) -> Checkpoint | None:
+        if action == "glass" and "ridge" not in self.seen:
+            return None
         choices = GRAPH[self.place]
         if action not in choices or self.revision == MAX_REVISION:
             return None
@@ -180,6 +188,7 @@ async def act(
     action: str,
     revision: int | None = None,
     version: int | None = None,
+    on_play: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
     async with activity_support.gameplay_lock(pet):
         state = pet.state
@@ -222,6 +231,8 @@ async def act(
         if not pet._current() or activity_support.incarnation(pet) != ref:
             return {"result": "pet_changed"}
         if next_step.last_completion:
+            if on_play:
+                on_play()
             pet._publish()
         return next_step.view(completed=next_step.last_completion)
 
@@ -251,8 +262,14 @@ async def websocket_outing(
     if pet is None:
         connection.send_error(msg["id"], "unavailable", "The outing is unavailable")
         return
+    day = pet._today(pet._now())[0]
     result = await act(
-        pet, msg["pet_ref"], action, msg.get("revision"), msg.get("version")
+        pet,
+        msg["pet_ref"],
+        action,
+        msg.get("revision"),
+        msg.get("version"),
+        on_play=lambda: activity_support.credit_play(pet, connection, day),
     )
     connection.send_result(msg["id"], result)
 

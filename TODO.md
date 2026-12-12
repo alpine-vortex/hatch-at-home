@@ -2,7 +2,6 @@
 
 ## Open
 
-- [ ] Floor decor: left piece sits partly behind the shell edge on terrarium and hearth at 420 px — bench `decor` preset, art S5
 - [ ] Check foods on a phone card at 1/1 odds, and 6a/6b crate rows [owner]
 
 - [ ] Let past pets visit — a retired or departed pet pays a visit to the current one [someday]
@@ -26,6 +25,8 @@ Baseline at `1722e74a`. The pinned minified card measured 757,357 B, with 184,98
 - [ ] **4. Audition.** The card suite and Chromium audio rendering passed. Listen through a meal, both cleans, a crate round, and a mixed basket on a phone and shared tablet. Keep synthesis if the cues are clear at low volume. Compare a local sample only for a texture that still needs work.
 
 ## Done
+
+- [x] Keep both floor pieces clear of the shell. The card bench checks their bounds in the decor preset.
 
 - [x] Give Lay an egg a visible retirement warning and a separate shell option so both companions can stay
 - [x] Re-enable Virtual Pet in HA after the 2026-11-05 slow-app scare — cause was Tailscale (2026-11-05)

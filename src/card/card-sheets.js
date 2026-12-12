@@ -441,6 +441,8 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     this._clearNameTimers(s);
     s.confirm = null;
     s.nameFrom = from;
+    s.nameSession = {};
+    s.statusHtml = null;
     s.nameGen = Number(this._state(s, "sensor.life_stage")?.attributes.generation);
     s.nameBusy = false;
     if (from === "lay") {
@@ -475,6 +477,7 @@ class HatchPetCardSheets extends HatchPetCardStatus {
   }
 
   _clearNameTimers(s) {
+    s.nameSession = null;
     clearTimeout(s.nameRetry);
     s.nameRetry = null;
   }
@@ -485,6 +488,9 @@ class HatchPetCardSheets extends HatchPetCardStatus {
       this._closeName(s);
       return;
     }
+    // Keep the live field (including IME composition, selection and errors)
+    // during unrelated pushes. A new opening always creates its own field.
+    if (s.nameSession?.input && s.status.contains(s.nameSession.input)) return;
     const name = this._petName(s);
     const html = `
       <div class="shead"><button class="sback nameback">${escape(SETUP_COPY.nameKeep(name || "Pet"))}</button>
@@ -497,6 +503,7 @@ class HatchPetCardSheets extends HatchPetCardStatus {
       <div class="status-feedback" role="status" aria-live="polite" hidden></div>`;
     if (!this._setStatus(s, html)) return;
     const input = s.status.querySelector(".nameinput");
+    s.nameSession.input = input;
     s.status.querySelectorAll(".sec, .shead").forEach((h) => h.addEventListener("click", (e) => e.stopPropagation()));
     input.addEventListener("click", (e) => e.stopPropagation());
     input.addEventListener("input", () => this._nameError(s, null));
@@ -548,7 +555,8 @@ class HatchPetCardSheets extends HatchPetCardStatus {
       return;
     }
     const generation = s.nameGen;
-    const still = () => s.nameSheet && s.nameGen === generation;
+    const session = s.nameSession;
+    const still = () => s.nameSheet && s.nameSession === session && Object.is(s.nameGen, generation);
     s.nameBusy = true;
     s.status.querySelector(".namego")?.classList.add("pending");
     const entity = s.ids?.["sensor.life_stage"];
@@ -561,7 +569,7 @@ class HatchPetCardSheets extends HatchPetCardStatus {
       } catch (err) {
         code = err?.code || "unknown";
         // The entry is reloading (a lay that moved the world): once more in 2 s, then N18.
-        if (code !== "not_ready" || attempt) break;
+        if (!still() || code !== "not_ready" || attempt) break;
         await new Promise((resolve) => { s.nameRetry = setTimeout(resolve, NAME_RETRY_MS); });
         if (!still()) return;
       }

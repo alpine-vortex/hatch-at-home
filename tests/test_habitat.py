@@ -187,3 +187,16 @@ def test_malformed_slots_hide_unknown_props_and_drop_duplicates() -> None:
     assert habitat.Layout.read(duplicate, "life").view(True)["slots"] == ["cup", None]
     assert habitat.Layout.read(duplicate, "life").view(False)["slots"] == [None, None]
     assert habitat.Layout.read(base, "new").revision == 0
+
+
+async def test_common_maple_seed_unlocks_hideout_toss_on_return(
+    companion: Any, hass: HomeAssistant
+) -> None:
+    assert not companion._house_view()["gameplay"]["seed_toss"]
+    roll_acorn(companion)
+    companion.state.collection["woodland"]["finds"]["mapleseed"] = "2026-10-26"
+    await companion.async_save_now()
+    entry = hass.config_entries.async_entries("virtual_pet")[0]
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data._house_view()["gameplay"]["seed_toss"]

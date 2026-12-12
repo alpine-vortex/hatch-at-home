@@ -1,5 +1,7 @@
 // Board mode's constants. The copy is the plan's drafts (section 1 and ship 2b); a line the plan
 // does not quote is not here.
+const BOARD_LIMIT = "Move limit. Undo or restart.";
+const BOARD_FIND = { collection: "new find in my collection!", duplicate: "a find I already have" };
 const HOP_KEY = "hatch-hop"; // + |device|day|board id: the parked move list
 const HOP_WARNED = new Set();
 const HOP_COPY = {
@@ -154,7 +156,11 @@ class HatchPetCardBoard extends HatchPetCardGames {
   // follows. Called from _update.
   _hopRowRefresh(s) {
     const row = s.gameBox?.querySelector(".ghop");
-    if (row && !row.hidden && s.game?.picking && this._hopRowSet(s, row)) this._fitPicker(s);
+    if (!s.game?.picking) return;
+    const changed = row && this._hopRowSet(s, row);
+    const tired = this._pickerAvailability(s);
+    if (changed || s.game.tired !== tired) this._fitPicker(s);
+    s.game.tired = tired;
   }
 
   // Ask for today's board and open it. Until the reply the picker stays up (and a second press
@@ -249,7 +255,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
       g.prompt = g.tidy ? HOP_COPY.tidy : HOP_COPY.solved;
       this._write(s, g.prompt, 60000);
       s.sayUntil = Date.now() + 60000;
-    } else {
+    } else if (g.moves.length < HATCH_HOP.MAX_MOVES) {
       s.sayUntil = 0;
       g.prompt = null;
     }
@@ -382,6 +388,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
   // The moves the board allows now: {plain, special} (cell indexes). A move that costs a use is special.
   _hopTargets(g) {
     const out = { plain: [], special: [] };
+    if (g.moves.length >= HATCH_HOP.MAX_MOVES) return out;
     for (const t of HATCH_HOP.legalTargets(g.board, g.st)) {
       const next = HATCH_HOP.apply(g.board, g.st, t);
       (next.uses < g.st.uses ? out.special : out.plain).push(t);
@@ -460,7 +467,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
       keys[name] = { enabled, label: enabled || g.done ? base : `${base}, ${sunk ? HOP_COPY.sunk : HOP_COPY.blocked}` };
     }
     const left = g.st.uses;
-    keys.special = { enabled: !g.done && left > 0, label: HOP_COPY.special(left), count: left };
+    keys.special = { enabled: !g.done && left > 0 && g.moves.length < HATCH_HOP.MAX_MOVES, label: HOP_COPY.special(left), count: left };
     keys.undo = { enabled: !g.done && g.moves.length > 0, label: HOP_COPY.undo };
     // A won board the server has not answered keeps its list: no restart until it has (Q2, Decided 23).
     keys.restart = { enabled: g.done ? !g.tidy && g.settled : g.moves.length > 0,
@@ -469,6 +476,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
     this._modeSync(s);
     s.gameBox.classList.toggle("end", g.done);
     this._hopPlace(s, move);
+    if (!g.done && g.moves.length === HATCH_HOP.MAX_MOVES) this._write(s, BOARD_LIMIT, 60000);
   }
 
   // The focus to the first live key (slot 1-7), else the grid; the shell's buttons are the keys.
@@ -533,6 +541,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
 
   _hopMove(s, cell) {
     const g = s.game;
+    if (g.moves.length >= HATCH_HOP.MAX_MOVES) return;
     const was = g.st;
     const next = HATCH_HOP.apply(g.board, was, cell);
     if (!next) return;
@@ -608,7 +617,8 @@ class HatchPetCardBoard extends HatchPetCardGames {
     g.tidy = out.tidy;
     g.settled = out.settled;
     if (out.settled) {
-      g.prompt = out.found ? this._lines(s, "find", HOP_COPY.found).text : g.tidy ? HOP_COPY.tidy : HOP_COPY.solved;
+      g.prompt = this._rewardLine(BOARD_FIND[reply.disposition] ||
+        (out.found ? HOP_COPY.found : g.tidy ? HOP_COPY.tidy : HOP_COPY.solved), reply);
     } else {
       g.prompt = out.refusal ? REFUSALS[out.refusal] : HOP_COPY.failed;
     }
@@ -626,6 +636,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
   // The state after a list (undo): a replay from the start, so a sunk pad and a spent use come back.
   _hopReplay(s, moves) {
     const g = s.game;
+    if (g.moves.length === HATCH_HOP.MAX_MOVES) s.sayUntil = 0;
     g.moves = moves;
     g.st = HATCH_HOP.start(g.board);
     for (const m of moves) g.st = HATCH_HOP.apply(g.board, g.st, m);

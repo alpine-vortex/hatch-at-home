@@ -93,3 +93,19 @@ test("a late frame cannot paint another session after an interrupted roll", () =
   assert.deepEqual(s.fetch.ball, home.ball);
   assert.deepEqual(updates, ["rolling"]);
 });
+
+test("after two returns the pup requests the opposite throw, without forcing it", () => {
+  const { card, s } = fixture(true);
+  for (const direction of ["bank", "straight"]) {
+    card._fetchRoll(s, direction);
+    card._fetchRecall(s);
+  }
+  assert.match(card._fetchText(s.fetch), /Bank/);
+  card._fetchRoll(s, "bank");
+  assert.match(card._fetchText(s.fetch), /wanted/);
+  card._fetchRecall(s);
+  assert.match(card._fetchText(s.fetch), /straight/);
+  card._fetchRoll(s, "bank");
+  assert.equal(s.fetch.phase, "settled");
+  assert.doesNotMatch(card._fetchText(s.fetch), /wanted/);
+});

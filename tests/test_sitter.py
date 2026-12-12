@@ -712,6 +712,7 @@ async def test_care_by_a_person_during_a_visit_earns_their_bond(
     pet = pet_of(hass)
     assert pet.state.care_log[0]["by"] == "Ada"
     assert pet.state.bonds[me.id]["points"] > 0
+    await game(hass)
     assert (await game(hass, guess="left"))["result"] == "ok"
 
 

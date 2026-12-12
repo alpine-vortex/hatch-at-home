@@ -77,7 +77,13 @@ async def test_handoff_across_reload_and_local_midnight_with_anonymous_pushes(
     moved = request("move", 1, 2, solve.win[0])
     first_move = await send(first, ref, moved)
     assert first_move["state"]["moves"] == hop.encode(solve.win[:1])
+    pet.state.wish = {"kind": "play", "day": "2026-10-27", "granted": False}
     saved = await send(first, ref, request("handoff", 2, 3))
+    assert pet.state.wish["granted"]
+    # A retry is a read even if an entirely new wish is now open.
+    pet.state.wish["granted"] = False
+    assert await send(first, ref, request("handoff", 2, 3)) == saved
+    assert not pet.state.wish["granted"]
     assert saved["state"]["handoff"] is True
     changes = await pushed(second)
     shared = changes[-1]["house"]["gameplay"][HOP.KEY]

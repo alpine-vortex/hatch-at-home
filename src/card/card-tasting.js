@@ -21,8 +21,8 @@ const TASTING_STYLE = `
     box-shadow: 0 3px #614129;
   }
   .tasting-dish::after { inset: 36% 11% 10%; border: 1px solid #9f6943; }
-  .screen .tasting-biscuit { inset: 0 13% auto; width: 74%; z-index: 1; }
-  .screen .tasting-topping { right: 9%; top: -12%; width: 52%; z-index: 2; }
+  .screen .tasting-biscuit { inset: -22% 13% auto; width: 74%; z-index: 1; }
+  .screen .tasting-topping { right: 9%; top: -34%; width: 52%; z-index: 2; }
   .tasting-meal { position: absolute; inset: 0; }
   .tasting-table.bite .tasting-meal {
     clip-path: polygon(34% 0, 100% 0, 100% 100%, 25% 100%, 25% 63%, 39% 49%, 45% 23%);
@@ -124,15 +124,15 @@ class HatchPetCardTasting extends HatchPetCardHouseholdHop {
     const label = TASTING_RECIPES[tasting.recipe];
     switch (tasting.phase) {
       case "prepare":
-        if (!label) return "A biscuit. Choose a topping.";
-        return s.house?.gameplay?.tasting?.preferred === tasting.recipe
-          ? `${label} biscuit · their favourite` : `${label} biscuit`;
+        if (!label) return "Pick a topping. Serving counts as a snack.";
+        const favourite = s.house?.gameplay?.tasting?.preferred === tasting.recipe;
+        return `${label}${favourite ? " ★" : ""} · snack, +6 weight, −2 health`;
       case "serving": return "A curious sniff…";
       case "bite": return "A little bite…";
       case "uncertain": return "No reply yet. Retry serving.";
       case "result":
         switch (tasting.result.result) {
-          case "spoiled": return tasting.result.preferred ? "A favourite bite. Tail still wagging!" : "All gone. Look at that grin!";
+          case "spoiled": return "Snack eaten. That rewarded a whine.";
           case "ok":
             if (tasting.result.recognized) return `They knew that ${label.toLowerCase()} biscuit!`;
             return tasting.result.preferred ? "A favourite! That tail won't stop." : "Biscuit gone, one happy pup.";

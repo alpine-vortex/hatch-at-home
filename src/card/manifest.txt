@@ -41,6 +41,7 @@ card-habitat.js
 card-family-bedtime.js
 card-household-hop.js
 card-tasting.js
+card-world-puzzles.js
 card-flair.js
 editor.js
 boot.js

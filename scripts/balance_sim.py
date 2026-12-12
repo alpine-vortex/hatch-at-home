@@ -166,6 +166,19 @@ def twice_a_day(s: M.PetState, t: float, rng: random.Random) -> None:
     casual(s, t, rng, visits=BUSY_VISITS)
 
 
+def weekend(s: M.PetState, t: float, rng: random.Random) -> None:
+    """No presence signals. Later weekend meals and three weekday visits."""
+    local = datetime.fromtimestamp(t, SETTINGS.tz)
+    casual(s, t, rng, visits=(10, 20) if local.weekday() >= 5 else (8, 13, 21))
+
+
+def missed_supper(s: M.PetState, t: float, rng: random.Random) -> None:
+    local = datetime.fromtimestamp(t, SETTINGS.tz)
+    if local.weekday() == 2 and local.hour == 18:
+        return
+    twice_a_day(s, t, rng)
+
+
 def neglect(s: M.PetState, t: float, rng: random.Random) -> None:
     pass
 
@@ -266,6 +279,8 @@ STRATEGIES: dict[str, Policy] = {
     "casual": casual,
     "casual_games": casual_games,
     "twice_a_day": twice_a_day,
+    "weekend": weekend,
+    "missed_supper": missed_supper,
     "neglect": neglect,
     "sitter": sitter,
     "responder": responder,
@@ -313,7 +328,8 @@ def run(policy: Policy, seed: int) -> dict[str, object]:
     s = M.PetState.new("p", T0)
     t = T0
     out: dict[str, object] = {"min_health": 100.0, "light_day": None, "off_band_h": 0}
-    pings: list[tuple[float, str]] = []
+    pings: list[tuple[float, str, bool]] = []
+    sick_ticks = starving_ticks = dirty_misses = 0
     counts = {"whines": 0, "happy_calls": 0, "energy_misses": 0}
     hatched_at = None
     responder_miss1.missed = {}
@@ -324,6 +340,11 @@ def run(policy: Policy, seed: int) -> dict[str, object]:
         out["min_health"] = min(out["min_health"], s.health)
         if M.life_stage(s) == "egg":
             continue
+        sick_ticks += int(s.sick)
+        starving_ticks += int(s.hunger <= 0)
+        dirty_misses += sum(
+            e["type"] == "care_miss" and e["reason"] == "dirty" for e in events
+        )
         if hatched_at is None:
             hatched_at = t
         pings += [
@@ -346,8 +367,17 @@ def run(policy: Policy, seed: int) -> dict[str, object]:
         if band == "light" and out["light_day"] is None:
             out["light_day"] = round((t - T0) / 86400, 1)
     days = (t - hatched_at) / 86400
+    # Model one subscribed phone. Actual handset delivery is outside the sim.
+    sent = house_pings([pings], "0b")
     out.update(
         pings=pings,
+        dirty_misses=dirty_misses,
+        sick_h=round(sick_ticks * TICK / 3600, 1),
+        starving_h=round(starving_ticks * TICK / 3600, 1),
+        created=len(pings),
+        phone_first=sent.count("first"),
+        phone_wake=sent.count("resumed"),
+        phone_recall=sent.count("recall"),
         notify_day=round(len(pings) / days, 1),
         recall_day=round(sum(p[1] == "recall" for p in pings) / days, 1),
         happy_calls_day=round(counts["happy_calls"] / days, 2),
@@ -373,7 +403,9 @@ def run(policy: Policy, seed: int) -> dict[str, object]:
 # --- Exploits -----------------------------------------------------------------
 
 
-def left_right(abandon: bool, n: int = 20000, seed: int = 2) -> float:
+def left_right(
+    abandon: bool, n: int = 20000, seed: int = 2, *, quit_game: bool = False
+) -> float:
     """Won per game the pet counts as played. abandon: walk away once a win
     is out of reach, by starting another kind (the switch drops the old one)."""
     rng = random.Random(seed)
@@ -386,8 +418,11 @@ def left_right(abandon: bool, n: int = 20000, seed: int = 2) -> float:
             if info.get("done"):
                 break
             if abandon and info["round"] - info["wins"] >= 3:
-                M.start_game(s, "higher_lower", T0, rng)
-                s.game = None
+                if quit_game:
+                    M.end_game(s, "left_right", T0)
+                else:
+                    M.start_game(s, "higher_lower", T0, rng)
+                    s.game = None
                 break
     counts = M.game_counts(s).get("left_right", {"played": 0, "won": 0})
     return counts["won"] / max(1, counts["played"])
@@ -557,7 +592,17 @@ BANDS: dict[str, list[tuple[str, Callable[[dict], bool]]]] = {
         ("devoted", at_least("devoted")),
         ("weight 40-60", weight_in(40, 60)),
     ],
+    "twice_a_day": [
+        ("above health floor", lambda r: r["min_health"] > M.R.HEALTH_FLOOR),
+        ("healthy weight", weight_in(25, 75)),
+        ("under one hour starving", lambda r: r["starving_h"] < 1),
+    ],
+    "weekend": [("healthy weight", weight_in(25, 75))],
+    "missed_supper": [
+        ("above health floor", lambda r: r["min_health"] > M.R.HEALTH_FLOOR)
+    ],
     "casual": [
+        ("under half the baseline dirty misses", lambda r: r["dirty_misses"] < 17.2),
         ("steady", lambda r: r["upbringing"] == "steady"),
         ("weight 30-70", weight_in(30, 70)),
         ("min health >= 40", lambda r: r["min_health"] >= 40),
@@ -622,7 +667,8 @@ def main() -> int:
     cols = (
         "upbringing score care_misses disc_misses discipline "
         "hunger happiness health min_health weight light_day off_band_h sick "
-        "disc_avg well notify_day recall_day happy_calls_day whines_day energy_misses"
+        "disc_avg well notify_day recall_day happy_calls_day whines_day energy_misses "
+        "dirty_misses sick_h starving_h created phone_first phone_wake phone_recall"
     ).split()
     print("strategy        seed " + " ".join(f"{c:>11}" for c in cols))
     failed: list[str] = []
@@ -631,7 +677,7 @@ def main() -> int:
         for seed in range(1, seeds + 1):
             r = run(policy, seed)
             energy_misses[name, seed] = r["energy_misses"]
-            r["min_health"] = round(r["min_health"])
+            r["min_health"] = round(r["min_health"], 2)
             r["off_band_h"] = round(r["off_band_h"])
             print(f"{name:15} {seed:4} " + " ".join(f"{r[c]!s:>11}" for c in cols))
             for label, ok in BANDS.get(name, []):
@@ -645,12 +691,13 @@ def main() -> int:
     ]
     whines = max(adult_whines(seed) for seed in range(1, seeds + 1))
     honest, abandon = left_right(False), left_right(True)
+    quit_rate = left_right(True, quit_game=True)
     fished = higher_lower_fishing()
     spam = praise_spam()
     woke = fast_forward_wake()
     print()
     print(
-        f"left/right won per game counted: honest {honest:.2f}, abandon {abandon:.2f}"
+        f"left/right won per game counted: honest {honest:.2f}, switch {abandon:.2f}, quit {quit_rate:.2f}"
     )
     print(f"higher/lower sure opening after restarts: {fished}")
     print(f"praise x20 in 20 s, happiness from 0: {spam}")
@@ -658,6 +705,7 @@ def main() -> int:
     print(f"scrappy adult, whines per awake day (worst seed): {whines}")
     exploits = [
         ("abandoning doesn't raise the win rate", abandon <= honest + 0.03),
+        ("quitting doesn't raise the win rate", quit_rate <= honest + 0.03),
         ("no sure higher/lower opening by restarting", fished is None),
         ("praise spam gives at most 16 happiness", spam <= 16),
         ("fast-forward wakes within 12 h", woke <= 12),

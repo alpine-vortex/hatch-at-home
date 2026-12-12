@@ -1722,10 +1722,13 @@ const STYLE = `
   .picon { image-rendering: pixelated; display: block; pointer-events: none; }
   .title-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .emblem { width: 32px; height: 32px; image-rendering: pixelated; }
-  .deco { position: absolute; bottom: 6%; width: 48px; height: 48px; image-rendering: pixelated;
+  /* Keep the entire canvas between the viewport and the centred shell. */
+  .deco { position: absolute; bottom: 6%; --size: min(48px, var(--shelf-gap) - 4px);
+    width: var(--size); height: var(--size); image-rendering: pixelated;
     pointer-events: none; transition: opacity .5s; }
-  .deco.big { width: 60px; height: 60px; } /* floor pieces: 160 canvas, art stands on its foot */
-  .deco.left { left: 4%; } .deco.right { right: 4%; }
+  .deco.big { --size: min(60px, var(--shelf-gap) - 4px); } /* floor pieces: 160 canvas, art stands on its foot */
+  .deco.left { left: calc((var(--shelf-gap) - var(--size)) / 2); }
+  .deco.right { right: calc((var(--shelf-gap) - var(--size)) / 2); }
   .compact .deco { display: none; }
   .screen.faded .bg { filter: brightness(.55) saturate(.8); }
   .screen .status img { position: static; } /* not scene sprites */

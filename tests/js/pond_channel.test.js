@@ -133,3 +133,34 @@ test("a different incarnation or explicit authorization refusal closes the activ
   await replyDelivered();
   assert.equal(h.slide.activity, null);
 });
+
+for (const layout of ["wet", "dry"]) {
+  test(`a second ${layout} route visibly changes the first decision`, async () => {
+    const h = harness();
+    h.open();
+    h.requests[0].resolve({ layout });
+    await replyDelivered();
+    for (const move of layout === "wet" ? ["left", "release"] : ["near", "far"]) h.press(move);
+    h.press("bring");
+    h.press("again");
+    h.requests[1].resolve({ layout });
+    await replyDelivered();
+    if (layout === "wet") {
+      assert.match(h.slide.activity.text(), /right/);
+      h.press("left");
+      h.press("release");
+      assert.equal(h.phase(), "eddy");
+      h.press("reset");
+      h.press("right");
+      h.press("release");
+    } else {
+      assert.match(h.slide.activity.text(), /Far/);
+      h.press("near");
+      assert.equal(h.slide.pondChannel.round.stone, 0);
+      h.press("far");
+      h.press("near");
+    }
+    h.press("bring");
+    assert.equal(h.phase(), "done");
+  });
+}

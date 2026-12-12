@@ -16,7 +16,9 @@ from datetime import UTC, date, datetime, time, timedelta, tzinfo
 import math
 import random
 import re
+import sys
 from typing import Any
+from uuid import uuid4
 import zlib
 
 from . import rates as R
@@ -123,7 +125,11 @@ _INTS = {  # key: (default, lowest)
 
 def _num(v: Any) -> bool:
     """A finite number (not a bool)."""
-    return isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v)
+    return (
+        isinstance(v, int | float)
+        and not isinstance(v, bool)
+        and abs(v) <= sys.float_info.max
+    )
 
 
 def _str(v: Any) -> bool:
@@ -195,7 +201,11 @@ def _retired(record: dict[str, Any]) -> dict[str, Any]:
 def _game(v: Any) -> Game | None:
     """A game in progress, or None if it's damaged or a kind this version
     doesn't know."""
-    if not isinstance(v, dict) or v.get("kind", "left_right") not in GAMES:
+    if (
+        not isinstance(v, dict)
+        or not _str(v.get("kind", "left_right"))
+        or v.get("kind", "left_right") not in GAMES
+    ):
         return None
     if not (_num(v.get("started")) and _num(v.get("last_at"))):
         return None
@@ -221,6 +231,10 @@ def _game(v: Any) -> Game | None:
         number=int(number) if _num(number) else None,
         basket=int(basket) if v.get("kind") == "dig" else 0,
         player=v["player"] if isinstance(v.get("player"), str) else None,
+        session=v["session"]
+        if _str(v.get("session")) and re.fullmatch("[0-9a-f]{32}", v["session"])
+        else uuid4().hex,
+        revision=_int(v.get("revision"), 0, 0),
     )
 
 
@@ -252,6 +266,7 @@ def _bond(bond: dict[str, Any]) -> dict[str, Any]:
     checks: dict[str, Any] = {
         "nickname": _str,
         "favourite": _str,
+        "praise_credit": _str,
         "since": _str,
         "day": _str,
         "tucked_at": _num,
@@ -285,7 +300,7 @@ def _bond(bond: dict[str, Any]) -> dict[str, Any]:
             out["gifts"] = list(dict.fromkeys(g for g in out["gifts"] if _str(g)))
         else:
             del out["gifts"]
-    for key in ("games", "best"):
+    for key in ("games", "best", "exits"):
         if key in out:
             out[key] = _int_map(out[key])
     if "noted" in out:  # read only by != comparisons; "tucked" is a float
@@ -533,9 +548,20 @@ class Game:
     # Berry dig: this round's berries, not yet banked (the bank is wins). The
     # pile left is always DIG_BEES bees and DIG_BERRIES - basket berries.
     basket: int = 0
-    # Berry dig: whose dig it is (an HA user id; None for the household: an
-    # automation, or a screen with no person), so a ✕ parks it for them.
+    # Never expose the owner ID in a service response.
     player: str | None = None
+    session: str = field(default_factory=lambda: uuid4().hex)
+    revision: int = 0
+
+    def accepts(
+        self, kind: str, player: str | None, expected: tuple[str, int] | None
+    ) -> bool:
+        """Service calls always supply a receipt. Local simulation may omit it."""
+        return (
+            self.kind == kind
+            and self.player == player
+            and (expected is None or expected == (self.session, self.revision))
+        )
 
 
 @dataclass
@@ -718,9 +744,24 @@ class PetState:
         for key, default in _FLOATS.items():
             kwargs[key] = _float(kwargs.get(key), default, *_RANGES.get(key, ()))
         kwargs["last_updated"] = _float(kwargs.get("last_updated"), now)
-        kwargs["born"] = _float(
-            kwargs.get("born"), kwargs["last_updated"] - kwargs["age_hours"] * 3600
-        )
+        # Keep years of headroom for time zones and fast-forwarding. A finite
+        # float can still overflow datetime, or the calculation of birth time.
+        repaired = False
+        if abs(kwargs["last_updated"]) > 1e10:
+            kwargs["last_updated"] = now
+            repaired = True
+        if kwargs["age_hours"] > 1e6:
+            birth = _float(kwargs.get("born"), kwargs["last_updated"])
+            elapsed = (kwargs["last_updated"] - birth) / 3600
+            kwargs["age_hours"] = max(
+                dict(R.STAGE_STARTS)["adult"], elapsed if elapsed <= 1e6 else 0
+            )
+            repaired = True
+        fallback = kwargs["last_updated"] - kwargs["age_hours"] * 3600
+        kwargs["born"] = _float(kwargs.get("born"), fallback)
+        if abs(kwargs["born"]) > 2e10:
+            kwargs["born"] = fallback
+            repaired = True
         for key, (default, low) in _INTS.items():
             kwargs[key] = _int(kwargs.get(key), default, low)
         for key in ("sick", "asleep", "napping", "lights_out", "away", "resting"):
@@ -796,7 +837,11 @@ class PetState:
         kwargs["trait_hours"] = seen
         call = kwargs.get("call")
         kwargs["call"] = None  # damaged or incomplete: the next tick calls again
-        if isinstance(call, dict) and call.get("reason") in reasons:
+        if (
+            isinstance(call, dict)
+            and _str(call.get("reason"))
+            and call["reason"] in reasons
+        ):
             if _num(call.get("started")) and _num(call.get("deadline")):
                 kwargs["call"] = Call(
                     call["reason"],
@@ -817,7 +862,7 @@ class PetState:
             kind: {
                 k: int(n) if isinstance(n, int | float) else 0
                 for k, n in {"played": 0, "won": 0, **counts}.items()
-                if k in ("played", "won", "dropped", "tidy", "neat")
+                if k in ("played", "won", "dropped", "quit", "tidy", "neat")
             }
             for kind, counts in _mapping(kwargs.get("games")).items()
             if isinstance(counts, dict)
@@ -864,6 +909,7 @@ class PetState:
         state = cls(**kwargs)
         unknown.pop("last_praise", None)  # replaced by the praise window (PR 0e)
         state.unknown = unknown
+        state.clock_repaired = repaired  # load-only flag, never serialized
         if "discipline_samples" not in data and life_stage(state) != "egg":
             _migrate_upbringing(state)
         if state.upbringing is None and life_stage(state) == "adult":
@@ -1138,6 +1184,15 @@ def set_resting(state: PetState, on: bool, now: float) -> tuple[str, list[Event]
                 state.hatched_on = born.isoformat()
         state.rest_since = None
         events.append({"type": "rest_ended"})
+        if (
+            state.sick
+            and state.sick_unannounced
+            and not state.asleep
+            and not state.away
+        ):
+            events.append({"type": "became_sick", "cause": state.sick_unannounced})
+            state.sick_unannounced = None
+        _resume_call(state, events)
         return OK, events
     if life_stage(state) == "egg":
         return EGG, events
@@ -1362,9 +1417,10 @@ def _wake(
     state.lights_out = False
     state.wake_at = None
     events.append({"type": "woke_up", "how": how})
-    if state.sick and state.sick_unannounced:
-        events.append({"type": "became_sick", "cause": state.sick_unannounced})
-    state.sick_unannounced = None
+    if not state.resting:
+        if state.sick and state.sick_unannounced:
+            events.append({"type": "became_sick", "cause": state.sick_unannounced})
+        state.sick_unannounced = None
     call = state.call
     if call is None or t is None or how not in ("morning", "rested"):
         return
@@ -1373,17 +1429,23 @@ def _wake(
         events.append({"type": "call_answered", "reason": "energy"})
         return
     call.deadline = max(call.deadline, t + R.RESUME_MIN_MINUTES * 60)
-    if how == "morning" and not state.away:
-        # Not for an empty house (plan sitter §3.4): no push while away.
-        # The phones were cleared when it fell asleep: ask again, quietly.
-        event: Event = {
-            "type": "call_started",
-            "reason": "happiness" if call.reason == "fake" else call.reason,
-            "resumed": True,
-        }
-        if call.recall:
-            event["recall"] = True
-        events.append(event)
+    if how == "morning":
+        _resume_call(state, events)
+
+
+def _resume_call(state: PetState, events: list[Event]) -> None:
+    """A held request resurfaces once the pet is awake and available."""
+    call = state.call
+    if not call or state.resting or state.away or state.asleep:
+        return
+    event: Event = {
+        "type": "call_started",
+        "reason": "happiness" if call.reason == "fake" else call.reason,
+        "resumed": True,
+    }
+    if call.recall:
+        event["recall"] = True
+    events.append(event)
 
 
 def _decay(state: PetState, hours: float, t: float, settings: Settings) -> None:
@@ -2465,8 +2527,10 @@ def _do_action(
     if action == "feed":
         if state.hunger >= R.FEED_FULL_AT:
             return "full"
-        state.hunger = _clamp(state.hunger + R.FEED_HUNGER)
-        state.weight = _clamp(state.weight + R.WEIGHT_FEED)
+        portion = max(R.FEED_HUNGER, min(R.FEED_LARGE, R.FEED_FULL_AT - state.hunger))
+        eaten = min(portion, 100.0 - state.hunger)
+        state.hunger = _clamp(state.hunger + eaten)
+        state.weight = _clamp(state.weight + eaten * R.WEIGHT_PER_FOOD)
         jitter = rng.uniform(-R.DIGEST_JITTER_MINUTES, R.DIGEST_JITTER_MINUTES)
         state.digesting.append(now + (R.DIGEST_MINUTES + jitter) * 60)
         return OK
@@ -2643,31 +2707,44 @@ def start_game(
     if kind not in GAMES:
         raise ValueError(f"unknown game {kind}")
     events: list[Event] = []
+    game = state.game
     refusal = _refuse_play(state)
+    if refusal == "too_tired" and game and game.kind == kind and game.player == player:
+        refusal = None  # a valid game can still be finished
     if refusal:
         _log(state, {"at": now, "action": "game", "by": by, "result": refusal})
         events.append({"type": "care", "action": "game", "result": refusal})
         return {"result": refusal}, events
+    other_dig = game and game.kind == "dig" and game.player != player
+    if (
+        game
+        and not other_dig
+        and game.kind != kind
+        and game.rounds
+        and state.energy + R.PLAY_ENERGY < R.PLAY_MIN_ENERGY
+    ):
+        # Check the projected cost before changing either game or the open call.
+        return {"result": "too_tired"}, events
     _spoil_whine(state, events)
-    game = state.game
-    if game is not None and game.kind == "dig" == kind and game.player != player:
+    if game and other_dig:
         # Someone else's dig: put aside for them (free), as their ✕ would.
-        end_game(state, kind, now, game.player)
+        end_game(state, game.kind, now, game.player)
         game = None
     if game is not None and game.kind == kind:
         # Carry on with the same game, guessed or not: the same round, score
         # and number, so starting over can't fish for an easy opening.
+        game.player = player
+        game.revision += 1
         game.last_at = now
         return _round_info(game), events
     events += drop_game(state, now, by, switched=True)
     if kind == "dig" and _slot(player) in state.parked:
         # Their dig closed with ✕ carries on: the same round, bank and basket.
         game = state.game = state.parked.pop(_slot(player))
+        game.revision += 1
         game.last_at = now
         return _round_info(game), events
-    game = state.game = Game(started=now, last_at=now, kind=kind)
-    if kind == "dig":
-        game.player = player
+    game = state.game = Game(started=now, last_at=now, kind=kind, player=player)
     if kind == "higher_lower":
         kept = state.opening
         if (
@@ -2683,26 +2760,44 @@ def start_game(
 
 
 def end_game(
-    state: PetState, kind: str, now: float, player: str | None = None
+    state: PetState,
+    kind: str,
+    now: float,
+    player: str | None = None,
+    *,
+    expected: tuple[str, int] | None = None,
 ) -> str | None:
     """A person ends the game in progress of this kind (the card's "maybe
-    later"). Unlike a drop, it costs and earns nothing: no energy, happiness,
-    played count, log line or event. A Higher or Lower opening nobody guessed
-    on is kept, as in a drop, so quitting can't reroll it. A Berry dig that has
+    later"). A guessed game counts as an unfinished attempt but costs
+    nothing and sends no event. Keep the number on screen across restarts. A Berry dig that has
     shown anything is parked instead, for the person who ends it (player; None
     for the household), so their next dig carries on from it.
     Returns "ended", "parked", or None if there was no such game."""
     game = state.game
-    if game is None or game.kind != kind:
+    if game is None or not game.accepts(kind, player, expected):
         return None
     state.game = None
     if game.kind == "dig" and (game.rounds or game.wins or game.basket):
         game.player = player
         state.parked[_slot(player)] = game
         return "parked"
-    if game.rounds == 0 and game.kind == "higher_lower" and game.number is not None:
+    if game.rounds:
+        counts = _unfinished(state, game)
+        counts["quit"] = counts.get("quit", 0) + 1
+    if game.kind == "higher_lower" and game.number is not None:
         state.opening, state.opening_at = game.number, now
     return "ended"
+
+
+def _unfinished(state: PetState, game: Game) -> dict[str, int]:
+    """Guessed starts belong in the denominator, never in the finish count."""
+    counts = state.games.setdefault(game.kind, {"played": 0, "won": 0})
+    counts["played"] += 1
+    counts["dropped"] = counts.get("dropped", 0) + 1
+    if game.player:
+        exits = bond_of(state, game.player).setdefault("exits", {})
+        exits[game.kind] = exits.get(game.kind, 0) + 1
+    return counts
 
 
 def _game_score(game: Game) -> str:
@@ -2734,9 +2829,7 @@ def drop_game(
     state.energy = _clamp(state.energy + R.PLAY_ENERGY)
     state.hunger = _clamp(state.hunger + R.PLAY_HUNGER)
     state.weight = _clamp(state.weight + R.WEIGHT_GAME)
-    counts = state.games.setdefault(game.kind, {"played": 0, "won": 0})
-    counts["played"] += 1
-    counts["dropped"] = counts.get("dropped", 0) + 1
+    _unfinished(state, game)
     if switched or by is not None:
         _log(
             state,
@@ -2779,6 +2872,8 @@ def play_game(
     by: str | None = None,
     kind: str = "left_right",
     player: str | None = None,
+    *,
+    expected: tuple[str, int] | None = None,
 ) -> tuple[dict[str, Any], list[Event]]:
     """One round of a game; the last one settles it.
 
@@ -2796,6 +2891,18 @@ def play_game(
         raise ValueError(f"{guess} is not a guess in {kind}")
     events: list[Event] = []
     game = state.game
+    if game and not game.accepts(kind, player, expected):
+        # Even a berry that keeps the round open consumes a revision.
+        yours = game.kind == kind and game.player == player
+        return {
+            **(_round_info(game) if yours else {}),
+            "result": "conflict",
+            "yours": yours,
+        }, events
+    if not game and (expected is not None or kind != "left_right"):
+        if kind == "dig" and _slot(player) in state.parked:
+            return {"result": "no_game", "parked": True}, events
+        return {"result": "no_game"}, events
     if (
         guess == "keep"
         and game is not None
@@ -2815,18 +2922,11 @@ def play_game(
         refusal == "too_tired" and game is not None and game.kind == kind
     ):
         _spoil_whine(state, events)  # any game call that isn't refused
-    if game is not None and (game.kind != kind or state.asleep):
-        # Switched games, or left unfinished when it went to sleep.
-        events += drop_game(state, now, by, switched=game.kind != kind)
-        game = None
+    if game is not None and state.asleep:
+        events += drop_game(state, now, by)
+        return {"result": "asleep"}, events
     if game is None:
-        if kind != "left_right":
-            # Nothing to guess against yet; the card starts the game first.
-            # A dig of theirs put aside (another screen's ✕) says so.
-            if kind == "dig" and _slot(player) in state.parked:
-                return {"result": "no_game", "parked": True}, events
-            return {"result": "no_game"}, events
-        info, started = start_game(state, kind, now, rng, by)
+        info, started = start_game(state, kind, now, rng, by, player)
         events += started
         if info["result"] != OK:
             return info, events
@@ -2835,6 +2935,7 @@ def play_game(
     if kind == "higher_lower":
         assert game.number is not None
     game.last_at = now
+    game.revision += 1
     if kind == "dig":
         extra = _dig(game, guess, rng)
         # yours: the dig is this caller's own (a bool, never an id), so their other
@@ -2913,7 +3014,7 @@ def _finish_game(
     counts["played"] += 1
     counts["won"] += won
     info["won"] = won
-    _pay_game(
+    info["reward"] = _pay_game(
         state,
         happiness,
         won,
@@ -2935,7 +3036,7 @@ def _pay_game(
     score: str,
     finished: Event,
     events: list[Event],
-) -> None:
+) -> dict[str, int]:
     """What every finished game pays and costs, logs and tells (a Game's
     rounds and Hop of the Day's settle alike): the player's win bonus, the
     play need, happiness, the play costs (each clamped: energy stops at 0),
@@ -2944,6 +3045,7 @@ def _pay_game(
     if won:
         happiness += R.PLAYER_WIN_HAPPINESS * _scale(state, "player")
     happiness_before = state.happiness
+    energy_before = state.energy
     if _meets_need(state, "play"):
         state.last_care_at = now  # a finished game is play
     state.happiness = _clamp(state.happiness + happiness)
@@ -2966,6 +3068,10 @@ def _pay_game(
     events.append({"type": "care", "action": "game", "result": result})
     events.append(finished)
     _resolve_call(state, now, events, state.happiness > happiness_before)
+    return {
+        "happiness": round(state.happiness) - round(happiness_before),
+        "energy": round(state.energy) - round(energy_before),
+    }
 
 
 # --- Hop of the Day: the day's pin and the settle's pay ----------------------
@@ -3021,6 +3127,25 @@ def refuse_hop_settle(state: PetState) -> str | None:
     return None if refusal == "too_tired" else refusal
 
 
+def _board_find(
+    state: PetState,
+    day: str,
+    world: str,
+    find: dict[str, Any] | None,
+    known: dict[str, set[str]],
+    events: list[Event],
+) -> str | None:
+    """The daily chance is spent even if the full basket hides a duplicate."""
+    if find is None:
+        return None
+    find_id = find["id"]
+    seen = find_id in state.collection.get(world, {}).get("finds", {})
+    if add_find(state, day, world, find_id, known):
+        events.append({"type": "found", "id": find_id, "world": world})
+        return "basket"
+    return "duplicate" if seen else "collection"
+
+
 def settle_hop(
     state: PetState,
     now: float,
@@ -3043,21 +3168,19 @@ def settle_hop(
     events: list[Event] = []
     paid = not state.hop_day["done"]
     find_due = tidy and not state.hop_day["tidy"]
-    found = False
+    disposition = None
     if find_due:
         # The house's flags are None until it is read once: {} then (every
         # `when` token missing, the rare fallback weight), never a raise.
         find = pick_find(state, world, finds, flags or {}, rng)
-        if find is not None:
-            found = True
-            if add_find(state, day, world, find["id"], known):
-                events.append({"type": "found", "id": find["id"], "world": world})
+        disposition = _board_find(state, day, world, find, known, events)
     counts = state.games.setdefault("hop", {"played": 0, "won": 0})
+    reward = None
     if paid:
         counts["played"] += 1
         counts["won"] += 1
         state.hop_day["done"] = True
-        _pay_game(
+        reward = _pay_game(
             state,
             R.HOP_WIN_HAPPINESS,
             True,
@@ -3075,8 +3198,10 @@ def settle_hop(
         "won": True,
         "tidy": tidy,
         "paid": paid,
-        "found": found,
-        "already": not (paid or found),
+        "reward": reward,
+        "found": disposition in ("basket", "collection"),
+        "disposition": disposition,
+        "already": not (paid or disposition),
     }
     return info, events
 
@@ -3155,20 +3280,17 @@ def settle_crate_push(
         }
     state.crate_day["rounds"][level] += 1
     find_due = neat and level != "easy" and not state.crate_day["neat"]
-    found = False
+    disposition = None
     if find_due:
         find = pick_find(state, world, finds, flags or {}, rng)
-        if find is not None:
-            found = True
-            if add_find(state, day, world, find["id"], known):
-                events.append({"type": "found", "id": find["id"], "world": world})
+        disposition = _board_find(state, day, world, find, known, events)
         state.crate_day["neat"] = True
     counts = state.games.setdefault("crate-push", {"played": 0, "won": 0})
     counts["played"] += 1
     counts["won"] += 1
     if find_due:
         counts["neat"] = counts.get("neat", 0) + 1
-    _pay_game(
+    reward = _pay_game(
         state,
         R.CRATE_PUSH_WIN_HAPPINESS[level],
         True,
@@ -3190,7 +3312,9 @@ def settle_crate_push(
         "won": True,
         "neat": neat,
         "paid": True,
-        "found": found,
+        "reward": reward,
+        "found": disposition in ("basket", "collection"),
+        "disposition": disposition,
         "level": level,
         "round": done,
         "next_round": done + 1,
@@ -3203,6 +3327,8 @@ def _round_info(game: Game) -> dict[str, Any]:
     info: dict[str, Any] = {
         "result": OK,
         "game": game.kind,
+        "session": game.session,
+        "revision": game.revision,
         "round": game.rounds,  # rounds finished (a dig that finds a berry isn't one)
         "rounds": R.GAME_ROUNDS,
         "wins": game.wins,
@@ -4144,7 +4270,7 @@ def add_bond(
     if level >= R.BOND_FAVOURITE_LEVEL and not bond.get("favourite"):
         # The game they've played most together, or one it just likes.
         played = bond.get("games") or {}
-        known = [g for g in GAMES if played.get(g)]
+        known = [g for g in (*GAMES, "hop", "crate-push") if played.get(g)]
         bond["favourite"] = (
             max(known, key=lambda g: played[g]) if known else rng.choice(list(GAMES))
         )

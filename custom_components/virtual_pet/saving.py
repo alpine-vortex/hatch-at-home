@@ -18,6 +18,30 @@ from homeassistant.helpers.storage import Store
 from . import rates as R
 
 
+class RequiredStore(Store[dict[str, Any]]):
+    """A Store that can also acknowledge an actual disk write."""
+
+    async def async_save_required(self, snapshot: Callable[[], dict[str, Any]]) -> None:
+        """Use HA's normal writer lock and report IO failures to the caller."""
+        async with self._write_lock:
+            if self._read_only:
+                raise OSError("The companion save is read-only")
+            self._manager.async_invalidate(self.key)
+            self._async_cleanup_delay_listener()
+            self._async_cleanup_final_write_listener()
+            # The new snapshot includes everything queued by a delayed write.
+            # A change during this write will schedule its own view afterwards.
+            self._data = None
+            await self._async_write_data(
+                {
+                    "version": self.version,
+                    "minor_version": self.minor_version,
+                    "key": self.key,
+                    "data": snapshot(),
+                }
+            )
+
+
 class CappedSave:
     """store.async_delay_save(data_func, R.SAVE_DELAY), never put off for more
     than R.SAVE_MAX_DELAY. data_func must late-bind (read the owner's current

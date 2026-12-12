@@ -263,7 +263,7 @@ class HatchPetCardStatus extends HatchPetCardMoment {
         && (visitorList(s.world).find((v) => v.id === s.mine.fav_visitor)?.name || s.mine.fav_visitor)],
     ].filter(([, , value]) => typeof value === "string" && value).map(([kind, label, value]) => {
       const sure = confirmArmed(s, `ask_again_${kind}`);
-      return row(null, label, `<span><span class="favvalue">${escape(value)}</span> <button class="bell askagain" data-kind="${kind}" aria-label="${sure ? CONFIRM_ARIA[`ask_again_${kind}`] : `${label}: ${SETTINGS_AGAIN.askAgain}`}">${sure ? "sure? tap again" : SETTINGS_AGAIN.askAgain}</button></span>`);
+      return row(null, label, `<span><span class="favvalue">${escape(value)}</span> <button class="bell askagain" data-focus="${kind}" data-kind="${kind}" aria-label="${sure ? CONFIRM_ARIA[`ask_again_${kind}`] : `${label}: ${SETTINGS_AGAIN.askAgain}`}">${sure ? "sure? tap again" : SETTINGS_AGAIN.askAgain}</button></span>`);
     }).join("");
     // The pet's shell, for everyone who sees it: only if the server offers it, and
     // read-only (no pet name either) on a shared screen.
@@ -584,8 +584,12 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       this._tapped(e.currentTarget);
       if (!this._confirmed(s, "forget_me", e.currentTarget, redrawStatus)) return;
       const user = this._hass.user?.id;
+      this._answerSession = {};
+      answerEpoch(user, true);
+      saveStashedAnswers(user, []);
       this._hass.callWS({ type: "virtual_pet/forget_me" })
         .then(() => {
+          if (this._hass.user?.id !== user) return;
           setBabyTalk(user, false);
           this._myDay = false;
           this._birthdayKept = false;
@@ -607,7 +611,6 @@ class HatchPetCardStatus extends HatchPetCardMoment {
               if (key?.startsWith(`hatch-greet-${user}-`)) greets.push(key);
             }
             greets.forEach((key) => localStorage.removeItem(key));
-            localStorage.removeItem(ANSWERS_KEY + user);
             localStorage.removeItem(FOLLOW_TEXT_KEY + user); // their typed words (Q1 A)
           } catch (err) {
             // no storage (a private window): nothing kept here
@@ -615,9 +618,9 @@ class HatchPetCardStatus extends HatchPetCardMoment {
           redrawStatus(); // first: a redraw replaces the message's line
           this._statusMessage(s, SETTINGS_AGAIN.forgotMe);
         })
-        .catch(() => {
+        .catch((err) => {
           redrawStatus(); // "forget" again, not "sure?"
-          this._statusMessage(s, SETTINGS_AGAIN.failed);
+          this._statusMessage(s, err?.code === "erase_pending" ? "some pets didn’t save. reload them and try again" : SETTINGS_AGAIN.failed);
         });
     });
     // "ask me again": two taps, then the favourite is dropped on the server and the pet

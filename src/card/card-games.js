@@ -17,8 +17,7 @@ class HatchPetCardGames extends HatchPetCardCare {
     }
     if (s.game) this._quitGame(s, null); // Play mid-game starts over
     this._clearAsk(s); // a game takes the screen
-    const energy = Number.parseFloat(this._state(s, "sensor.energy")?.state);
-    const refusal = s.asleep ? REFUSALS.asleep : energy < 15 ? REFUSALS.too_tired : null;
+    const refusal = s.asleep ? REFUSALS.asleep : s.egg ? "let me hatch first" : null;
     if (refusal) {
       this._write(s, refusal, 3500);
       return;
@@ -54,6 +53,7 @@ class HatchPetCardGames extends HatchPetCardCare {
     this._activityPicker(s);
     this._hopRow(s); // the Hop of the Day row, outside .gpick (plan section 5)
     this._gameView(s, "pick");
+    this._pickerAvailability(s);
     // A narrow card has room for one short line beside the close button.
     this._pickerSay(s, s.game, s.game.prompt);
     let last = null;
@@ -64,8 +64,28 @@ class HatchPetCardGames extends HatchPetCardCare {
     }
     const pick = s.gameBox.querySelector(`.gpick [data-game="${last}"]`) ||
       s.gameBox.querySelector(".gpick button");
-    pick.focus({ preventScroll: true });
+    (pick?.disabled ? s.gameBox.querySelector(".ghop") : pick)?.focus({ preventScroll: true });
     if (!picked) this._pickerFollow(s); // F6: tomorrow's game, picked yesterday
+  }
+
+  _tooTired(s) {
+    return Number.parseFloat(this._state(s, "sensor.energy")?.state) < 15;
+  }
+
+  _pickerAvailability(s) {
+    const tired = this._tooTired(s);
+    const paid = ".gpick [data-game], [data-board=hop], [data-crate]:not([data-crate=practice])";
+    for (const b of s.gameBox.querySelectorAll(paid)) {
+      b.disabled = tired;
+      b.title = tired ? "needs 15 energy" : "";
+    }
+    const row = s.gameBox.querySelector(".ghop");
+    if (row && tired) {
+      row.textContent = "low energy · practice";
+      row.setAttribute("aria-label", "Low energy. Open boards for free Crate Push practice");
+    }
+    this._activityAvailability(s);
+    return tired;
   }
 
   // F6: the game someone picked yesterday for today (from this pet's follow-up), or null.
@@ -192,7 +212,15 @@ class HatchPetCardGames extends HatchPetCardCare {
       const bub = s.bubble && !s.bubble.hidden && s.bubble.getBoundingClientRect();
       clear = sound() && !(bub?.height && buttons.some((b) => hit(b.getBoundingClientRect(), bub)));
     }
-    s.gameBox.classList.toggle("activity-picker-crowded", !clear && !!pick.querySelector("[data-gameplay]"));
+    if (!clear && rowOn && buttons.length === 4) {
+      // With two full rows there is no spare cell. Put both groups in
+      // normal flow, giving the board button its own row and press shadow.
+      pick.classList.add("wrap", "tight", "snug");
+      row.classList.remove("slot");
+      row.classList.add("tight", "snug");
+      row.style.cssText = "";
+      s.gameBox.classList.add("activity-picker-crowded");
+    }
     return clear;
   }
 
@@ -240,6 +268,7 @@ class HatchPetCardGames extends HatchPetCardCare {
   _gameView(s, view) {
     const box = s.gameBox;
     box.hidden = false;
+    box.classList.remove("activity-picker-crowded");
     box.classList.toggle("dig", view === "dig");
     box.classList.toggle("hop", view === "hop");
     box.querySelector(".gpick").hidden = view !== "pick";
@@ -253,11 +282,17 @@ class HatchPetCardGames extends HatchPetCardCare {
 
   async _pickGame(s, kind) {
     if (!s.game) return;
+    if (this._tooTired(s)) {
+      this._pickerAvailability(s);
+      this._write(s, "need 15 energy. practice is free!");
+      return;
+    }
     try {
       localStorage.setItem(LAST_GAME_KEY, kind);
     } catch (err) {
       // no storage: the picker just won't remember
     }
+    s.closingGame = null;
     const g = s.game = { kind, round: 0, wins: 0, busy: false };
     s.pet.classList.remove("go-left", "go-right");
     this._gameView(s, kind);
@@ -288,13 +323,16 @@ class HatchPetCardGames extends HatchPetCardCare {
       // A fresh pile, or a parked dig carried on: the same round, bank and basket.
       g.basket = info.basket;
       this._digShow(s, info);
-      g.prompt = "dig or keep?";
+      g.prompt = info.basket ? "keep banks these. dig risks them!" : "dig or keep?";
       const watcher = this._digWatcher(s);
       // A parked dig carried on says so first (F8), then the visitor, then the prompt.
       const resumed = !!(info.round || info.wins || info.basket);
       const said = [resumed && GAME_COPY.back, watcher && DIG_WATCH(watcher.name), g.prompt].filter(Boolean);
       this._write(s, said[0]);
-      said.slice(1).forEach((line, i) => this._gameLater(s, g, 1500 * (i + 1), () => this._write(s, line, 60000)));
+      const mark = g.tap;
+      said.slice(1).forEach((line, i) => this._gameLater(s, g, 1500 * (i + 1), () => {
+        if (g.tap === mark && !g.busy) this._write(s, line, 60000);
+      }));
       s.sayUntil = Date.now() + 60000;
       // Keep is blocked on an empty basket: start on dig then (slot 4, else slot 1).
       this._modeButtons(s)[info.basket ? 0 : 3].focus({ preventScroll: true });
@@ -305,7 +343,7 @@ class HatchPetCardGames extends HatchPetCardCare {
       // Higher or Lower shows its number before the next guess.
       this._showNumber(s, info.number);
       g.prompt = "will the next one be higher or lower?";
-      if (!this._luckyNumber(s, g, info.number)) this._write(s, g.prompt);
+      if (this._finalPrediction(s, info) || !this._luckyNumber(s, g, info.number)) this._write(s, g.prompt);
     }
     s.sayUntil = Date.now() + 60000;
     this._modeButtons(s)[0].focus({ preventScroll: true });
@@ -333,22 +371,36 @@ class HatchPetCardGames extends HatchPetCardCare {
     this._later(s, FLIP_SWAP_MS, () => { if (s.gameNum.dataset.n === String(n)) s.gameNum.innerHTML = digit(n, 3); }, { group: "game" });
   }
 
+  _gameRequest(data) {
+    return this._hass.callService("virtual_pet", "play_game", data, undefined, false, true);
+  }
+
   // One play_game call; ends the game (with a line) on a failure or refusal.
   // A reply for a game that was stopped (or replaced) meanwhile is dropped.
   async _playCall(s, data) {
     const id = s.ids?.["sensor.mood"];
-    if (!id) return null;
+    if (!id) {
+      this._endGame(s, "waiting for my mood sensor");
+      return null;
+    }
     const game = s.game;
     let info;
     try {
-      const res = await this._hass.callService(
-        "virtual_pet", "play_game", { entity_id: id, ...data, ...digShared(data.game) }, undefined, false, true);
-      info = res?.response;
+      game.pending = this._gameRequest({ entity_id: id, ...data, ...game.receipt, ...digShared(data.game) });
+      info = (await game.pending)?.response;
     } catch (err) {
       if (s.game === game) this._endGame(s, "hmm, that didn't work");
       return null;
     }
+    game.pending = null;
     if (s.game !== game) return null; // stopped while waiting
+    if (info?.session) game.receipt = { session: info.session, revision: info.revision };
+    game.finished = !!info?.done;
+    if (info?.result === "conflict") {
+      if (data.game === "dig" && info.yours) this._digAdopt(s, game, info);
+      else this._endGame(s, "game changed on another screen");
+      return null;
+    }
     if (!info || info.result !== "ok") {
       // A known refusal is said once, by _react, from the care log; only an
       // unknown result gets a line here. no_game is never logged (a Higher or
@@ -373,6 +425,37 @@ class HatchPetCardGames extends HatchPetCardCare {
       return null;
     }
     return info;
+  }
+
+  _rewardLine(line, info) {
+    const r = info?.reward;
+    if (!r) return line;
+    return `${line} · +${r.happiness} joy, ${r.energy} energy`;
+  }
+
+  // On the last turn only, try calling a close number as well as its direction.
+  // This stays on the card and never affects the server's score or the payout.
+  _finalPrediction(s, info) {
+    const g = s.game;
+    if (g.kind !== "higher_lower" || info.round !== info.rounds - 1) return false;
+    const mode = SHELL_MODES.higher_lower;
+    const slots = mode.slots.slice();
+    slots[1] = {
+      icon: "icon_mode_special", cap: "near", keys: ["n"],
+      aria: "Also predict a change of one or two. Same score either way",
+      enabled: () => !g.busy, on: () => !!g.near,
+      act: () => {
+        g.near = !g.near;
+        g.tap = (g.tap || 0) + 1;
+        g.lastAt = Date.now();
+        this._modeSync(s);
+        g.prompt = g.near ? "1 or 2 away! higher or lower?" : "higher or lower?";
+        this._write(s, g.prompt, 60000);
+      },
+    };
+    this._modeEnter(s, { ...mode, slots });
+    g.prompt = "higher or lower? near bets on 1 or 2 away";
+    return true;
   }
 
   async _guess(s, side) {
@@ -410,7 +493,10 @@ class HatchPetCardGames extends HatchPetCardCare {
     if (kind === "higher_lower") {
       this._flipNumber(s, info.number, !!info.correct);
       this._animate(s, s.pet, "perk", 300);
-      this._write(s, info.correct ? `yes! ${info.number}` : `nope, ${info.number}!`);
+      const close = g.near && info.correct && Math.abs(info.number - info.shown) <= 2;
+      if (close) this._sparkle(s);
+      this._write(s, close ? `both right! ${info.number} ★`
+        : info.correct ? (g.near ? `right direction! ${info.number}` : `yes! ${info.number}`) : `nope, ${info.number}!`);
     } else {
       s.pet.classList.add(`go-${info.went}`);
       this._write(s, info.correct ? "yes! you found me" : `nope, i went ${info.went}!`);
@@ -425,8 +511,8 @@ class HatchPetCardGames extends HatchPetCardCare {
       s.pet.classList.remove("go-left", "go-right");
       if (info.done) {
         if (info.won) this._chirp(s, "win");
-        this._endGame(s, info.won ? `${info.wins}/${info.rounds}! you win ♪` :
-          `${info.wins}/${info.rounds}. let's play another time ♪`);
+        this._endGame(s, this._rewardLine(info.won ? `${info.wins}/${info.rounds}! you win ♪` :
+          `${info.wins}/${info.rounds}. good try ♪`, info));
         this._gameEndType(s, info.won);
         return;
       }
@@ -434,7 +520,7 @@ class HatchPetCardGames extends HatchPetCardCare {
       this._modeSync(s);
       s.gameScore.textContent = `round ${info.round + 1}/${info.rounds} · ${info.wins} right`;
       g.prompt = prompt;
-      if (kind === "higher_lower" && this._luckyNumber(s, g, info.number)) return;
+      if (!this._finalPrediction(s, info) && kind === "higher_lower" && this._luckyNumber(s, g, info.number)) return;
       this._promptLater(s, g, mark, at);
     });
   }
@@ -468,7 +554,10 @@ class HatchPetCardGames extends HatchPetCardCare {
     g.lucky = true;
     this._sparkle(s);
     this._write(s, LUCKY_LINE);
-    this._gameLater(s, g, 1500, () => this._write(s, g.prompt, 60000));
+    const mark = g.tap;
+    this._gameLater(s, g, 1500, () => {
+      if (g.tap === mark && !g.busy) this._write(s, g.prompt, 60000);
+    });
     return true;
   }
 
@@ -557,12 +646,12 @@ class HatchPetCardGames extends HatchPetCardCare {
       s.propEl.style.bottom = "40%";
       s.propEl.style.transform = "";
       s.propEl.hidden = false;
-      say("bzz! the berries rolled away");
+      say(`bee! basket lost, ${info.wins} banked`);
       this._reactFrames(s, "refused", { inGame: true }); // F5: a bored look at the bee
       this._chirp(s, "buzz"); // F14
     } else if (info.round_over) {
       this._animate(s, s.pet, "perk", 300);
-      say("safe in the basket ♪");
+      say(`${info.wins} banked! safe from bees ♪`);
       this._chirp(s, "tap");
     } else if (Math.random() < SHINY_ODDS) {
       this._sparkle(s); // D-b: a shiny one, said only (the berry is the server's, the same)
@@ -581,13 +670,13 @@ class HatchPetCardGames extends HatchPetCardCare {
       s.propEl.hidden = true;
       if (info.done) {
         if (info.won) this._chirp(s, "win");
-        this._endGame(s, info.won ? `${info.wins} berries! you win ♪` : `${berries(info.wins)}. let's dig another time ♪`);
+        this._endGame(s, this._rewardLine(info.won ? `${info.wins} berries! you win ♪` : `${berries(info.wins)}. good try ♪`, info));
         this._gameEndType(s, info.won);
         return;
       }
       g.busy = false;
       this._digShow(s, info);
-      g.prompt = "dig or keep?";
+      g.prompt = info.basket ? "keep banks these. dig risks them!" : "dig or keep?";
       this._promptLater(s, g, mark, at);
       // Keep is blocked on an empty basket: focus on it moves to dig.
       const [keep, dig] = [this._modeButtons(s)[0], this._modeButtons(s)[3]];
@@ -603,7 +692,7 @@ class HatchPetCardGames extends HatchPetCardCare {
     g.basket = info.basket;
     g.lastAt = Date.now();
     g.busy = false;
-    g.prompt = "dig or keep?";
+    g.prompt = info.basket ? "keep banks these. dig risks them!" : "dig or keep?";
     this._digShow(s, info, true);
     this._write(s, GAME_COPY.dugThere, 60000);
     s.sayUntil = Date.now() + 60000;

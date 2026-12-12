@@ -603,13 +603,13 @@
   }
 
   async function settled(card) {
-    const deadline = Date.now() + 8000;
+    const deadline = performance.now() + 8000;
     for (;;) {
       const imgs = [...(card.shadowRoot?.querySelectorAll("img") || [])].filter((i) => i.getAttribute("src"));
       const slides = card._slides || [];
       const busy = !slides.length || slides.some((s) => !s.deferred && (!s.species || !s.world)) || imgs.some((i) => !i.complete);
       if (!busy) return;
-      if (Date.now() > deadline) throw new Error("card never settled (sprites missing?)");
+      if (performance.now() > deadline) throw new Error("card never settled (sprites missing?)");
       await new Promise((r) => setTimeout(r, 25));
     }
   }
@@ -845,7 +845,7 @@
   // What the shot measured, into the shot's .json: the cell and key sizes the board drew, and the
   // picker's buttons and the Hop row's rects (overlap with the close button, the prompt, each other).
   function hopInfo(card, s) {
-    const r = (el) => el && !el.hidden && el.getClientRects().length ? el.getBoundingClientRect() : null;
+    const r = (el) => el && !el.hidden && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden" ? el.getBoundingClientRect() : null;
     const box = s.gameBox.getBoundingClientRect();
     const rel = (q) => q && [q.left - box.left, q.top - box.top, q.right - box.left, q.bottom - box.top].map((n) => Math.round(n * 10) / 10);
     const hit = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -889,11 +889,19 @@
       info.overlaps = [];
       const all = [["prompt", bubble], ["row", row], ...games.map((g, i) => [`game${i}`, g])];
       for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
-        if (all[i][0] === "row" || all[j][0] === "row" || all[i][0] === "prompt") {
-          if (hit(all[i][1], all[j][1])) info.overlaps.push(`${all[i][0]}+${all[j][0]}`);
-        }
+        if (hit(all[i][1], all[j][1])) info.overlaps.push(`${all[i][0]}+${all[j][0]}`);
       }
       info.offFoot = games.concat(row).filter(Boolean).some((q) => q.bottom > box.bottom + 0.5);
+      const collisions = info.overlaps.filter((pair) => !pair.startsWith("prompt+"));
+      if (collisions.length || info.offFoot) throw new Error("picker buttons overlap or clip: " + collisions.join(", "));
+      for (const button of s.gameBox.querySelectorAll(".gpick button, .ghop")) {
+        const rect = r(button);
+        if (!rect || button.disabled) continue;
+        const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+        for (const [px, py] of [[x, y], [rect.left + 6, y], [rect.right - 6, y], [x, rect.top + 5], [x, rect.bottom - 5]]) {
+          if (!button.contains(card.shadowRoot.elementFromPoint(px, py))) throw new Error("blocked picker button: " + button.textContent);
+        }
+      }
     }
     return info;
   }
@@ -1204,6 +1212,18 @@
       if (shot.scrollEnd) cur.status.scrollTop = cur.status.scrollHeight;
     }
     if (shot.view === "games") card._startGame(cur, cur.buttons.play); // the button itself can be disabled
+    // Open the picker activity and exercise its real shell slots in order (one-based).
+    if (shot.view === "activity") {
+      card._startGame(cur, cur.buttons.play);
+      cur.gameBox.querySelector("[data-gameplay]")?.click();
+      if (!cur.activity) throw new Error("Activity did not open: " + shot.name);
+      for (const slot of shot.slots || []) card._modeClick(cur, slot - 1);
+      const panel = cur.activity.panel;
+      await Promise.all([...panel.querySelectorAll("img")].map((img) => img.decode()));
+      if (panel.scrollHeight > panel.clientHeight + 1 || panel.scrollWidth > panel.clientWidth + 1) {
+        throw new Error("Activity clipped: " + shot.name);
+      }
+    }
     // `pickWait`: ms to hold the picker, so a long line has given way to "pick a game!" (2 s) before the shot.
     if (shot.view === "games" && shot.pickWait) await new Promise((r) => setTimeout(r, shot.pickWait));
     if (shot.view === "board") {
@@ -1472,6 +1492,16 @@
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     await settled(card);
     window.bench.screenClass = cur.screen.className;
+    if (shot.deco) {
+      const shell = cur.device.getBoundingClientRect();
+      const shelf = card._viewport.getBoundingClientRect();
+      for (const img of root.querySelectorAll(".deco")) {
+        const r = img.getBoundingClientRect();
+        if (!r.width && card._card.classList.contains("compact")) continue;
+        if (r.width && (r.left < shelf.left || r.right > shelf.right ||
+            (r.left < shell.right && r.right > shell.left))) throw new Error("Decor behind shell: " + shot.name);
+      }
+    }
     if (shot.view === "board" || shot.view === "games" || shot.view === "crate") (window.bench.info ||= {}).hop = hopInfo(card, cur);
     if (shot.lightsAlign) (window.bench.info ||= {}).lights = lightsInfo(cur);
     if (shot.mode) (window.bench.info ||= {}).mode = await modeInfo(card, cur, shot);

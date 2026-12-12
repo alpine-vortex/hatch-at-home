@@ -3,7 +3,7 @@
 // Arrows, dots or a swipe move to the next device. All state lives in Home
 // Assistant; the card only draws and presses the pets' buttons and switch.
 
-const VERSION = "0.53.2";
+const VERSION = "0.54.0";
 // scripts/build-card.js swaps this for the card's content id (7 hex of its own sha256): Settings shows it.
 const BUILD = "__BUILD_ID__";
 const BASE = "/virtual_pet/frontend";
@@ -435,6 +435,15 @@ const ANSWER_RETRY_MS = 3000;
 const ANSWER_RESEND_EVERY_MS = 60000; // after a transport failure
 const ANSWER_KEEP_DAYS = 14; // ASK_LIKES_AGAIN_DAYS on the server
 const STASHED_QUESTIONS = ["fav_weather", "fav_season", "catchphrase", "fav_visitor"];
+// Other tabs must also abandon pending retries after Forget my data.
+function answerEpoch(userId, reset = false) {
+  const key = "hatch-answer-epoch-" + userId;
+  try {
+    if (reset) localStorage.setItem(key, Date.now() + "-" + Math.random());
+    return localStorage.getItem(key);
+  } catch { return null; }
+}
+
 function stashedAnswers(userId) {
   try {
     const list = JSON.parse(localStorage.getItem(ANSWERS_KEY + userId) || "[]");

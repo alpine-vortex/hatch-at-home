@@ -1,4 +1,4 @@
-class HatchPetCard extends HatchPetCardTasting {
+class HatchPetCard extends HatchPetCardWorldPuzzles {
   // --- Trait flair ----------------------------------------------------------
 
   _flairTick(s) {
@@ -169,25 +169,33 @@ class HatchPetCard extends HatchPetCardTasting {
   // it too, with no reward or penalty, or parks a Berry dig that has shown
   // something, so the next dig carries on. Every card-driven quit (✕, Escape,
   // a swipe, the status sheet, Play mid-game) comes here, so each one parks.
-  // Fire and forget; a failed call is silent.
-  // What a person's ✕ or Escape says: a dig that has shown something is parked, and says
-  // so (F8); anything else is "maybe later!".
+  // The screen closes immediately. Only the server can confirm a parked pile.
   _quitLine(s) {
-    const g = s.game;
-    return g?.kind === "dig" && (g.round || g.wins || g.basket) ? GAME_COPY.parked : "maybe later!";
+    return s.game?.kind === "dig" && !s.game.finished ? "closing…" : "maybe later!";
   }
 
-  _quitGame(s, line) {
-    const kind = s.game?.kind;
+  async _quitGame(s, line) {
+    const g = s.game;
+    const kind = g?.kind;
     const id = s.ids?.["sensor.mood"];
-    if (id && SERVER_GAMES.has(kind)) {
-      try {
-        Promise.resolve(this._hass.callService(
-          "virtual_pet", "play_game", { entity_id: id, game: kind, end: true, ...digShared(kind) },
-          undefined, false, true)).catch(() => {});
-      } catch (err) { /* silent */ }
-    }
+    const closing = s.closingGame = {};
     this._endGame(s, line);
+    if (!id || !SERVER_GAMES.has(kind) || g.finished) return;
+    // A quick exit can race the opening or the last guess. Close only the
+    // revision we just played, never a newer game opened on another screen.
+    let message = "couldn’t confirm. reopen to check";
+    try {
+      const pending = g.pending && (await g.pending)?.response;
+      const receipt = pending ? { session: pending.session, revision: pending.revision } : g.receipt;
+      if (pending?.done) message = "maybe later!";
+      else if (receipt?.session && (!pending || pending.result === "ok")) {
+        const res = await this._gameRequest({ entity_id: id, game: kind, end: true, ...receipt, ...digShared(kind) });
+        const reply = res?.response;
+        if (reply?.result === "ok" && reply.ended) message = reply.parked ? GAME_COPY.parked : "maybe later!";
+        else if (reply?.result === "conflict") message = "game changed on another screen";
+      }
+    } catch (err) { /* no receipt, no promise */ }
+    if (line && s.closingGame === closing && !s.game && s.ids?.["sensor.mood"] === id) this._write(s, message);
   }
 
   _endGame(s, line) {

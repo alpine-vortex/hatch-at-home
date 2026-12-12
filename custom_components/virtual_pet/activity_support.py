@@ -9,7 +9,8 @@ from typing import TYPE_CHECKING
 from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import config_validation as cv, entity_registry as er
+import voluptuous as vol
 
 from .const import DOMAIN
 
@@ -61,8 +62,72 @@ def gameplay_lock(pet: PetCoordinator) -> asyncio.Lock:
 
 def view(pet: PetCoordinator) -> dict:
     """Public capability flags, keyed to the current companion."""
+    state = pet.state
+    assert state is not None
     return {
         "pet_ref": incarnation(pet),
         "pond_channel": pet.world == "pond",
         "outing": pet.world == "tidepool",
+        "seed_toss": pet.world == "woodland"
+        and "mapleseed" in state.collection.get("woodland", {}).get("finds", {}),
     }
+
+
+def credit_play(
+    pet: PetCoordinator, connection: websocket_api.ActiveConnection, day: str
+) -> bool:
+    """Use the signed-in person, never a player ID supplied by the card."""
+    user = connection.user
+    return pet.activity_wish(None if user.system_generated else user.id, day)
+
+
+# These rounds live entirely on the card. A finish can answer a play wish,
+# like pressing Play, but cannot claim game stats, energy or a find.
+LOCAL_PLAY = {
+    "fetch": "hearth",
+    "channel": "pond",
+    "stars": "nightsky",
+    "shelter": "terrarium",
+}
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/activity_wish",
+        vol.Required("entity_id"): cv.entity_id,
+        vol.Required("pet_ref"): vol.Match(r"^[0-9a-f]{32}$"),
+        vol.Required("day"): vol.Match(r"^\d{4}-\d{2}-\d{2}$"),
+        vol.Required("activity"): vol.In(LOCAL_PLAY),
+    }
+)
+@websocket_api.async_response
+async def websocket_activity_wish(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
+) -> None:
+    pet = pet_for(hass, connection, msg["entity_id"], control="button.play")
+    if pet is None:
+        connection.send_error(msg["id"], "forbidden", "Play is unavailable")
+        return
+    async with gameplay_lock(pet):
+        state = pet.state
+        granted = False
+        if (
+            state
+            and pet._current()
+            and incarnation(pet) == msg["pet_ref"]
+            and pet.world == LOCAL_PLAY[msg["activity"]]
+            and (msg["activity"] != "fetch" or state.species == "corgi")
+            and not (
+                state.resting
+                or state.asleep
+                or state.sick
+                or state.call
+                or (state.away and pet.privacy)
+            )
+        ):
+            granted = credit_play(pet, connection, msg["day"])
+        connection.send_result(msg["id"], {"granted": granted})
+
+
+def register(hass: HomeAssistant) -> None:
+    websocket_api.async_register_command(hass, websocket_activity_wish)

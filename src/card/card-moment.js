@@ -282,7 +282,8 @@ class HatchPetCardMoment extends HatchPetCardVisit {
       }
       case "bond_up": { // only the person whose bond it is gets it (the channel)
         if (sharedScreen()) break; // nothing personal on a shared screen
-        const game = GAMES.find((g) => g.key === m.favourite);
+        const game = GAMES.find((g) => g.key === m.favourite) ||
+          ({ hop: { label: "Hop" }, "crate-push": { label: "Crate Push" } })[m.favourite];
         line(game ? `${game.label} is our game now! ♥`
           : m.nickname ? `I'll call you ${m.nickname} now ♥`
           : m.level >= BOND.max ? "you're my very best friend ♥"

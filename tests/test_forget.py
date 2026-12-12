@@ -413,3 +413,82 @@ async def test_diagnostics_hold_no_user_id_from_a_dream_pick_after_forget_me(
     assert (await client.receive_json())["success"]
     diag = await async_get_config_entry_diagnostics(hass, config)
     assert ada.id not in json.dumps(diag, default=str)
+
+
+async def test_failed_pet_erase_is_retried_even_if_memory_is_clean(
+    hass, hass_storage, hass_ws_client, monkeypatch
+):
+    ada, token = await a_user(hass)
+    now = dt_util.utcnow().timestamp()
+    hass_storage[PEOPLE_KEY] = people_store(
+        {ada.id: {"birthday_skipped": True, "my_day": True}}
+    )
+    hass_storage[STORE_KEY] = hatched_pet(
+        now,
+        bonds={ada.id: {"points": 17}},
+        dream_picks=[{"user": ada.id, "pick": "sea", "at": now}],
+    )
+    entry = await setup(hass)
+    pet = entry.runtime_data
+    client = await hass_ws_client(hass, token)
+
+    async def fail(*args):
+        raise OSError("synthetic write failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(pet.store, "async_save_required", fail)
+        await client.send_json_auto_id({"type": "virtual_pet/forget_me"})
+        assert (await client.receive_json())["error"]["code"] == "erase_pending"
+        assert not pet.state.dream_picks
+        assert pet.people.pending_erasure(entry.entry_id) == (ada.id,)
+    await client.send_json_auto_id({"type": "virtual_pet/forget_me"})
+    assert (await client.receive_json())["success"]
+    assert not hass_storage[STORE_KEY]["data"]["dream_picks"]
+    assert "pending_erasure" not in hass_storage[PEOPLE_KEY]["data"]
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert not entry.runtime_data.state.dream_picks
+    assert entry.runtime_data.state.bonds[ada.id]["points"] == 17
+    assert saved_people(hass_storage)[ada.id] == {"birthday_skipped": True}
+
+
+async def test_unloaded_pet_finishes_pending_erase_before_rejoining(
+    hass, hass_storage, hass_ws_client, monkeypatch
+):
+    ada, token = await a_user(hass)
+    now = dt_util.utcnow().timestamp()
+    hass_storage[STORE_KEY] = hatched_pet(now)
+    pip = await setup(hass)
+    moss = await add_moss(hass)
+    third = MockConfigEntry(
+        domain=DOMAIN,
+        title="Fern",
+        data={CONF_NAME: "Fern", "new_pet": True},
+        entry_id="fern",
+    )
+    third.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(third.entry_id)
+    for entry in (pip, moss, third):
+        entry.runtime_data.state.dream_picks = [
+            {"user": ada.id, "pick": "sea", "at": now}
+        ]
+        await entry.runtime_data.async_save_now()
+    client = await hass_ws_client(hass, token)
+    people = pip.runtime_data.people
+    original = people.forget
+
+    async def during_write(user):
+        await original(user)
+        assert await hass.config_entries.async_unload(moss.entry_id)
+
+    monkeypatch.setattr(people, "forget", during_write)
+    await client.send_json_auto_id({"type": "virtual_pet/forget_me"})
+    assert (await client.receive_json())["error"]["code"] == "erase_pending"
+    assert (
+        not pip.runtime_data.state.dream_picks
+        and not third.runtime_data.state.dream_picks
+    )
+    assert people.pending_erasure("moss") == (ada.id,)
+    assert await hass.config_entries.async_setup(moss.entry_id)
+    assert not moss.runtime_data.state.dream_picks
+    assert not people.pending_erasure("moss")
+    assert not hass_storage[MOSS_KEY]["data"]["dream_picks"]

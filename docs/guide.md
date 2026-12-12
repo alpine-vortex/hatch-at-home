@@ -10,7 +10,7 @@ looks, what it says and what it asks for.
 
 Status: the pet, its house and its family are built (see the Roadmap at the end).
 The pet lives in HA: stats, calls, care misses, poop, sleep, weight,
-discipline, two games (left or right, higher or lower) and chore treats. It sits on a pixel-art **device
+discipline, three short games, puzzle boards, world activities and chore treats. It sits on a pixel-art **device
 shelf** card and reacts to your house: weather, indoor temperature, lights,
 bedtime, people coming and going, the TV and music, and the moon. It learns traits,
 grows up with an upbringing, and starts new generations that you can follow in its
@@ -107,12 +107,15 @@ download, restart. HACS replaces the folder you copied.
   that asks for it. Reduced motion skips the fill.
 - The screen shows the pet, its scene and a speech bubble. The bubble says what's on
   its mind, or why it refused something ("i'm full!").
-- **Play** offers three games. It opens a picker that starts on the
+- **Play** offers three short games, boards and activities for your world. It opens a picker that starts on the
   last game you picked. **Left or right:**
   the pet hides on one side and you guess with the arrows; a win cheers it up more than
   plain play. **Higher or lower:** the pet shows a number from 1 to 9 and you guess
   whether the next is lower (lo) or higher (hi); it's mostly skill, so a win pays like
-  plain play. Five rounds each; three right guesses win. The quit button (the eighth round button) stops a game. **Berry dig:**
+  plain play. Five rounds each; three right guesses win. On the last Higher or Lower turn, try
+  **Near** (N) before your guess to predict a jump of one or two. Getting both
+  right adds a sparkle. The score still depends only on the direction.
+  The eighth button or Escape quits. **Berry dig:**
   each round the pet faces a leaf pile hiding 6 berries and 2 bees (the number is the
   leaves left). **dig** turns one leaf: a berry goes in this round's basket, a bee scares
   the basket off and ends the round. **keep** banks the basket and ends the round. Five
@@ -121,24 +124,64 @@ download, restart. HACS replaces the folder you copied.
   round and bank, however much later. Each person has their own; someone else starts
   fresh. (The `play` button entity is still plain play, for
   automations and voice.)
+- **Energy and rewards.** Start a short game or a paying board with an awake,
+  hatched pet and at least 15 energy. A finished short game or paid win costs
+  10 energy, 5 hunger and 3 weight. Base joy for winning is 30 for Left or
+  Right, 21 for Higher or Lower and 23 for Dig. A loss still earns 12.
+  Happiness stops at 100. The result shows the change that actually fit.
+- **Play → Today's boards** opens these puzzles. Arrows move, Z undoes, R
+  restarts and Escape leaves. The shell buttons work without a keyboard.
+  - **Hop of the Day** asks you to collect the finds and reach the nest.
+    Pads sink behind you. Try the special move (S) to get across a gap.
+    The pet's first win each day earns 23 base joy. Sink every pad for the
+    day's tidy find, even on a later try. You have 200 moves.
+  - **Crate Push** asks you to push each crate onto a spot. You can't pull.
+    Easy, Normal and Hard pay 14, 20 and 26 base joy per solved round, up to
+    99 rounds per level per day. At 400 moves, undo or restart. Finish within
+    par on Normal or Hard for the day's first neat find. **Hint** (H) can
+    show a step or tell you how far to undo. Either costs everyone the neat
+    chance on that round, with a second tap to confirm when it matters.
+    An unknown answer costs nothing. Joy is unchanged. Choose **Free practice**
+    even below 15 energy for fresh puzzles with no charge, reward or saved route.
+  - Today's solo moves stay in this browser. A solved board still needs Home
+    Assistant to confirm the win. Reopen it or retry before the day changes.
+    Check the basket for finds. With three items in it, a new find goes straight
+    into the collection and a repeat adds nothing.
 - **More ways to play together**
   - **Tidepool** has **Outing** in Play. Follow the bubbles or the glint, then come
     home with a different discovery. You can leave a route and resume it on another screen.
+    Bring sea glass back from the ridge to try shading the pool next time.
     When the shore crab leaves a calling card, tap it to build a shelter together.
     The invitation stays through the following Home Assistant day.
   - **Pond** has **Channel** in Play. Open a gate to float a seed pod in the rain,
     or guide the pet across exposed stones when it is dry. Each round keeps the
-    layout it started with. Without a weather reading, you get the stepping stones.
+    layout it started with. Check which bank your pet starts on each time. Without a weather reading, you get the stepping stones.
   - **Woodland** has **Furnish** on the status page. Place a hideout, or place an
     acorn-cap cup once the shell has found an ordinary acorn. Tap a furnishing to
-    see the pet use it. The pet may also use it on its own.
+    see the pet use it. Find a maple seed and the pet can toss it from the hideout.
   - **Hearth corgis** have a ball on the pet screen. Tap it to play fetch, try a
-    straight or banked roll, and call the corgi back for another go. **Make a snack**
+    straight or banked roll, and call the corgi back for another go. After two
+    returns the pup suggests a different throw. Fetch never feeds the pet.
+    **Make a snack**
     in Play lets you prepare a biscuit with either of two toppings and see which
-    your corgi likes. Serving it counts as ordinary snack care.
+    your corgi likes. Serving it counts as ordinary snack care (+6 weight, −2 health
+    within the usual limits). Retry a lost reply to check that same serving.
+  - **Night Sky → Star trail** uses the arrows to link stars 1, 2 and 3 in order.
+    You can't cross your trail. Press Undo (Z) to backtrack.
+  - **Terrarium → Sun shelter** gives each shade a heat value. The left, up
+    and right arrows flip the left, middle and right shades. Each also flips
+    its neighbour to the right. Match the target and press Rest (down arrow).
+    Both puzzles offer another layout with Again (R).
   - **Household Hop** is under **Today’s boards**. Leave a board partway through
     and another person can continue it on their own screen. It has its own
-    progress, including after a reload or a change of day.
+    progress, including after a reload or a change of day. With an adult, choose
+    **Relay** at the start or on a saved turn. Make one move, then **Pass** or
+    keep playing solo. The next player sees how many steps were saved, without
+    a name. You can take turns on one screen.
+  - Finish a short game, earn a board win, bring the pod or ball back, return
+    from an outing, solve a star or shelter puzzle, or pass or finish a shared
+    board to answer a play wish. It counts once per day for the pet. Practice
+    and idle actions don't count.
   - **Bedtime together** can show up during the first week after an egg you laid
     in a separate shell hatches. If the parent is still in its shell, invite it
     over and dim the lamp to tuck the little one in.
@@ -889,7 +932,7 @@ its own settings.
 All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
 
 - **Calls:** when hunger or happiness drops below 25, energy below 20, a poop
-  sits for 30 minutes, or it gets sick, the pet calls. You have 20 minutes to
+  sits for 8 hours, or it gets sick, the pet calls. You have 20 minutes to
   answer (feed, play, lights out, clean, medicine). A missed call is a
   **care miss**. After a miss, it won't count another miss for it until the stat
   recovers above 40, but if the need lasts it asks again every 4 hours.
@@ -905,8 +948,9 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
   sick) teaches a little, once per care.
 - **Praise:** cheers it up, but each press within half an hour gives less (8, 4,
   2, then nothing), and after the day's first three, only a touch. It can't
-  stand in for play.
-- **Poop:** a meal comes out about 2 hours later. Poop older than an hour slowly
+  stand in for play. The first praise of the day from each person can earn
+  bond even at full happiness. Later praise needs to help or reinforce care.
+- **Poop:** a meal comes out about 2 hours later. Poop older than 10 hours slowly
   costs health and may make it sick. *Clean* flushes it.
 - **Sleep:** bedtime 23:00, wake 07:00 (change both in the options). Lights-out puts it
   to bed; outside sleep hours that's a nap that ends when it's rested. Left up
@@ -914,27 +958,25 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
   lights-out off during sleep hours costs a little happiness. No calls while asleep.
   If its energy runs out, it falls asleep where it is (no penalty: the energy call
   before that was the warning).
-- **Weight:** 0–100, healthy between 25 and 75. Meals (+4) and snacks (+6) add to it;
-  being awake (−0.7 an hour), play (−3) and a game (−4) burn it off. Three meals a
-  day roughly balance out, so snacks are what tip it. Too heavy or too light, it
-  stops healing; too heavy, it can also get sick. Starving loses weight.
-- **The games:** five rounds from the card, or `virtual_pet.play_game`: `guess`
-  `left`/`right` plays left or right (the first guess starts it; the answer says where
-  the pet went). For higher or lower, call it with `game: higher_lower` and no guess to
-  start and see the first number, then `guess` `lower`/`higher`. For the berry dig, call
-  it with `game: dig` and no guess to start, then `guess` `dig` or `keep`; `round` in the
-  answer is rounds finished (a berry doesn't finish one), with `wins` (berries banked),
-  `basket`, `leaves`, and after a tap `found` (`berry`, `bee` or `kept`) and `round_over`.
-  `keep` on an empty basket answers `empty_basket` and changes nothing. A game costs energy
-  like play, and an unfinished one is dropped after 3 minutes (a guess after that
-  starts a new left or right game, and its answer has `restarted: true`; higher or
-  lower and the berry dig answer `no_game`). `end: true` (the card's quit button) ends the game in
-  progress with no reward, penalty or log line; a berry dig that has started is put aside
-  instead (`parked: true` in the answer) for whoever ended it, and their next dig carries
-  on from it. Calls with no person (automations) share one household slot. A dig guess
-  with no game answers `no_game`, with `parked: true` if the caller's dig is put aside. Each pet counts games
-  played and won per game (attribute `games` on the life stage and debug sensors,
-  diagnostics, and the journal).
+- **Weight** is healthy from 25 to 75. Feed gives up to 35 hunger points
+  normally and up to 65 for a hungry pet. Each point eaten adds 0.14 weight.
+  A snack adds 6. Being awake burns 0.5 an hour and more above 50. Play and
+  finished games each burn 3. Outside the healthy range healing stops.
+- **Automations using `virtual_pet.play_game` need a start call.** Send
+  `entity_id` and `game` without a guess. Keep the returned `session` and
+  `revision`. Include both on **every** guess and on `end: true`, keeping the
+  same game and player. Replace them with the latest pair after each reply,
+  even when a berry leaves the round open. On `conflict` or `no_game`, stop
+  and reopen to see the current position. Never replay the old guess.
+  - `left_right` takes `left` or `right`. For `higher_lower`, read `number`
+    first, then send `lower` or `higher`. For `dig`, send `dig` or `keep`.
+    `round` counts completed rounds, `wins` counts banked berries, and
+    `basket` is at risk. Keeping an empty basket gives `empty_basket`.
+  - Quit costs nothing. A guessed direction game counts as unfinished. Higher
+    or Lower keeps the displayed number for 30 minutes. A started Dig resumes
+    after a confirmed `parked: true` for that player. Automations without a
+    person share one slot. A switch or server timeout after a completed round
+    can cost a game and count as a loss. The idle limit is three minutes.
 - **Chores:** map a to-do list in the options, and every item ticked off earns a treat.
 - **Passing moments** (cosmetic, while it's awake and home):
   - It watches the sunset, greets the sunrise, and says good morning at the first
@@ -1450,7 +1492,7 @@ HACS's and Home Assistant's checks and the tests on every push.
 3. ✅ Home awareness: options (entity mapping, bedtime, privacy), weather, light, bedtime, presence, activity, AQI and requests
 4. Life (in progress): ✅ traits, ✅ generations and journal, ✅ moon, ✅ notifications, ✅ adult forms, ✅ upbringing, ✅ weight; still to come: bird visits from BirdNET-Pi
 5. ✅ HACS packaging
-6. Play (in progress): ✅ chore treats, ✅ the left or right game, ✅ higher or lower, ✅ talking to it through Assist, ✅ 30 species
+6. Play (in progress): ✅ chore treats, ✅ the left or right game, ✅ higher or lower, ✅ Berry dig, ✅ daily and shared boards, ✅ world activities, ✅ talking to it through Assist, ✅ 30 species
 7. ✅ Friends and seasons: a bond with each person, world visitors, Halloween, Thanksgiving and winter lights, shells and the settings gear, device charm (the infrared link, the backlight, sounds and babble)
 
 ## License

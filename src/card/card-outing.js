@@ -3,6 +3,8 @@ const OUTING_VERSION = 1;
 const OUTING_SCENES = {
   landing: { text: "The shore path is just ahead.", actions: ["walk"], x: 49, y: 94 },
   fork: { text: "Bubbles left. Glint right.", actions: ["pool", "ridge"], x: 50, y: 88 },
+  pool_glass: { text: "Glare hides the bottom. Tilt the glass.", actions: ["shade", "shine"], x: 72, y: 91 },
+  pool_clear: { text: "In the shade, five arms wave!", actions: ["look"], x: 69, y: 90, pose: "excited" },
   pool_edge: { text: "Your pet watches the pool.", actions: ["wait", "look"], x: 66, y: 91 },
   pool_early: { text: "The water clouds. Let it settle.", actions: ["wait", "look"], x: 66, y: 91 },
   pool_signal: { text: "A ripple! Time to look.", actions: ["look"], x: 63, y: 90, pose: "excited" },
@@ -12,6 +14,9 @@ const OUTING_SCENES = {
   ridge_ending: { text: "We found green sea glass!", actions: ["return"], x: 42, y: 94, pose: "excited" },
 };
 const OUTING_CAPS = {
+  glass: { slot: 1, cap: "glass", label: "Take the sea glass to the pool", key: "g", icon: "special" },
+  shade: { slot: 0, cap: "shade", label: "Shade the water", key: "ArrowLeft", icon: "left" },
+  shine: { slot: 3, cap: "shine", label: "Reflect light into the pool", key: "ArrowRight", icon: "right" },
   walk: { slot: 1, cap: "ahead", label: "Walk up the path", key: "ArrowUp", icon: "up" },
   pool: { slot: 0, cap: "pool", label: "Follow the bubbles to the pool", key: "ArrowLeft", icon: "left" },
   ridge: { slot: 3, cap: "ridge", label: "Follow the glint to the ridge", key: "ArrowRight", icon: "right" },
@@ -40,6 +45,9 @@ const OUTING_STYLE = `
     border: 3px solid #5f5947; box-shadow: 0 0 0 2px #372e27, inset 0 0 0 2px #75afb6;
     border-radius: 34% 60% 34% 48%; background: #294a58;
   }
+  [data-node="pool_glass"] .outing-pool { background: linear-gradient(130deg, #3f9fa8 25%, #fffcde 47%, #478b97 58%); }
+  [data-node="pool_clear"] .outing-pool { background: #176259; }
+  [data-node="pool_clear"] .outing-discovery.star { opacity: .7; }
   [data-node="pool_early"] .outing-pool { background-color: #71645a; }
   .outing-ripple {
     position: absolute; left: 25%; bottom: 15%; width: 28%; height: 18%;
@@ -96,7 +104,8 @@ class HatchPetCardOuting extends HatchPetCardPondChannel {
     const outing = { node: "landing", revision: null, request: null, retry: null, note: OUTING_OPENING };
     const opened = this._activityOpen(s, {
       id: "outing", title: "Tidepool outing", scene: true, from,
-      text: () => outing.note || OUTING_SCENES[outing.node].text,
+      text: () => outing.note || (outing.glass && outing.node === "fork"
+        ? "Try your sea glass at the pool!" : OUTING_SCENES[outing.node].text),
       buttons: () => this._outingButtons(s, outing),
       render: (box) => this._outingDraw(box, s, outing.node),
       close: () => this._stop(s, OUTING_REQUEST),
@@ -115,7 +124,9 @@ class HatchPetCardOuting extends HatchPetCardPondChannel {
     }
     if (outing.revision === null) return [];
     const caps = [];
-    for (const action of OUTING_SCENES[outing.node].actions) {
+    const actions = [...OUTING_SCENES[outing.node].actions];
+    if (outing.glass && outing.node === "fork") actions.push("glass");
+    for (const action of actions) {
       const { slot, label, cap, key, icon } = OUTING_CAPS[action];
       caps[slot] = {
         label, cap, keys: [key], disabled: !!outing.request,
@@ -170,6 +181,7 @@ class HatchPetCardOuting extends HatchPetCardPondChannel {
     }
     outing.request = null;
     outing.node = reply.node;
+    outing.glass = reply.glass === true;
     outing.revision = reply.revision;
     outing.note = reply.result === "changed" ? "The outing moved ahead on another screen." : "";
     this._activityUpdate(s);
@@ -204,6 +216,8 @@ class HatchPetCardOuting extends HatchPetCardPondChannel {
     }
     if (node.startsWith("pool_")) {
       add(scene, "div", "outing-pool");
+      if (node === "pool_glass") picture(art("find_tidepool_greenseaglass"), "outing-discovery glass");
+      if (node === "pool_clear") picture(art("visitor_tidepool_seastar_1"), "outing-discovery star");
       if (node === "pool_signal") add(scene, "i", "outing-ripple");
       if (node === "pool_ending") {
         picture(art("visitor_tidepool_seastar_1"), "outing-discovery star");

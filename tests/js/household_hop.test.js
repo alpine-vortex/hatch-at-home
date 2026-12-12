@@ -143,3 +143,27 @@ test("Leave for later records the handoff before closing the activity", async ()
   await settle();
   assert.equal(h.slide.activity, null);
 });
+
+test("adult relay offers a pass after one saved step, with solo continuation on the same card", async () => {
+  const h = harness(empty);
+  h.slide.drawn = "adult";
+  await h.open();
+  h.press("Take turns, one step each");
+  h.requests.at(-1).resolve({ result: "ok", state: active(1) });
+  await settle();
+  h.press("Step right");
+  h.requests.at(-1).resolve({ result: "ok", state: active(2, "b") });
+  await settle();
+  assert.match(h.slide.activity.text(), /Pass/);
+  h.press("Pass the saved board");
+  assert.equal(h.requests.at(-1).message.action, "handoff");
+  const saved = active(3, "b", true);
+  h.push(saved);
+  h.requests.at(-1).resolve({ result: "ok", state: saved });
+  await settle();
+  await h.open();
+  assert.match(h.slide.activity.text(), /1 step saved/);
+  h.press("Continue from the saved tile");
+  h.press("Step right");
+  assert.equal(h.requests.at(-1).message.cell, 2);
+});

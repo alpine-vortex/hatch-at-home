@@ -38,6 +38,7 @@ function load(shared = false) {
     grab(/\nconst MEMORY_DREAM_LABEL = [^\n]*\n/),
     grab(/\nconst GAMES = \[[\s\S]*?\n\];\n/),
     grab(/\nconst STASHED_QUESTIONS = [^\n]*\n/),
+    grab(/\nfunction answerEpoch\([\s\S]*?\n\}\n/),
     grab(/\nconst ANSWER_RETRY_MS = [^\n]*\n/),
     grab(/\nconst SHARED_KEY = [^\n]*\n/),
     grab(/\nfunction sharedScreen\(\) \{[\s\S]*?\n\}\n/),

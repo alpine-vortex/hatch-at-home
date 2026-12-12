@@ -225,3 +225,27 @@ async def test_crate_day_is_on_the_sensor_and_saved(hass, now, hass_storage):
     assert attrs["crate_day"]["day"] == MONDAY
     saved = model.PetState.from_dict(pet_of(hass).state.to_dict())
     assert saved.crate_day == pet_of(hass).state.crate_day
+
+
+@pytest.mark.parametrize("energy", [15, 16, 24, 25])
+async def test_next_needs_the_energy_left_after_payment(
+    hass, now, hass_storage, energy
+):
+    await ready(hass, now, hass_storage, energy=energy)
+    _, info = await settle_ok(hass, "easy")
+    assert info["paid"]
+    reply = await call(hass, "board", level="easy")
+    assert reply["result"] == ("ok" if energy >= 25 else "too_tired")
+    practice = await call(hass, "board", practice=True, round=1)
+    assert practice["result"] == "ok"
+
+
+async def test_last_round_of_a_level(hass, now, hass_storage):
+    await ready(hass, now, hass_storage, energy=100)
+    pet = pet_of(hass)
+    _, first = await settle_ok(hass, "easy")
+    assert first["paid"]
+    pet.state.crate_day["rounds"]["easy"] = 98
+    _, last = await settle_ok(hass, "easy")
+    assert last["paid"] and last["round"] == 99
+    assert await call(hass, "board", level="easy") == {"result": "enough"}

@@ -15,6 +15,7 @@ only through the visit's response, or their own phone. Diagnostics leave it out.
 from __future__ import annotations
 
 import asyncio
+import copy
 from datetime import date, timedelta
 from pathlib import Path
 import random
@@ -25,13 +26,12 @@ import unicodedata
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import model, rates as R
 from .backup import NOTHING, async_backup, async_clear_if_restored
 from .const import CONF_MEMORY, DOMAIN, LOGGER
-from .saving import CappedSave
+from .saving import CappedSave, RequiredStore
 
 STORE_KEY = f"{DOMAIN}.people"
 STORE_VERSION = 1
@@ -208,7 +208,7 @@ class People:
 
     def __init__(self, hass: HomeAssistant) -> None:
         self._hass = hass
-        self._store: Store[dict[str, Any]] = Store(hass, STORE_VERSION, STORE_KEY)
+        self._store = RequiredStore(hass, STORE_VERSION, STORE_KEY)
         self._saver = CappedSave(hass, self._store, lambda: self.data)
         self.data: dict[str, Any] = {"people": {}, "weather": {}}
         self._locks: dict[str, asyncio.Lock] = {}
@@ -221,6 +221,9 @@ class People:
         # and a mood ({kind, day}). A restart drops both (fresh-expand F1, E13).
         self._texts: dict[str, str] = {}
         self._moods: dict[str, dict[str, str]] = {}
+        self._users_pruned: str | None = None
+        self._pruning_users = False
+        self._prune_dirty = False
         self._pruned: str | None = None  # the local date prune last ran for
 
     def lock(self, user: str) -> asyncio.Lock:
@@ -260,6 +263,11 @@ class People:
                 if isinstance(day, str) and isinstance(kinds, list)
             },
         }
+        for entry, users in _mapping(loaded.get("pending_erasure")).items():
+            if isinstance(entry, str) and isinstance(users, list):
+                for user in users:
+                    if isinstance(user, str):
+                        self.queue_erasure(entry, user)
         if house := _house(loaded.get("house")):
             self.data["house"] = house
         raw = _mapping(loaded.get("people"))
@@ -296,7 +304,24 @@ class People:
         self._saver.save()
 
     async def async_save_now(self) -> None:
-        await self._store.async_save(self.data)
+        await self._store.async_save_required(lambda: copy.deepcopy(self.data))
+
+    def queue_erasure(self, entry: str, user: str) -> None:
+        pending = self.data.setdefault("pending_erasure", {}).setdefault(entry, [])
+        if user not in pending:
+            pending.append(user)
+
+    def pending_erasure(self, entry: str) -> tuple[str, ...]:
+        return tuple(self.data.get("pending_erasure", {}).get(entry, ()))
+
+    def finish_erasure(self, entry: str, user: str) -> None:
+        pending = self.data.get("pending_erasure", {})
+        if user in pending.get(entry, ()):
+            pending[entry].remove(user)
+            if not pending[entry]:
+                del pending[entry]
+            if not pending:
+                del self.data["pending_erasure"]
 
     async def forget(self, user: str) -> None:
         """Erase one person's record ("forget my data"), saved at once: a
@@ -574,13 +599,29 @@ class People:
         return changed
 
     def prune_daily(self, today: str) -> bool:
-        """Once per house per local date (the first tick that sees it). True if it
-        ran: the caller then runs `async_prune_users` (it awaits, this can't)."""
+        """Expire follow-ups once per house per local date."""
         if self._pruned == today:
             return False
         if self.prune(today):
             self.save()
         return True
+
+    def schedule_user_prune(self, today: str) -> None:
+        """Startup and follow-ups may already have run the synchronous prune."""
+        if self._users_pruned == today or self._pruning_users:
+            return
+        self._pruning_users = True
+
+        async def sweep() -> None:
+            try:
+                await self.async_prune_users()
+                self._users_pruned = today
+            except Exception as err:
+                LOGGER.warning("User cleanup will retry (%s)", type(err).__name__)
+            finally:
+                self._pruning_users = False
+
+        self._hass.async_create_background_task(sweep(), "virtual_pet prune users")
 
     async def async_prune_users(self) -> int:
         """The daily prune's async half (memory plan M3a, owner Q4): the memory of
@@ -595,8 +636,10 @@ class People:
                 person = self.data["people"].get(user)
                 if person is not None and person.pop("memory", None) is not None:
                     gone += 1
-        if gone:
+                    self._prune_dirty = True
+        if self._prune_dirty:
             await self.async_save_now()
+            self._prune_dirty = False
         return gone
 
     def open_event(self, user: str) -> dict[str, Any] | None:
@@ -967,7 +1010,14 @@ def _person(record: dict[str, Any]) -> dict[str, Any]:
         if not out["follow"]:
             del out["follow"]
     asked = out.get("asked")
-    if asked and "later_kind" in asked and asked["later_kind"] not in QUESTION_KINDS:
+    if (
+        asked
+        and "later_kind" in asked
+        and (
+            not isinstance(asked["later_kind"], str)
+            or asked["later_kind"] not in QUESTION_KINDS
+        )
+    ):
         out["asked"] = {k: x for k, x in asked.items() if k != "later_kind"}
     if "follow_asked" in out:
         days = out["follow_asked"]

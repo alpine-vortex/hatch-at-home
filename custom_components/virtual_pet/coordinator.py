@@ -39,7 +39,6 @@ from homeassistant.helpers import (
 )
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.event import async_track_state_change_event
-from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import TemperatureConverter
@@ -132,7 +131,7 @@ from .home import (
 from .names import name_taken, pet_name
 from .react import counts as react_counts, is_native as react_native
 from .repairs import missing_entity_ids, placeholders
-from .saving import CappedSave
+from .saving import CappedSave, RequiredStore
 from .species import load_catalog
 from .watcher import BAD, Signature, Watcher, daily_forecast, doorbell_rang, moved
 
@@ -237,28 +236,8 @@ def _log_damage(message: str, title: str, err: BaseException) -> None:
     LOGGER.debug(message, title, exc_info=err)
 
 
-class PetStore(Store[dict[str, Any]]):
+class PetStore(RequiredStore):
     """The pet's JSON file, with a hook for future schema migrations."""
-
-    async def async_save_required(self, snapshot: Callable[[], dict[str, Any]]) -> None:
-        """Use HA's normal writer lock and report IO failures to the caller."""
-        async with self._write_lock:
-            if self._read_only:
-                raise OSError("The companion save is read-only")
-            self._manager.async_invalidate(self.key)
-            self._async_cleanup_delay_listener()
-            self._async_cleanup_final_write_listener()
-            # The new snapshot includes everything queued by a delayed write.
-            # A change during this write will schedule its own view afterwards.
-            self._data = None
-            await self._async_write_data(
-                {
-                    "version": self.version,
-                    "minor_version": self.minor_version,
-                    "key": self.key,
-                    "data": snapshot(),
-                }
-            )
 
     async def async_save_capped(self, snapshot: Callable[[], dict[str, Any]]) -> None:
         """Resolve a capped ordinary save after earlier gameplay writes finish."""
@@ -358,6 +337,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         self._sitter_last: dict[str, Any] | None = None
         # A call notification is on the phones (cleared when the call is over).
         self._call_notified = False
+        self._phone_call: tuple[str, model.Call | None, str] | None = None
         # This sickness is on the phones already (became_sick, until it
         # recovers or sleeps): its sick call, even a tick later after a hand
         # wake, sends nothing more.
@@ -383,9 +363,6 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         # The person behind the care being applied (bonds), and when each person
         # last looked in (virtual_pet.visit; in memory).
         self._actor: str | None = None
-        # Games dropped unfinished (idle, asleep, switched from): the
-        # next guess of that kind starts a new game, and its reply says so.
-        self._dropped_games: set[str] = set()
         # Hop of the Day's boards, today's only, in memory: one shared build per
         # (day, world, family, specials, w, h), so two screens calling at once
         # run the generator once (ship 3a's settle reads the same cache).
@@ -647,21 +624,38 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                     downtime = 0.0
                     await self._damaged(data, salvaged=True, again=True)
                 else:
-                    await async_clear_if_restored(
-                        self.hass, f"save_damaged_{self.pet_id}"
-                    )
+                    if self.state.clock_repaired:
+                        await self._damaged(data, salvaged=True, again=True)
+                    else:
+                        await async_clear_if_restored(
+                            self.hass, f"save_damaged_{self.pet_id}"
+                        )
                     if self.hass.state is not CoreState.running:
                         # HA itself is starting: the card plays the power-on
                         # gag. Not a reload, a new egg, or a damaged save.
                         self._powered_on = dt_util.utcnow().isoformat()
             LOGGER.debug("Caught up %.1f min of downtime (frozen)", downtime / 60)
             self.debug["last_catch_up_minutes"] = round(downtime / 60, 1)
-            if self.state.species is None and old_species:
+            if (
+                self.state.generation == 1
+                and self.state.species is None
+                and old_species
+                and CONF_WORLD not in self.config_entry.data
+            ):
                 # Set up before worlds existed (phase 2): keep the species it
                 # was created as, whether it has hatched yet or not.
                 self.state.species = old_species
                 if model.life_stage(self.state) != "egg":
                     self.state.raised.append(old_species)
+        if old_species:
+            # Retire the legacy choice only after the converted save is durable.
+            await self.async_save_now()
+            migrated = dict(self.config_entry.data)
+            migrated.pop(CONF_SPECIES)
+            migrated[CONF_WORLD] = self.world
+            self.hass.config_entries.async_update_entry(
+                self.config_entry, data=migrated
+            )
         if self.state.egg_choice not in self.egg_roster:
             # The world changed under the choice (reconfigure): back to a surprise.
             self.state.egg_choice = None
@@ -1285,12 +1279,9 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         self._fire(events, simulated)
         self._pick_favourite()
         # Follow-ups past their day (F1); then the memory of removed HA users (M3a).
-        if self.people.prune_daily(self._today(now)[0]):
-            # On hass, not the entry: a reload of this pet's entry must not cancel
-            # the house's once-a-day prune (it is not retried that day).
-            self.hass.async_create_background_task(
-                self.people.async_prune_users(), "virtual_pet prune users"
-            )
+        today = self._today(now)[0]
+        self.people.prune_daily(today)
+        self.people.schedule_user_prune(today)
         self._save()
 
     def _pick_favourite(self) -> None:
@@ -1314,8 +1305,6 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                 self._sitter_last = {"at": rounds[-1]["at"], "did": rounds[-1]["did"]}
             events = [e for e in events if e["type"] != "sitter_round"]
         for event in events:
-            if event["type"] == "game_finished" and event.get("dropped"):
-                self._dropped_games.add(event["game"])
             # The bus and the public moments get a scrubbed copy, and a bond
             # moment not even that: it is its person's alone (the channel). A
             # channel-only house moment is the channel's too (it says someone's
@@ -1656,6 +1645,22 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         if events:
             self._save()
         return events
+
+    def activity_wish(self, person: str | None, day: str) -> bool:
+        """A completed activity can fulfil one shared play wish, never pay a game.
+
+        The existing dated wish is the receipt. No await between testing it,
+        marking it granted and crediting the first person across all screens.
+        """
+        wish = self._open_wish()
+        if not wish or wish.get("day") != day or wish.get("kind") != "play":
+            return False
+        granted = self._grant("play", None, self._now())
+        if not granted:
+            return False
+        self._fire(granted + self._bond(person, "wish"))
+        self._publish()
+        return True
 
     def _dream(self) -> None:
         """Waking in the morning: what it dreamed of (shown at the first look)."""
@@ -3019,7 +3024,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         holds (it keeps asking on the card). Poop calls send no push (Wave 0
         Q4), so a pet asking only for a clean isn't named."""
         state = self.state
-        if state is None or state.asleep or not state.notify_users:
+        if state is None or state.asleep or state.resting or not state.notify_users:
             return None
         reasons = [r for r in model.still_asking(state, self._now()) if r != "dirty"]
         if not reasons:
@@ -3083,7 +3088,11 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             "rest_started",
         ):  # off the phones
             self._sick_told = False
+        if event["type"] in notify.CALL_OVER_EVENTS:
+            self._phone_call = None
         if simulated or self.state is None or not self.state.notify_users:
+            return
+        if self.state.resting and event["type"] in notify.CALL_EVENTS:
             return
         users = list(self.state.notify_users)
         told = (
@@ -3123,7 +3132,14 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         by_nickname: dict[str | None, list[str]] = {}
         for user in users:
             by_nickname.setdefault(self.bond_for(user)[1], []).append(user)
-        buttons = notify.actions(event, self.pet_id)
+        buttons = []
+        if event["type"] in notify.CALL_EVENTS:
+            reason = (
+                "sick" if event["type"] == "became_sick" else event.get("reason", "")
+            )
+            token = uuid4().hex
+            self._phone_call = (token, self.state.call, reason)
+            buttons = notify.actions(event, self.pet_id, token)
         # A call may break through a focus mode the person allows; the rest wait
         # like any notification while their phone is in focus or do not disturb.
         level = (
@@ -3194,15 +3210,38 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             self._send(users, text, f"{DOMAIN}_{self.pet_id}_welcome")
         self.hass.bus.async_fire(f"{DOMAIN}_welcomed", {"pet_id": self.pet_id})
 
-    async def async_notification_button(self, key: str, context: Context) -> None:
-        """Someone pressed a button on one of this pet's notifications."""
-        state = self.state
-        if state is None or (state.call is None and not state.sick):
-            return  # a stale notification: the call is over (a scold would be unfair)
+    async def async_notification_button(
+        self, key: str, context: Context, token: str
+    ) -> None:
+        """Consume one offered action after advancing to the time of the tap."""
+
+        def accept(now: float) -> bool:
+            state = self.state
+            if not self._phone_call or not state or state.asleep or state.resting:
+                return False
+            issued, call, reason = self._phone_call
+            if token != issued or key not in dict(notify.ANSWERS.get(reason, [])):
+                return False
+            if reason == "sick":
+                if not state.sick:
+                    return False
+            elif (
+                not call
+                or state.call is not call
+                or call.deadline <= now
+                or reason != ("happiness" if call.reason == "fake" else call.reason)
+            ):
+                return False
+            self._phone_call = None
+            return True
+
+        if self._phone_call is None or token != self._phone_call[0]:
+            return
         if key == "lights_out":
-            await self.async_set_lights_out(True, context)
+            async with self.gameplay_lock:
+                await self._set_lights_out(True, context, can_tuck=accept)
         elif key in model.ACTIONS:
-            await self.async_action(key, context)
+            await self._async_care_action(key, context, allowed=accept)
 
     async def async_set_notify(self, user_id: str, enabled: bool) -> None:
         """Opt a user in or out of this pet's notifications."""
@@ -3291,6 +3330,16 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             "bond": {
                 "level": model.bond_level(bond["points"]),
                 **{k: bond[k] for k in ("nickname", "favourite") if bond.get(k)},
+                **(
+                    {
+                        "attempts": {
+                            "finished": sum(bond.get("games", {}).values()),
+                            "left": sum(bond["exits"].values()),
+                        }
+                    }
+                    if bond.get("exits")
+                    else {}
+                ),
             }
             if bond
             else None,
@@ -3398,6 +3447,8 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         view["sitter"] = self._sitter_view()
         if self.state is not None:
             view["gameplay"] = activity_support.view(self)
+            if (wish := self._open_wish()) and wish["kind"] == "play":
+                view["gameplay"]["play_day"] = wish["day"]
             if (offer := shore_crab.view(self)) is not None:
                 view["gameplay"]["shore_crab"] = offer
             if (furnishing := habitat.view(self)) is not None:
@@ -3596,11 +3647,19 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                 return await self._async_care_action(action, context)
         return await self._async_care_action(action, context)
 
-    async def _async_care_action(self, action: str, context: Context | None) -> str:
+    async def _async_care_action(
+        self,
+        action: str,
+        context: Context | None,
+        *,
+        allowed: Callable[[float], bool] | None = None,
+    ) -> str:
         by = await self._who(context)
         person = await self._person(context)
         now = self._now()
         self._advance(now)
+        if allowed is not None and not allowed(now):
+            return "not_now"
         result, events = self._apply_care_action(action, now, by, person)
         self._fire_care(events, person)
         self._save()
@@ -3619,13 +3678,26 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         """Apply the shared care rules. Include tasting credits before its write."""
         assert self.state is not None
         state = self.state
+        happy, reinforced = state.happiness, state.praised_care
         result, events = model.apply_action(
             state, action, now, self.rng, by, self.settings
         )
         if result == model.OK:
             day, hour = self._today(now)
             if person is not None:
-                events += model.add_bond(state, person, "care", day, self.rng)
+                # Even at full hearts each person gets their first affectionate
+                # hello. Further praise must help or reinforce a new care action.
+                credit = True
+                if action == "praise":
+                    bond = model.bond_of(state, person)
+                    credit = (
+                        bond.get("praise_credit") != day
+                        or state.happiness > happy
+                        or state.praised_care != reinforced
+                    )
+                    bond["praise_credit"] = day
+                if credit:
+                    events += model.add_bond(state, person, "care", day, self.rng)
             if tasting:
                 granted = model.grant_wish(state, "snack", now, day, hour, by)
                 events += granted
@@ -3649,56 +3721,59 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         story stays, "your idea" does not; memory plan M0-d). Written at once,
         as the people store is."""
         assert self.state is not None
-        dropped = self.state.parked.pop(user, None) is not None
-        game = self.state.game
-        if game is not None and game.player == user:
-            game.player = None
-            dropped = True
-        picks = [p for p in self.state.dream_picks if p["user"] != user]
-        if len(picks) != len(self.state.dream_picks):
-            self.state.dream_picks = picks
-            dropped = True
-        if (self.state.dream or {}).get("user") == user:
-            del self.state.dream["user"]
-            dropped = True
-        if dropped:
-            await self.store.async_save_capped(self._state_dict)
+        async with self.gameplay_lock:
+            self.state.parked.pop(user, None)
+            game = self.state.game
+            if game is not None and game.player == user:
+                game.player = None
+                game.revision += 1
+            self.state.dream_picks = [
+                p for p in self.state.dream_picks if p["user"] != user
+            ]
+            if (self.state.dream or {}).get("user") == user:
+                del self.state.dream["user"]
+            # Retrying after failed I/O must write even if memory is already clean.
+            await self.async_save_now()
 
     async def async_end_game(
-        self, kind: str, context: Context | None = None, shared: bool = False
+        self,
+        kind: str,
+        context: Context | None,
+        shared: bool,
+        expected: tuple[str, int],
     ) -> dict[str, Any]:
         """A person ends the game in progress. Harmless with none. It isn't a
-        drop: nothing is counted and the kind isn't marked, so the next game
-        is simply new, except a Berry dig that has shown something: that one
+        charged drop: a guessed attempt counts as unfinished. A Berry dig that has shown something: that one
         is parked for the person ending it (the household with no person),
         and their next dig carries on from it."""
         assert self.state is not None
+        person = None if shared else await self._person(context)
         now = self._now()
         self._advance(now)
-        # A shared screen's dig is the household's (PARK_HOUSEHOLD).
-        person = None if shared else await self._person(context)
-        how = model.end_game(self.state, kind, now, person)
-        self._dropped_games.discard(kind)
+        if self.state.game and not self.state.game.accepts(kind, person, expected):
+            return {"result": "conflict", "ended": False, "parked": False}
+        how = model.end_game(self.state, kind, now, person, expected=expected)
         if how:
             self._save()
             self._publish()
+            if how == "parked":
+                await self.async_save_now()
         return {"result": model.OK, "ended": how is not None, "parked": how == "parked"}
 
     async def async_play_game(
         self,
         guess: str | None,
         context: Context | None,
-        kind: str = "left_right",
-        shared: bool = False,
+        kind: str,
+        shared: bool,
+        expected: tuple[str, int],
     ) -> dict[str, Any]:
         """One round of a game, or with no guess, the start of one."""
         assert self.state is not None
-        now = self._now()
-        self._advance(now)
         by = await self._who(context)
         person = await self._person(context)
-        dropped = kind in self._dropped_games
-        self._dropped_games.discard(kind)
+        now = self._now()
+        self._advance(now)
         # Whose dig it is: a shared screen's is the household's. The bond,
         # best and record still go to the person who finishes it.
         player = None if shared else person
@@ -3708,12 +3783,17 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             )
         else:
             info, events = model.play_game(
-                self.state, guess, now, self.rng, by, kind=kind, player=player
+                self.state,
+                guess,
+                now,
+                self.rng,
+                by,
+                kind=kind,
+                player=player,
+                expected=expected,
             )
-            if dropped and info["result"] == model.OK and info["round"] == 1:
-                # The game the guess was for was dropped (idle, asleep): this
-                # one is new, so the card adopts it instead of blaming a player.
-                info["restarted"] = True
+            if not events and info["result"] != model.OK:
+                return info
         for event in list(events):
             if (
                 event["type"] == "game_finished"
@@ -3843,9 +3923,9 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             self.rng,
         )
         if info["paid"]:
-            # Not game_record (no "beat your best" for a daily board) and not
-            # favourite_game (Hop is not in GAMES): the bond only.
             events += self._bond(person, "game", "hop")
+            if person:
+                events += model.favourite_game(state, person, "hop", day)
         self._actor = person
         try:
             self._fire(events)
@@ -4032,6 +4112,8 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             (day, self.world, level, rnd) in self._crate_hinted,
         )
         events += self._bond(person, "game", "crate-push")
+        if person:
+            events += model.favourite_game(state, person, "crate-push", day)
         self._actor = person
         try:
             self._fire(events)
@@ -4048,7 +4130,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         is the next to pay, the id matches), solved off the loop from where the
         moves stand, one at a time. Answers the next step only, never the
         solution. Refusals are the settle's, so a tiring pet keeps its hints.
-        An `ok` answer marks the round hinted (this round's neat find is
+        A step or stuck answer marks the round hinted (this round's neat find is
         given up; pay is unchanged)."""
         state = self.state
         assert state is not None
@@ -4082,7 +4164,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         today = self._today(now)[0]
         if today != day or model.crate_rounds(state, today)[level] + 1 != rnd:
             return {"result": "board_changed"}
-        if answer["kind"] != "solved":
+        if answer["kind"] in ("step", "stuck"):
             self._crate_hinted.add((day, self.world, level, rnd))
         return answer
 

@@ -227,3 +227,18 @@ async def test_hint_is_not_a_hop_action(hass, now, hass_storage):
             return_response=True,
         )
     assert pet.state.hop_day == before
+
+
+async def test_inconclusive_hint_leaves_neat_open_for_every_screen(
+    hass, now, hass_storage
+):
+    await ready(hass, now, hass_storage, energy=100.0)
+    reply = await board_of(hass)
+    with patch.object(S, "hint", return_value={"result": "ok", "kind": "unknown"}):
+        assert (await hint(hass, reply))["kind"] == "unknown"
+    assert not (await board_of(hass))["hinted"]
+    with patch.object(
+        S, "hint", return_value={"result": "ok", "kind": "stuck", "back": 2}
+    ):
+        assert (await hint(hass, reply))["kind"] == "stuck"
+    assert (await board_of(hass))["hinted"]

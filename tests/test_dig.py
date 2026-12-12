@@ -407,15 +407,15 @@ def test_a_dig_reply_says_whether_the_dig_is_the_callers_own():
     info, _ = dig_as(pet, "dig", at(9, 1), Pile("berry"), "ann")
     assert info["yours"] is True and info["basket"] == 1
     info, _ = dig_as(pet, "dig", at(9, 2), Pile("berry"), "bob")
-    assert info["yours"] is False and info["basket"] == 2
+    assert info == {"result": "conflict", "yours": False} and pet.game.basket == 1
     info, _ = dig_as(pet, "keep", at(9, 3), Pile(), "ann")
     assert info["yours"] is True and info["found"] == "kept"
     # An empty-basket keep says it too (the basket is empty after the keep).
     info, _ = dig_as(pet, "keep", at(9, 4), Pile(), "ann")
     assert info["result"] == "empty_basket" and info["yours"] is True
-    assert (info["round"], info["wins"], info["basket"]) == (1, 2, 0)
+    assert (info["round"], info["wins"], info["basket"]) == (1, 1, 0)
     info, _ = dig_as(pet, "keep", at(9, 5), Pile(), "bob")
-    assert info["result"] == "empty_basket" and info["yours"] is False
+    assert info["result"] == "conflict" and info["yours"] is False
     assert "ann" not in str(info) and "bob" not in str(info)
     # A shared screen's (household) dig is its own for another shared screen.
     pet = hatched(at(9))

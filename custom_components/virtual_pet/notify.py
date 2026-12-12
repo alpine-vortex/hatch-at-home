@@ -248,23 +248,26 @@ class Recalls:
         return sends
 
 
-def actions(event: dict[str, Any], pet_id: str) -> list[dict[str, str]]:
+def actions(event: dict[str, Any], pet_id: str, token: str) -> list[dict[str, str]]:
     """Notification buttons that answer the event's call, if any."""
     reason = "sick" if event["type"] == "became_sick" else event.get("reason", "")
     if event["type"] not in CALL_EVENTS:
         return []
     return [
-        {"action": f"{ACTION_PREFIX}{pet_id}:{key}", "title": title}
+        {"action": f"{ACTION_PREFIX}{pet_id}:{token}:{key}", "title": title}
         for key, title in ANSWERS.get(reason, [])
     ]
 
 
-def parse_action(action: str) -> tuple[str, str] | None:
-    """(pet_id, care action) from a pressed notification button, or None."""
+def parse_action(action: str) -> tuple[str, str, str] | None:
+    """Only a button issued for a specific notification can answer it."""
     if not action.startswith(ACTION_PREFIX):
         return None
-    pet_id, _, key = action[len(ACTION_PREFIX) :].rpartition(":")
-    return (pet_id, key) if pet_id and key else None
+    parts = action[len(ACTION_PREFIX) :].split(":")
+    if len(parts) != 3 or not all(parts):
+        return None
+    pet_id, token, key = parts
+    return pet_id, token, key
 
 
 def _a(noun: str) -> str:

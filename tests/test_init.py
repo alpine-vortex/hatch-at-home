@@ -188,7 +188,7 @@ async def test_feed_button_and_log(
         blocking=True,
         context=Context(user_id=hass_admin_user.id),
     )
-    assert hass.states.get("sensor.pip_hunger").state == "75"
+    assert hass.states.get("sensor.pip_hunger").state == "95"
     log = hass.states.get("sensor.pip_last_care").attributes["log"]
     assert log[0]["action"] == "feed"
     assert log[0]["by"] == hass_admin_user.name
@@ -269,10 +269,10 @@ async def test_state_survives_reload(
     await press(hass, "button.pip_feed")
     assert await hass.config_entries.async_unload(config.entry_id)
     await hass.async_block_till_done()
-    assert hass_storage[STORE_KEY]["data"]["hunger"] == pytest.approx(75.0)
+    assert hass_storage[STORE_KEY]["data"]["hunger"] == pytest.approx(95.0)
     assert await hass.config_entries.async_setup(config.entry_id)
     await hass.async_block_till_done()
-    assert hass.states.get("sensor.pip_hunger").state == "75"
+    assert hass.states.get("sensor.pip_hunger").state == "95"
 
 
 async def test_card_and_sprites_are_served(
@@ -860,9 +860,13 @@ async def test_notifications_go_to_the_users_who_opted_in(
     await hass.async_block_till_done()
     assert [c.data["message"] for c in mine] in call_texts("hunger")
     assert mine[0].data["data"]["tag"] == "virtual_pet_test_pet_call"
-    assert mine[0].data["data"]["actions"] == [
-        {"action": "VIRTUAL_PET:test_pet:feed", "title": "Feed"}
-    ]
+    [button] = mine[0].data["data"]["actions"]
+    assert button["title"] == "Feed"
+    assert notify.parse_action(button["action"]) == (
+        "test_pet",
+        pet._phone_call[0],
+        "feed",
+    )
     assert theirs == []
 
     await hass.services.async_call(
@@ -1091,17 +1095,8 @@ async def test_play_game_service_plays_five_rounds(
 ) -> None:
     hass_storage[STORE_KEY] = hatched_pet(now, happiness=50.0)
     await setup(hass)
-    responses = []
-    for _ in range(5):
-        responses.append(
-            await hass.services.async_call(
-                DOMAIN,
-                "play_game",
-                {"entity_id": "button.pip_feed", "guess": "left"},
-                blocking=True,
-                return_response=True,
-            )
-        )
+    await game(hass)
+    responses = [await game(hass, guess="left") for _ in range(5)]
     assert [r["round"] for r in responses] == [1, 2, 3, 4, 5]
     assert responses[-1]["done"] is True
     log = hass.states.get("sensor.pip_last_care").attributes["log"]
@@ -1111,14 +1106,23 @@ async def test_play_game_service_plays_five_rounds(
     assert hass.states.get("sensor.pip_weight") is not None
 
 
-async def game(hass: HomeAssistant, **data: Any) -> dict[str, Any]:
-    return await hass.services.async_call(
+async def game(hass: HomeAssistant, *, user=None, **data: Any) -> dict[str, Any]:
+    """A service client passes the last receipt, even when the game has expired."""
+    receipts = hass.data.setdefault("test_game_receipts", {})
+    slot = (user.id if user else None, data.get("shared", False))
+    if "guess" in data or data.get("end"):
+        data = {**receipts.get(slot, {}), **data}
+    reply = await hass.services.async_call(
         DOMAIN,
         "play_game",
         {"entity_id": "button.pip_feed", **data},
         blocking=True,
         return_response=True,
+        context=Context(user_id=user.id) if user else None,
     )
+    if "session" in reply:
+        receipts[slot] = {key: reply[key] for key in ("session", "revision")}
+    return reply
 
 
 async def test_higher_or_lower_through_the_service(
@@ -1159,7 +1163,7 @@ async def test_higher_or_lower_through_the_service(
 async def test_ending_a_game_is_free_and_the_next_one_is_new(
     hass: HomeAssistant, now: float, hass_storage: dict[str, Any]
 ) -> None:
-    """The card's "maybe later": no reward, penalty, count, log line or event,
+    """The card's "maybe later": no reward, penalty, log line or event,
     and not a drop, so the next guess is a plain round 1."""
     hass_storage[STORE_KEY] = hatched_pet(now, happiness=50.0, energy=90.0)
     await setup(hass)
@@ -1170,6 +1174,7 @@ async def test_ending_a_game_is_free_and_the_next_one_is_new(
     reply = await game(hass, end=True)
     assert reply == {"result": "ok", "ended": False, "parked": False}
     # Mid Left/Right.
+    await game(hass)
     await game(hass, guess="left")
     await game(hass, guess="left")
     before = (state.happiness, state.energy, state.hunger, state.weight)
@@ -1177,8 +1182,9 @@ async def test_ending_a_game_is_free_and_the_next_one_is_new(
     assert (await game(hass, end=True))["ended"] is True
     assert state.game is None
     assert (state.happiness, state.energy, state.hunger, state.weight) == before
-    assert len(state.care_log) == log and not state.games
-    assert not finished and not coordinator._dropped_games
+    assert len(state.care_log) == log and state.games["left_right"]["quit"] == 1
+    assert not finished
+    await game(hass)
     again = await game(hass, guess="left")
     assert again["round"] == 1 and "restarted" not in again
     await game(hass, end=True)
@@ -1188,8 +1194,9 @@ async def test_ending_a_game_is_free_and_the_next_one_is_new(
     await game(hass, game="left_right", end=True)  # not this kind: no-op
     assert state.game is not None and state.game.kind == "higher_lower"
     await game(hass, game="higher_lower", end=True)
-    assert state.game is None and not coordinator._dropped_games
-    assert not finished and not state.games
+    assert state.game is None
+    assert not finished and state.games["higher_lower"]["quit"] == 1
+    assert model.games_played(state) == 0
     # A guess has no game now; starting then guessing is a fresh round 1.
     assert (await game(hass, game="higher_lower", guess="higher")) == {
         "result": "no_game"
@@ -1244,14 +1251,7 @@ async def test_a_parked_berry_dig_is_the_person_who_parked_it(
     bob = await hass.auth.async_create_user("Bob")
 
     async def as_(user, **data: Any) -> dict[str, Any]:
-        return await hass.services.async_call(
-            DOMAIN,
-            "play_game",
-            {"entity_id": "button.pip_feed", "game": "dig", **data},
-            blocking=True,
-            return_response=True,
-            context=Context(user_id=user.id),
-        )
+        return await game(hass, user=user, game="dig", **data)
 
     await as_(ann)
     tap = await as_(ann, guess="dig")
@@ -1286,6 +1286,7 @@ async def test_a_guess_from_another_game_is_refused(
     with pytest.raises(ServiceValidationError):
         await game(hass, game="higher_lower", guess="left")
     # Left/right still starts on its first guess, with or without game set.
+    await game(hass)
     assert (await game(hass, guess="left"))["round"] == 1
     assert (await game(hass, game="left_right", guess="right"))["round"] == 2
 
@@ -1430,7 +1431,7 @@ async def test_notification_buttons_care_for_the_pet_and_clear_the_call(
 
     hass.bus.async_fire(
         "mobile_app_notification_action",
-        {"action": "VIRTUAL_PET:test_pet:feed"},
+        {"action": phone[0].data["data"]["actions"][0]["action"]},
         context=Context(user_id=me.id),
     )
     await hass.async_block_till_done()
@@ -2247,15 +2248,9 @@ async def test_each_person_has_their_own_bond(
     assert coordinator.state.bonds[other.id]["points"] == 2 * model.R.BOND_CARE_POINTS
     assert coordinator.state.bonds[me.id]["points"] == model.R.BOND_VISIT_POINTS
     # A game played together.
+    await game(hass, user=me)
     for _ in range(5):
-        await hass.services.async_call(
-            DOMAIN,
-            "play_game",
-            {"entity_id": "button.pip_feed", "guess": "left"},
-            blocking=True,
-            return_response=True,
-            context=Context(user_id=me.id),
-        )
+        await game(hass, user=me, guess="left")
     bond = coordinator.state.bonds[me.id]
     assert bond["points"] == model.R.BOND_VISIT_POINTS + model.R.BOND_GAME_POINTS
     assert bond["games"] == {"left_right": 1}
@@ -2465,15 +2460,9 @@ async def test_beating_your_own_best_game_is_noticed(
         now, bonds={me.id: {"points": 0, "best": {"left_right": -1}}}
     )
     await setup(hass)
+    await game(hass, user=me)
     for _ in range(5):
-        await hass.services.async_call(
-            DOMAIN,
-            "play_game",
-            {"entity_id": "button.pip_feed", "guess": "left"},
-            blocking=True,
-            return_response=True,
-            context=Context(user_id=me.id),
-        )
+        await game(hass, user=me, guess="left")
     # Theirs alone (privacy P3b): on their own channel, not the public list.
     coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
     moments = hass.states.get("sensor.pip_last_care").attributes["moments"]
@@ -3742,7 +3731,9 @@ async def test_a_poop_call_sends_no_push(
     hass_storage: dict[str, Any],
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    hass_storage[STORE_KEY] = hatched_pet(now, poops=[now - 25 * 60])
+    hass_storage[STORE_KEY] = hatched_pet(
+        now, poops=[now - (model.R.POOP_CALL_MINUTES - 5) * 60]
+    )
     await setup(hass)
     phone = await _notified(hass)
     for _ in range(3):
@@ -3778,7 +3769,9 @@ async def test_a_poop_call_taking_over_clears_the_call_on_the_phone(
 ) -> None:
     # A plea to play is on the phone (with Scold); a poop call, more urgent,
     # replaces it with no event of its own and sends no push.
-    hass_storage[STORE_KEY] = hatched_pet(now, happiness=20.0, poops=[now - 24 * 60])
+    hass_storage[STORE_KEY] = hatched_pet(
+        now, happiness=20.0, poops=[now - (model.R.POOP_CALL_MINUTES - 6) * 60]
+    )
     await setup(hass)
     phone = await _notified(hass)
     await settle(hass, freezer, 5 * 60)
@@ -3909,22 +3902,9 @@ async def test_a_switch_drop_grants_no_wish_bond_record_or_favourite(
     coordinator.state.wish = {"kind": "play", "granted": False}
     finished = async_capture_events(hass, f"{DOMAIN}_game_finished")
     # One guess, then walk off to the other game.
-    await hass.services.async_call(
-        DOMAIN,
-        "play_game",
-        {"entity_id": "button.pip_feed", "guess": "left"},
-        blocking=True,
-        return_response=True,
-        context=Context(user_id=me.id),
-    )
-    await hass.services.async_call(
-        DOMAIN,
-        "play_game",
-        {"entity_id": "button.pip_feed", "game": "higher_lower"},
-        blocking=True,
-        return_response=True,
-        context=Context(user_id=me.id),
-    )
+    await game(hass, user=me)
+    await game(hass, user=me, guess="left")
+    await game(hass, user=me, game="higher_lower")
     state = coordinator.state
     assert [e.data.get("dropped") for e in finished] == [True]
     assert state.games["left_right"]["played"] == 1
@@ -3942,6 +3922,7 @@ async def test_going_away_mid_game_keeps_it(
     hass_storage[STORE_KEY] = hatched_pet(now, happiness=80.0)
     await setup(hass)
     coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+    await game(hass)
     await game(hass, guess="left")
     finished = async_capture_events(hass, f"{DOMAIN}_game_finished")
     coordinator.presence.update = lambda *args, **kwargs: True  # everyone left
@@ -3953,25 +3934,27 @@ async def test_going_away_mid_game_keeps_it(
     assert (await game(hass, guess="left"))["result"] == "ok"
 
 
-async def test_a_guess_after_an_idle_drop_says_the_game_restarted(
+async def test_a_guess_after_an_idle_drop_requires_a_new_start(
     hass: HomeAssistant,
     now: float,
     hass_storage: dict[str, Any],
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """The card's game was dropped for idling: the next guess starts a new one,
-    and the reply says so, so the card adopts it rather than blame a player."""
+    """An expired guess cannot score on a new game."""
     from custom_components.virtual_pet import rates as R
 
     hass_storage[STORE_KEY] = hatched_pet(now, happiness=80.0, energy=90.0)
     await setup(hass)
+    await game(hass)
     first = await game(hass, guess="left")
     second = await game(hass, guess="left")
     assert first["round"] == 1 and second["round"] == 2
     assert "restarted" not in first and "restarted" not in second
     await settle(hass, freezer, (R.GAME_IDLE_MINUTES + 1) * 60)
+    assert await game(hass, guess="left") == {"result": "no_game"}
+    await game(hass)
     again = await game(hass, guess="left")
-    assert again["round"] == 1 and again["restarted"] is True
+    assert again["round"] == 1
     after = await game(hass, guess="left")
     assert after["round"] == 2 and "restarted" not in after
     # Higher or Lower has nothing to guess against once dropped.
@@ -4577,3 +4560,106 @@ async def test_card_siblings_are_served_compressed(
     resp = await client.get(url, headers={"Accept-Encoding": "identity"})
     assert "Content-Encoding" not in resp.headers
     assert await resp.read() == plain
+
+
+async def test_failed_unload_keeps_live_registry(hass, now, hass_storage, monkeypatch):
+    from custom_components.virtual_pet import async_unload_entry
+
+    hass_storage[STORE_KEY] = hatched_pet(now)
+    config = await setup(hass)
+
+    async def refuse(*args):
+        return False
+
+    with monkeypatch.context() as patch:
+        patch.setattr(hass.config_entries, "async_unload_platforms", refuse)
+        assert not await async_unload_entry(hass, config)
+    assert hass.data[DOMAIN]["pets"][config.entry_id] is config.runtime_data
+    assert await hass.config_entries.async_unload(config.entry_id)
+    assert config.entry_id not in hass.data[DOMAIN]["pets"]
+
+
+async def test_services_reject_late_or_unversioned_moves(hass, now, hass_storage):
+    hass_storage[STORE_KEY] = hatched_pet(now)
+    entry = await setup(hass)
+    session = await game(hass, game="higher_lower")
+    first = await game(hass, game="higher_lower", guess="higher")
+    assert first["revision"] == session["revision"] + 1
+    before = entry.runtime_data.state.game
+    for move in ({"guess": "lower"}, {"end": True}):
+        for extra in (
+            {},
+            {"session": session["session"], "revision": session["revision"]},
+        ):
+            response = await hass.services.async_call(
+                DOMAIN,
+                "play_game",
+                {
+                    "entity_id": "button.pip_feed",
+                    "game": "higher_lower",
+                    **move,
+                    **extra,
+                },
+                blocking=True,
+                return_response=True,
+            )
+            assert response["result"] == "conflict"
+            assert entry.runtime_data.state.game is before and before.rounds == 1
+
+
+async def test_phone_action_must_match_live_call_and_offered_choice(
+    hass, now, hass_storage
+):
+    hass_storage[STORE_KEY] = hatched_pet(now)
+    pet = (await setup(hass)).runtime_data
+    state = pet.state
+    state.call = model.Call("fake", now, now + 120)
+    pet._phone_call = ("previous", state.call, "happiness")
+    state.call = model.Call("hunger", now, now + 120)
+    before = state.happiness, state.hunger, list(state.care_log)
+    await pet.async_notification_button("scold", Context(), "previous")
+    pet._phone_call = ("current", state.call, "hunger")
+    await pet.async_notification_button("scold", Context(), "current")
+    assert (state.happiness, state.hunger, state.care_log) == before
+    state.call.deadline = now - 1
+    await pet.async_notification_button("feed", Context(), "current")
+    assert (state.happiness, state.hunger, state.care_log) == before
+    state.call = model.Call("hunger", now, now + 120)
+    state.hunger = 15
+    pet._phone_call = ("new", state.call, "hunger")
+    await pet.async_notification_button("feed", Context(), "new")
+    fed = state.hunger
+    assert fed > 15
+    await pet.async_notification_button("feed", Context(), "new")
+    assert state.hunger == fed
+
+
+async def test_praise_credit_needs_a_benefit_after_the_first_hello(
+    hass, now, hass_storage
+):
+    hass_storage[STORE_KEY] = hatched_pet(now, happiness=40.0)
+    await setup(hass)
+    pet = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+    ann = await hass.auth.async_create_user("Ann", group_ids=["system-admin"])
+    bob = await hass.auth.async_create_user("Bob", group_ids=["system-admin"])
+    state = pet.state
+    state.wish["kind"] = "play"
+    state.wish.pop("for", None)
+    for _ in range(8):
+        assert await pet.async_action("praise", Context(user_id=ann.id)) == "ok"
+    assert state.bonds[ann.id]["points"] == 3
+    state.happiness = 100
+    for _ in range(8):
+        assert await pet.async_action("praise", Context(user_id=bob.id)) == "ok"
+    assert state.bonds[bob.id]["points"] == 1
+    await game(hass, user=ann)
+    for _ in range(5):
+        await game(hass, user=ann, guess="left")
+    assert (
+        state.bonds[ann.id]["points"]
+        == 3 + model.R.BOND_GAME_POINTS + model.R.BOND_WISH_POINTS
+    )
+    state.poops = [now]
+    for action in ("clean", "praise", "praise"):
+        await pet.async_action(action, Context(user_id=bob.id))
+    assert state.bonds[bob.id]["points"] == 3

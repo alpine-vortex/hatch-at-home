@@ -61,6 +61,9 @@ class HatchPetCardJournal extends HatchPetCardSheets {
     if (s.statusHtml === html) return false;
     // Keep focus on the same control (a toggle, the journal link) across the redraw.
     const active = this.shadowRoot?.activeElement;
+    const key = s.status.contains(active) && active?.dataset?.focus;
+    const controls = () => [...s.status.querySelectorAll("[data-focus]")];
+    const index = key ? controls().indexOf(active) : -1;
     const keep = !s.status.contains(active) ? null
       : active.dataset?.finish !== undefined ? `.tile[data-finish="${active.dataset.finish}"]` // its marks move
         : active.className
@@ -68,7 +71,12 @@ class HatchPetCardJournal extends HatchPetCardSheets {
           ? `.${active.className.trim().split(/\s+/).filter((c) => !PASSING_CLASSES.has(c)).join(".")}${active.dataset?.gen ? `[data-gen="${active.dataset.gen}"]` : ""}` : null;
     s.statusHtml = html;
     s.status.innerHTML = html;
-    if (keep) s.status.querySelector(keep)?.focus({ preventScroll: true });
+    if (key) {
+      const buttons = controls();
+      const target = buttons.find((b) => b.dataset.focus === key) ||
+        buttons[Math.min(index, buttons.length - 1)] || s.status.querySelector(".sback");
+      target?.focus({ preventScroll: true });
+    } else if (keep) s.status.querySelector(keep)?.focus({ preventScroll: true });
     return true;
   }
 
@@ -161,6 +169,10 @@ class HatchPetCardJournal extends HatchPetCardSheets {
       `${gamesPlayed(p.games) ? ` · ${gamesPlayed(p.games)} games` : ""}` +
       `${p.traits?.length ? `<br><span class="gt">${p.traits.map((t) =>
         traitLabel(t, p.levels?.[t], t === p.inherited)).join(" ")}</span>` : ""}</div>`;
+    const attempts = this._bond(s)?.attempts;
+    const record = attempts
+      ? `<div class="gen">you two · ${attempts.finished + attempts.left} started · ${attempts.finished} finished · ${attempts.left} left early</div>`
+      : "";
     const lines = past.map(line);
     // The rest, oldest first, above the newest four; opened for as long as the journal is.
     const olderLink = older.length
@@ -173,7 +185,7 @@ class HatchPetCardJournal extends HatchPetCardSheets {
       <button class="wlink">every world ›</button>
       ${this._photoRow(s)}
       ${this._partyRow(s)}
-      <div class="jlist">${olderLink}<div class="jmore"></div>${lines.join("")}${past.length < 2 ? "<div class=\"gt\">a week into adulthood, a pet can lay an egg</div>" : ""}${this._memories(stage.memories, now.name)}</div>
+      <div class="jlist">${record}${olderLink}<div class="jmore"></div>${lines.join("")}${past.length < 2 ? "<div class=\"gt\">a week into adulthood, a pet can lay an egg</div>" : ""}${this._memories(stage.memories, now.name)}</div>
       <div class="jfoot"><button class="flink">${findsShown() ? "finds" : "visitors"} ›</button></div>`;
     const top = s.status.scrollTop;
     if (!this._setStatus(s, html)) return;

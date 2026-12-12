@@ -63,6 +63,13 @@ Where things live:
 | card-season | seasons, party, costume |
 | card-visitors | world visitors, basket, reveal |
 | card-link | infrared link |
+| card-activity | world picker, activity panel, focus, controls and play-wish credit |
+| card-fetch, card-tasting | Hearth corgi fetch and biscuit serving |
+| card-pond-channel | Pond water gates and stones |
+| card-outing, card-shore-crab | Tidepool routes, sea glass and crab shelter |
+| card-habitat | Woodland furnishings and collection unlocks |
+| card-family-bedtime, card-household-hop | family visit, saved shared board and adult relay |
+| card-world-puzzles | Night Sky Star trail and Terrarium Sun shelter |
 | card-flair | trait flair, quit/end game; ends the class (`HatchPetCard`) |
 | editor | `HatchPetCardEditor` |
 | boot | statics on the card, `customElements.define`, `customCards`, banner |

@@ -144,6 +144,15 @@ def test_feeding_answers_the_call():
     assert pet.care_log[0]["by"] == "T"
 
 
+@pytest.mark.parametrize(("hunger", "eaten"), [(10, 65), (45, 50), (90, 10)])
+def test_portion_follows_appetite_and_weight_follows_food(hunger, eaten):
+    pet = hatched(at(9), hunger=hunger)
+    before = pet.weight
+    assert model.apply_action(pet, "feed", at(9), NoLuck())[0] == model.OK
+    assert pet.hunger == hunger + eaten
+    assert pet.weight == pytest.approx(before + eaten * R.WEIGHT_PER_FOOD)
+
+
 def test_full_pet_refuses_food():
     pet = hatched(at(9), hunger=97.0)
     result, _ = model.apply_action(pet, "feed", at(9), NoLuck())
@@ -165,7 +174,11 @@ def test_old_poop_makes_a_dirty_call():
     start = at(9)
     pet = hatched(start)
     pet.poops = [start]
-    events = run(pet, start + 35 * MIN)
+    assert R.POOP_CALL_MINUTES >= 4 * 60
+    assert not model._call_condition(pet, "dirty", start + 3 * HOUR)
+    assert model._old_poops(pet, start + R.POOP_CALL_MINUTES * MIN) == 0
+    pet.poops = [start - R.POOP_CALL_MINUTES * MIN]
+    events = run(pet, start + 5 * MIN)
     assert {"type": "call_started", "reason": "dirty"} in events
 
 
@@ -1499,16 +1512,16 @@ class Lucky(NoLuck):
 
 def test_weight_burns_while_awake_and_care_moves_it():
     start = at(9)
-    pet = hatched(start, hunger=50.0)
+    pet = hatched(start, hunger=30.0)
     run(pet, start + 2 * HOUR)
     assert pet.weight == pytest.approx(R.WEIGHT_START - 2 * R.WEIGHT_BURN)
     before = pet.weight
+    hungry = pet.hunger
     model.apply_action(pet, "feed", start + 2 * HOUR, NoLuck())
-    model.apply_action(pet, "snack", start + 2 * HOUR, NoLuck())
+    gained = (pet.hunger - hungry) * R.WEIGHT_PER_FOOD
+    assert model.apply_action(pet, "snack", start + 2 * HOUR, NoLuck())[0] == model.OK
     model.apply_action(pet, "play", start + 2 * HOUR, NoLuck())
-    assert pet.weight == pytest.approx(
-        before + R.WEIGHT_FEED + R.WEIGHT_SNACK + R.WEIGHT_PLAY
-    )
+    assert pet.weight == pytest.approx(before + gained + R.WEIGHT_SNACK + R.WEIGHT_PLAY)
 
 
 def test_a_heavy_pet_stops_healing_and_can_get_sick():
@@ -1600,6 +1613,8 @@ def test_higher_or_lower_starts_with_a_number_then_plays_five_rounds():
     rng = Deal(5, 7, 2, 9, 1, 3)
     info, events = model.start_game(pet, "higher_lower", start, rng)
     assert info == {
+        "session": pet.game.session,
+        "revision": 0,
         "result": "ok",
         "game": "higher_lower",
         "round": 0,
@@ -1723,6 +1738,7 @@ def test_a_guess_from_the_other_game_is_an_error():
 def test_switching_games_drops_the_old_one():
     pet = hatched(at(9))
     model.start_game(pet, "higher_lower", at(9), Deal(5))
+    model.start_game(pet, "left_right", at(9) + 10, NoLuck())
     info, _ = model.play_game(pet, "left", at(9) + 10, Always("left"))
     assert info["game"] == "left_right" and info["round"] == 1
     assert pet.game is not None and pet.game.kind == "left_right"
@@ -1811,13 +1827,13 @@ def test_dropping_a_guessed_game_is_a_loss_without_wish_record_or_bond():
     ]
 
 
-def test_dropping_through_play_game_of_another_kind_counts_too():
+def test_wrong_kind_guess_does_not_drop_game():
     pet = hatched(at(9))
     model.start_game(pet, "higher_lower", at(9), Deal(5, 6))
     model.play_game(pet, "higher", at(9, 1), Deal(6), kind="higher_lower")
-    _, events = model.play_game(pet, "left", at(9, 2), Always("left"))
-    assert pet.games["higher_lower"] == {"played": 1, "won": 0, "dropped": 1}
-    assert [e.get("dropped") for e in events if e["type"] == "game_finished"] == [True]
+    before = pet.to_dict()
+    info, events = model.play_game(pet, "left", at(9, 2), Always("left"))
+    assert info["result"] == "conflict" and not events and pet.to_dict() == before
 
 
 def test_dropping_before_a_guess_costs_nothing():
@@ -1886,7 +1902,7 @@ def test_a_passive_drop_writes_no_care_log_entry():
     assert pet.care_log[0]["result"] == "lost" and pet.care_log[0]["by"] == "sam"
 
 
-def test_a_game_call_switching_games_spoils_an_open_whine():
+def test_wrong_kind_guess_does_not_spoil_an_open_whine():
     pet = hatched(at(9))
     model.start_game(pet, "left_right", at(9), NoLuck())
     model.play_game(pet, "left", at(9), Always("left"))
@@ -1894,9 +1910,8 @@ def test_a_game_call_switching_games_spoils_an_open_whine():
     info, events = model.play_game(
         pet, "higher", at(9, 2), Deal(5), kind="higher_lower"
     )
-    assert info == {"result": "no_game"}
-    assert pet.call is None
-    assert {"type": "call_answered", "reason": "fake", "answer": "spoiled"} in events
+    assert info["result"] == "conflict"
+    assert pet.call.reason == "fake" and not events
 
 
 def test_a_refused_game_call_leaves_a_whine_open():
@@ -2080,7 +2095,10 @@ def test_old_saves_without_weight_start_in_the_middle():
     pet = model.PetState.from_dict(data)
     assert pet.weight == R.WEIGHT_START and pet.game is None
     data["game"] = {"started": 1.0, "last_at": 2.0, "rounds": 2, "wins": 1, "x": 0}
-    assert model.PetState.from_dict(data).game == model.Game(1.0, 2.0, 2, 1)
+    loaded = model.PetState.from_dict(data)
+    assert len(loaded.game.session) == 32
+    assert loaded.game == model.Game(1.0, 2.0, 2, 1, session=loaded.game.session)
+    assert model.PetState.from_dict(loaded.to_dict()).game == loaded.game
 
 
 def test_waking_says_how():
@@ -2119,17 +2137,20 @@ def test_weight_shows_in_what_it_says():
 def test_call_notifications_offer_the_answer_as_a_button():
     from custom_components.virtual_pet import notify
 
-    assert notify.actions({"type": "call_started", "reason": "happiness"}, "p1") == [
-        {"action": "VIRTUAL_PET:p1:play", "title": "Play"},
-        {"action": "VIRTUAL_PET:p1:scold", "title": "Scold"},
+    assert notify.actions(
+        {"type": "call_started", "reason": "happiness"}, "p1", "id"
+    ) == [
+        {"action": "VIRTUAL_PET:p1:id:play", "title": "Play"},
+        {"action": "VIRTUAL_PET:p1:id:scold", "title": "Scold"},
     ]
-    assert notify.actions({"type": "became_sick"}, "p1")[0]["title"] == "Medicine"
-    assert notify.actions({"type": "hatched"}, "p1") == []
-    assert notify.parse_action("VIRTUAL_PET:01ABC:lights_out") == (
+    assert notify.actions({"type": "became_sick"}, "p1", "id")[0]["title"] == "Medicine"
+    assert notify.actions({"type": "hatched"}, "p1", "id") == []
+    assert notify.parse_action("VIRTUAL_PET:01ABC:id:lights_out") == (
         "01ABC",
+        "id",
         "lights_out",
     )
-    assert notify.parse_action("VIRTUAL_PET:x_y:feed") == ("x_y", "feed")
+    assert notify.parse_action("VIRTUAL_PET:x_y:feed") is None
     assert notify.parse_action("SOMETHING_ELSE") is None
 
 

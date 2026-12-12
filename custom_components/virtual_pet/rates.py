@@ -26,7 +26,7 @@ SAVE_MAX_DELAY = 300
 
 # --- Decay while awake (per hour) ----------------------------------------
 
-HUNGER_DECAY = 5.0  # full to calling in ~15 h: three or four meals a day
+HUNGER_DECAY = 5.0  # full to calling in ~15 h
 HAPPINESS_DECAY = 4.0
 ENERGY_DECAY = 5.0
 DISCIPLINE_DECAY = 0.25  # per awake hour: habits fade unless reminded (~4 a day)
@@ -50,7 +50,9 @@ HEALTHY_HUNGER_MIN = 30.0  # regen needs at least this much in the tummy
 
 # --- Care actions -----------------------------------------------------------
 
-FEED_HUNGER = 35.0
+FEED_HUNGER = 35.0  # ordinary portion, also the sitter's meal
+FEED_LARGE = 65.0  # a hungry pet can eat more, up to FEED_FULL_AT
+WEIGHT_PER_FOOD = 0.14  # per point actually eaten at a player meal
 FEED_FULL_AT = 95.0  # refuses a meal above this
 SNACK_HUNGER = 10.0
 SNACK_HAPPINESS = 15.0
@@ -80,7 +82,7 @@ PRAISE_WHINING_DISCIPLINE = -10.0  # praising a fake call
 WAKE_IN_NIGHT_HAPPINESS = -5.0  # turning lights-out off during sleep hours
 
 # --- Weight (0-100; a healthy pet stays in the middle band) ----------------
-# Three meals a day roughly balance a day's burn; snacks tip it up, play and
+# Meals scale to the appetite they fill; snacks tip it up, play and
 # games bring it down.
 
 WEIGHT_START = 50.0
@@ -143,8 +145,8 @@ CHORE_TREATS_WAITING = CHORE_TREATS_PER_DAY  # all kept while it sleeps or rests
 DIGEST_MINUTES = 120  # a meal comes out about this long after eating
 DIGEST_JITTER_MINUTES = 30
 MAX_POOPS = 3
-POOP_CALL_MINUTES = 30  # the pet complains once a poop has sat this long
-POOP_OLD_MINUTES = 60  # older poop hurts health and risks sickness
+POOP_CALL_MINUTES = 480  # the pet complains once a poop has sat this long
+POOP_OLD_MINUTES = 600  # older poop hurts health and risks sickness
 POOP_SICK_HAZARD = 0.08  # chance per hour, per old poop, of getting sick
 
 # --- Calls ------------------------------------------------------------------

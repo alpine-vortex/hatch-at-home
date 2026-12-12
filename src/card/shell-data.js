@@ -277,7 +277,7 @@ function traitLabel(trait, level, inherited) {
 }
 
 // Games finished, all kinds together (the journal's game counts).
-const gamesPlayed = (games) => Object.values(games || {}).reduce((n, c) => n + (c.played || 0), 0);
+const gamesPlayed = (games) => Object.values(games || {}).reduce((n, c) => n + Math.max(0, (c.played || 0) - (c.dropped || 0)), 0);
 
 // The server's clock, as an offset from this device's. It is read from
 // something fresh: the time_fired of a state event (see _watchServerClock), and

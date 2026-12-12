@@ -34,6 +34,7 @@ const FETCH_STYLE = `
     font-size: 13px;
   }
   ha-card.bigtext .screen :is(.fetch-aim, .fetch-recall) { font-size: 16px; }
+  .screen .fetch-aim.asked { box-shadow: 0 0 0 3px #ffe596, 0 0 0 5px #4a361a; }
   .screen .fetch-aim { top: 51%; }
   .screen .fetch-aim.straight { left: 22%; }
   .screen .fetch-aim.bank { left: 78%; }
@@ -159,7 +160,11 @@ class HatchPetCardFetch extends HatchPetCardActivity {
   }
 
   _fetchText(f) {
-    if (f.phase === "aim") return "Aim left or right.";
+    if (f.phase === "aim") {
+      if (f.ask) return f.ask === "straight" ? "Paws point left. Roll straight?" : "A look to the right. Bank it?";
+      return "Aim left or right.";
+    }
+    if (f.phase === "settled" && f.ask === f.direction) return "Just what I wanted! Again?";
     if (f.phase === "returning") return "Here they come…";
     const roll = FETCH_ROLLS[f.direction];
     return f.phase === "rolling" ? `${roll.label}…` : roll.outcome;
@@ -191,6 +196,11 @@ class HatchPetCardFetch extends HatchPetCardActivity {
     if (f.phase === "aim") {
       const straight = this._fetchTarget(s, 0, "fetch-aim straight", "←", "Straight", "Straight roll");
       const bank = this._fetchTarget(s, 1, "fetch-aim bank", "↱", "Bank", "Banked roll");
+      if (f.ask) {
+        const target = f.ask === "straight" ? straight : bank;
+        target.classList.add("asked");
+        target.setAttribute("aria-label", target.getAttribute("aria-label") + ", requested");
+      }
       arena.append(straight, bank);
     } else if (f.phase === "settled") {
       arena.append(this._fetchTarget(s, 2, "fetch-recall", "", "Call Back"));
@@ -241,6 +251,7 @@ class HatchPetCardFetch extends HatchPetCardActivity {
   _fetchRoll(s, direction) {
     const f = s.fetch;
     if (f?.phase !== "aim" || !Object.hasOwn(FETCH_ROLLS, direction)) return;
+    f.day = s.house?.gameplay?.play_day;
     f.direction = direction;
     this._fetchMoveFocus(s, f, direction === "straight" ? 0 : 1);
     this._fetchRun(s, f, FETCH_ROLLS[direction], "rolling", "settled", 2);
@@ -264,9 +275,14 @@ class HatchPetCardFetch extends HatchPetCardActivity {
     const finish = () => {
       if (s.fetch !== f || f.phase !== moving) return;
       f.phase = done;
+      if (moving === "returning") {
+        this._activityWon?.(s, "fetch", f.day);
+        f.returns = (f.returns || 0) + 1;
+        if (f.returns >= 2) f.ask = f.direction === "straight" ? "bank" : "straight";
+      }
       paint(route.duration);
       this._activityUpdate(s);
-      this._fetchMoveFocus(s, f, focus);
+      this._fetchMoveFocus(s, f, done === "aim" && f.ask === "bank" ? 1 : focus);
     };
     f.phase = moving;
     if (calm()) {

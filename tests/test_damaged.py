@@ -554,3 +554,56 @@ async def test_a_catch_up_failing_every_restart_backs_up_once(
             await hass.async_block_till_done()
     assert list(storage_dir.glob(f"{STORE_KEY}.damaged.*")) == [first]
     assert issue(hass).translation_placeholders["backup"] == first.name
+
+
+@pytest.mark.parametrize("bad", [[], {}])
+async def test_invalid_later_kind_keeps_other_answers(hass, now, hass_storage, bad):
+    hass_storage[PEOPLE_KEY] = people(
+        {
+            "people": {
+                "u": {
+                    "asked": {"later_kind": bad, "day": "2026-10-26"},
+                    "baby_talk": True,
+                },
+                "v": {"my_day": True},
+            }
+        }
+    )
+    hass_storage[STORE_KEY] = hatched_pet(now)
+    entry = await load(hass)
+    assert entry.state is ConfigEntryState.LOADED
+    await entry.runtime_data.people.async_save_now()
+    restored = People(hass)
+    await restored.async_load()
+    assert restored.person("u")["asked"] == {"day": "2026-10-26"}
+    assert restored.person("u")["baby_talk"] and restored.person("v")["my_day"]
+
+
+@pytest.mark.parametrize("field", ["born", "age_hours", "last_updated"])
+async def test_finite_but_unusable_clock_keeps_adult(
+    hass, now, hass_storage, storage_dir, freezer, field
+):
+    save = hatched_pet(now, generation=3, species="bird", age_hours=600)
+    save["data"][field] = 1e15
+    hass_storage[STORE_KEY] = save
+    entry = await load(hass)
+    await runs(hass, entry, freezer)
+    assert issue(hass).translation_key == "save_damaged"
+    state = entry.runtime_data.state
+    assert state.hatched_on and model.life_stage(state) == "adult"
+    assert (state.generation, state.species) == (3, "bird")
+
+
+async def test_later_egg_keeps_world_choice_after_legacy_migration(
+    hass, now, hass_storage
+):
+    hass_storage[STORE_KEY] = hatched_pet(
+        now, generation=2, age_hours=0, born=now, egg_choice="treefrog"
+    )
+    entry = await load(hass, species="bird", world="pond")
+    assert "species" not in entry.data and entry.data["world"] == "pond"
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    state = entry.runtime_data.state
+    assert state.species is None and state.egg_choice == "treefrog"
+    await hass.services.async_call(DOMAIN, "fast_forward", {"hours": 1}, blocking=True)
+    assert entry.runtime_data.state.species == "treefrog"

@@ -23,6 +23,7 @@ const POND_CHANNEL_STYLE = `
   .pond-channel-board img { position: absolute; display: block; image-rendering: pixelated; }
   .pond-channel-board .pond-channel-habitat,
   .pond-channel-board .pond-channel-waterway { inset: 0; width: 100%; height: 100%; }
+  .pond-channel-board.reverse .pond-channel-waterway { scale: -1 1; }
   .pond-channel-board .pond-channel-habitat { object-fit: cover; object-position: 50% 58%; }
   .pond-channel-board .pond-channel-actor { width: min(36%, 74px); height: auto;
     transform: translate(-50%, -87.5%); }
@@ -45,11 +46,12 @@ function pondChannelStep(round, id) {
     case "left":
     case "right":
       round.gate = id;
-      round.text = id === "left" ? "The left gate points to the catch." : "The right gate points into the eddy.";
+      round.text = id === (round.reverse ? "right" : "left")
+        ? "That gate points to the catch." : "That gate points into the eddy.";
       break;
     case "release":
       if (!round.gate) break;
-      if (round.gate === "right") {
+      if (round.gate === (round.reverse ? "left" : "right")) {
         round.phase = "eddy";
         round.text = "The pod is in the eddy. Reset it to try again.";
       } else {
@@ -63,16 +65,16 @@ function pondChannelStep(round, id) {
       round.text = "The pod is back. Try the gate toward your pet.";
       break;
     case "near":
-      round.stone = 1;
-      round.text = "Your pet can reach the far stone now.";
-      break;
     case "far":
-      if (round.stone === 0) {
-        round.text = "Too far. Try the near stone first.";
+      if (id === (round.reverse ? "far" : "near")) {
+        round.stone = 1;
+        round.text = round.reverse ? "Now hop left to the near stone." : "Your pet can reach the far stone now.";
+      } else if (!round.stone) {
+        round.text = round.reverse ? "Too far. Start on the far stone by the pod." : "Too far. Try the near stone first.";
       } else {
         round.stone = 2;
         round.phase = "catch";
-        round.text = "At the pod! Bring it to the bank.";
+        round.text = round.reverse ? "One last hop to the bank!" : "At the pod! Bring it to the bank.";
       }
       break;
     case "bring":
@@ -101,6 +103,7 @@ class HatchPetCardPondChannel extends HatchPetCardFetch {
           if (control.id === "again") this._pondChannelStart(s, session);
           else {
             pondChannelStep(session.round, control.id);
+            if (session.round.phase === "done") this._activityWon?.(s, "channel", session.round.day);
             this._activityUpdate(s);
           }
         },
@@ -120,7 +123,7 @@ class HatchPetCardPondChannel extends HatchPetCardFetch {
   }
 
   async _pondChannelStart(s, session) {
-    const round = { text: POND_CHANNEL_PENDING };
+    const round = { text: POND_CHANNEL_PENDING, day: s.house?.gameplay?.play_day };
     session.round = round;
     this._activityUpdate(s);
     const deadline = performance.now() + POND_CHANNEL_WAIT_MS;
@@ -133,9 +136,14 @@ class HatchPetCardPondChannel extends HatchPetCardFetch {
         this._activityClose(s, "changed");
         return;
       }
+      // Alternate banks on a replay, including a dry fallback with no sensor.
+      round.reverse = !!s.channelReverse;
+      s.channelReverse = !round.reverse;
       Object.assign(round, layout === "wet"
-        ? { layout, phase: "gates", gate: null, text: "Turn a gate, then release the seed pod." }
-        : { layout, phase: "stones", stone: 0, text: "Cross the near stone, then the far stone." });
+        ? { layout, phase: "gates", gate: null, text: round.reverse
+          ? "Catch on the right. Aim and release." : "Catch on the left. Aim and release." }
+        : { layout, phase: "stones", stone: 0, text: round.reverse
+          ? "Carry the pod home. Far stone first." : "Cross the near stone, then the far stone." });
       const active = this.shadowRoot?.activeElement;
       const hadFocus = active && active === this._modeButtons(s)[7];
       this._activityUpdate(s);
@@ -164,6 +172,7 @@ class HatchPetCardPondChannel extends HatchPetCardFetch {
     const board = document.createElement("div");
     board.className = "pond-channel-board";
     board.dataset.phase = round.phase;
+    if (round.layout === "wet" && round.reverse) board.className += " reverse";
     board.setAttribute("aria-hidden", "true"); // every step and outcome is in the activity's live text
     box.append(board);
     const image = (part, src, pos) => {
@@ -196,18 +205,20 @@ class HatchPetCardPondChannel extends HatchPetCardFetch {
       board.append(gate);
     }
     if (!done && wet) {
-      marker("Catch", 22, 88);
-      marker("Eddy", 78, 88);
+      marker("Catch", round.reverse ? 78 : 22, 88);
+      marker("Eddy", round.reverse ? 22 : 78, 88);
     } else if (!done) {
       marker("Near", 40, 88);
       marker("Far", 63, 88);
     }
     const stage = this._state(s, "sensor.life_stage")?.state;
     const frames = this._petFrames(s.species, stage, done ? "excited" : "content", false, null);
-    const actor = done ? [32, 83] : wet ? [22, 73] : [[17, 80], [40, 73], [63, 60]][round.stone];
+    const stones = round.reverse ? [[82, 55], [63, 60], [40, 73]] : [[17, 80], [40, 73], [63, 60]];
+    const actor = done ? [32, 83] : wet ? [round.reverse ? 78 : 22, 73] : stones[round.stone];
     if (frames.length) image("actor", spriteSrc(s.speciesId, frames[0]), actor);
     const pod = done ? [49, 76] : wet
-      ? (caught ? [34, 70] : round.phase === "eddy" ? [78, 69] : [50, 16]) : [80, 48];
+      ? (caught ? [round.reverse ? 66 : 34, 70] : round.phase === "eddy" ? [round.reverse ? 22 : 78, 69] : [50, 16])
+      : round.reverse ? [actor[0] - 9, actor[1] - 5] : [80, 48];
     image("pod", art("seed_pod"), pod);
   }
 }

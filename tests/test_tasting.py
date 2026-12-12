@@ -89,6 +89,8 @@ async def test_two_recipes_restart_retry_and_make_again(
     assert await issue(first, pet, recipe=preferred) == token
     assert tasting.view(pet)["tasted"] == []
     initial_hunger = pet.state.hunger
+    initial_weight = pet.state.weight
+    initial_health = pet.state.health
     result = await send(first, pet, "serve", recipe=preferred, token=token)
     assert result == {
         "recipe": preferred,
@@ -99,6 +101,8 @@ async def test_two_recipes_restart_retry_and_make_again(
     }
     saved = hass_storage[STORE_KEY]["data"]
     assert saved["hunger"] == initial_hunger + model.R.SNACK_HUNGER
+    assert saved["weight"] == initial_weight + 6
+    assert saved["health"] == initial_health - 2
     assert saved["care_log"][0]["action"] == "snack"
     assert saved["wish"]["granted"] is True
     assert saved["bonds"][hass_admin_user.id]["points"] == (
@@ -112,6 +116,8 @@ async def test_two_recipes_restart_retry_and_make_again(
     second = await hass_ws_client(hass)
     assert await send(second, pet, "serve", recipe=preferred, token=token) == result
     assert pet.state.hunger == saved["hunger"]
+    assert pet.state.weight == saved["weight"]
+    assert pet.state.health == saved["health"]
     assert len(pet.state.care_log) == 1
     assert tasting.view(pet)["preferred"] == preferred
     token = await issue(second, pet, recipe=preferred, key="b")

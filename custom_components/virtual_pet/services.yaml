@@ -85,6 +85,16 @@ play_game:
             - higher
             - keep
             - dig
+    session:
+      required: false
+      selector:
+        text:
+    revision:
+      required: false
+      selector:
+        number:
+          min: 0
+          mode: box
     end:
       required: false
       default: false

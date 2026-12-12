@@ -237,7 +237,7 @@ def test_5_sick_and_dirty_ask_on_the_first_step_after_waking():
     t = at(12)
     sick = rested(t, sick=True, health=40.0)
     dirty = rested(t)
-    dirty.poops = [t - 31 * MIN]
+    dirty.poops = [t - (R.POOP_CALL_MINUTES + 1) * MIN]
     for pet, reason in ((sick, "sick"), (dirty, "dirty")):
         assert "call_started" not in types(run(pet, t + 3 * HOUR))
         model.set_resting(pet, False, t + 3 * HOUR)
@@ -711,3 +711,18 @@ async def test_9_the_websocket_refuses_an_egg_and_rests_a_pet(
     assert not reply["success"] and reply["error"]["code"] == "egg"
     coordinator.state.resting = True  # slipped through: off still works
     assert (await rest(False))["success"] and not coordinator.state.resting
+
+
+def test_natural_wake_during_repeat_rest_holds_the_request_until_rest_ends():
+    t = at(21)
+    pet = hatched(t, hunger=18.0)
+    pet.last_rest_refill_at = t - HOUR
+    pet.call = model.Call("hunger", t, t + 10 * MIN)
+    model.set_resting(pet, True, t)
+    events = run(pet, t + 11 * HOUR)
+    assert "woke_up" in types(events) and "call_started" not in types(events)
+    assert pet.call.deadline >= t + 11 * HOUR
+    _, events = model.set_resting(pet, False, t + 11 * HOUR)
+    assert types(events) == ["rest_ended", "call_started"]
+    assert events[-1]["resumed"] and events[-1]["reason"] == "hunger"
+    assert model.set_resting(pet, False, t + 11 * HOUR)[1] == []

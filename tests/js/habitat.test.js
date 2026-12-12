@@ -90,3 +90,15 @@ test("reduced motion holds distinct still poses and interrupts cleanly", () => {
   assert.equal(s.habitatUse, null);
   assert.equal(s.screen.dataset.habitatPhase, undefined);
 });
+
+test("the maple seed unlock adds a toss to the hideout and interruption clears it", () => {
+  const { card, s, notes } = fixture(true);
+  const spot = s.habitatHome.spots[0];
+  spot.toss = true;
+  spot.seed = { hidden: true };
+  card._habitatTap(s, 0);
+  assert.match(notes.at(-1), /maple seed/);
+  assert.equal(spot.seed.hidden, false);
+  card._habitatStop(s);
+  assert.equal(spot.seed.hidden, true);
+});

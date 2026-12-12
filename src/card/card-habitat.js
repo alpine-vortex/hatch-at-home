@@ -44,7 +44,19 @@ const HABITAT_STYLE = `
     border-radius: 45% 45% 10% 10%; pointer-events: none;
     background: var(--say-img) var(--say-at) / var(--say-size) no-repeat; image-rendering: pixelated;
   }
-  .habitat-peek[hidden] { display: none; }
+  .screen .habitat-seed {
+    position: absolute; width: 55%; height: 55%; object-fit: contain; left: 23%; bottom: 92%;
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .habitat-seed:not([hidden]) { animation: seed-toss .86s ease-out both; }
+    @keyframes seed-toss {
+      from { translate: 0 110%; rotate: -90deg; }
+      55% { translate: 0 -40%; rotate: 125deg; }
+      to { translate: 0 55%; rotate: 270deg; }
+    }
+  }
+  .habitat-seed[hidden], .habitat-peek[hidden] { display: none; }
   .habitat-note {
     position: absolute; left: 50%; bottom: 2%; translate: -50% 0;
     width: max-content; max-width: 88%; margin: 0; padding: 2px 5px;
@@ -290,10 +302,14 @@ class HatchPetCardHabitat extends HatchPetCardShoreCrab {
       peek.setAttribute("aria-hidden", "true");
       peek.className = "habitat-peek";
       peek.hidden = true;
-      button.append(art, peek);
+      const seed = document.createElement("img");
+      seed.className = "habitat-seed";
+      seed.alt = "";
+      seed.hidden = true;
+      button.append(art, peek, seed);
       pad.append(button);
       layer.append(pad);
-      return { label, button, art, peek, id: undefined };
+      return { label, button, art, peek, seed, id: undefined };
     });
     const note = document.createElement("p");
     note.className = "habitat-note";
@@ -342,7 +358,10 @@ class HatchPetCardHabitat extends HatchPetCardShoreCrab {
     home.layer.hidden = !visible;
     home.spots.forEach((spot, index) => {
       const id = layout?.slots[index];
-      if (spot.id === id) return;
+      const toss = id === "hideout" && !!s.house?.gameplay?.seed_toss;
+      if (spot.id === id && spot.toss === toss) return;
+      spot.toss = toss;
+      if (toss) spot.seed.src = `${BASE}/ui/find_woodland_mapleseed.png?v=${VERSION}`;
       spot.id = id;
       spot.button.hidden = !id;
       if (!id) {
@@ -350,7 +369,7 @@ class HatchPetCardHabitat extends HatchPetCardShoreCrab {
         if (active && spot.button === focused) this._card?.querySelector(".statusbtn")?.focus({ preventScroll: true });
         return;
       }
-      const label = `${HABITAT_PROPS[id].label} · ${spot.label.toLowerCase()}`;
+      const label = `${HABITAT_PROPS[id].label} · ${spot.label.toLowerCase()}${toss ? " · toss a maple seed" : ""}`;
       spot.button.setAttribute("aria-label", label);
       spot.button.title = label;
       spot.art.src = habitatArt(id);
@@ -400,7 +419,7 @@ class HatchPetCardHabitat extends HatchPetCardShoreCrab {
 
   _habitatAct(s, index, prop) {
     const home = s.habitatHome;
-    const { peek } = home.spots[index];
+    const { peek, seed, toss } = home.spots[index];
     const reduced = calm();
     const use = s.habitatUse = { spot: index, prop };
     const cleanup = () => {
@@ -411,6 +430,7 @@ class HatchPetCardHabitat extends HatchPetCardShoreCrab {
       delete s.screen.dataset.habitatPhase;
       s.screen.style.removeProperty("--habitat-step");
       peek.hidden = true;
+      if (seed) seed.hidden = true;
     };
     home.idleCount = 0;
     home.lastIdle = prop;
@@ -429,10 +449,11 @@ class HatchPetCardHabitat extends HatchPetCardShoreCrab {
       s.screen.dataset.habitatPhase = "use";
       if (prop === "hideout") {
         peek.hidden = false;
+        if (toss) seed.hidden = false;
         const radius = peek.getBoundingClientRect().width / 2;
         this._headCrop(s, peek, radius, radius / 5);
       }
-      this._habitatMessage(s, prop === "hideout" ? "Peeking out of the hideout." : "A little sip from the cup.");
+      this._habitatMessage(s, toss ? "A maple seed goes spinning!" : prop === "hideout" ? "Peeking out of the hideout." : "A little sip from the cup.");
     };
     if (reduced) {
       inspect();
@@ -443,6 +464,7 @@ class HatchPetCardHabitat extends HatchPetCardShoreCrab {
     later(300, inspect);
     later(1170, () => {
       peek.hidden = true;
+      if (seed) seed.hidden = true;
       s.screen.dataset.habitatPhase = "up";
     });
     later(1730, () => { s.screen.dataset.habitatPhase = "back"; });

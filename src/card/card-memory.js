@@ -209,8 +209,8 @@ class HatchPetCardMemory extends HatchPetCardJournal {
     } else {
       rows = this._memoryRows(s, data);
       const slot = (row, i, group) => `<div class="row srow mrow"><span class="mtext"></span>` +
-        (row.fav ? `<span><button class="bell maskagain" data-i="${i}" data-group="${group}"></button></span>`
-          : `<span><button class="bell mforget" data-i="${i}" data-group="${group}"></button></span>`) + "</div>";
+        (row.fav ? `<span><button class="bell maskagain" data-focus="${escape(row.fav)}" data-i="${i}" data-group="${group}"></button></span>`
+          : `<span><button class="bell mforget" data-focus="${escape(this._memoryItemKey(row.key))}" data-i="${i}" data-group="${group}"></button></span>`) + "</div>";
       const section = (head, group) => (rows[group].length
         ? `<div class="sec">${escape(head)}</div>${rows[group].map((r, i) => slot(r, i, group)).join("")}` : "");
       const any = rows.fav.length || rows.days.length || rows.picks.length || rows.patterns.length;

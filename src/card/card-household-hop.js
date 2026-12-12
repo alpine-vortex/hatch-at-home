@@ -72,7 +72,7 @@ class HatchPetCardHouseholdHop extends HatchPetCardFamilyBedtime {
     const entity = s.ids?.["sensor.life_stage"];
     if (!gameplay?.household_hop_enabled || !gameplay.pet_ref || !entity || s.householdHop) return false;
     const game = s.householdHop = {
-      ref: gameplay.pet_ref, entity, view: null, position: null, accessing: true,
+      adult: s.drawn === "adult", relay: false, ref: gameplay.pet_ref, entity, view: null, position: null, accessing: true,
       canEdit: false, retry: null, pending: null, menu: null, special: false,
       handoffSeen: false, news: "", failure: "",
     };
@@ -231,7 +231,10 @@ class HatchPetCardHouseholdHop extends HatchPetCardFamilyBedtime {
       this._activityClose(s, "handoff");
       return;
     }
-    game.menu = null;
+    // Offer a pass only for the exact step we just saved. A newer shared
+    // revision belongs to another turn, even if our receipt also says ok.
+    game.menu = game.relay && request.action === "move" && reply.result === "ok" &&
+      game.view.status === "active" && game.view.revision === request.revision + 1 ? "pass" : null;
     game.special = false;
     if (reply.result === "read_only") game.canEdit = false;
     game.news = {
@@ -250,18 +253,20 @@ class HatchPetCardHouseholdHop extends HatchPetCardFamilyBedtime {
     if (!view) return "Board unavailable.";
     if (view.status === "complete") return game.news
       ? "Board updated. You reached the nest!" : "Together, you reached the nest!";
+    if (game.menu === "pass") return "Your step is saved. Pass the board?";
     if (game.menu === "restart") return "Clear all moves?";
     if (view.status === "unsupported" || view.board && !position) return "This board needs a fresh start.";
-    if (view.handoff && !game.handoffSeen) return game.canEdit ? "Resume here?" : "Saved turn here.";
+    if (view.handoff && !game.handoffSeen) return game.canEdit
+      ? `${view.moves.length} ${view.moves.length === 1 ? "step" : "steps"} saved. Your turn?` : "Saved turn here.";
     if (game.news) return game.news;
     if (!game.canEdit) return "Read-only board.";
-    if (!view.board) return "Start a board to share.";
+    if (!view.board) return game.adult ? "Play solo or take turns, one step each." : "Start a board to share.";
     if (view.moves.length === HATCH_HOP.MAX_MOVES) return "Move limit reached. Undo or restart.";
     if (game.special) return "Choose a special move.";
     if (!game.targets.normal.length) {
       return game.targets.special.length ? "Try a special move." : "No moves left. Undo or restart.";
     }
-    return "Pick a tile.";
+    return game.relay ? "Pick one step to pass along." : "Pick a tile.";
   }
 
   _householdHopButtons(s, game) {
@@ -279,14 +284,30 @@ class HatchPetCardHouseholdHop extends HatchPetCardFamilyBedtime {
     }
     if (!game.canEdit || !view) return [];
     if (game.retry && !pending) return [control("Retry this turn", "Retry", "icon_mode_restart", () => perform())];
+    const options = (solo, begin) => game.adult ? [solo,
+      control("Take turns, one step each", "Relay", "icon_mode_keep", () => {
+        game.relay = true;
+        begin();
+      }, ["t"])] : [solo];
     if (view.status !== "active") {
       if (!view.can_start) return [];
       const label = view.status === "empty" ? "Start Household Hop" : "Start new board";
-      return [control(label, "Start", "icon_mode_restart", () => perform("start"))];
+      const start = () => perform("start");
+      return options(control(label, "Start", "icon_mode_restart", () => {
+        game.relay = false;
+        start();
+      }), start);
     }
     if (!position) return [];
     if (view.handoff && !game.handoffSeen) {
-      return [control("Continue from the saved tile", "Continue", "icon_mode_right", () => show({ handoffSeen: true }))];
+      return options(control("Continue from the saved tile", "Continue", "icon_mode_right",
+        () => show({ handoffSeen: true, relay: false })), () => show({ handoffSeen: true }));
+    }
+    if (game.menu === "pass") {
+      return [
+        control("Pass the saved board", "Pass", "icon_mode_keep", () => perform("handoff"), ["p"]),
+        control("Keep playing solo", "Solo", "icon_mode_right", () => show({ menu: null, relay: false })),
+      ];
     }
     const back = control("Back to the board", "Back", "icon_mode_left", () => show({ menu: null }));
     if (game.menu === "restart") {

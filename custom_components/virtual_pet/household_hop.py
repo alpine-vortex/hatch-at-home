@@ -310,6 +310,7 @@ async def act(
     ref: str,
     request: Mutation,
     is_allowed: Callable[[], bool],
+    on_play: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """Apply a move to the current revision, or return the canonical board."""
 
@@ -350,6 +351,15 @@ async def act(
             if candidate is None:
                 return reply(current, today, "illegal")
             result = await _commit(pet, ref, candidate, is_allowed)
+            if (
+                result == "ok"
+                and on_play
+                and (
+                    request.action == "handoff"
+                    or (request.action == "move" and candidate.finished)
+                )
+            ):
+                on_play(today)
             return reply(candidate if result == "ok" else current, today, result)
         if not current.can_start(today):
             return reply(current, today, "illegal")
@@ -447,6 +457,7 @@ async def websocket_household_hop(
                 msg.get("request_id"), action, msg.get("revision"), msg.get("cell")
             ),
             is_allowed,
+            lambda day: activity_support.credit_play(pet, connection, day),
         )
     connection.send_result(msg["id"], result)
 

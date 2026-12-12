@@ -63,7 +63,7 @@ test("retry after disconnect reuses the issued token and Make again creates the 
   assert.equal(f.open(), true);
   assert.equal(f.s.activity.buttons()[2].disabled, true);
   f.select(1);
-  assert.equal(f.s.activity.text(), "Pumpkin biscuit");
+  assert.equal(f.s.activity.text(), "Pumpkin · snack, +6 weight, −2 health");
   const first = f.serve();
   f.reply(0, { result: "ready", token });
   await new Promise(setImmediate);

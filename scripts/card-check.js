@@ -3651,6 +3651,12 @@ async function main() {
       });
       check("higher or lower: the number card doesn't cover the pet", clear.clear, JSON.stringify(clear));
     }
+    if (r === 4) {
+      check("last turn offers Near without changing direction controls",
+        await button(1).getAttribute("aria-pressed") === "false");
+      await button(1).click();
+      check("Near is opt-in", await button(1).getAttribute("aria-pressed") === "true");
+    }
     await button(shown > 5 ? 0 : 3).click();
     await page.waitForTimeout(1400);
     hlRounds++;
@@ -3862,9 +3868,7 @@ async function main() {
     // Lower: no_game (never logged), said by the card itself. Replies stubbed.
     const idle = await card.evaluate(async (el) => {
       const s = el._slides[el._index];
-      const hass = el._hass;
-      const real = hass.callService;
-      const reply = (response) => { hass.callService = async () => ({ response }); };
+      const reply = (response) => { el._gameRequest = async () => ({ response }); };
       const out = {};
       try {
         s.game = { kind: "left_right", round: 2, wins: 1, busy: false };
@@ -3885,7 +3889,7 @@ async function main() {
         await new Promise((r) => setTimeout(r, 1900));
         out.hl2 = { kind: s.game?.kind, round: s.game?.round, number: s.gameNum.dataset.n, busy: s.game?.busy };
       } finally {
-        hass.callService = real;
+        delete el._gameRequest;
         if (s.game) el._endGame(s, null);
       }
       return out;
@@ -3957,13 +3961,16 @@ async function main() {
         out.beePrompt = s.bubble.textContent;
         out.quitLine = [el._quitLine(s), el._quitLine({ game: { kind: "dig", round: 0, wins: 0, basket: 0 } }),
           el._quitLine({ game: { kind: "left_right", round: 2, wins: 1 } })];
-        const hass = el._hass;
-        const real = hass.callService;
-        hass.callService = async (d, svc, data) => { out.end = data; return { response: {} }; };
+        s.game.receipt = { session: "e".repeat(32), revision: 3 };
+        el._gameRequest = async (data) => {
+          out.end = data;
+          return { response: { result: "ok", ended: true, parked: true } };
+        };
         try {
-          el._quitGame(s, null);
+          await el._quitGame(s, el._quitLine(s));
+          out.closed = s.bubble.textContent;
         } finally {
-          hass.callService = real;
+          delete el._gameRequest;
         }
         out.numLabel = s.gameNum.getAttribute("aria-label");
         // A reply out of step (a berry while we think the basket holds 0, banked 2).
@@ -4006,15 +4013,16 @@ async function main() {
     check("dig: keep on an empty basket says dig first, then asks again",
       dig.emptySaid === "dig first! the basket's empty" && dig.emptyAfter === "dig or keep?", JSON.stringify([dig.emptySaid, dig.emptyAfter]));
     check("dig: the result stays in the bubble at 1.5 s, the prompt is back after",
-      dig.berryHeld === "a berry!" && dig.berryPrompt === "dig or keep?", JSON.stringify([dig.berryHeld, dig.berryPrompt]));
-    check("dig: a ✕ that parks says so; a fresh pile or another game says maybe later; the resume says it's back; playing is the hello",
-      dig.quitLine.join("|") === "ok! i'll keep our pile safe ♪|maybe later!|maybe later!" &&
+      dig.berryHeld === "a berry!" && dig.berryPrompt === "keep banks these. dig risks them!", JSON.stringify([dig.berryHeld, dig.berryPrompt]));
+    check("dig: only a confirmed park promises a save, and the resume is a greeting",
+      dig.quitLine.join("|") === "closing…|closing…|maybe later!" &&
+        dig.closed === "ok! i'll keep our pile safe ♪" &&
         dig.resume === "we're back! dig or keep ♪" && dig.greeted === true, JSON.stringify([dig.quitLine, dig.resume, dig.greeted]));
     check("dig: a berry is not a round (round 0, basket 1, 7 leaves), keep enabled after",
       dig.berry.round === 0 && dig.berry.basket === 1 && dig.berry.num === "7" && dig.berry.guess === "dig" &&
         dig.berry.said === "a berry!" && dig.berryKeep === "false", JSON.stringify(dig.berry) + dig.berryKeep);
     check("dig: a keep banks the basket and ends the round",
-      dig.kept.round === 1 && dig.kept.wins === 1 && dig.kept.guess === "keep" && dig.kept.said === "safe in the basket ♪",
+      dig.kept.round === 1 && dig.kept.wins === 1 && dig.kept.guess === "keep" && dig.kept.said === "1 banked! safe from bees ♪",
       JSON.stringify(dig.kept));
     // Fresh-expand E5: the lucky number (G-b), the type's line after the count (G-c), the
     // shiny berry (D-b), the dig's watcher (D-a) and the game of the day leading (G-a).
@@ -4122,12 +4130,12 @@ async function main() {
         JSON.stringify({ watch: e5.watch, gone: e5.watchGone, dark: e5.dark }));
     }
     check("dig: a bee ends the round, shows the bee, then asks again with keep disabled",
-      dig.bee.round === 2 && dig.bee.wins === 1 && dig.bee.prop && dig.bee.said === "bzz! the berries rolled away" &&
-        !dig.afterBee.prop && dig.afterBee.said === "bzz! the berries rolled away" && dig.afterBee.keep === "true" &&
+      dig.bee.round === 2 && dig.bee.wins === 1 && dig.bee.prop && dig.bee.said === "bee! basket lost, 1 banked" &&
+        !dig.afterBee.prop && dig.afterBee.said === "bee! basket lost, 1 banked" && dig.afterBee.keep === "true" &&
         dig.beePrompt === "dig or keep?",
       JSON.stringify([dig.bee, dig.afterBee, dig.beePrompt]));
     check("dig: the x sends end for the dig (the server parks it), and the pile's label goes",
-      dig.end?.game === "dig" && dig.end?.end === true && dig.numLabel === null, JSON.stringify([dig.end, dig.numLabel]));
+      dig.end?.game === "dig" && dig.end?.end === true && dig.end.revision === 3 && dig.end.session === "e".repeat(32) && dig.numLabel === null, JSON.stringify([dig.end, dig.numLabel]));
     check("dig: a reply out of step ends the game as someone else's",
       !dig.stray.live && dig.stray.said === "oh! someone else is playing with me", JSON.stringify(dig.stray));
     check("dig: a won game says the berries banked, no /5",
@@ -4140,8 +4148,6 @@ async function main() {
     // other screen's x) closes with the parked line, not "let's start over".
     const across = await card.evaluate(async (el) => {
       const s = el._slides[el._index];
-      const hass = el._hass;
-      const real = hass.callService;
       const out = {};
       try {
         const state = { game: "dig", rounds: 5, done: false, win_at: 5 };
@@ -4158,14 +4164,14 @@ async function main() {
           ["parked", { result: "no_game", parked: true }]]) {
           s.game = { kind: "dig", round: 1, wins: 0, basket: 2, busy: false };
           el._gameView(s, "dig");
-          hass.callService = async () => ({ response });
+          el._gameRequest = async () => ({ response });
           await el._guess(s, key === "empty" || key.startsWith("empty") ? "left" : "right");
           out[key] = { live: !!s.game, said: s.bubble.textContent, round: s.game?.round, wins: s.game?.wins,
             basket: s.game?.basket, busy: s.game?.busy, score: s.gameScore.textContent };
           if (s.game) el._endGame(s, null);
         }
       } finally {
-        hass.callService = real;
+        delete el._gameRequest;
         if (s.game) el._endGame(s, null);
       }
       return out;
@@ -4212,9 +4218,10 @@ async function main() {
       await open("dig");
       const other = (data) => card.evaluate(async (el, d) => {
         const id = el._slides[el._index].ids["sensor.mood"];
-        const res = await el._hass.callService("virtual_pet", "play_game",
-          { entity_id: id, game: "dig", ...d }, undefined, false, true);
-        return res?.response;
+        const call = (data) => el._hass.callService("virtual_pet", "play_game",
+          { entity_id: id, game: "dig", ...data }, undefined, false, true);
+        const { session, revision } = (await call({})).response;
+        return (await call({ session, revision, ...d })).response;
       }, data);
       // Their screen digs first, and keeps what it found, so a round is done on the server
       // whatever this card's next tap turns up (a lone bee could look like a normal one).
@@ -4254,17 +4261,15 @@ async function main() {
     // still means a new game: adopted quietly.
     const noFlag = await card.evaluate(async (el) => {
       const s = el._slides[el._index];
-      const hass = el._hass;
-      const real = hass.callService;
       try {
         s.game = { kind: "left_right", round: 3, wins: 2, busy: false };
         el._gameView(s, "left_right");
-        hass.callService = async () => ({ response: { result: "ok", game: "left_right", round: 1, rounds: 5,
+        el._gameRequest = async () => ({ response: { result: "ok", game: "left_right", round: 1, rounds: 5,
           wins: 0, done: false, went: "right", correct: false } });
         await el._guess(s, "left");
         return { live: !!s.game, round: s.game?.round, said: s.bubble.textContent };
       } finally {
-        hass.callService = real;
+        delete el._gameRequest;
         if (s.game) el._endGame(s, null);
       }
     });
@@ -4405,14 +4410,13 @@ async function main() {
     const untapped = await card.evaluate(async (el) => {
       const s = el._slides[el._index];
       const calls = [];
-      const real = el._hass.callService;
-      el._hass.callService = (...a) => { calls.push(a[2]); return real.apply(el._hass, a); };
+      const real = el._gameRequest;
+      el._gameRequest = (data) => { calls.push(data); return real.call(el, data); };
       try {
         s.game = { picking: true };
-        el._pickGame(s, "left_right"); // started, never tapped
-        await new Promise((r) => setTimeout(r, 300));
-        el._quitGame(s, null);
-      } finally { el._hass.callService = real; }
+        await el._pickGame(s, "left_right"); // started, never tapped
+        await el._quitGame(s, null);
+      } finally { delete el._gameRequest; }
       return { ended: !s.game, calls: calls.map((c) => (c?.end ? "end" : c?.guess ? "guess" : "start")) };
     });
     check("a game nobody tapped sends only its end: no guess, no result",
@@ -4439,7 +4443,7 @@ async function main() {
         prompted.after === prompted.prompt, JSON.stringify(prompted));
     await stop();
 
-    // Two viewers share one server game: a stale guess ends with the line.
+    // Two viewers share one server game. B advances it, so A's receipt is stale.
     const tab = await context.newPage();
     tab.on("pageerror", (e) => errors.push(`tab 2: ${e}`));
     await tab.goto(`${HA}/pet-bench/pet`);
@@ -4461,12 +4465,15 @@ async function main() {
     await curB().locator('.gpick [data-game="left_right"]').click();
     await tab.waitForTimeout(1000);
     await curB().locator(".toy").nth(0).click(); // B plays a round
-    await tab.waitForTimeout(1400);
+    await curB().locator(".gscore").filter({ hasText: /^round 2\/5/ })
+      .waitFor({ timeout: 5000 }).catch(() => {}); // report the actual score below
+    const scoreB = await curB().locator(".gscore").innerText();
     await button(0).click(); // A guesses from its stale round
     await page.waitForTimeout(1200);
     const said = await bubble();
-    check("two viewers: a stale guess ends with the someone-else line",
-      said === "oh! someone else is playing with me" && (await cur().locator(".game").isHidden()), said);
+    check("two viewers: after B advances, A's stale guess closes with the conflict line",
+      /^round 2\/5/.test(scoreB) && said === "game changed on another screen" &&
+        (await cur().locator(".game").isHidden()), JSON.stringify({ scoreB, said }));
     await tab.close();
     await quietIdle(card, false);
   }
@@ -5171,7 +5178,7 @@ async function main() {
       // The row: open / solved / tidy from the sensor's attribute, a stale day, no attribute, and the local settle.
       const rowText = () => card.evaluate((el) => {
         const box = el._slides[el._index].gameBox;
-        box.querySelector(".ghop")?.click(); // the row offers the boards: Hop's choice carries the day's state
+        box.querySelector(".ghop:not([hidden])")?.click(); // observe later updates without rebuilding the choices
         const b = box.querySelector('[data-board="hop"]');
         return b && { text: b.textContent, aria: b.getAttribute("aria-label") };
       });
@@ -5298,7 +5305,7 @@ async function main() {
   await pinAwake(card, "crate");
   {
     const fx = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "tests", "fixtures", "crate_push_cases.json"), "utf8")).boards.push;
-    const reply = { result: "ok", day: "2026-11-09", id: "crate-check-1", w: fx.w, h: fx.h, grid: fx.grid, par: fx.par };
+    const reply = { result: "ok", day: "2026-11-09", id: "crate-check-1", neat_open: true, w: fx.w, h: fx.h, grid: fx.grid, par: fx.par };
     await card.evaluate((el, r) => { el.__crateAsks = []; el.__crateSettles = []; el.__crateRound = 1;
       el._crateFetch = async (id, level, round) => { el.__crateAsks.push([level, round]); return { ...r, ...(level === "practice" ? { practice: true } : {}), round: level === "practice" ? round : el.__crateRound, id: `crate-check-${el.__crateRound}` }; };
       el._crateSend = async (id, g) => { el.__crateSettles.push([g.level, g.round, g.id, g.moves.join("")]); el.__crateRound += 1; return { result: "ok", paid: 24, found: false, next_round: el.__crateRound }; }; }, reply);
@@ -5366,6 +5373,9 @@ async function main() {
         cells: [...s.gameBox.querySelectorAll(".hc.hint")].map((c) => +c.dataset.i), busy: !!s.game.busy,
         key: s.game.keys.hint.label, aria: el._modeButtons(s)[4].getAttribute("aria-label") }; });
     await key("hint").click();
+    check("crate: first tap explains the shared cost before requesting a hint",
+      await card.evaluate((el) => !el.__hintAsks.length && el._slides[el._index].bubble.textContent.includes("No neat find")));
+    await key("hint").click();
     await page.waitForTimeout(150);
     let hs = await hinted();
     check("crate: hint pulses the matching direction button and the cell it steps to, no sentence",
@@ -5374,19 +5384,17 @@ async function main() {
     await page.waitForTimeout(1800);
     hs = await hinted();
     check("crate: the pulse ends by itself", hs.btn.length === 0 && hs.cells.length === 0, JSON.stringify(hs));
-    // A move made while the hint is in flight drops the reply.
+    // A pending hint holds the exact position requested.
     await card.evaluate((el) => { el.__hintAsks.length = 0; el.__hintHold = new Promise((r) => { el.__hintRelease = r; }); });
     await key("hint").click();
     await page.waitForTimeout(100);
     check("crate: a hint in flight turns slot 5 off", !(await live()).includes("hint"), JSON.stringify(await live()));
-    await key("right").click();
-    await page.waitForTimeout(250);
+    check("crate: only Quit stays available while waiting", (await live()).join() === "quit");
     await card.evaluate((el) => { el.__hintRelease(); el.__hintHold = null; });
     await page.waitForTimeout(300);
     hs = await hinted();
-    check("crate: a hint for letters no longer played is dropped", hs.btn.length === 0 && hs.cells.length === 0 && !hs.busy &&
-      (await live()).includes("hint"), JSON.stringify(hs));
-    await key("undo").click();
+    check("crate: the delivered hint releases movement", hs.btn.join() === "3" && !hs.busy &&
+      (await live()).includes("right"), JSON.stringify(hs));
     await page.waitForTimeout(200);
     await card.evaluate((el) => { el.__hintReply = { result: "ok", kind: "stuck", back: 2 }; });
     await key("hint").click();
@@ -5474,6 +5482,9 @@ async function main() {
       const realCall = hass.callService;
       hass.callService = function (d, svc, ...rest) {
         sm.calls.push(`${d}.${svc}`);
+        if (svc === "play_game" && rest[0]?.session === "e".repeat(32)) {
+          return Promise.resolve({ response: { result: "ok", ended: true, parked: false } });
+        }
         return realCall.call(this, d, svc, ...rest);
       };
       sm.unwrap = () => {
@@ -5813,6 +5824,10 @@ async function main() {
         sm.sent.push(data);
         await (sm.hold || null); // an answer is never synchronous: the pick shows its swap first
         const info = sm.queue.length ? sm.queue.shift() : sm.info(data.game);
+        if (x.game && info.result === "ok") {
+          x.game.receipt = { session: "e".repeat(32), revision: sm.sent.length };
+          x.game.finished = !!info.done;
+        }
         if (x.game && info.result !== "ok") {
           el._endGame(x, info.result === "empty_basket" ? "oh! someone else is playing with me" : "not now");
           return null;
@@ -11067,7 +11082,11 @@ async function main() {
       let texts = [];
       const leak = (root) => texts.filter((t) => (root?.textContent || "").includes(t));
       const shadow = () => el.shadowRoot || el;
+      // A swipe can land on a slide whose minute heartbeat is due. Defer that
+      // tick for this short check, keeping every hatch-seen value in the comparison.
+      const seenAt = el._slides.map((slide) => [slide, slide.seenAt]);
       try {
+        for (const [slide] of seenAt) slide.seenAt = Date.now();
         localStorage.removeItem("hatch-shared-screen");
         out.before = store();
         // (1) the link: none on a shared screen, only with both flags, none while unknown
@@ -11190,6 +11209,7 @@ async function main() {
         out.pages.data = !!keep;
         s.journal = false; s.finds = false; s.everyWorld = false;
       } finally {
+        for (const [slide, previous] of seenAt) slide.seenAt = previous;
         conn.sendMessagePromise = realSend;
         el._memoryPageClose(s, false);
         if (had.shared === null) localStorage.removeItem("hatch-shared-screen"); else localStorage.setItem("hatch-shared-screen", had.shared);
@@ -16696,6 +16716,19 @@ async function main() {
     await page.emulateMedia({ reducedMotion: null });
     await page.waitForTimeout(300);
     const card = page.locator(CARD_SELECTOR).first();
+    // The previous section can leave an intro or care scene playing.
+    // Power correctly waits for an uncovered, visible screen. Start the
+    // timing assertions only once the card has finished that transition.
+    await card.scrollIntoViewIfNeeded();
+    await card.evaluate(async (el) => {
+      const s = el._slides.find((x) => x.species && x.drawn && x.ids?.device &&
+        el._eggMinutes(el._state(x, "sensor.life_stage")) === null);
+      for (let i = 0; s && i < 100; i++) {
+        if (el._visible && !document.hidden && !el._booting && !el._owned(s) && !s.scene &&
+            !s.linking && !s.screen.classList.contains("show-status")) break;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    });
     // One step in the page: the slide to use, and helpers that clear the browser's marker.
     const run = (fn, arg) => card.evaluate(async (el, { fn, arg }) => {
       const s = el._slides.find((x) => x.species && x.drawn && x.ids?.device &&

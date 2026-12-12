@@ -164,6 +164,8 @@ PLAY_GAME_SCHEMA = vol.Schema(
         ),
         # End the game in progress instead (the card's "maybe later").
         vol.Optional(ATTR_END, default=False): cv.boolean,
+        vol.Optional("session"): vol.Match(r"^[0-9a-f]{32}$"),
+        vol.Optional("revision"): vol.All(vol.Coerce(int), vol.Range(min=0)),
         # The card on a shared screen: a berry dig is the household's, not the
         # signed-in user's (the screen's own claim, as on the channel).
         vol.Optional("shared", default=False): cv.boolean,
@@ -347,6 +349,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     websocket_api.async_register_command(hass, websocket_rename)
     websocket_api.async_register_command(hass, websocket_collect)
     websocket_api.async_register_command(hass, websocket_collection)
+    activity_support.register(hass)
     pond_channel.register(hass)
     outing.register(hass)
     habitat.register(hass)
@@ -542,9 +545,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def play_game(call: ServiceCall) -> ServiceResponse:
         kind = call.data[ATTR_GAME]
         guess = call.data.get(ATTR_GUESS)
+        # Missing receipts from old cards fail closed, including on Left or Right.
+        expected = (call.data.get("session", ""), call.data.get("revision", -1))
         if call.data[ATTR_END]:
             return await pet_of(call).async_end_game(
-                kind, call.context, call.data["shared"]
+                kind, call.context, call.data["shared"], expected
             )
         if guess is not None and guess not in GAMES[kind]:
             raise ServiceValidationError(
@@ -556,7 +561,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 },
             )
         return await pet_of(call).async_play_game(
-            guess, call.context, kind, call.data["shared"]
+            guess, call.context, kind, call.data["shared"], expected
         )
 
     async def hop(call: ServiceCall) -> ServiceResponse:
@@ -706,9 +711,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         entry = hass.config_entries.async_get_entry(parsed[0])
         if entry is None or entry.domain != DOMAIN:
             return
-        coordinator: PetCoordinator | None = getattr(entry, "runtime_data", None)
+        coordinator = hass.data[DOMAIN]["pets"].get(entry.entry_id)
         if coordinator is not None:
-            await coordinator.async_notification_button(parsed[1], event.context)
+            await coordinator.async_notification_button(
+                parsed[2], event.context, parsed[1]
+            )
 
     hass.bus.async_listen(EVENT_NOTIFICATION_ACTION, notification_button)
 
@@ -889,14 +896,36 @@ async def websocket_forget_me(
     websocket command, so nothing about it is on the event bus or recorded."""
     people: People = hass.data[DOMAIN]["people"]
     user = connection.user.id
-    async with people.lock(user):  # a visit that's running finishes first
-        await people.forget(user)
-    for pet in hass.data[DOMAIN]["pets"].values():
-        pet._moved.pop(user, None)  # today's moves go with the rest
-        pet._private.pop(user, None)  # and their private moments
-        if pet.state is not None:
-            await pet.async_forget_games(user)  # their parked Berry dig names them
-            pet.async_set_updated_data(pet.state)
+    pets = hass.data[DOMAIN]["pets"]
+    entries = {entry.entry_id for entry in hass.config_entries.async_entries(DOMAIN)}
+    entries.update(pets)
+    try:
+        async with people.lock(user):
+            for entry_id in entries:
+                people.queue_erasure(entry_id, user)
+            # Store the work list together with the person's erasure. A reload
+            # finishes its part before the next channel snapshot.
+            await people.forget(user)
+            for entry_id in entries:
+                pet = pets.get(entry_id)
+                if pet is None or pet.state is None:
+                    continue
+                try:
+                    await _erase_pet_user(pet, user)
+                except Exception:
+                    continue  # keep this entry pending, still try every other pet
+                if pets.get(entry_id) is pet:
+                    people.finish_erasure(entry_id, user)
+            await people.async_save_now()
+            if any(user in people.pending_erasure(key) for key in entries):
+                raise OSError("Pending pet erasure")
+    except Exception:
+        connection.send_error(
+            msg["id"],
+            "erase_pending",
+            "Could not finish saving. Reload unavailable pets and retry Forget my data.",
+        )
+        return
     connection.send_result(msg["id"])
 
 
@@ -1655,11 +1684,27 @@ async def async_migrate_entry(hass: HomeAssistant, entry: PetConfigEntry) -> boo
     return True
 
 
+async def _erase_pet_user(pet: PetCoordinator, user: str) -> None:
+    pet._moved.pop(user, None)
+    pet._private.pop(user, None)
+    await pet.async_forget_games(user)
+    pet.async_set_updated_data(pet.state)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: PetConfigEntry) -> bool:
     """Wake the pet up."""
     coordinator = PetCoordinator(hass, entry)
     await coordinator.async_load()
     await coordinator.async_config_entry_first_refresh()
+    people = coordinator.people
+    # Check again after each await. A different user may have requested an
+    # erase while setup was still outside the registry.
+    while pending := people.pending_erasure(entry.entry_id):
+        user = pending[0]
+        async with people.lock(user):
+            await coordinator.async_forget_games(user)
+            people.finish_erasure(entry.entry_id, user)
+            await people.async_save_now()
     entry.runtime_data = coordinator
     hass.data[DOMAIN]["pets"][entry.entry_id] = coordinator
     coordinator.async_start_channel()  # a card open across a reload: a snapshot
@@ -1701,10 +1746,12 @@ def _refresh_recalls(hass: HomeAssistant) -> None:
 async def async_unload_entry(hass: HomeAssistant, entry: PetConfigEntry) -> bool:
     """Put the pet away. The coordinator saves itself on shutdown."""
     pets: dict[str, PetCoordinator] = hass.data[DOMAIN]["pets"]
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
     pets.pop(entry.entry_id, None)
     if pets:  # a reload of the only pet (options) keeps its bundle
         _refresh_recalls(hass)
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    return True
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: PetConfigEntry) -> None:
@@ -1725,3 +1772,9 @@ async def async_remove_entry(hass: HomeAssistant, entry: PetConfigEntry) -> None
     # options save turning it off would (memory plan section 5, FM Q-C).
     await async_erase_unless_allowed(hass, entry.entry_id)
     await PetStore(hass, STORE_VERSION, f"{DOMAIN}.{entry.entry_id}").async_remove()
+    if (people := hass.data.get(DOMAIN, {}).get("people")) and people.pending_erasure(
+        entry.entry_id
+    ):
+        for user in people.pending_erasure(entry.entry_id):
+            people.finish_erasure(entry.entry_id, user)
+        await people.async_save_now()

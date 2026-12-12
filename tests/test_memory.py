@@ -23,6 +23,7 @@ from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
+    MockUser,
     async_capture_events,
 )
 
@@ -80,6 +81,11 @@ async def start(
     **options: Any,
 ) -> Any:
     """Pip, hatched, with these people records and these options."""
+    # Startup now sweeps deleted users even on the day of load. The fixtures
+    # named u and x stand for current users.
+    for uid in ("u", "x"):
+        if uid in (records or {}):
+            MockUser(id=uid).add_to_hass(hass)
     await hass.config.async_set_time_zone("UTC")
     hass_storage[STORE_KEY] = hatched_pet(dt_util.utcnow().timestamp())
     if records is not None or PEOPLE_KEY not in hass_storage:
@@ -2703,8 +2709,9 @@ async def test_the_users_prune_takes_each_persons_lock(
     hass: HomeAssistant, hass_storage: dict[str, Any]
 ) -> None:
     """A look that holds the person's lock finishes before their memory goes."""
-    pet = await start(hass, hass_storage, {"gone": {"memory": full_memory()}})
+    pet = await start(hass, hass_storage)
     people = pet.people
+    people.person("gone")["memory"] = full_memory()
     looked = asyncio.Event()
 
     async def get_user(user_id: str) -> None:
@@ -2713,9 +2720,30 @@ async def test_the_users_prune_takes_each_persons_lock(
     with patch.object(hass.auth, "async_get_user", side_effect=get_user):
         async with people.lock("gone"):
             task = hass.async_create_task(people.async_prune_users())
-            await looked.wait()  # the id is looked up, then it waits on the lock
+            await asyncio.wait_for(
+                looked.wait(), 3
+            )  # the id is looked up, then it waits on the lock
             for _ in range(20):
                 await asyncio.sleep(0)
             assert not task.done() and people.memory_on("gone")
         assert await task == 1
+    assert "memory" not in saved_people(hass_storage)["gone"]
+
+
+async def test_follow_up_pruning_does_not_consume_user_sweep_and_failures_retry(
+    hass, hass_storage, freezer
+):
+    freezer.move_to("2026-11-05 12:00:00+00:00")
+    pet = await start(hass, hass_storage)
+    people = pet.people
+    people.person("gone")["memory"] = full_memory()
+    freezer.move_to("2026-11-06 01:00:00+00:00")
+    people.prune("2026-11-06")
+    with patch.object(people, "async_save_now", side_effect=OSError):
+        pet._advance(dt_util.utcnow().timestamp())
+        await hass.async_block_till_done()
+    assert people._users_pruned != "2026-11-06"
+    pet._advance(dt_util.utcnow().timestamp())
+    await hass.async_block_till_done()
+    assert people._users_pruned == "2026-11-06"
     assert "memory" not in saved_people(hass_storage)["gone"]

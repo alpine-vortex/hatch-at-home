@@ -3,6 +3,7 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     const vw = this._viewport.clientWidth;
     if (!vw) return;
     this._slideW = Math.min(330, vw - 56);
+    this._viewport.style.setProperty("--shelf-gap", `${(vw - this._slideW) / 2}px`);
     const compact = this._slideW < 280;
     const compactChanged = compact !== this._card.classList.contains("compact");
     if (compactChanged) this._card.classList.toggle("compact", compact);

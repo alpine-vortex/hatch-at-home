@@ -408,7 +408,7 @@
     },
     "play_game": {
       "name": "Play a game",
-      "description": "One round of a game the card's play button starts. Five rounds make a game. Left or right: the pet hides left or right and you guess; the first guess starts a game; three right guesses win. Higher or lower: call once without a guess to start and see the first number (1-9), then guess whether the next is higher or lower; three right guesses win. Berry dig: call once without a guess to start; each round a leaf pile hides 6 berries and 2 bees. Dig turns one leaf (a berry goes in the basket, a bee scares the basket off and ends the round); keep banks the basket and ends the round. 5 berries banked win.",
+      "description": "One round of a game the card's play button starts. Five rounds make a game. Left or right: the pet hides left or right and you guess; start without a guess, then include the latest session and revision with each guess and end request for all three games; three right guesses win. Higher or lower: call once without a guess to start and see the first number (1-9), then guess whether the next is higher or lower; three right guesses win. Berry dig: call once without a guess to start; each round a leaf pile hides 6 berries and 2 bees. Dig turns one leaf (a berry goes in the basket, a bee scares the basket off and ends the round); keep banks the basket and ends the round. 5 berries banked win.",
       "fields": {
         "entity_id": {
           "name": "Pet",
@@ -421,6 +421,14 @@
         "guess": {
           "name": "Guess",
           "description": "Left or right; lower or higher; keep or dig. Leave it out to start a game."
+        },
+        "session": {
+          "name": "Session",
+          "description": "Game ID returned when starting. Required to guess or end."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Revision from the latest reply. A stale guess or end request changes nothing."
         },
         "end": {
           "name": "End",

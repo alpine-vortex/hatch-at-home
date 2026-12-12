@@ -30,7 +30,7 @@ from .test_init import STORE_KEY, hatched_pet, setup, setup_with_house
 
 PET = "button.pip_feed"
 MONDAY = "2026-10-26"
-REPLY = {"result", "won", "tidy", "paid", "found", "already"}
+REPLY = {"result", "won", "tidy", "paid", "found", "disposition", "reward", "already"}
 
 
 @pytest.fixture
@@ -152,6 +152,8 @@ async def test_a_won_list_pays_23_the_bonus_and_the_costs_once(hass, now, hass_s
         "tidy": False,
         "paid": True,
         "found": False,
+        "disposition": None,
+        "reward": {"happiness": 23 + bonus, "energy": -10},
         "already": False,
     }
     assert state.happiness == pytest.approx(before[0] + R.HOP_WIN_HAPPINESS + bonus)
@@ -257,7 +259,7 @@ async def test_the_bond_goes_to_the_person_and_shared_is_the_households(
     pet, reply = await today(hass, now, hass_storage)
     called = []
     monkeypatch.setattr(model, "game_record", lambda *a: called.append("record"))
-    monkeypatch.setattr(model, "favourite_game", lambda *a: called.append("fav"))
+    monkeypatch.setattr(model, "favourite_game", lambda *a: called.append("fav") or [])
     info = await settle(
         hass,
         reply["id"],
@@ -269,7 +271,7 @@ async def test_the_bond_goes_to_the_person_and_shared_is_the_households(
     bond = pet.state.bonds[hass_admin_user.id]
     assert bond["points"] == R.BOND_GAME_POINTS
     assert bond["games"] == {"hop": 1}
-    assert called == []  # no game_record, no favourite_game
+    assert called == ["fav"]  # games with a daily board can be favourites too
     # The day is the pet's: no person in it.
     assert hass_admin_user.id not in json.dumps(pet.state.hop_day)
     # A later settle that pays nothing gives no bond.
@@ -307,6 +309,8 @@ async def test_a_tidy_after_a_plain_win_pays_the_find_and_no_second_23(
         "tidy": True,
         "paid": False,
         "found": True,
+        "disposition": "basket",
+        "reward": None,
         "already": False,
     }
     assert pet.state.happiness == happy  # no second 23
@@ -333,6 +337,7 @@ async def test_tidy_with_a_full_basket_sends_the_find_to_the_collection(
     info = await settle(hass, reply["id"], tidy_list(reply))
     await hass.async_block_till_done()
     assert info["found"] is True and info["tidy"] is True
+    assert info["disposition"] == "collection"
     assert pet.state.basket == basket
     assert len(pet.state.collection[pet.world]["finds"]) == 1
     assert found == []  # no moment for a find nobody will see

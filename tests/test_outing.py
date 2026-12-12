@@ -74,7 +74,9 @@ async def test_both_routes_resume_and_keep_one_memory_after_restart(
     assert activity_support.incarnation(pet) == ref
     assert (await send(other, ref, "view"))["result"]["node"] == "pool_signal"
     assert (await send(other, ref, "look", 4))["result"]["node"] == "pool_ending"
+    pet.state.wish = {"kind": "play", "day": "2026-10-26", "granted": False}
     ending = (await send(other, ref, "return", 5))["result"]
+    assert pet.state.wish["granted"]
     assert ending["completed"] == "pool" and ending["node"] == "landing"
     assert hass_storage[STORE_KEY]["data"]["outing"]["node"] is None
 
@@ -192,3 +194,14 @@ async def test_failed_write_keeps_ending_ready_to_retry(tidepool, monkeypatch):
         "finds", {}
     )
     assert (await outing.act(pet, ref, "return", 3, 1))["completed"] == "ridge"
+
+
+def test_ridge_glass_unlocks_a_resumable_shade_choice():
+    fork = outing.Checkpoint().move("walk")
+    assert fork.move("glass") is None
+    home = fork.move("ridge").move("high").move("return")
+    choice = home.move("walk").move("glass")
+    resumed = outing.Checkpoint.read(choice.store("pet"), "pet")
+    assert resumed.view()["glass"]
+    assert resumed.move("shine").place == "pool_early"
+    assert resumed.move("shade").move("look").move("return").seen == ("ridge", "pool")

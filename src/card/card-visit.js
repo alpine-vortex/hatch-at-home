@@ -709,9 +709,13 @@ class HatchPetCardVisit extends HatchPetCardLooks {
   // from a screen that says it is their own; a shared one keeps the answer, and no memory.
   _keepAnswer(s, kind, answer, entity) {
     const user = this._hass.user?.id;
+    const session = this._answerSession;
+    const epoch = answerEpoch(user);
+    const current = () => session === this._answerSession && user === this._hass.user?.id && epoch === answerEpoch(user);
     const send = () => this._hass.callWS({ type: "virtual_pet/answer", entity_id: entity, question: kind, answer,
       shared: sharedScreen() });
     const kept = () => {
+      if (!current()) return;
       if (kind === "birthday") {
         this._birthdayKept = answer !== "skip";
         this._setMine("birthday_kept", answer !== "skip"); // the channel's push confirms it
@@ -723,14 +727,16 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     };
     send().then(kept).catch(() => {
       setTimeout(() => {
+        if (!current()) return;
         send().then(kept).catch((err) => {
+          if (!current()) return;
           // The server will not take it (the same person answered on another screen, or the
           // question ran out): the pet said it will remember, and nothing slipped. Silent (F6).
           if (err?.code === "not_asked" || err?.code === "invalid_answer") return;
           // A stashed kind is resent quietly later (_resendAnswers): not lost either.
           if (user && STASHED_QUESTIONS.includes(kind) && !sharedScreen()) {
             const list = stashedAnswers(user).filter((a) => a.question !== kind);
-            list.push({ question: kind, answer, at: Date.now(), entity });
+            list.push({ question: kind, answer, at: Date.now(), entity, id: Date.now() + "-" + Math.random() });
             saveStashedAnswers(user, list);
             return;
           }

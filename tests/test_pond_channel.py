@@ -87,3 +87,54 @@ async def test_channel_checks_new_weather_while_the_watcher_holds_its_last_good_
     assert pet.watcher.read(now + 1, night=False).condition == "rainy"
     assert (await start(ref))["result"] == {"layout": "dry"}
     assert (await start("old-incarnation"))["error"]["code"] == "activity_changed"
+
+
+async def test_play_wish_needs_the_current_companion_day_world_and_control(
+    now,
+    hass,
+    hass_storage,
+    hass_ws_client,
+    hass_read_only_access_token,
+    hass_admin_user,
+):
+    await hass.config.async_set_time_zone("UTC")
+    hass_storage[STORE_KEY] = hatched_pet(now, species="treefrog", happiness=40)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Pip",
+        data={"name": "Pip", "world": "pond", "new_pet": True},
+        entry_id="test_pet",
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    pet = entry.runtime_data
+    first = await hass_ws_client(hass)
+    reader = await hass_ws_client(hass, hass_read_only_access_token)
+    day = "2026-10-26"
+    pet.state.wish = {"kind": "play", "day": day, "granted": False}
+    assert pet._house_view()["gameplay"]["play_day"] == day
+
+    async def finish(client, **patch):
+        await client.send_json_auto_id(
+            {
+                "type": "virtual_pet/activity_wish",
+                "activity": "channel",
+                "entity_id": "sensor.pip_life_stage",
+                "pet_ref": incarnation(pet),
+                "day": day,
+                **patch,
+            }
+        )
+        return await client.receive_json()
+
+    assert (await finish(reader))["success"] is False
+    for bad in ({"day": "2026-10-25"}, {"pet_ref": "f" * 32}, {"activity": "stars"}):
+        assert not (await finish(first, **bad))["result"]["granted"]
+    assert not pet.state.wish["granted"]
+    assert (await finish(first))["result"]["granted"]
+    assert "play_day" not in pet._house_view()["gameplay"]
+    after = pet.state.happiness
+    assert not (await finish(first))["result"]["granted"]
+    assert pet.state.happiness == after and not pet.state.games
+    assert pet.state.bonds[hass_admin_user.id]["points"] == 3
