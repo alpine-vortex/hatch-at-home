@@ -17626,6 +17626,26 @@ async function main() {
     out.tap = { hit: hit === s.basket, hitEl: hit && `${hit.tagName}.${hit.className}`, live: el._basketLive(s),
       inside: br.left >= sr.left && br.right <= sr.right && br.top >= sr.top && br.bottom <= sr.bottom + 1,
       w: br.width, h: br.height, w44: parseFloat(target.width), h44: parseFloat(target.height) };
+    // A real care request can arrive after the collect. Exercise that layout
+    // on every run, even if today's pet doesn't happen to need a blanket.
+    const shown = s.request.classList.contains("show");
+    const label = s.request.textContent;
+    try {
+      if (!shown) {
+        s.request.textContent = "blanket?";
+        s.request.classList.add("show");
+      }
+      const centreHits = (button) => {
+        const r = button.getBoundingClientRect();
+        return el.shadowRoot.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === button;
+      };
+      out.request = { basket: centreHits(s.basket), chip: centreHits(s.request) };
+    } finally {
+      if (!shown) {
+        s.request.classList.remove("show");
+        s.request.textContent = label;
+      }
+    }
     out.src = s.basket.querySelector("img").getAttribute("src");
     s.house = was;
     Object.assign(s, { queue: [], sayUntil: 0, sayClass: 0 });
@@ -17643,6 +17663,8 @@ async function main() {
   check("V-C: compact shows the basket at 330 (owner 2026-11-02), tappable, 44 px box inside the screen; two waiting show basket_2",
     local.compactShown && local.compactShows && local.tap.live && local.tap.hit && local.tap.inside &&
     local.tap.h > 0 && local.tap.w44 >= 44 && local.tap.h44 >= 44 && /\/ui\/basket_2\.png/.test(local.src), JSON.stringify(local));
+  check("V-C: a care request and the compact basket are both tappable",
+    local.request.basket && local.request.chip, JSON.stringify(local.request));
   check("V-C: calm: the find appears still, no pop", local.calm.shown && !local.calm.pop && local.calm.anims === 0 &&
     local.after.hidden && !local.after.reveal, JSON.stringify(local.calm));
   // The away note (V8): one "found <a find>" a find, newest first; the note keeps two bits.

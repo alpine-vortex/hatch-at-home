@@ -761,6 +761,12 @@ const STYLE = `
   .screen .basket { cursor: pointer; }
   .screen .basket::before { content: ""; position: absolute; left: 50%; top: 50%;
     width: max(44px, 100%); height: max(44px, 100%); translate: -50% -50%; }
+  /* The request and its optional close button sit over the bottom right of
+     the glass. Keep the basket's entire 44px target above the pulsing chip,
+     and reveal the finds where the player tapped. */
+  .screen:has(~ .request.show) > :is(.basket, .reveal:not(.gift)) {
+    bottom: calc(80px - var(--px, 2px) * 6); right: 16px; }
+  .porthole .screen:has(~ .request.show) > :is(.basket, .reveal:not(.gift)) { right: 26px; }
   .screen .basket.idle, .screen .reveal { pointer-events: none; }
   /* a find lands (_basketSync): the first pops the basket in, then one rock; a fuller basket only rocks */
   .screen .basket.lands { animation: pop .3s ease-out, rock .6s steps(4, jump-none) .3s; transform-origin: 50% 100%; }

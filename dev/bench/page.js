@@ -1492,6 +1492,21 @@
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     await settled(card);
     window.bench.screenClass = cur.screen.className;
+    if (shot.checkBasketRequest) {
+      // The lay request and its close button occupy both positions used by
+      // care requests. Check all three controls together, including the
+      // basket's transparent tap area outside the artwork.
+      for (const button of [cur.basket, cur.request, cur.reqx]) {
+        const r = button.getBoundingClientRect();
+        const x = r.left + r.width / 2, y = r.top + r.height / 2;
+        const d = button === cur.basket ? 21 : 0;
+        for (const [dx, dy] of [[0, 0], [-d, -d], [-d, d], [d, -d], [d, d]]) {
+          if (!r.height || root.elementFromPoint(x + dx, y + dy) !== button) {
+            throw new Error(`Blocked ${button.className} at ${dx},${dy} in ${shot.name}`);
+          }
+        }
+      }
+    }
     if (shot.deco) {
       const shell = cur.device.getBoundingClientRect();
       const shelf = card._viewport.getBoundingClientRect();

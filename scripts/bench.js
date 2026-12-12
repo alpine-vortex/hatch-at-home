@@ -691,6 +691,11 @@ const PRESETS = {
       storage: { "hatch-baby-talk-bench-user": "on" } });
     extra("calm-pond", "calm: still", { world: "pond", motion: "reduce", reveal: { id: "frogbit", new: true } });
     extra("compact-330", "compact: the basket shows", { world: "woodland", width: 330, basket: 3 });
+    for (const width of [284, 300, 330, 420]) for (const shape of SHAPES) {
+      extra(`request-${shape}-${width}`, `${shape} ${width} with lay request`, {
+        width, shell: { shape }, basket: 2, pet: { lay: true }, motion: "reduce", checkBasketRequest: true,
+      });
+    }
     return out;
   },
   // A 30 s look (fresh-moment), played by the card's own tick: a fresh page's morning and

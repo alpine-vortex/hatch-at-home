@@ -37,7 +37,7 @@ node scripts/bench.js --preset seasons    # ha-signals H7: the eight season-star
 node scripts/bench.js --preset visitors   # 28 shots at 330: every world visitor greeting, beats, night, calm, baby, child
 node scripts/bench.js --preset visitors-friends --sheet   # 18 shots: every visitor greeting as a friend (fresh-expand E3), a sheet per world
 node scripts/bench.js --preset visitors-rare --sheet      # 11 shots: a pair day per world and a guest from the next world (fresh-expand E10)
-node scripts/bench.js --preset finds      # 74 shots: every find at reveal size, the baskets, sparkle, V3, baby, calm, compact
+node scripts/bench.js --preset finds      # Every find, the baskets, sparkle, V3, baby, calm, compact. --only request- checks the basket, lay and close targets together on all six shells at 284/300/330/420 px.
 node scripts/bench.js --preset gifts      # 11 shots: a gift's first look, V5 (longest name), V6 made/found, V7 baby, calm, compact, asleep
 node scripts/bench.js --preset look       # 8 shots at 330: a fresh morning look and a resumed tab at 5, 10, 20, 30 s (fresh-moment)
 node scripts/bench.js --preset collection # 21 shots: the finds page, each world at 420/330, shared, empty, all met, mono, an older server
