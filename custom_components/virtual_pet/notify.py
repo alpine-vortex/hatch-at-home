@@ -436,6 +436,36 @@ def styled(text: str, style: str) -> str:
     return text
 
 
+# The evening note on a day with nothing to tell (one a day, by its name).
+EVENING_QUIET = (
+    "a quiet day today. sleepy soon",
+    "just a cozy day today",
+    "a slow, nice day. night night soon",
+)
+
+
+def evening(
+    name: str,
+    day: str,
+    visitor: str | None,
+    find: str | None,
+    style: str = "plain",
+) -> str:
+    """Its evening note (the pet's evening_note option): who came by and what it
+    found today, from its world only, in its way of talking. `find` is the
+    find's "a ..." name."""
+    if visitor and find:
+        core, mark = f"the {visitor} came by today, and I found {find}!", "♥"
+    elif visitor:
+        core, mark = f"the {visitor} came by today!", "♥"
+    elif find:
+        core, mark = f"I found {find} today!", "♥"
+    else:
+        quiet = EVENING_QUIET[zlib.crc32(f"{name}|{day}".encode()) % len(EVENING_QUIET)]
+        core, mark = f"{quiet}.", "☾"
+    return f"{styled(core, style)} {mark}"
+
+
 def message(
     event: dict[str, Any],
     name: str,

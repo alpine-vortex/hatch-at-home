@@ -202,6 +202,7 @@ FULL = {
     "moon_illumination": "sensor.moon_lit",
     "moon_altitude": "sensor.moon_alt",
     "dashboard": "/lovelace/pets",
+    "evening_note": True,
 }
 
 

@@ -80,6 +80,7 @@ from .const import (
     CONF_COOLING,
     CONF_DASHBOARD,
     CONF_EGG_SEED,
+    CONF_EVENING_NOTE,
     CONF_FIREPLACE,
     CONF_HEATING,
     CONF_HOUSE_WORDS_PRIVATE,
@@ -799,6 +800,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         self._gift_tick(now)
         if dt_util.now().time() >= self.settings.wake_time:
             self._birthday_morning()
+        self._evening_note()
         self._fire(self._daily_wish(now))
         return self.state
 
@@ -1947,6 +1949,46 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             level="passive",
             icon_url=self._picture(None),
         )
+
+    def _evening_note(self) -> None:
+        """One quiet note in the hour before bedtime about its day, if the pet's
+        evening_note option is on (off by default): who came by and what it
+        found, its world's words only. Once an evening, not to a pet asleep,
+        resting or still an egg; it goes without a sound."""
+        state = self.state
+        if (
+            state is None
+            or not self.config_entry.options.get(CONF_EVENING_NOTE, False)
+            or not state.notify_users
+            or state.asleep
+            or state.resting
+            or model.life_stage(state) == "egg"
+        ):
+            return
+        day = model.evening_of(dt_util.now(), self.settings.bedtime, self.pet_id)
+        if day is None or not model.evening_mark(state, day):
+            return
+        self._save()
+        entry = state.social.get(day, {})
+        visitor = next(
+            (v.get("name") for v in self.visitors if v.get("id") == entry.get("visit")),
+            None,
+        )
+        find = next(
+            (f.get("a") for f in self.finds if f.get("id") == entry.get("find")), None
+        )
+        text = notify.evening(state.name, day, visitor, find, self.character.style)
+        by_nickname: dict[str | None, list[str]] = {}
+        for user in state.notify_users:
+            by_nickname.setdefault(self.bond_for(user)[1], []).append(user)
+        for nickname, group in by_nickname.items():
+            self._send(
+                group,
+                notify.to_friend(text, nickname) if nickname else text,
+                f"{DOMAIN}_{self.pet_id}_evening",
+                level="passive",
+                icon_url=self._picture(None),
+            )
 
     def _send_off_kind(self, today: str) -> str | None:
         """rain, snow, hot or cold: today, by the forecast or the sky now."""

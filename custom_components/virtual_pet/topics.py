@@ -17,6 +17,7 @@ from .const import (
     CONF_COMFORT_LOW,
     CONF_COOLING,
     CONF_DASHBOARD,
+    CONF_EVENING_NOTE,
     CONF_FIREPLACE,
     CONF_HEATING,
     CONF_HOUSE_WORDS_PRIVATE,
@@ -73,7 +74,7 @@ TOPICS: dict[str, tuple[str, ...]] = {
         CONF_CHORES,
     ),
     "sky": (CONF_MOON_PHASE, CONF_MOON_ILLUMINATION, CONF_MOON_ALTITUDE),
-    "notifications": (CONF_DASHBOARD,),
+    "notifications": (CONF_DASHBOARD, CONF_EVENING_NOTE),
 }
 
 # The menu labels (English, as in strings.json; a test keeps them equal), for
@@ -85,7 +86,7 @@ TOPIC_LABELS: dict[str, str] = {
     "room": "The pet's room",
     "house": "The house helps",
     "sky": "Moon and sky",
-    "notifications": "Where notifications open",
+    "notifications": "Phone notifications",
 }
 
 

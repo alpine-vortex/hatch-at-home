@@ -46,6 +46,7 @@ from .const import (
     CONF_COOLING,
     CONF_DASHBOARD,
     CONF_EGG_SEED,
+    CONF_EVENING_NOTE,
     CONF_FIREPLACE,
     CONF_HEATING,
     CONF_HOUSE_WORDS_PRIVATE,
@@ -430,6 +431,7 @@ class PetOptionsFlow(OptionsFlowWithReload):
             CONF_MOON_ILLUMINATION: (_entities("sensor"), None),
             CONF_MOON_ALTITUDE: (_entities("sensor"), None),
             CONF_DASHBOARD: (_dashboards(self.hass), None),
+            CONF_EVENING_NOTE: (BooleanSelector(), False),
         }
 
     def _to_unit(self, celsius: float) -> float:

@@ -649,7 +649,7 @@ entities:
 Settings → Devices & services → **Hatch at Home** → the gear (⚙) next to your pet. The
 dialog is titled **"What <name> notices"** and opens a menu of seven pages, one topic
 each: Bedtime, People and privacy, Weather and air, The pet's room, The house helps,
-Moon and sky, and Where notifications open. Pick a page, change what you like and
+Moon and sky, and Phone notifications. Pick a page, change what you like and
 submit; you come back to the menu. Every field is optional except the ones with
 defaults, and anything left empty is ignored. Saving applies the changes straight
 away. Each pet has its own settings.
@@ -739,11 +739,12 @@ attribute and its `by`. Restarts still freeze the pet, as always; the sitter doe
 | Moon illumination | none | Optional, the lit fraction (0–1 or %). Used when there's no phase sensor: 97% or more is full, 3% or less is new. |
 | Moon altitude | none | Optional, degrees. The moon only counts while it's above the horizon. |
 
-### Where notifications open
+### Phone notifications
 
 | Field | Default | What it does |
 | --- | --- | --- |
 | Dashboard to open | none | Tapping one of this pet's phone notifications opens this dashboard, with the card on this pet. Pick one or type a path, like `/lovelace/pets`. Empty opens the app as it was. Setup offers a second pet the first pet's dashboard to start with. |
+| Evening note | off | Once a day, in the hour before bedtime (at its own minute, a new one each day, so two pets don't write at once), a quiet note from the pet about its day: who came by and what it found ("the chickadee came by today, and I found a pine cone! ♥"), or that it was a quiet day. It goes without a sound to whoever has "notify me" on, and not from a pet already asleep, resting or still an egg. |
 
 ### Privacy: what the pets remember
 
@@ -991,7 +992,9 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
   or night, framed in its shell's colour. Snow and frost are the card's frost on
   the glass, and a new egg sits beside the parent. Android shows the postcard in
   place of its picture, larger when opened; an iPhone shows it beside the words,
-  whole when opened. It comes from your Home Assistant the same way. A reminder that names several pets at
+  whole when opened. It comes from your Home Assistant the same way. With the
+  pet's evening note on (Phone notifications), it also writes once a day, an hour
+  before bedtime, about who came by and what it found. A reminder that names several pets at
   once comes from the house instead, with no title or picture. Diagnostics show the
   character under `now.character`, and so does the life stage sensor's `character`
   attribute; its keepsake find is the `keepsake` attribute (neither kept in history).

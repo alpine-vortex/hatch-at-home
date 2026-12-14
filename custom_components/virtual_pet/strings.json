@@ -55,7 +55,7 @@
           "room": "The pet's room",
           "house": "The house helps",
           "sky": "Moon and sky",
-          "notifications": "Where notifications open"
+          "notifications": "Phone notifications"
         },
         "menu_option_descriptions": {
           "bedtime": "When the pet goes to bed and wakes up",
@@ -64,7 +64,7 @@
           "room": "Lights, fireplace, TV and music",
           "house": "Heating, fans, machines, chores and visitors",
           "sky": "The moon",
-          "notifications": "Which dashboard a tap opens"
+          "notifications": "Where a tap opens, and an evening note"
         }
       },
       "bedtime": {
@@ -180,13 +180,15 @@
         }
       },
       "notifications": {
-        "title": "Where notifications open",
+        "title": "Phone notifications",
         "description": "Phone notifications go to whoever taps \"notify me\" on the pet's status screen.",
         "data": {
-          "dashboard": "Dashboard to open"
+          "dashboard": "Dashboard to open",
+          "evening_note": "Evening note"
         },
         "data_description": {
-          "dashboard": "Tapping one of this pet's notifications opens this dashboard. Pick one or type a path, like /lovelace/pets. Empty opens the app as it was."
+          "dashboard": "Tapping one of this pet's notifications opens this dashboard. Pick one or type a path, like /lovelace/pets. Empty opens the app as it was.",
+          "evening_note": "Once a day, about an hour before bedtime, a quiet note from the pet about its day: who came by and what it found. It goes to whoever has \"notify me\" on, without a sound."
         }
       }
     },

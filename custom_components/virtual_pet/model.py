@@ -332,9 +332,10 @@ _WEEK_KIND = re.compile(r"[a-z_]{1,32}")
 
 def social_from(v: Any) -> dict[str, dict[str, Any]]:
     """The social meter's days as loaded: a day key that is a date, with a bool
-    `visitor` and a list of str `links` (each once), and the week strip's `dream`
-    (a kind), `visit` (a visitor id) and `weather` (WEEK_WEATHER) where kept;
-    anything else dropped."""
+    `visitor` and a list of str `links` (each once), the week strip's `dream`
+    (a kind), `visit` (a visitor id) and `weather` (WEEK_WEATHER), and the
+    evening note's `find` (the day's first find) and `evening` (sent) where
+    kept; anything else dropped."""
     out: dict[str, dict[str, Any]] = {}
     for day, entry in _mapping(v).items():
         try:
@@ -350,7 +351,7 @@ def social_from(v: Any) -> dict[str, dict[str, Any]]:
             if isinstance(links, list)
             else [],
         }
-        for key in ("dream", "visit"):
+        for key in ("dream", "visit", "find", "evening"):
             value = entry.get(key)
             if isinstance(value, str) and _WEEK_KIND.fullmatch(value):
                 out[day][key] = value
@@ -371,6 +372,33 @@ def week_mark(state: PetState, day: str, key: str, value: str) -> bool:
         return False
     entry[key] = value
     return True
+
+
+def evening_spread(pet_id: str, day: str) -> int:
+    """How many minutes into the hour before bedtime this pet's evening note
+    waits: its own each day, so two pets don't write at once, nor the same one
+    first every evening."""
+    return zlib.crc32(f"evening|{pet_id}|{day}".encode()) % R.EVENING_NOTE_SPREAD
+
+
+def evening_of(local: datetime, bedtime: time, pet_id: str = "") -> str | None:
+    """The day whose evening note is due at `local`: from its own minute of the
+    hour before bedtime (R.EVENING_NOTE_MINUTES, evening_spread) to bedtime; a
+    bedtime after midnight keeps the day it started on. None outside it."""
+    for ahead in (0, 1):
+        bed = datetime.combine(local.date() + timedelta(days=ahead), bedtime)
+        bed = bed.replace(tzinfo=local.tzinfo)
+        start = bed - timedelta(minutes=R.EVENING_NOTE_MINUTES)
+        if start <= local < bed:
+            day = start.date().isoformat()
+            due = start + timedelta(minutes=evening_spread(pet_id, day))
+            return day if local >= due else None
+    return None
+
+
+def evening_mark(state: PetState, day: str) -> bool:
+    """Its evening note for `day` is sent, once. True if it wasn't yet."""
+    return week_mark(state, day, "evening", "sent")
 
 
 def week_weather(state: PetState, today: str, kinds: set[str]) -> bool:
@@ -3793,6 +3821,7 @@ def add_find(
     met = page.setdefault("finds", {})
     new = find_id not in met
     met.setdefault(find_id, day)
+    week_mark(state, day, "find", find_id)  # the day's first, for its evening note
     if len(basket_known(state, known)) >= R.BASKET_SIZE:
         return False
     entry: dict[str, Any] = {"id": find_id, "world": world, "new": new}
