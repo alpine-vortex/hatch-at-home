@@ -931,13 +931,14 @@ its own settings.
 
 All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
 
-- **Its own rhythm:** each pet gets hungry and bored up to 10% more slowly than
-  the rates (never faster), each its own and the same for its whole life, so two
-  pets fed together at the same moment usually ask for their next meal at
-  different times. Its day also runs up to 30 minutes behind your wake time and
-  bedtime, a new amount each day: it wakes that much later, and dozes off that much
-  later if nobody puts it to bed. Two pets may still wake together now and then, but
-  not morning after morning. Diagnostics show it under `now.rhythm`.
+- **Its own rhythm:** each day, each pet gets hungry and bored up to 10% more
+  slowly than the rates (never faster), and its day runs up to 30 minutes behind
+  your wake time and bedtime: it wakes that much later, and dozes off that much
+  later if nobody puts it to bed. The amounts are new every day, so two pets fed
+  together at the same moment usually ask for their next meal at different times,
+  and which one asks or wakes first changes from day to day. They may still
+  coincide now and then, but not day after day. Diagnostics show today's under
+  `now.rhythm_today`.
 - **Calls:** when hunger or happiness drops below 25, energy below 20, a poop
   sits for 8 hours, or it gets sick, the pet calls. You have 20 minutes to
   answer (feed, play, lights out, clean, medicine). A missed call is a

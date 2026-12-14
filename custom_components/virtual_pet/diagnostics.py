@@ -139,10 +139,7 @@ async def async_get_config_entry_diagnostics(
             "upbringing_score": round(model.upbringing_score(pet), 1),
             "personality": pet.personality,
             "trait_progress": model.trait_progress(pet),
-            "rhythm": {
-                "pace": settings.pace,
-                "lag_minutes_today": settings.lag_minutes(dt_util.now().date()),
-            },
+            "rhythm_today": settings.rhythm(dt_util.now().date())._asdict(),
         },
         "calculation": async_redact_data(
             dict(coordinator.debug), REDACT_OPTIONS | PRIVATE_READINGS

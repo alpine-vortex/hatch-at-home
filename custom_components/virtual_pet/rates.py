@@ -31,16 +31,16 @@ HAPPINESS_DECAY = 4.0
 ENERGY_DECAY = 5.0
 DISCIPLINE_DECAY = 0.25  # per awake hour: habits fade unless reminded (~4 a day)
 
-# --- Each pet's own rhythm (model.rhythm) ------------------------------------
+# --- Each pet's own rhythm (model.day_rhythm) --------------------------------
 
 # Two pets with the same rates, wake time and care called, woke and dozed off in
-# the same tick for ever. Each pet's hunger and happiness drain up to this much
-# slower than the rates here, each its own and the same for life. Never faster,
-# and not energy: balance_sim.py's bands (2026-12-14, 30 seeds) hold anywhere in
-# 0.9-1.0 on hunger and happiness, but a pet 5-10% faster on any need misses them
-# (a missed supper reaches the health floor, a weekend player's pet leaves the
-# healthy weight), and so does slower energy with slower hunger (a responder's
-# pet gets heavy).
+# the same tick for ever. Each day, each pet's hunger and happiness drain up to
+# this much slower than the rates here (a new amount each day, so which pet asks
+# first changes too). Never faster, and not energy: balance_sim.py's bands
+# (2026-12-14, 30 seeds) hold anywhere in 0.9-1.0 on hunger and happiness, but a
+# pet 5-10% faster on any need misses them (a missed supper reaches the health
+# floor, a weekend player's pet leaves the healthy weight), and so does slower
+# energy with slower hunger (a responder's pet gets heavy).
 PACE_SPREAD = 0.10
 # And its day runs up to this many minutes behind the house's, a new amount each
 # day: it wakes that long after the wake time, and dozes off that much later when
