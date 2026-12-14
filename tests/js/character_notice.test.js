@@ -53,6 +53,18 @@ test("a house moment waits its noticeSeconds, on the slide's own ledger", () => 
   assert.deepStrictEqual(said, [{ m, capture: undefined }]);
 });
 
+test("a pet asleep by the time it notices lets the moment go (the tuck came with \"bedtime soon\")", () => {
+  const { c, s, said, timers } = card({ notice_seconds: 20 });
+  c._liveMoment(s, { type: "tv_off_late", at: at(3) });
+  c._liveMoment(s, { type: "sunset", at: at(3) });
+  s.asleep = true;
+  timers[0].fn();
+  assert.strictEqual(said.length, 0);
+  s.asleep = false;
+  timers[1].fn();
+  assert.deepStrictEqual(said.map((x) => x.m.type), ["sunset"]);
+});
+
 test("the rest are said at once, the doorbell and the news too", () => {
   const { c, s, said, timers } = card({ notice_seconds: 25, shrug: 0.5 });
   for (const type of ["doorbell_live", "news", "house_answered", "good_morning", "became_sick", "forecast"]) {

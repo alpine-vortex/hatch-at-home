@@ -271,9 +271,11 @@ def test_most_pairs_of_pets_call_apart():
 
 
 def test_which_pet_goes_first_is_new_each_day():
-    """Not predictable: the pet that gets hungry first, bored first or wakes
-    first changes from day to day, a coin toss, never one pet day after day.
-    (A fair coin over 14 days averages about 60% for the likelier side.)"""
+    """Not predictable: for two pets with no lean, the pet that gets hungry
+    first, bored first or wakes first changes from day to day, a coin toss,
+    never one pet day after day. (A fair coin over 14 days averages about 60%
+    for the likelier side.) A lean tilts the pace, not the lag: see
+    test_the_leaner_tends_to_ask_first_but_not_always."""
     for need in ("hunger", "happiness", "lag_minutes"):
         shares = []
         for days in pairs(500, 14):

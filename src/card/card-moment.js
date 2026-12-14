@@ -11,7 +11,8 @@ class HatchPetCardMoment extends HatchPetCardVisit {
     if (SHRUG_MOMENTS.has(m.type) && shrug > 0 &&
       turnHash(`${s.ids?.device}|${m.type}|${m.at}`) / 2 ** 32 < shrug) return;
     if (!(noticeSeconds > 0)) return this._moment(s, m);
-    this._later(s, noticeSeconds * 1000, () => this._moment(s, m));
+    // Asleep by then (the lights-out tuck often comes in the same update as "bedtime soon"): let it go.
+    this._later(s, noticeSeconds * 1000, () => { if (!s.asleep) this._moment(s, m); });
   }
 
   // Something happened in HA: show it. From sensor.last_care "moments", or

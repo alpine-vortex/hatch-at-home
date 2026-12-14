@@ -23,6 +23,10 @@
 
 const { chromium } = require("playwright");
 const CARD_SELECTOR = ":is(hatch-pet-card-runtime, hatch-pet-card:not([data-hatch-loader]))";
+// Each pet's own character (voice, pace, notice delay, shrug, quirk, style: model.character_for)
+// is drawn from its id and birth, so a fresh dev pet's is new each run: every browser context
+// here reads the plain one (the card's _character); the prelude checks the real one reaches it.
+const plainCharacter = (ctx) => ctx.addInitScript(() => { window.__hatchPlainCharacter = true; });
 const fs = require("fs");
 const path = require("path");
 // Every read of the card below (and the page HA serves) is the join of src/card/.
@@ -1169,10 +1173,7 @@ async function main() {
   if (process.env.CARD_CHECK_DAY_SHIFT) {
     await context.addInitScript((n) => { window.__hatchDayShift = n; }, Number(process.env.CARD_CHECK_DAY_SHIFT));
   }
-  // Each pet's own character (voice, pace, notice delay, shrug, quirk, style: model.character_for)
-  // is drawn from its id and birth, so a fresh dev pet's is new each run: every page here reads the
-  // plain one (the card's _character), and the prelude checks the real one reaches the card.
-  await context.addInitScript(() => { window.__hatchPlainCharacter = true; });
+  await plainCharacter(context); // every page reads the plain character (plainCharacter, top)
   // The boot screen shows once per browser: every page here starts as if it had
   // been shown, except the boot checks' (they set the session flag and clear it).
   const bootVersion = /BOOT_VERSION\s*=\s*"([^"]*)"/.exec(
@@ -14990,6 +14991,7 @@ async function main() {
     const tz = ["Pacific/Kiritimati", "Pacific/Pago_Pago"].find((z) => dayIn(z) !== haDay);
     const petId = await card.evaluate((el) => el._slides[el._index].ids?.["sensor.life_stage"]);
     const ctx = await browser.newContext({ viewport: { width: 420, height: 860 }, storageState: await context.storageState(), timezoneId: tz });
+    await plainCharacter(ctx);
     await ctx.addInitScript(() => {
       try {
         localStorage.setItem("hatch-lcd", "off");
@@ -16080,6 +16082,7 @@ async function main() {
   if (enter("editor")) {
   // A fresh browser opens HA's default dashboard before it has seen a pet card.
   const noHatch = await browser.newContext({ storageState: await context.storageState() });
+  await plainCharacter(noHatch);
   try {
     const overview = await noHatch.newPage();
     const resources = [];
@@ -17948,6 +17951,7 @@ async function main() {
       { cwd: root, encoding: "utf8", maxBuffer: 64 << 20 });
     const oldBoot = /const BOOT_VERSION = "([^"]*)"/.exec(src)?.[1] || null;
     const ctx = await browser.newContext({ viewport: { width: 420, height: 860 }, storageState: await context.storageState() });
+    await plainCharacter(ctx);
     await ctx.addInitScript((v) => {
       try {
         if (v) localStorage.setItem("hatch-booted", v);
@@ -18156,6 +18160,7 @@ async function main() {
     const devNickname = seeded ? "sunbeam" : await page.locator(CARD_SELECTOR).evaluate((el, e) =>
       el._slides.find((x) => x.ids?.["sensor.life_stage"] === e)?.mine?.bond?.nickname || null, seedPet);
     const ctx2 = await browser.newContext({ viewport: { width: 420, height: 860 } });
+    await plainCharacter(ctx2);
     const page2 = await ctx2.newPage();
     const errors2 = [];
     page2.on("pageerror", (e) => errors2.push(String(e)));
