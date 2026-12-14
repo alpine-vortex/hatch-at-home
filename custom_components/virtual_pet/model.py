@@ -1013,6 +1013,40 @@ def day_rhythm(pet_id: str, day: date) -> Rhythm:
     )
 
 
+# A baby's or child's quirk (before its personality at teen) and how it talks
+# all its life. Append only: character_for draws from these in order.
+QUIRKS = ("sleepyhead", "chatterbox", "fidget", "showoff")
+SPEECH_STYLES = ("plain", "bubbly", "soft", "stretchy")
+
+
+class Character(NamedTuple):
+    """What makes one pet itself, for life (character_for). The defaults are
+    the plain pet of its kind."""
+
+    voice_semitones: float = 0.0  # its babble's pitch against its kind's
+    talk_pace: float = 1.0  # a factor on how fast it types and babbles
+    idle_pace: float = 1.0  # a factor on how often its idle moves come
+    notice_seconds: float = 0.0  # how late a change in the house reaches it
+    quirk: str | None = None  # QUIRKS, shown before teen
+    style: str = "plain"  # SPEECH_STYLES
+
+
+def character_for(pet_id: str, born: float) -> Character:
+    """A pet's character, drawn from its id and birth on its own generator
+    (never the shared rng): the same at every load with nothing saved, and new
+    for each generation in the same shell. Fields are drawn in order; a new one
+    goes last, so no pet's character changes."""
+    rng = random.Random(f"character-{pet_id}-{float(born)}")
+    return Character(
+        voice_semitones=round(rng.uniform(-R.VOICE_SEMITONES, R.VOICE_SEMITONES), 2),
+        talk_pace=round(rng.uniform(1 - R.TALK_PACE_SPREAD, 1 + R.TALK_PACE_SPREAD), 3),
+        idle_pace=round(rng.uniform(1 - R.IDLE_PACE_SPREAD, 1 + R.IDLE_PACE_SPREAD), 3),
+        notice_seconds=round(rng.uniform(0, R.NOTICE_MAX_SECONDS)),
+        quirk=rng.choice(QUIRKS),
+        style=rng.choice(SPEECH_STYLES),
+    )
+
+
 def parse_hhmm(value: str) -> time:
     hours, minutes = value.split(":")[:2]
     return time(int(hours), int(minutes))

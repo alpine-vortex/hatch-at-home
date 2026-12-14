@@ -166,6 +166,7 @@ class LifeStageSensor(PetEntity, SensorEntity):
             "favourites",
             "catchphrase",
             "personality",
+            "character",
             "hatched_on",
             "birthday",
             "shell_finish_options",
@@ -335,6 +336,8 @@ class LifeStageSensor(PetEntity, SensorEntity):
             "upbringing_score": round(model.upbringing_score(self.pet)),
             # Settled at teen; None before.
             "personality": self.pet.personality,
+            # Its own voice, pace, quirk and speech style, for life.
+            "character": self.coordinator.character._asdict(),
         }
 
     def _hatches_at(self) -> str | None:

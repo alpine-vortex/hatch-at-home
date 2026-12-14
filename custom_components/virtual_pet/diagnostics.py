@@ -140,6 +140,7 @@ async def async_get_config_entry_diagnostics(
             "personality": pet.personality,
             "trait_progress": model.trait_progress(pet),
             "rhythm_today": settings.rhythm(dt_util.now().date())._asdict(),
+            "character": coordinator.character._asdict(),
         },
         "calculation": async_redact_data(
             dict(coordinator.debug), REDACT_OPTIONS | PRIVATE_READINGS

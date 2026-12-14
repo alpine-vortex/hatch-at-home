@@ -404,6 +404,12 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         self.device_fx = DeviceFx(hass, self._home_debouncer.async_schedule_call)
 
     @property
+    def character(self) -> model.Character:
+        """This pet's own voice, pace, quirk and style (model.character_for)."""
+        assert self.state is not None
+        return model.character_for(self.pet_id, self.state.born)
+
+    @property
     def settings(self) -> model.Settings:
         """Settings from the entry options, with defaults."""
         options = self.config_entry.options

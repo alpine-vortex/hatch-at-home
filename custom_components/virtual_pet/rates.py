@@ -49,6 +49,16 @@ PACE_SPREAD = 0.10
 # supper reaches the health floor.
 LAG_MAX_MINUTES = 30
 
+# --- Each pet's own character (model.character_for) -------------------------
+
+# Fixed for a pet's life (each generation its own), so two pets, even of one
+# kind, sound, move and talk a little differently. Voice and pace only: no
+# balance effect.
+VOICE_SEMITONES = 2.0  # its babble this much higher or lower than its kind's
+TALK_PACE_SPREAD = 0.12  # it types and babbles this much faster or slower
+IDLE_PACE_SPREAD = 0.15  # its idle moves come this much more or less often
+NOTICE_MAX_SECONDS = 90  # a change in the house reaches it up to this late
+
 # --- While asleep (per hour) ----------------------------------------------
 
 ASLEEP_HUNGER_FACTOR = 0.4  # hunger drains at 40% speed overnight
