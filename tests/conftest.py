@@ -38,3 +38,11 @@ def seeded_rng(monkeypatch):
     monkeypatch.setattr(
         coordinator, "random", SimpleNamespace(Random=lambda: random.Random(seed))
     )
+
+
+@pytest.fixture(autouse=True)
+def plain_rhythm(request, monkeypatch):
+    """Every pet at the plain rates and wake time, so a test's numbers don't hang
+    on its entry id (model.rhythm). Tests marked own_rhythm keep the real one."""
+    if request.node.get_closest_marker("own_rhythm") is None:
+        monkeypatch.setattr(coordinator.model, "rhythm", lambda pet_id: ({}, 0.0))

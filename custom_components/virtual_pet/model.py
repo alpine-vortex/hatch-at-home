@@ -972,6 +972,31 @@ class Settings:
     bedtime: time = field(default_factory=lambda: parse_hhmm(R.DEFAULT_BEDTIME))
     wake_time: time = field(default_factory=lambda: parse_hhmm(R.DEFAULT_WAKE_TIME))
     home: HomeEffect = field(default_factory=HomeEffect)  # what the house is doing
+    # The pet's own rhythm (rhythm()): a factor on each PACED need's decay, and
+    # how many minutes its day runs behind the wake time and bedtime. None given
+    # (tests, the balance sim) is the plain rates and times.
+    pace: dict[str, float] = field(default_factory=dict)
+    lag_minutes: float = 0.0
+
+
+# The needs whose decay each pet runs at its own pace (energy is parted by the
+# lag instead: rates.PACE_SPREAD says why).
+PACED = ("hunger", "happiness")
+
+
+def rhythm(pet_id: str) -> tuple[dict[str, float], float]:
+    """A pet's own rhythm: a pace for each PACED need (its decay is that much
+    slower, by up to R.PACE_SPREAD, never faster: the rates are the hardest a
+    pet gets) and how many minutes its day runs behind the house's (up to
+    R.LAG_MAX_MINUTES).
+
+    Without it two pets cared for together, with the same wake time, called,
+    woke and dozed in the same tick for ever: a meal or a night tops both up to
+    the same clamp. Drawn from the pet's id on its own generator, never the
+    shared rng, so it is the same at every load with nothing saved."""
+    rng = random.Random(f"rhythm-{pet_id}")
+    pace = {need: round(rng.uniform(1 - R.PACE_SPREAD, 1.0), 3) for need in PACED}
+    return pace, round(rng.uniform(0, R.LAG_MAX_MINUTES), 1)
 
 
 def parse_hhmm(value: str) -> time:
@@ -1333,13 +1358,15 @@ def fast_forward(
 
 
 def next_wake(ts: float, settings: Settings) -> float:
-    """The next wake time after ts, as a timestamp (DST-safe)."""
+    """The pet's next wake after ts, as a timestamp (DST-safe): the wake time,
+    plus its lag (rhythm)."""
     local = datetime.fromtimestamp(ts, settings.tz)
-    wake = datetime.combine(local.date(), settings.wake_time, tzinfo=settings.tz)
-    if wake.timestamp() <= ts:
-        wake = datetime.combine(
-            local.date() + timedelta(days=1), settings.wake_time, tzinfo=settings.tz
-        )
+    lag = timedelta(minutes=settings.lag_minutes)
+    for days in (0, 1):
+        day = local.date() + timedelta(days=days)
+        wake = datetime.combine(day, settings.wake_time, tzinfo=settings.tz) + lag
+        if wake.timestamp() > ts:
+            break
     return wake.timestamp()
 
 
@@ -1380,7 +1407,10 @@ def _sleep(state: PetState, t: float, settings: Settings, events: list[Event]) -
         return
     if state.stayed_up_since is None:
         state.stayed_up_since = t
-    elif t - state.stayed_up_since >= _stay_up_minutes(state) * 60:
+    elif (
+        t - state.stayed_up_since
+        >= (_stay_up_minutes(state) + settings.lag_minutes) * 60
+    ):
         # Nobody turned the lights out; it dozes off anyway. No penalty.
         _fall_asleep(state, False, events, t, settings, "dozed")
 
@@ -1451,13 +1481,18 @@ def _resume_call(state: PetState, events: list[Event]) -> None:
 def _decay(state: PetState, hours: float, t: float, settings: Settings) -> None:
     # A devoted adult keeps itself fed and busy better.
     easy = R.DEVOTED_DECAY_FACTOR if state.upbringing == "devoted" else 1.0
+    # Its own pace (rhythm): only what drains.
+    hunger = settings.pace.get("hunger", 1.0)
+    happiness = settings.pace.get("happiness", 1.0)
     if state.asleep:
-        state.hunger -= R.HUNGER_DECAY * R.ASLEEP_HUNGER_FACTOR * easy * hours
-        state.happiness -= R.HAPPINESS_DECAY * R.ASLEEP_HAPPINESS_FACTOR * hours
+        state.hunger -= R.HUNGER_DECAY * R.ASLEEP_HUNGER_FACTOR * easy * hunger * hours
+        state.happiness -= (
+            R.HAPPINESS_DECAY * R.ASLEEP_HAPPINESS_FACTOR * happiness * hours
+        )
         state.energy += R.ENERGY_REGEN_ASLEEP * hours
     else:
-        state.hunger -= R.HUNGER_DECAY * easy * hours
-        state.happiness -= R.HAPPINESS_DECAY * easy * hours
+        state.hunger -= R.HUNGER_DECAY * easy * hunger * hours
+        state.happiness -= R.HAPPINESS_DECAY * easy * happiness * hours
         state.energy -= R.ENERGY_DECAY * hours
         state.discipline -= R.DISCIPLINE_DECAY * hours
         state.weight -= (

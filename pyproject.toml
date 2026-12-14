@@ -2,6 +2,7 @@
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+markers = ["own_rhythm: keep each pet's own rhythm (conftest's plain_rhythm gives the plain one)"]
 
 [tool.ruff]
 target-version = "py313"
