@@ -855,11 +855,17 @@ async def test_notifications_go_to_the_users_who_opted_in(
     assert pet.state.notify_users == [me.id]
     # Who gets notified is theirs: on no sensor (privacy P3b).
     assert "notify_users" not in hass.states.get("sensor.pip_life_stage").attributes
+    pet.state.species = "otter"  # hatched as one (the fixture's child has no kind)
     for _ in range(6):  # half an hour: hunger drops below 25 and it calls
         await settle(hass, freezer, 5 * 60)
     await hass.async_block_till_done()
     assert [c.data["message"] for c in mine] in call_texts("hunger")
     assert mine[0].data["data"]["tag"] == "virtual_pet_test_pet_call"
+    # Its own look beside the words: its kind at its stage, with its hungry face.
+    stage = model.life_stage(pet.state)
+    assert mine[0].data["data"]["icon_url"] == (
+        f"/virtual_pet/frontend/sprites/otter/{stage}_hungry_1.png"
+    )
     [button] = mine[0].data["data"]["actions"]
     assert button["title"] == "Feed"
     assert notify.parse_action(button["action"]) == (

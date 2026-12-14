@@ -88,6 +88,7 @@ const COPY_TABLES = {
   LIGHTS_LINES: {}, // care reactions D: the tuck and the wake
   SPECIES_LINES: { fill: "home" }, // species nature N2: the habit action lines
   SITTER_LINES: {}, // sitter plan 9 (S3a): Pip's lines about the sitter
+  QUIRK_LINES: {}, // two pets, two characters: a baby's or child's quirk
   MEMORY_PAGE: { // memory plan M3a: the "things you told me" page
     asks: ["gate_q", "forget_sure", "forget_pattern_sure"],
     aria: ["aria_forget"], // aria labels are not on screen: length only is exempt (first mate 2026-11-05)

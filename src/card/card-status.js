@@ -167,6 +167,7 @@ class HatchPetCardStatus extends HatchPetCardMoment {
         `<span class="tname">${escape(nextTrait[0].replaceAll("_", " "))}</span>${bar(Math.round(nextTrait[1] * 100))}</span>`) : ""}
       ${stageAttrs.upbringing ? row(null, adult ? "raised" : "growing up", `<span>${escape(stageAttrs.upbringing)}</span>`) : ""}
       ${isEgg ? "" : misses}
+      ${!teenOrAdult && this._quirk(s) ? row(null, "quirk", `<span>${QUIRK_NAMES[this._quirk(s)]}</span>`).replace('class="row"', 'class="row quirkrow"') : ""}
       ${stageAttrs.personality && teenOrAdult ? row(null, "personality", `<span>${escape(stageAttrs.personality.replaceAll("_", " "))}</span>`) : ""}
       ${fieldNote ? row(null, "nature", `<span>${escape(fieldNote)}</span>`).replace('class="row"', 'class="row naturerow"') : ""}
       ${nextStage ? row(null, nextStage[0], `<span>${nextStage[1]}</span>`) : ""}

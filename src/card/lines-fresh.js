@@ -643,4 +643,12 @@ const MEMORY_PAGE = {
   kept_note: "what you forget may come up this week",
   aria_forget: (row) => `forget this: ${row}`,
 };
+// A baby's or child's quirk (character quirk, QUIRK_ADDS): a few idle lines of its own, in with
+// the rest of its content, bored and excited chatter.
+const QUIRK_LINES = {
+  sleepyhead: ["*yawn* mm... cozy", "nap nap..."],
+  chatterbox: ["blah blah ♪", "and then... and then! ♪"],
+  fidget: ["*wiggle wiggle*", "*taps its feet* ♪"],
+  showoff: ["look look! ta-da ♪", "watch me! ★"],
+};
 // --- end fresh-expand copy ---

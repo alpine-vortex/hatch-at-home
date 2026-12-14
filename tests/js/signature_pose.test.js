@@ -27,7 +27,7 @@ vm.runInNewContext([
   'const pick = (list) => (list.includes("pose") ? "pose" : list.includes("look") ? "look" : list[0]);',
   `class Card {${["_idle", "_idleMoves"].map(method).join("")}
     _idleScale() { return 1; } _free() { return true; } _promisePractice() { return false; }
-    _skyReact() { return false; } _typeAdds() { return []; } _speciesAdds() { return []; }
+    _skyReact() { return false; } _typeAdds() { return []; } _speciesAdds() { return []; } _quirkAdds() { return []; }
     _tricks() { return []; } _show(s, el, name) { s.shown = name; } _idleMove(s, m) { s.moved = m; }
     _words() { return {}; } _babySet() { return null; }
   }`,

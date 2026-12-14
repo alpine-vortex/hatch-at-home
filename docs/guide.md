@@ -939,6 +939,33 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
   and which one asks or wakes first changes from day to day. They may still
   coincide now and then, but not day after day. Diagnostics show today's under
   `now.rhythm_today`.
+- **Its own character:** each pet also has a character of its own for life
+  (a new one each generation), drawn from its id and hatching time. Nothing is saved
+  and none of it is a grade:
+  - **Voice and pace.** Its babble is up to 2 semitones higher or lower than its
+    kind's. It types and talks up to 12% faster or slower, and its idle moves come
+    up to 15% more or less often.
+  - **Leanings.** One pet tends to get hungry first, another bored first: its lean
+    tilts each day's pace inside the 10% above. Any day can still go either way.
+  - **The house.** It notices a sunset, the TV, music, the weather, the robot
+    vacuum or a finished washer up to 40 seconds after the house does (the house,
+    its events and sensors hear it at once). Now and then it lets a quiet one
+    pass without a word: its own 5 to 25% of sunsets, shows, songs and weather.
+    Arrivals and the doorbell are never late.
+  - **A quirk.** A baby or child is a sleepyhead, a chatterbox, a fidget or a
+    show-off. It shows on the status screen and adds a few idle moves and lines.
+    At teen its personality takes over.
+  - **How it talks.** Plain, bubbly (an extra "!"), soft ("~", a calm "."), or
+    stretchy ("oooh", "hungryyy"). This shows on the card and in its phone
+    notifications, only at the ends of what it says: never in a name, a nickname
+    or a title.
+
+  Its phone notifications also show its own picture: its kind at its stage, with
+  the face of what it needs. Two pets' notifications can be told apart at a
+  glance. The phone fetches the picture from your Home Assistant, as the card
+  does. A reminder that names several pets has none. Diagnostics show the
+  character under `now.character`, and so does the life stage sensor's `character`
+  attribute (not kept in history).
 - **Calls:** when hunger or happiness drops below 25, energy below 20, a poop
   sits for 8 hours, or it gets sick, the pet calls. You have 20 minutes to
   answer (feed, play, lights out, clean, medicine). A missed call is a

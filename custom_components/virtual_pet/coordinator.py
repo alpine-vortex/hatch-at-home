@@ -3055,6 +3055,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                 state.name,
                 self.species_names,
                 self._call_day(),
+                self.character.style,
             )
             or state.name,
             list(state.notify_users),
@@ -3128,7 +3129,11 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             self._call_notified = False
             self._send(users, "clear_notification", notify.call_tag(self.pet_id))
         text = notify.message(
-            event, self.state.name, self.species_names, self._call_day(event["type"])
+            event,
+            self.state.name,
+            self.species_names,
+            self._call_day(event["type"]),
+            self.character.style,  # its own way of talking (notify.styled)
         )
         if text is None:
             return
@@ -3158,9 +3163,20 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             if event["type"] in notify.CALL_EVENTS and not event.get("resumed")
             else None
         )
+        # Its own look beside the words (a call: its need's face), so two pets'
+        # notifications are told apart at a glance.
+        look = notify.icon(
+            self.state.species,
+            model.life_stage(self.state),
+            (
+                ("sick" if event["type"] == "became_sick" else event.get("reason"))
+                if event["type"] in notify.CALL_EVENTS
+                else None
+            ),
+        )
         for nickname, group in by_nickname.items():
             personal = notify.to_friend(text, nickname) if nickname else text
-            self._send(group, personal, tag, buttons, level)
+            self._send(group, personal, tag, buttons, level, look)
 
     def _send(
         self,
@@ -3169,10 +3185,20 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         tag: str,
         buttons: list[dict[str, str]] | None = None,
         level: str | None = None,
+        icon_url: str | None = None,
     ) -> None:
         self.config_entry.async_create_background_task(
             self.hass,
-            notify.send(self.hass, users, text, tag, buttons, self.dashboard, level),
+            notify.send(
+                self.hass,
+                users,
+                text,
+                tag,
+                buttons,
+                self.dashboard,
+                level,
+                icon_url=icon_url,
+            ),
             f"{DOMAIN} notify",
         )
 

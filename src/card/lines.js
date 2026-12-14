@@ -101,6 +101,20 @@ const SPECIES_ADDS = {
   watcher: ["look", "look", "look"],
   performer: ["perk", "perk", "rock"],
 };
+// A baby's or child's quirk (character quirk, model.QUIRKS; its personality takes over at teen):
+// copies of existing idle moves, flavour only, and its name on the status page.
+const QUIRK_ADDS = {
+  sleepyhead: ["settle", "settle"],
+  chatterbox: ["mumble", "mumble"],
+  fidget: ["look", "wander", "speck"],
+  showoff: ["perk", "hop"],
+};
+const QUIRK_NAMES = { sleepyhead: "sleepyhead", chatterbox: "chatterbox", fidget: "fidget", showoff: "show-off" };
+// Its way of talking (character style "stretchy"): a leading interjection, stretched (_styled).
+const STRETCH_WORDS = {
+  ooh: "oooh", oh: "ohh", yay: "yaaay", hi: "hii", wow: "wooow", hehe: "hehehe", mm: "mmm",
+  hmm: "hmmm", aw: "aww", whee: "wheee", yum: "yumm", ahh: "ahhh", hello: "hellooo",
+};
 // The house flag each sky waits for. The fire has two stand-ins: the heating answering a chill
 // ("cozy"), and else the sun, so a house with no fireplace still sees it.
 const SKY_FLAGS = {

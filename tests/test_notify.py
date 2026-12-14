@@ -172,6 +172,94 @@ def test_a_friend_is_told_by_nickname():
     assert notify.to_friend(holiday, "bean") == holiday
 
 
+def test_each_pet_talks_its_own_way_and_a_friend_is_still_named():
+    """A pet's speech style (model.SPEECH_STYLES) changes only how a call ends:
+    the name and the reason's words stay, it still ends in . ! or ?, and the
+    nickname still goes in before the mark. The same all day (one phrasing a day)."""
+    from custom_components.virtual_pet import model
+
+    day = date(2026, 12, 14)
+    seen: dict[str, set[str]] = {}
+    for style in model.SPEECH_STYLES:
+        for reason, pool in notify.CALLS.items():
+            for n in range(len(pool)):
+                event = {"type": "call_started", "reason": reason}
+                plain = notify.message(event, "Pip", {}, day + timedelta(days=n))
+                text = notify.message(event, "Pip", {}, day + timedelta(days=n), style)
+                assert text is not None and plain is not None
+                assert text == notify.message(
+                    event, "Pip", {}, day + timedelta(days=n), style
+                )
+                assert text.startswith("Pip") and text[-1] in ".!?", text
+                assert "!!!" not in text and len(text) <= len(plain) + 2, text
+                edge = text.rstrip(".!?").rstrip("aeiouy")
+                assert edge == plain.rstrip(".!?").rstrip("aeiouy"), text
+                friend = notify.to_friend(text, "sunbeam")
+                body = text.rstrip(".!?")
+                assert friend == f"{body}, sunbeam{text[len(body) :]}", friend
+                seen.setdefault(style, set()).add(text)
+    assert seen["plain"] == {
+        notify.CALLS[r][n].format(name="Pip") for r in notify.CALLS for n in range(3)
+    }
+    for style in ("bubbly", "soft", "stretchy"):
+        assert seen[style] != seen["plain"], style
+    assert notify.styled("Pip is hungry!", "soft") == "Pip is hungry."
+    assert notify.styled("Pip is hungry!", "bubbly") == "Pip is hungry!!"
+    assert notify.to_friend("Pip is hungry!!", "bean") == "Pip is hungry, bean!!"
+    assert notify.styled("Pip is hungry!", "stretchy") == "Pip is hungryyy!"
+    assert notify.styled("Pip noticed the first frost.", "bubbly") == (
+        "Pip noticed the first frost!"
+    )
+    assert notify.styled("Pip is hungry!", "plain") == "Pip is hungry!"
+    trait = "Pip's love of snow runs deep now: ★★"
+    assert notify.styled(trait, "bubbly") == trait  # no mark to change
+
+
+def test_a_notification_wears_the_pets_own_look():
+    """icon(): a frame of its kind at its stage on the integration's static path,
+    the need's face for a call; none for an egg or an odd kind. Every shipped
+    kind has every frame it can name, so the phone never asks for a missing one."""
+    from pathlib import Path
+
+    assert notify.icon("otter", "child", "hunger") == (
+        "/virtual_pet/frontend/sprites/otter/child_hungry_1.png"
+    )
+    assert notify.icon("otter", "adult", "happiness").endswith("adult_bored_1.png")
+    assert notify.icon("otter", "teen", None).endswith("teen_content_1.png")
+    assert notify.icon("otter", "baby", "lonely").endswith("baby_content_1.png")
+    assert notify.icon("otter", "egg", "hunger") is None
+    assert notify.icon(None, "baby", "hunger") is None
+    assert notify.icon("../secrets", "baby", "hunger") is None
+    sprites = Path(notify.__file__).parent / "frontend" / "sprites"
+    kinds = [d.name for d in sprites.iterdir() if (d / "species.json").exists()]
+    assert len(kinds) > 20
+    for kind in kinds:
+        for stage in notify.ICON_STAGES:
+            for reason in [None, *notify.ICON_MOODS]:
+                url = notify.icon(kind, stage, reason)
+                assert url is not None
+                name = url.rsplit("/", 1)[1]
+                assert (sprites / kind / name).is_file(), url
+
+
+async def test_the_look_goes_on_the_push(hass: HomeAssistant) -> None:
+    sent: list[ServiceCall] = []
+
+    async def phone(call: ServiceCall) -> None:
+        sent.append(call)
+
+    MockConfigEntry(domain="mobile_app", data={"device_name": "My Phone"}).add_to_hass(
+        hass
+    )
+    hass.services.async_register("notify", "mobile_app_my_phone", phone)
+    look = notify.icon("otter", "baby", "hunger")
+    await notify.send(hass, None, "Pip is hungry!", "t", icon_url=look)
+    await notify.send(hass, None, "Pip is hungry!", "t")
+    assert len(sent) == 2
+    assert sent[0].data["data"]["icon_url"] == look
+    assert "icon_url" not in sent[1].data["data"]
+
+
 def test_send_offs_read_well():
     assert (
         notify.send_off("rain", "Pip", "sunbeam")

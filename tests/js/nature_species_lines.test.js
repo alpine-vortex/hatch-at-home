@@ -45,6 +45,7 @@ vm.runInNewContext([
   grab(/\nconst RESTING_IDLE = [^\n]*\n/),
   grab(/\nconst NEIGHBOUR_LINES = [^\n]*\n/),
   "const SHARED_POSES = new Set();",
+  "const QUIRK_LINES = {};",
   "const pick = (list) => list[Math.floor(Math.random() * list.length)];",
   `class Card {${["_lines", "_natureCells", "_natureCell", "_idleMove", "_idle", "_words"].map(method).join("")}}`,
   "this.out = { Card, nature, SPECIES_LINES, SPECIES_LINE_ODDS, NATURE_VALUES, IDLE_BODY_MOVES };",
@@ -74,6 +75,8 @@ function card({ id = "otter", stage = "adult", persona = null, babySet = null, m
   c._promisePractice = () => false;
   c._skyReact = () => false;
   c._idleMoves = () => ["mumble"];
+  c._quirk = () => null; // no quirk: a baby's or child's lines are its own (character_quirks.test.js)
+  c._styled = (_s, text) => text; // plain talk (character_quirks.test.js)
   c._linkName = (x) => x.name;
   s.others = others;
   c._slides = [s, ...Array.from({ length: others }, (_, i) => ({ name: `n${i}` }))];

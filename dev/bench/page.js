@@ -77,6 +77,7 @@
       const attrs = { world, roster: rosterOf(worlds[world]), species: pet.species, age_days: pet.age_days ?? 12 };
       if (stage === "egg") attrs.hatches_at = iso(pet.hatch_minutes ?? 600);
       if (pet.personality) attrs.personality = pet.personality; // a teen or adult's type (P2a/P2b)
+      if (pet.character) attrs.character = pet.character; // its own character (model.character_for): quirk, style, voice
       if (pet.hatched_on) attrs.hatched_on = pet.hatched_on;
       if (pet.upbringing) attrs.upbringing = pet.upbringing;
       // Today's wish and dream (`{kind, granted}`, `{kind}`) and traits, for a `look` shot.

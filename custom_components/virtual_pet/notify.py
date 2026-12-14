@@ -15,6 +15,7 @@ from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 import math
+import re
 from typing import Any
 import zlib
 
@@ -22,7 +23,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util, slugify
 
 from . import rates as R
-from .const import LOGGER
+from .const import FRONTEND_URL, LOGGER
 
 # A call's phrasings (fresh-expand E11): one a day per pet and reason (call_line), so an
 # alert reads the same all day and differently over a week. The first of each is the
@@ -280,14 +281,69 @@ def _trait(trait: str) -> tuple[str, str]:
     return TRAITS.get(trait, (f"is {_a(words)}", words))
 
 
+# The pet's look on its notifications (the companion app's icon_url: Android's
+# icon, iOS's sender picture): its kind at its stage, in the mood of the call.
+ICON_MOODS = {
+    "hunger": "hungry",
+    "happiness": "bored",
+    "energy": "sleepy",
+    "dirty": "dirty",
+    "sick": "sick",
+}
+ICON_STAGES = ("baby", "child", "teen", "adult")
+ICON_SPECIES = re.compile(r"[a-z0-9_]+")
+
+
+def icon(species: str | None, stage: str, reason: str | None) -> str | None:
+    """A frame of the pet's own art for its notification, or None (an egg, or no
+    kind yet). A relative path on the integration's static path: the phone
+    fetches it from this house's Home Assistant, like the card does. A call shows
+    its need's face (ICON_MOODS), anything else the content one."""
+    if not species or stage not in ICON_STAGES or not ICON_SPECIES.fullmatch(species):
+        return None
+    mood = ICON_MOODS.get(reason or "", "content")
+    return f"{FRONTEND_URL}/sprites/{species}/{stage}_{mood}_1.png"
+
+
+def styled(text: str, style: str) -> str:
+    """A pet's way of talking (its character's style, model.SPEECH_STYLES) on its
+    notification: only the final mark or its last word's last vowel changes, never
+    its name, and it still ends in . ! or ? (to_friend puts the nickname before
+    it). bubbly: "." becomes "!" and "!" "!!"; soft: "!" becomes "."; stretchy:
+    "hungry!" becomes "hungryyy!". Plain, or an ending of two marks or none: as
+    it was."""
+    if len(text) < 3 or text[-1] not in ".!?" or not text[-2].isalpha():
+        return text
+    body, mark = text[:-1], text[-1]
+    if style == "bubbly" and mark in ".!":
+        return f"{body}!" if mark == "." else f"{body}!!"
+    if style == "soft" and mark == "!":
+        return f"{body}."
+    if style == "stretchy" and body[-1] in "aeiouy" and body[-2].isalpha():
+        return f"{body}{body[-1] * 2}{mark}"
+    return text
+
+
 def message(
     event: dict[str, Any],
     name: str,
     species: dict[str, str],
     day: date | None = None,
+    style: str = "plain",
 ) -> str | None:
     """The notification for a pet event, or None for events that don't notify. A
-    call's phrasing is its start day's (`day`; today if not given)."""
+    call's phrasing is its start day's (`day`; today if not given), in the pet's
+    own way of talking (`style`, styled)."""
+    text = _message(event, name, species, day)
+    return None if text is None else styled(text, style)
+
+
+def _message(
+    event: dict[str, Any],
+    name: str,
+    species: dict[str, str],
+    day: date | None,
+) -> str | None:
     kind = event["type"]
     if kind == "call_started":
         return call_line(event.get("reason", ""), name, day)
@@ -316,9 +372,11 @@ def message(
 
 def to_friend(text: str, nickname: str) -> str:
     """The message for someone the pet has a nickname for: "Pip is hungry,
-    sunbeam!". One that doesn't end in . ! or ? (a holiday's emoji) stays."""
-    if text[-1:] in ("!", "?", "."):
-        return f"{text[:-1]}, {nickname}{text[-1]}"
+    sunbeam!" (or "hungry, sunbeam!!", the marks kept together). One that
+    doesn't end in . ! or ? (a holiday's emoji) stays."""
+    body = text.rstrip(".!?")
+    if body != text:
+        return f"{body}, {nickname}{text[len(body) :]}"
     return text
 
 
@@ -386,12 +444,14 @@ async def send(
     url: str | None = None,
     level: str | None = None,
     delivered: set[str] | None = None,
+    icon_url: str | None = None,
 ) -> bool:
     """Send to every phone of every subscribed user (None: every phone in the
     house); a failure only logs. A url is what tapping the notification opens.
     A level: "time-sensitive" (a call: may break through a focus the person
     allows) or "passive" (a send-off: no sound); none is an ordinary one, which
-    the phone holds during focus or do not disturb like any other.
+    the phone holds during focus or do not disturb like any other. An icon_url
+    is the pet's look (icon): Android's icon, iOS's sender picture.
 
     The text "clear_notification" removes the tagged notification instead.
     Return whether all currently linked services accepted the call. A caller
@@ -408,6 +468,8 @@ async def send(
     if url:
         data["url"] = url  # iOS
         data["clickAction"] = url  # Android
+    if icon_url:
+        data["icon_url"] = icon_url
     if user_ids is None:
         services = phones(hass, None)
     else:

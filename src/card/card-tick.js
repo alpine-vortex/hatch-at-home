@@ -316,6 +316,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
       if (s.moodState === "excited") moves.push("hop", "hop");
       moves.push(...this._typeAdds(s));
       moves.push(...this._speciesAdds(s));
+      moves.push(...this._quirkAdds(s)); // a baby's or child's quirk
       moves.push(...this._tricks(s)); // an adult's monthly tricks (E8 LS-a)
     }
     return moves;
@@ -426,6 +427,19 @@ class HatchPetCardTick extends HatchPetCardSitter {
     return (st?.state === "teen" || st?.state === "adult") && IDLE_ADDS[st.attributes?.personality] || [];
   }
 
+  // A baby's or child's quirk (QUIRK_ADDS, its character's quirk), or null: at teen its personality
+  // takes over.
+  _quirk(s) {
+    const stage = this._state(s, "sensor.life_stage")?.state;
+    const quirk = this._character(s).quirk;
+    return (stage === "baby" || stage === "child") && QUIRK_ADDS[quirk] ? quirk : null;
+  }
+
+  // The moves its quirk adds to its idle list: copies of existing moves, flavour only.
+  _quirkAdds(s) {
+    return QUIRK_ADDS[this._quirk(s)] || [];
+  }
+
   // The moves a teen or adult's habit adds to its idle list (SPECIES_ADDS): copies of existing
   // moves, flavour only. None without a nature.
   _speciesAdds(s) {
@@ -531,14 +545,16 @@ class HatchPetCardTick extends HatchPetCardSitter {
       const others = this._slides.filter((x) => x !== s);
       const neighbour = !bodily && !this._babyStage(s) && others.length && Math.random() < NEIGHBOUR_ODDS
         && this._linkName(pick(others));
-      const normal = pick(lines);
+      // A baby's or child's quirk adds its own lines to the pool (no extra draw).
+      const quirky = !bodily && s.moodState !== "sick" && QUIRK_LINES[this._quirk(s)] || [];
+      const normal = pick([...lines, ...quirky]);
       // Resting (R1): its own easy-going lines, unless its body has something to say.
       const restful = s.resting && !bodily && (this._babySet(s, "idle.resting") || RESTING_IDLE);
       // The species' own action line (N2) for the content and cozy idle only, with its move (not when calm).
       const said = restful || neighbour || bodily ? null
         : this._lines(s, key, normal, undefined, key === "idle" ? { nature: "idle" } : {});
-      this._write(s, restful ? pick(restful)
-        : neighbour ? pick(NEIGHBOUR_LINES)(neighbour) : bodily ? normal : said.text, 2500);
+      this._write(s, this._styled(s, restful ? pick(restful)
+        : neighbour ? pick(NEIGHBOUR_LINES)(neighbour) : bodily ? normal : said.text), 2500);
       s.plain = s.bubble.textContent; // idle chatter isn't read out
       if (said?.move && !isCalm) this._idleMove(s, said.move);
     }
@@ -572,15 +588,41 @@ class HatchPetCardTick extends HatchPetCardSitter {
     return { ...voice, pitch, pace };
   }
 
+  // Its way of talking (its character's style), on a line's edges only: the final mark, or one
+  // leading interjection; never a name, title, headline or fill inside it. No question, no
+  // *emote*, nothing onto "!!!" or past the line's length cap (40, or its own if longer).
+  // bubbly: a bare, "." or lone "!" ending gets one "!" more; soft: a lone "!" goes "~"; stretchy: "ooh",
+  // "yay", "hi"... stretched (STRETCH_WORDS). Plain (an older server, the bench, card-check): as is.
+  _styled(s, text) {
+    const style = this._character(s).style;
+    if (style === "plain" || typeof text !== "string" || !text || text.includes("?") || /^\*|\*$/.test(text)) return text;
+    let out = text;
+    if (style === "bubbly") {
+      if (/[a-z]!?$/i.test(out)) out += "!"; // "up" and "up!" go "up!" and "up!!"
+      else if (/[^.]\.$/.test(out)) out = `${out.slice(0, -1)}!`;
+    } else if (style === "soft") {
+      if (/[a-z]!$/i.test(out)) out = `${out.slice(0, -1)}~`;
+    } else if (style === "stretchy") {
+      const first = /^[a-z]+(?![a-z])/.exec(out)?.[0]; // lowercase only: a name is capitalised
+      if (first && Object.hasOwn(STRETCH_WORDS, first)) out = STRETCH_WORDS[first] + out.slice(first.length);
+    }
+    return out.includes("!!!") || [...out].length > Math.max(40, [...text].length) ? text : out;
+  }
+
   _speak(s, said, ms = 4500, { catch: catchy = false, cls = 0, immediate = false } = {}) {
     const voice = this._voice(s);
-    const sound = this._soundFor(s, said);
+    const sound = this._soundFor(s, said); // the mood of what it means, not how it says it
     if (bigOn() && ms <= 10000) ms = Math.round(ms * 1.5); // larger words are read slower (F9); a question keeps its own 60 s
-    let text = said;
+    const styled = this._styled(s, said); // its way of talking; the catchphrase (maybe a friend's) as taught
+    let text = styled;
+    let heard = said; // what a screen reader gets: the plain words ("~" reads as "tilde")
     if (sound && catchy && !said.includes("?")) {
       s.catchCount = (s.catchCount || 0) + 1;
       const phrase = this._state(s, "sensor.life_stage")?.attributes.catchphrase;
-      if (s.catchCount % 3 === 0 && phrase && `${sound} ${said} ${phrase}`.length <= VOICE_MAX) text = `${said} ${phrase}`;
+      if (s.catchCount % 3 === 0 && phrase && `${sound} ${styled} ${phrase}`.length <= VOICE_MAX) {
+        text = `${styled} ${phrase}`;
+        heard = `${said} ${phrase}`;
+      }
     }
     const onShow = s === this._slides[this._index];
     const isCalm = calm();
@@ -631,7 +673,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
     s.sayUntil = Date.now() + typingMs + ms;
     s.sayClass = cls;
     s.sayEntry = null;
-    const plain = spoken(text);
+    const plain = spoken(heard);
     if (onShow && plain && s.live.textContent !== plain) s.live.textContent = plain;
   }
 
