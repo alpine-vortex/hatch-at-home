@@ -60,6 +60,15 @@ const KINDRED = { mellow: "sweet", sweet: "mellow", bouncy: "starry", starry: "b
 const KINDRED_ODDS = 0.5; // a kindred link's chance of the host's extra line
 const FRIEND_WELCOME_MS = 6 * 3600 * 1000; // "welcome home!" at the next look, this long after
 const FIRST_LOOK_LINES = 3; // lines queued at the first look (the visit's notes fill what's left)
+// Caught in the act (owner, 2026-12-14): looking in after a while, the pet is busy in its own spot
+// with its own pastime (character spot, pastime), then notices you and comes over its own way
+// (greeting). The model's PASTIMES and GREETINGS; the floor's share either side its spot may be.
+const CAUGHT_AWAY_MS = 20 * 60 * 1000; // since this browser last saw it (LONG_AWAY_MS has its own hop)
+const CAUGHT_PASTIMES = ["doze", "watch", "chase", "treasure"];
+const CAUGHT_GREETINGS = ["eager", "cool", "shy"];
+const CAUGHT_SPOT = 0.18; // of the screen's width, either side of its usual place
+const CAUGHT_NOTICE_MS = { eager: 1300, cool: 2400, shy: 1900 }; // busy this long before it notices you
+const CAUGHT_BACK_MS = { eager: 350, cool: 1100, shy: 1500 }; // then on its way over (shy: a look away first)
 // An adult's say on how it was raised (P2b): all happy, any type, at most once a
 // week per pet, at a first look that has room (docs/plan-2026-10-28-personality-types.md).
 const UPBRINGING_LINES = {

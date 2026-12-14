@@ -167,6 +167,7 @@ class LifeStageSensor(PetEntity, SensorEntity):
             "catchphrase",
             "personality",
             "character",
+            "keepsake",
             "hatched_on",
             "birthday",
             "shell_finish_options",
@@ -338,6 +339,10 @@ class LifeStageSensor(PetEntity, SensorEntity):
             "personality": self.pet.personality,
             # Its own voice, pace, quirk and speech style, for life.
             "character": self.coordinator.character._asdict(),
+            # The find it treasures (model.keepsake): the card's caught moment.
+            "keepsake": model.keepsake(
+                self.pet, self.coordinator.world, self.coordinator.pet_id
+            ),
         }
 
     def _hatches_at(self) -> str | None:

@@ -78,6 +78,7 @@
       if (stage === "egg") attrs.hatches_at = iso(pet.hatch_minutes ?? 600);
       if (pet.personality) attrs.personality = pet.personality; // a teen or adult's type (P2a/P2b)
       if (pet.character) attrs.character = pet.character; // its own character (model.character_for): quirk, style, voice
+      if (pet.keepsake) attrs.keepsake = pet.keepsake; // the find it treasures (model.keepsake), for a caught look
       if (pet.hatched_on) attrs.hatched_on = pet.hatched_on;
       if (pet.upbringing) attrs.upbringing = pet.upbringing;
       // Today's wish and dream (`{kind, granted}`, `{kind}`) and traits, for a `look` shot.
@@ -351,6 +352,25 @@
       localStorage.setItem(`hatch-seen-${s.ids.device}`, JSON.stringify({ seen: Date.now() - look.seenAgo * 3600e3, said: Date.now() }));
     }
     Object.assign(s, { subscribed: true, queue: [], sayUntil: 0, nextIdle: 0, nextFlair: 0, voicedAt: 0, visitedAt: Date.now() });
+    Object.assign(s, { seenBefore: undefined, caughtTried: false }); // caught in the act reads seenAgo
+    // `timers: true`: the card's timers run on the pinned clock (step runs each one due), and every
+    // animation or transition begun in the look is seeked to its age at the shot (lookEnd), so a beat
+    // after the first tick (caught in the act: the notice, the walk over) is in the shot.
+    if (look.timers) {
+      const clock = { queue: [], next: 1, realSet: window.setTimeout, realClear: window.clearTimeout, born: new Map(),
+        before: new Set(s.screen.getAnimations({ subtree: true })) };
+      window.setTimeout = (fn, ms = 0, ...args) => {
+        const id = `look-${clock.next++}`;
+        clock.queue.push({ id, due: Date.now() + Math.max(0, Number(ms) || 0), fn: () => fn(...args) });
+        return id;
+      };
+      window.clearTimeout = (id) => {
+        const i = clock.queue.findIndex((q) => q.id === id);
+        if (i >= 0) clock.queue.splice(i, 1);
+        else clock.realClear(id);
+      };
+      window.bench.lookClock = clock;
+    }
     if (look.resumed) {
       Object.assign(s, { lookedFirst: true, greeted: true }); // this page looked before it was hidden
       card._hiddenAt = Date.now() - 3 * 3600e3 - 1000;
@@ -364,7 +384,22 @@
   // One step of a `look`: a tick, each line written whole (typing needs a running clock).
   function step() {
     const card = document.querySelector("hatch-pet-card");
+    const clock = window.bench.lookClock;
+    const tag = () => {
+      if (!clock) return;
+      const cur = card._slides[card._index];
+      for (const a of cur.screen.getAnimations({ subtree: true })) {
+        if (!clock.before.has(a) && !clock.born.has(a)) clock.born.set(a, Date.now());
+      }
+    };
+    for (; clock;) { // the timers due by now, in order (look.timers)
+      clock.queue.sort((a, b) => a.due - b.due);
+      if (!clock.queue.length || clock.queue[0].due > Date.now()) break;
+      clock.queue.shift().fn();
+      tag();
+    }
     card._tick();
+    tag();
     card._slides.forEach((x) => card._stopTyping(x));
     // What the bubble said and the moves made, in order (written beside the shot).
     const s = card._slides[card._index];
@@ -382,6 +417,16 @@
     const card = document.querySelector("hatch-pet-card");
     const s = card._slides[card._index];
     const info = window.bench.info || {};
+    const clock = window.bench.lookClock;
+    if (clock) { // look.timers: each move begun in the look at its age now; the real timers back
+      for (const [a, born] of clock.born) {
+        a.pause();
+        a.currentTime = Math.max(0, Date.now() - born);
+      }
+      window.setTimeout = clock.realSet;
+      window.clearTimeout = clock.realClear;
+      window.bench.lookClock = null;
+    }
     for (const el of s.screen.querySelectorAll(".flair, .flair *")) {
       for (const a of el.getAnimations()) {
         a.pause();

@@ -1387,6 +1387,9 @@ const STYLE = `
   .speck::before { content: ""; position: absolute; left: 0; top: 0; width: 6px; height: 6px; border-radius: 50%;
     background: #fff6c9; box-shadow: 0 0 6px 2px rgba(255,240,170,.8); }
   .speck.rtl { animation-name: speck-rx, speck-ry; }
+  /* Caught in the act (_caught): the find it treasures, by it on the floor, gone as it comes over. */
+  .screen img.keepsake { height: 15%; z-index: 1; transition: opacity .4s; }
+  .keepsake.gone, .speck.caught.gone { opacity: 0; transition: opacity .4s; }
   @keyframes speck-x { from { transform: translateX(8%); } to { transform: translateX(88%); opacity: .2; } }
   @keyframes speck-y { from { translate: 0 30%; } 50% { translate: 0 55%; } to { translate: 0 38%; } }
   @keyframes speck-rx { from { transform: translateX(88%); } to { transform: translateX(8%); opacity: .2; } }

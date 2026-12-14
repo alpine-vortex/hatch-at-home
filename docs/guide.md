@@ -961,6 +961,15 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
     stretchy ("oooh", "hungryyy"). This shows on the card and in its phone
     notifications, only at the ends of what it says: never in a name, a nickname
     or a title.
+  - **Caught in the act.** Open the card after 20 minutes to two days away and
+    you may catch it busy for a moment before it notices you. It has a spot of
+    its own, a little left or right of its usual place, and a pastime: dozing,
+    watching out of the glass, chasing a speck, or admiring one of its first
+    finds in this world (a pet with no finds yet watches instead). It notices you
+    its own way: an eager one hurries straight over with a hop, a cool one takes
+    its time, a shy one looks away first, then comes. Then comes its usual hello.
+    The find is only shown during the moment; nothing is moved or given away.
+    Not for an egg, a pet that is busy, or with reduced motion on.
 
   Its phone notifications come from the pet itself: its name is the title and
   the words are its own, as on the card ("my tummy's rumbling!"). A baby or child
@@ -979,7 +988,7 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
   day; nothing is sent anywhere else. A reminder that names several pets at
   once comes from the house instead, with no title or picture. Diagnostics show the
   character under `now.character`, and so does the life stage sensor's `character`
-  attribute (not kept in history).
+  attribute; its keepsake find is the `keepsake` attribute (neither kept in history).
 - **Calls:** when hunger or happiness drops below 25, energy below 20, a poop
   sits for 8 hours, or it gets sick, the pet calls. You have 20 minutes to
   answer (feed, play, lights out, clean, medicine). A missed call is a

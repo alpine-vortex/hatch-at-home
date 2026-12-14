@@ -48,7 +48,10 @@ class HatchPetCardTick extends HatchPetCardSitter {
         const birthdayFirst = !this._booting && this._birthdayFirst(s);
         const birthdayGift = !this._booting && !birthdayFirst && this._birthdayGiftTick(s);
         const holdBirthday = birthdayFirst || birthdayGift;
-        if (!this._booting && !holdBirthday) this._greet(s);
+        if (!this._booting && !holdBirthday) {
+          this._caught(s); // busy in its own way first, if you've been away a while (card-looks)
+          this._greet(s);
+        }
         this._powerTick(s, holdBirthday || this._birthdayHoldsSpeech(s));
         this._firstLook(s); // before the visit: it tells the server what's queued
         this._giftReturn(s);
@@ -1206,6 +1209,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
     // beat ("good night...") or flavour may still be said, as it would have been.
     if (s.asleep && s.queue.some((q) => q.ask)) this._clearAsk(s);
     if (!s.queue.length || s.sayUntil > now || this._owned(s) || s.power || s.screen.classList.contains("show-status")) return;
+    if (s.caughtUntil > now) return; // it hasn't noticed you yet (_caught)
     let ready = s.asleep ? s.queue.filter((q) => lineClass(q) < KEPT) : s.queue;
     if (urgentOnly) ready = ready.filter((q) => q.type === "became_sick" || q.type === "call_started");
     // A call's own words hold: while it's calling, only a kept line (not a wish) is said (2c).

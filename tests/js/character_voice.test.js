@@ -36,6 +36,7 @@ test("no character (an older server, the bench) is the plain pet of its kind", (
   const { c, s } = card(undefined);
   assert.deepStrictEqual({ ...c._character(s) }, {
     voiceSemitones: 0, talkPace: 1, idlePace: 1, noticeSeconds: 0, quirk: null, style: "plain", shrug: 0,
+    spot: 0, pastime: null, greeting: null,
   });
   assert.strictEqual(c._voice(s), voice); // its kind's own object, untouched
   assert.strictEqual(c._idleScale(s), 1);

@@ -1124,6 +1124,9 @@ class HatchPetCardBuild extends HatchPetCardBase {
       quirk: word(c?.quirk),
       style: word(c?.style) || "plain",
       shrug: num(c?.shrug, 0, 0.5, 0),
+      spot: num(c?.spot, -1, 1, 0), // caught in the act (_caught): its favourite place
+      pastime: word(c?.pastime), // one _caught knows (CAUGHT_PASTIMES), or nothing happens
+      greeting: word(c?.greeting),
     };
   }
 

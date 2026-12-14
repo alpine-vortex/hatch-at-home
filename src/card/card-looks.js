@@ -1,4 +1,108 @@
 class HatchPetCardLooks extends HatchPetCardTick {
+  // When this browser last saw the pet, as the page found it (0: never), before _seen moves it on.
+  _seenBefore(s) {
+    if (s.seenBefore === undefined) s.seenBefore = this._seenRead(s.ids?.device)?.seen || 0;
+    return s.seenBefore;
+  }
+
+  // The find it treasures (model.keepsake on the life stage sensor), or null.
+  _keepsake(s) {
+    const id = this._state(s, "sensor.life_stage")?.attributes?.keepsake;
+    return typeof id === "string" && /^[a-z0-9_]{1,40}$/.test(id) && s.worldKey ? id : null;
+  }
+
+  // Caught in the act (owner, 2026-12-14): looking in after CAUGHT_AWAY_MS or more (less than
+  // LONG_AWAY_MS, which has its own welcome hop), you find it busy in its favourite spot with its
+  // pastime (character spot, pastime), until it notices you and comes over its own way (greeting):
+  // eager rushes over with a hop, cool takes its time and perks, shy looks away first. Once per page
+  // per pet. Not calm, busy, asleep, calling or an egg; the plain character (card-check's pin) has
+  // none. The hello and the first look's lines wait for it (_greet: _free; _sayQueued: caughtUntil).
+  _caught(s) {
+    if (s.caughtTried || !s.species || !s.pet || !this._channelHeard(s)) return;
+    s.caughtTried = true;
+    const c = this._character(s);
+    const seen = this._seenBefore(s);
+    const away = Date.now() - seen;
+    if (!CAUGHT_PASTIMES.includes(c.pastime) || !CAUGHT_GREETINGS.includes(c.greeting)) return;
+    if (calm() || !seen || away < CAUGHT_AWAY_MS || away >= LONG_AWAY_MS) return;
+    if (!this._free(s) || this._eggMinutes(this._state(s, "sensor.life_stage")) !== null) return;
+    const keep = c.pastime === "treasure" ? this._keepsake(s) : null;
+    const pastime = c.pastime === "treasure" && !keep ? "watch" : c.pastime;
+    const notice = CAUGHT_NOTICE_MS[c.greeting];
+    const back = CAUGHT_BACK_MS[c.greeting];
+    const gen = (s.caughtGen || 0) + 1;
+    Object.assign(s, { caughtGen: gen, caughtUntil: Date.now() + notice + back, caught: { pastime, greeting: c.greeting } });
+    this._moving(s, notice + back);
+    // Its spot: a persistent place, so `translate` (AGENTS.md, motion), off when it comes over.
+    // ms: how long the move takes (0: at once); null: the pet's own transitions back.
+    const x = Math.round(c.spot * CAUGHT_SPOT * s.screen.clientWidth);
+    const box = s.screen.getBoundingClientRect();
+    const body = s.pet.getBoundingClientRect();
+    const place = (px, ms) => {
+      s.pet.style.transition = ms == null ? "" : `translate ${ms}ms ease-in-out, rotate .2s ease-out, scale .25s steps(2)`;
+      s.pet.style.translate = px ? `${px}px 0` : "";
+      if (s.perch) {
+        s.perch.style.transition = ms == null ? "" : `translate ${ms}ms ease-in-out`;
+        s.perch.style.translate = s.pet.style.translate;
+      }
+    };
+    place(x, 0);
+    let prop = null;
+    if (pastime === "doze") {
+      const frames = s.framesOf?.("sleepy");
+      if (frames?.length) {
+        s.poseFrames = frames;
+        s.poseUntil = Date.now() + notice;
+        this._show(s, s.pet, frames[0]);
+      }
+    } else if (pastime === "watch") {
+      this._look(s, notice - 100); // turned to the glass, looking out
+    } else if (pastime === "chase") {
+      prop = document.createElement("span");
+      prop.className = "speck caught";
+      s.screen.append(prop);
+      this._later(s, 500, () => this._look(s, Math.max(300, notice - 700)), { group: "caught" });
+    } else if (pastime === "treasure") {
+      prop = document.createElement("img");
+      prop.className = "keepsake";
+      prop.alt = "";
+      prop.src = `${BASE}/ui/find_${s.worldKey}_${keep}.png?v=${VERSION}`;
+      prop.style.left = `${Math.round(body.left - box.left + body.width * 0.74 + x)}px`;
+      prop.style.bottom = `${Math.max(0, Math.round(box.bottom - body.bottom))}px`;
+      s.screen.append(prop);
+      this._animate(s, s.pet, "rock", 600); // admiring it; a second rock only if it ends before the notice's move
+      if (notice >= 1600) this._later(s, 900, () => this._animate(s, s.pet, "rock", 600), { group: "caught" });
+    }
+    const done = () => {
+      if (s.caughtGen !== gen) return;
+      place(0, null);
+      prop?.remove();
+      s.caughtUntil = 0;
+      s.caught = null;
+    };
+    const over = (ms) => {
+      if (s.caughtGen !== gen || s.scene) return done();
+      s.poseUntil = 0; // awake and looking at you
+      if (prop) prop.classList.add("gone");
+      place(0, ms);
+    };
+    // It notices you: each its own way over.
+    this._later(s, notice, () => {
+      if (c.greeting === "eager") {
+        over(back);
+        this._animate(s, s.pet, "greethop", 1400);
+      } else if (c.greeting === "cool") {
+        over(back);
+        this._later(s, back - 300, () => this._animate(s, s.pet, "perk", 320), { group: "caught" });
+      } else {
+        this._look(s, 500); // a look away, then over
+        this._later(s, 600, () => over(back - 600), { group: "caught" });
+        this._later(s, back - 300, () => this._animate(s, s.pet, "perk", 320), { group: "caught" });
+      }
+    }, { group: "caught" });
+    this._later(s, notice + back + 50, done, { group: "caught", undo: done });
+  }
+
   // The tip-off (birthday plan 4.4): the house says a birthday is 1-3 days off. Once a day per
   // device, not per count (a birthday changed that day can't say it twice), the day read off the
   // server's clock (never the browser's alone); only when your own countdown is not running,
@@ -653,6 +757,7 @@ class HatchPetCardLooks extends HatchPetCardTick {
     const now = Date.now();
     if (this._resumeHeld()) return; // a tab back: its first look reads the old mark first (fresh-moment 1)
     if (s.seenAt && now - s.seenAt < 60000) return;
+    this._seenBefore(s); // the mark as this page found it, before the first write
     s.seenAt = now;
     this._seenWrite(s.ids?.device, { seen: now }); // said stays as it is
   }

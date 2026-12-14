@@ -1030,6 +1030,12 @@ def day_rhythm(
 # all its life. Append only: character_for draws from these in order.
 QUIRKS = ("sleepyhead", "chatterbox", "fidget", "showoff")
 SPEECH_STYLES = ("plain", "bubbly", "soft", "stretchy")
+# What it is busy with when you look in after a while (the card's caught moment:
+# a doze, watching out of the glass, chasing a speck, or with its keepsake), and
+# how it comes to say hi then.
+PASTIMES = ("doze", "watch", "chase", "treasure")
+GREETINGS = ("eager", "cool", "shy")
+KEEPSAKE_FROM = 3  # its keepsake is one of its first finds in its world (keepsake)
 
 
 class Character(NamedTuple):
@@ -1045,6 +1051,9 @@ class Character(NamedTuple):
     shrug: float = 0.0  # the share of quiet house moments it lets pass
     hunger_lean: float = 0.0  # -1 to 1: tilts its daily hunger pace (day_rhythm)
     happiness_lean: float = 0.0  # ... and its happiness pace
+    spot: float = 0.0  # -1 to 1: its favourite place on the floor, left to right
+    pastime: str | None = None  # PASTIMES: what it's busy with when you look in
+    greeting: str | None = None  # GREETINGS: how it comes over to say hi then
 
     @property
     def lean(self) -> tuple[float, float]:
@@ -1069,7 +1078,23 @@ def character_for(pet_id: str, born: float) -> Character:
         shrug=round(rng.uniform(*R.SHRUG_CHANCE), 2),
         hunger_lean=round(rng.uniform(-1.0, 1.0), 2),
         happiness_lean=round(rng.uniform(-1.0, 1.0), 2),
+        spot=round(rng.uniform(-1.0, 1.0), 2),
+        pastime=rng.choice(PASTIMES),
+        greeting=rng.choice(GREETINGS),
     )
+
+
+def keepsake(state: PetState, world: str, pet_id: str) -> str | None:
+    """The find it keeps by it: one of the first finds (KEEPSAKE_FROM, by the day
+    found) in its world's page of the collection, picked by its id, so two pets
+    with the same finds may still treasure different ones. It settles once it
+    has found that many. None before its first find."""
+    page = state.collection.get(world)
+    finds = page.get("finds") if isinstance(page, dict) else None
+    if not isinstance(finds, dict) or not finds:
+        return None
+    first = sorted(finds, key=lambda f: (str(finds[f]), f))[:KEEPSAKE_FROM]
+    return first[zlib.crc32(f"keepsake-{pet_id}".encode()) % len(first)]
 
 
 def parse_hhmm(value: str) -> time:

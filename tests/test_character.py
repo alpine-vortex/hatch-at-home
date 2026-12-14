@@ -30,11 +30,18 @@ def test_a_character_is_the_pets_own_for_life():
     assert me.lean == (me.hunger_lean, me.happiness_lean)
     assert me.quirk in model.QUIRKS
     assert me.style in model.SPEECH_STYLES
+    assert -1 <= me.spot <= 1
+    assert me.pastime in model.PASTIMES and me.greeting in model.GREETINGS
 
 
 def test_characters_spread_over_every_choice():
     many = [model.character_for(f"pet_{i}", 1000.0 + i) for i in range(2000)]
-    for field, choices in (("quirk", model.QUIRKS), ("style", model.SPEECH_STYLES)):
+    for field, choices in (
+        ("quirk", model.QUIRKS),
+        ("style", model.SPEECH_STYLES),
+        ("pastime", model.PASTIMES),
+        ("greeting", model.GREETINGS),
+    ):
         counts = Counter(getattr(c, field) for c in many)
         assert set(counts) == set(choices)
         assert min(counts.values()) > len(many) / len(choices) * 0.8
@@ -50,6 +57,45 @@ def test_the_plain_character_is_its_kinds():
     assert (plain.notice_seconds, plain.quirk, plain.style) == (0.0, None, "plain")
     assert plain.shrug == 0.0  # it remarks on every moment, as before
     assert plain.lean == (0.0, 0.0)  # its pace drawn evenly, as before
+    # Nothing to be caught at: the card opens on it in its usual place, as before.
+    assert (plain.spot, plain.pastime, plain.greeting) == (0.0, None, None)
+
+
+def test_earlier_fields_stay_as_drawn_when_new_ones_are_added():
+    # New fields are drawn last, so a pet's earlier ones (its voice, its leans)
+    # are what its seeded draws gave before they were added.
+    import random
+
+    me = model.character_for("pet_a", 1000.0)
+    rng = random.Random("character-pet_a-1000.0")
+    voice = round(rng.uniform(-R.VOICE_SEMITONES, R.VOICE_SEMITONES), 2)
+    talk = round(rng.uniform(1 - R.TALK_PACE_SPREAD, 1 + R.TALK_PACE_SPREAD), 3)
+    assert (me.voice_semitones, me.talk_pace) == (voice, talk)
+    for _ in range(2):
+        rng.uniform(0, 1)  # idle pace and notice, then the two choices
+    rng.choice(model.QUIRKS)
+    rng.choice(model.SPEECH_STYLES)
+    rng.uniform(*R.SHRUG_CHANCE)
+    hunger = round(rng.uniform(-1.0, 1.0), 2)
+    assert me.hunger_lean == hunger
+
+
+def test_its_keepsake_is_one_of_its_first_finds_and_settles():
+    state = model.PetState(name="Pip", born=0.0, last_updated=0.0)
+    assert model.keepsake(state, "hearth", "pet_a") is None  # nothing found yet
+    state.collection = {"hearth": {"finds": {"button": "2026-12-01"}}}
+    assert model.keepsake(state, "hearth", "pet_a") == "button"
+    assert model.keepsake(state, "woodland", "pet_a") is None  # another world's page
+    finds = state.collection["hearth"]["finds"]
+    finds.update({"cookie": "2026-12-02", "lostsock": "2026-12-03"})
+    first = model.keepsake(state, "hearth", "pet_a")
+    assert first in ("button", "cookie", "lostsock")
+    finds.update({"brasskey": "2026-12-09", "knittedheart": "2026-12-10"})
+    assert model.keepsake(state, "hearth", "pet_a") == first  # settled: later finds
+    picks = {model.keepsake(state, "hearth", f"pet_{i}") for i in range(30)}
+    assert picks == {"button", "cookie", "lostsock"}  # two pets may treasure others
+    state.collection = {"hearth": "broken"}
+    assert model.keepsake(state, "hearth", "pet_a") is None
 
 
 async def test_the_card_reads_it_from_the_life_stage_sensor(hass) -> None:
@@ -76,5 +122,8 @@ async def test_the_card_reads_it_from_the_life_stage_sensor(hass) -> None:
     mine = model.character_for("pet_pip", born)._asdict()
     assert hass.states.get("sensor.pip_life_stage").attributes["character"] == mine
     assert "character" in LifeStageSensor._unrecorded_attributes
+    assert "keepsake" in LifeStageSensor._unrecorded_attributes
+    stage = hass.states.get("sensor.pip_life_stage").attributes
+    assert "keepsake" in stage and stage["keepsake"] is None  # nothing found yet
     diag = await async_get_config_entry_diagnostics(hass, entry)
     assert diag["now"]["character"] == mine
