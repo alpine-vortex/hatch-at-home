@@ -21,3 +21,4 @@ date, run id, shard, check). A check listed twice gets fixed next.
 - 2026-11-20 run 44782777516 shard 1/5: dig: after the x, reopening carries on from the parked pile (thinking… -> round 1/5
 - 2026-11-20 run 44782777516 shard 1/5: dig F16: the second screen of one person adopts the server's round, and both keep playing
 - 2026-11-20 run 44782777516 shard 1/5: dig F16: the other screen's x closes this one quietly with the parked line
+- 2026-12-14 run 49336858370 shard 1/5: crash: locator.evaluate: TypeError: Cannot read properties of null (reading 'click') (at card-check.js:2897)
