@@ -26,6 +26,8 @@ def test_a_character_is_the_pets_own_for_life():
     assert abs(me.idle_pace - 1) <= R.IDLE_PACE_SPREAD
     assert 0 <= me.notice_seconds <= R.NOTICE_MAX_SECONDS
     assert R.SHRUG_CHANCE[0] <= me.shrug <= R.SHRUG_CHANCE[1]
+    assert all(-1 <= lean <= 1 for lean in me.lean)
+    assert me.lean == (me.hunger_lean, me.happiness_lean)
     assert me.quirk in model.QUIRKS
     assert me.style in model.SPEECH_STYLES
 
@@ -47,6 +49,7 @@ def test_the_plain_character_is_its_kinds():
     assert (plain.voice_semitones, plain.talk_pace, plain.idle_pace) == (0.0, 1.0, 1.0)
     assert (plain.notice_seconds, plain.quirk, plain.style) == (0.0, None, "plain")
     assert plain.shrug == 0.0  # it remarks on every moment, as before
+    assert plain.lean == (0.0, 0.0)  # its pace drawn evenly, as before
 
 
 async def test_the_card_reads_it_from_the_life_stage_sensor(hass) -> None:

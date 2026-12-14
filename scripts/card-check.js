@@ -1169,6 +1169,10 @@ async function main() {
   if (process.env.CARD_CHECK_DAY_SHIFT) {
     await context.addInitScript((n) => { window.__hatchDayShift = n; }, Number(process.env.CARD_CHECK_DAY_SHIFT));
   }
+  // Each pet's own character (voice, pace, notice delay, shrug, quirk, style: model.character_for)
+  // is drawn from its id and birth, so a fresh dev pet's is new each run: every page here reads the
+  // plain one (the card's _character), and the prelude checks the real one reaches the card.
+  await context.addInitScript(() => { window.__hatchPlainCharacter = true; });
   // The boot screen shows once per browser: every page here starts as if it had
   // been shown, except the boot checks' (they set the session flag and clear it).
   const bootVersion = /BOOT_VERSION\s*=\s*"([^"]*)"/.exec(
@@ -1925,6 +1929,25 @@ async function main() {
   }
   const pet = await ids();
   const petName = (await page.locator("hatch-pet-card .title").innerText()).trim();
+
+  // The pet's own character comes from the real life_stage sensor; the rest of the run reads the
+  // plain one (the init script above), so a dev pet's draw moves no line, timer or house moment.
+  const character = await card.evaluate((el) => {
+    const s = el._slides[el._index];
+    const raw = el._hass.states[s.ids?.["sensor.life_stage"]]?.attributes?.character;
+    const plain = el._character(s);
+    window.__hatchPlainCharacter = false;
+    try {
+      return { raw, own: el._character(s), plain };
+    } finally {
+      window.__hatchPlainCharacter = true;
+    }
+  });
+  check("character: the life_stage sensor carries the pet's own, the card reads it, the run pins the plain one",
+    typeof character.raw?.voice_semitones === "number" && character.own.talkPace === character.raw.talk_pace &&
+    character.own.noticeSeconds === character.raw.notice_seconds && character.own.style === character.raw.style &&
+    character.plain.talkPace === 1 && character.plain.noticeSeconds === 0 && character.plain.shrug === 0,
+    JSON.stringify(character));
 
   // A content pet that isn't calling: a calling pet is never greeted and has no
   // idle life, and a freshly hatched one may well be calling.

@@ -976,10 +976,12 @@ class Settings:
     # Whose rhythm the pet lives by (day_rhythm). None ("": tests, the balance
     # sim) is the plain rates and times.
     rhythm_id: str = ""
+    # Its lean on hunger and happiness (Character), which tilts each day's pace.
+    rhythm_lean: tuple[float, float] = (0.0, 0.0)
 
     def rhythm(self, day: date) -> Rhythm:
         """This pet's rhythm on a (local) day."""
-        return day_rhythm(self.rhythm_id, day)
+        return day_rhythm(self.rhythm_id, day, self.rhythm_lean)
 
 
 class Rhythm(NamedTuple):
@@ -991,7 +993,9 @@ class Rhythm(NamedTuple):
 
 
 @lru_cache(maxsize=256)
-def day_rhythm(pet_id: str, day: date) -> Rhythm:
+def day_rhythm(
+    pet_id: str, day: date, lean: tuple[float, float] = (0.0, 0.0)
+) -> Rhythm:
     """A pet's rhythm on a day, a new one each day: its hunger and happiness
     drain up to R.PACE_SPREAD slower than the rates (never faster: the rates
     are the hardest a pet gets), and its day runs up to R.LAG_MAX_MINUTES behind
@@ -1002,13 +1006,22 @@ def day_rhythm(pet_id: str, day: date) -> Rhythm:
     woke and dozed in the same tick for ever: a meal or a night tops both up to
     the same clamp. New each day, so neither the times nor which pet goes first
     settle into a pattern. Drawn from the pet's id and the date on its own
-    generator, never the shared rng: the same at every load, nothing saved."""
+    generator, never the shared rng: the same at every load, nothing saved.
+
+    Its lean (R.PACE_LEAN) tilts each pace toward the rates or the slow end, so
+    over a week one pet tends to get hungry (or bored) first, while any one day
+    can still go either way."""
     if not pet_id:
         return Rhythm()
     rng = random.Random(f"rhythm-{pet_id}-{day.isoformat()}")
+
+    def pace(lean: float) -> float:
+        slow = (1.0 - rng.random()) ** (2.0 ** (lean * R.PACE_LEAN))  # 0: the rates
+        return round(1.0 - R.PACE_SPREAD * slow, 3)
+
     return Rhythm(
-        hunger=round(rng.uniform(1 - R.PACE_SPREAD, 1.0), 3),
-        happiness=round(rng.uniform(1 - R.PACE_SPREAD, 1.0), 3),
+        hunger=pace(lean[0]),
+        happiness=pace(lean[1]),
         lag_minutes=round(rng.uniform(0, R.LAG_MAX_MINUTES), 1),
     )
 
@@ -1030,8 +1043,16 @@ class Character(NamedTuple):
     quirk: str | None = None  # QUIRKS, shown before teen
     style: str = "plain"  # SPEECH_STYLES
     shrug: float = 0.0  # the share of quiet house moments it lets pass
+    hunger_lean: float = 0.0  # -1 to 1: tilts its daily hunger pace (day_rhythm)
+    happiness_lean: float = 0.0  # ... and its happiness pace
+
+    @property
+    def lean(self) -> tuple[float, float]:
+        """Its leans as Settings.rhythm_lean takes them."""
+        return (self.hunger_lean, self.happiness_lean)
 
 
+@lru_cache(maxsize=64)
 def character_for(pet_id: str, born: float) -> Character:
     """A pet's character, drawn from its id and birth on its own generator
     (never the shared rng): the same at every load with nothing saved, and new
@@ -1046,6 +1067,8 @@ def character_for(pet_id: str, born: float) -> Character:
         quirk=rng.choice(QUIRKS),
         style=rng.choice(SPEECH_STYLES),
         shrug=round(rng.uniform(*R.SHRUG_CHANCE), 2),
+        hunger_lean=round(rng.uniform(-1.0, 1.0), 2),
+        happiness_lean=round(rng.uniform(-1.0, 1.0), 2),
     )
 
 

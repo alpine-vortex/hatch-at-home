@@ -422,8 +422,10 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                 options.get(CONF_WAKE_TIME, R.DEFAULT_WAKE_TIME)
             ),
             # Its own rhythm each day (model.day_rhythm), from its id: two pets
-            # no longer call, wake and doze in the same tick.
+            # no longer call, wake and doze in the same tick; its character's
+            # lean tilts it, so one tends to ask first.
             rhythm_id=self.pet_id,
+            rhythm_lean=self.character.lean if self.state is not None else (0.0, 0.0),
         )
 
     @property

@@ -1093,10 +1093,11 @@ class HatchPetCardBuild extends HatchPetCardBase {
 
   // This pet's own character (the life_stage sensor's `character`, model.character_for): its
   // voice and pace against its kind's, how often its idle moves come, how late it notices the
-  // house and how often it lets a quiet moment pass, its quirk and how it talks. Missing or out of range (an older server, the bench):
-  // the plain pet of its kind, so nothing changes.
+  // house and how often it lets a quiet moment pass, its quirk and how it talks. Missing or out
+  // of range (an older server, the bench): the plain pet of its kind, so nothing changes.
+  // card-check pins the plain one (window.__hatchPlainCharacter): a fresh dev pet's is new each run.
   _character(s) {
-    const c = this._state(s, "sensor.life_stage")?.attributes?.character;
+    const c = globalThis.__hatchPlainCharacter ? null : this._state(s, "sensor.life_stage")?.attributes?.character;
     const num = (v, lo, hi, plain) => (typeof v === "number" && v >= lo && v <= hi ? v : plain);
     const word = (v) => (typeof v === "string" && /^[a-z_]{1,24}$/.test(v) ? v : null);
     return {

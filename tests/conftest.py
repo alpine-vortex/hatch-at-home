@@ -48,6 +48,6 @@ def plain_rhythm(request, monkeypatch):
     real ones."""
     if request.node.get_closest_marker("own_rhythm") is None:
         plain = coordinator.model.Rhythm()
-        monkeypatch.setattr(coordinator.model, "day_rhythm", lambda pet_id, day: plain)
+        monkeypatch.setattr(coordinator.model, "day_rhythm", lambda *_: plain)
         itself = coordinator.model.Character()
         monkeypatch.setattr(coordinator.model, "character_for", lambda *_: itself)

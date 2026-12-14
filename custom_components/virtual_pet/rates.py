@@ -48,6 +48,12 @@ PACE_SPREAD = 0.10
 # tops both up to full). The bands hold with a lag of 30 or 40; at 60 a missed
 # supper reaches the health floor.
 LAG_MAX_MINUTES = 30
+# A pet's lean (its character's hunger_lean and happiness_lean, -1 to 1, for
+# life) tilts each day's pace inside the range above: the draw's distance from
+# the rates is raised to 2 ** (lean * PACE_LEAN), so a lean of 1 drains nearer
+# the rates (hungry or bored sooner) and -1 nearer the slow end. Any day can
+# still go either way; over a week one pet tends to ask first.
+PACE_LEAN = 1.0
 
 # --- Each pet's own character (model.character_for) -------------------------
 

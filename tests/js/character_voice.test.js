@@ -75,3 +75,15 @@ test("_speak and the status page's sample both talk in its own voice", () => {
   assert.match(method("_speak"), /const voice = this\._voice\(s\);/);
   assert.match(src, /babble\(`\$\{s\.species\.voice\.sound\} hello there`, this\._voice\(s\)\)/);
 });
+
+test("card-check's pin (window.__hatchPlainCharacter) reads the plain pet whatever the sensor says", () => {
+  const { c, s } = card({ voice_semitones: 2, talk_pace: 1.1, notice_seconds: 30, shrug: 0.2, style: "bubbly" });
+  ctx.__hatchPlainCharacter = true;
+  try {
+    const ch = c._character(s);
+    assert.deepStrictEqual([ch.voiceSemitones, ch.talkPace, ch.noticeSeconds, ch.shrug, ch.style], [0, 1, 0, 0, "plain"]);
+  } finally {
+    delete ctx.__hatchPlainCharacter;
+  }
+  assert.strictEqual(c._character(s).talkPace, 1.1);
+});

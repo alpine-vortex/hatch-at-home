@@ -60,7 +60,7 @@ def rhythm(monkeypatch):
         monkeypatch.setattr(
             model,
             "day_rhythm",
-            lambda pet_id, day: every_day if pet_id else model.Rhythm(),
+            lambda pet_id, *_: every_day if pet_id else model.Rhythm(),
         )
         return model.Settings(tz=UTC, rhythm_id="pet", **kwargs)
 
@@ -283,6 +283,73 @@ def test_which_pet_goes_first_is_new_each_day():
         assert sum(s == 1.0 for s in shares) / len(shares) < 0.01, need
 
 
+def test_a_lean_tilts_the_daily_pace_inside_the_range():
+    """A lean of 1 drains nearer the rates (hungry or bored sooner), -1 nearer the
+    slow end, a lean of 0 as before; always inside the range, and any day can
+    still go either way."""
+    days = [DAY + timedelta(days=n) for n in range(600)]
+    by_lean = {
+        lean: [model.day_rhythm("pet_a", d, (lean, -lean)) for d in days]
+        for lean in (1.0, 0.0, -1.0)
+    }
+    assert by_lean[0.0] == [model.day_rhythm("pet_a", d) for d in days]
+    for rhythms in by_lean.values():
+        for r in rhythms:
+            assert 1 - R.PACE_SPREAD <= r.hunger <= 1.0
+            assert 1 - R.PACE_SPREAD <= r.happiness <= 1.0
+    hunger = {k: statistics.mean(r.hunger for r in v) for k, v in by_lean.items()}
+    happy = {k: statistics.mean(r.happiness for r in v) for k, v in by_lean.items()}
+    assert hunger[1.0] > hunger[0.0] + 0.01 > hunger[-1.0] + 0.02
+    assert happy[-1.0] > happy[0.0] + 0.01 > happy[1.0] + 0.02
+    # The lag is not leaned on: the same draw whatever the lean.
+    assert [r.lag_minutes for r in by_lean[1.0]] == [
+        r.lag_minutes for r in by_lean[-1.0]
+    ]
+    # Not a fixed order: beside a pet that leans away, the eager pet is still the
+    # slower one on plenty of days.
+    eager = by_lean[1.0]
+    easy = [model.day_rhythm("pet_b", d, (-1.0, 1.0)) for d in days]
+    slower = sum(a.hunger < b.hunger for a, b in zip(eager, easy, strict=True))
+    assert 0.1 < slower / len(days) < 0.35
+
+
+def test_the_leaner_tends_to_ask_first_but_not_always():
+    """Two pets fed together each morning, one leaning to hunger and boredom, one
+    away from them: after the morning's feed the leaner asks first on most days,
+    but the other on plenty, and hardly a house sees the same pet first for two
+    weeks. (Before breakfast, who calls first is the wake lag's: unleaned.)"""
+    start = at(5)
+    leaner_first, one_way, houses = [], 0, 30
+
+    def asleep(pet_id: str, lean: float) -> tuple[model.PetState, model.Settings]:
+        settings = model.Settings(tz=UTC, rhythm_id=pet_id, rhythm_lean=(lean, lean))
+        pet = hatched(start)
+        pet.asleep, pet.wake_at = True, model.next_wake(start, settings)
+        return pet, settings
+
+    for i in range(houses):
+        logs = live([asleep(f"h{i}_a", 1.0), asleep(f"h{i}_b", -1.0)], start, 14)
+        for need in ("hunger", "happiness"):
+            firsts = [
+                {
+                    datetime.fromtimestamp(t, UTC).day: t
+                    for t in reversed(ticks(log, "call_started", need))
+                    if datetime.fromtimestamp(t, UTC).hour >= 9
+                }
+                for log in logs
+            ]
+            days = [d for d in firsts[0] if d in firsts[1]]
+            a_first = [
+                firsts[0][d] < firsts[1][d]
+                for d in days
+                if firsts[0][d] != firsts[1][d]
+            ]
+            leaner_first.append(sum(a_first) / len(a_first))
+            one_way += sum(a_first) in (0, len(a_first))
+    assert 0.6 < statistics.mean(leaner_first) < 0.9
+    assert one_way / (houses * 2) < 0.1
+
+
 def test_no_two_pets_share_their_mornings_for_long():
     """Two pets wake in the same tick now and then (a fifth of mornings or less),
     but never the same pair morning after morning: over two weeks no pair of 500
@@ -322,9 +389,12 @@ async def test_two_pets_in_one_house_get_their_own_rhythm(hass) -> None:
         await hass.async_block_till_done()
         entries.append(entry)
     pip, mew = (entry.runtime_data.settings for entry in entries)
+    leans = [entry.runtime_data.character.lean for entry in entries]
+    assert (pip.rhythm_lean, mew.rhythm_lean) == tuple(leans)  # each its own lean
+    assert leans[0] != leans[1]
     today = dt_util.now().date()
-    assert pip.rhythm(today) == model.day_rhythm("pet_pip", today)
-    assert mew.rhythm(today) == model.day_rhythm("pet_mew", today)
+    assert pip.rhythm(today) == model.day_rhythm("pet_pip", today, leans[0])
+    assert mew.rhythm(today) == model.day_rhythm("pet_mew", today, leans[1])
     assert pip.rhythm(today) != mew.rhythm(today)
     diag = await async_get_config_entry_diagnostics(hass, entries[0])
-    assert diag["now"]["rhythm_today"] == model.day_rhythm("pet_pip", today)._asdict()
+    assert diag["now"]["rhythm_today"] == pip.rhythm(today)._asdict()
