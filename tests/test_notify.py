@@ -215,6 +215,42 @@ def test_each_pet_talks_its_own_way_and_a_friend_is_still_named():
     assert notify.styled(trait, "bubbly") == trait  # no mark to change
 
 
+def test_stretchy_says_a_word_long_never_a_silent_e_or_a_question():
+    """Stretchy stretches a last a, o or y ("hungryyy!", "geckooo!"), never an e
+    ("medicineee", "turtleee" read as typos) and never a question."""
+    from pathlib import Path
+
+    sprites = Path(notify.__file__).parent / "frontend" / "sprites"
+    kinds = {
+        d.name: d.name.replace("_", " ")
+        for d in sprites.iterdir()
+        if (d / "species.json").exists()
+    }
+    lines = [
+        notify.message(
+            {"type": "call_started", "reason": r}, "Pip", {}, date(2026, 12, n)
+        )
+        for r in notify.CALLS
+        for n in range(1, 4)
+    ] + [notify.message({"type": "hatched", "species": k}, "Pip", kinds) for k in kinds]
+    stretched = 0
+    for plain in lines:
+        assert plain is not None
+        text = notify.styled(plain, "stretchy")
+        if plain.endswith("?"):
+            assert text == plain, text
+        if text != plain:
+            stretched += 1
+            word = text.rstrip(".!?").rsplit(" ", 1)[-1]
+            assert word[-3:] in ("aaa", "ooo", "yyy"), text
+    assert stretched >= 3
+    assert notify.styled("Pip is hungry!", "stretchy") == "Pip is hungryyy!"
+    assert notify.styled("Pip needs some medicine!", "stretchy") == (
+        "Pip needs some medicine!"
+    )
+    assert notify.styled("Pip ok... sorry.", "bubbly") == "Pip ok... sorry."
+
+
 def test_a_notification_wears_the_pets_own_look():
     """icon(): a frame of its kind at its stage on the integration's static path,
     the need's face for a call; none for an egg or an odd kind. Every shipped

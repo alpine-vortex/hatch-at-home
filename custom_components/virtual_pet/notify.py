@@ -310,16 +310,22 @@ def styled(text: str, style: str) -> str:
     notification: only the final mark or its last word's last vowel changes, never
     its name, and it still ends in . ! or ? (to_friend puts the nickname before
     it). bubbly: "." becomes "!" and "!" "!!"; soft: "!" becomes "."; stretchy:
-    "hungry!" becomes "hungryyy!". Plain, or an ending of two marks or none: as
-    it was."""
-    if len(text) < 3 or text[-1] not in ".!?" or not text[-2].isalpha():
+    a last word ending in a, o or y says it long ("hungry!" becomes "hungryyy!";
+    never a silent e, never a question). Plain, a trailing-off "...", or an
+    ending of two marks or none: as it was."""
+    if (
+        len(text) < 3
+        or text[-1] not in ".!?"
+        or not text[-2].isalpha()
+        or "..." in text
+    ):
         return text
     body, mark = text[:-1], text[-1]
     if style == "bubbly" and mark in ".!":
         return f"{body}!" if mark == "." else f"{body}!!"
     if style == "soft" and mark == "!":
         return f"{body}."
-    if style == "stretchy" and body[-1] in "aeiouy" and body[-2].isalpha():
+    if style == "stretchy" and mark != "?" and body[-1] in "aoy" and body[-2].isalpha():
         return f"{body}{body[-1] * 2}{mark}"
     return text
 

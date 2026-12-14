@@ -75,6 +75,7 @@ test("each style on its own lines", () => {
   assert.strictEqual(say("bubbly", "the sun's up!"), "the sun's up!!");
   assert.strictEqual(say("bubbly", "yay yay!!"), "yay yay!!");
   assert.strictEqual(say("bubbly", "hmm..."), "hmm...");
+  assert.strictEqual(say("bubbly", "ok... sorry"), "ok... sorry", "a sulk is not a cheer");
   assert.strictEqual(say("bubbly", "warm socks ♪"), "warm socks ♪");
   assert.strictEqual(say("soft", "the sun's up!"), "the sun's up~");
   assert.strictEqual(say("soft", "yay yay!!"), "yay yay!!");

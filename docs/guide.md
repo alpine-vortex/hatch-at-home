@@ -962,8 +962,9 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
 
   Its phone notifications also show its own picture: its kind at its stage, with
   the face of what it needs. Two pets' notifications can be told apart at a
-  glance. The phone fetches the picture from your Home Assistant, as the card
-  does. A reminder that names several pets has none. Diagnostics show the
+  glance (Android shows it as the notification's icon; iOS uses it only for
+  some kinds of notification). The phone fetches the picture from your Home
+  Assistant, as the card does. Reminders (a need asking again) have none. Diagnostics show the
   character under `now.character`, and so does the life stage sensor's `character`
   attribute (not kept in history).
 - **Calls:** when hunger or happiness drops below 25, energy below 20, a poop

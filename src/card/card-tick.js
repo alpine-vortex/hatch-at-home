@@ -598,6 +598,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
     if (style === "plain" || typeof text !== "string" || !text || text.includes("?") || /^\*|\*$/.test(text)) return text;
     let out = text;
     if (style === "bubbly") {
+      if (out.includes("...")) return text; // a trailing-off line (a sulk, a yawn) stays as it is
       if (/[a-z]!?$/i.test(out)) out += "!"; // "up" and "up!" go "up!" and "up!!"
       else if (/[^.]\.$/.test(out)) out = `${out.slice(0, -1)}!`;
     } else if (style === "soft") {
