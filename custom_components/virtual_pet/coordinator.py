@@ -13,6 +13,7 @@ import unicodedata
 from uuid import uuid4
 
 from homeassistant.components import persistent_notification
+from homeassistant.components.http.auth import async_sign_path
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     CONF_NAME,
@@ -51,6 +52,7 @@ from . import (
     habitat,
     hop,
     household_hop,
+    look,
     model,
     notify,
     people as P,
@@ -287,6 +289,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         self.gameplay_lock = asyncio.Lock()
         # Filled in by async_load from the files in frontend/.
         self.world: str = entry.data.get(CONF_WORLD, DEFAULT_WORLD)
+        self.world_colour: str | None = None  # its shell's plastic (async_load)
         self.world_name = self.world
         self.roster: tuple[str, ...] = ()
         self.species_names: dict[str, str] = {}
@@ -532,6 +535,9 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         if CONF_WORLD not in self.config_entry.data and old_species:
             self.world = catalog.world_of(old_species) or DEFAULT_WORLD
         self.world_name = catalog.worlds.get(self.world, {}).get("name", self.world)
+        # Its world's plastic, for its notification badge (look.shell_colour).
+        shell = catalog.worlds.get(self.world, {}).get("shell")
+        self.world_colour = shell.get("color") if isinstance(shell, dict) else None
         next_world = self.config_entry.data.get(CONF_NEXT_WORLD)
         self.next_world_name: str | None = (
             catalog.worlds.get(next_world, {}).get("name", next_world)
@@ -3163,20 +3169,32 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             if event["type"] in notify.CALL_EVENTS and not event.get("resumed")
             else None
         )
-        # Its own look beside the words (a call: its need's face), so two pets'
-        # notifications are told apart at a glance.
-        look = notify.icon(
-            self.state.species,
-            model.life_stage(self.state),
-            (
-                ("sick" if event["type"] == "became_sick" else event.get("reason"))
-                if event["type"] in notify.CALL_EVENTS
-                else None
-            ),
+        reason = (
+            ("sick" if event["type"] == "became_sick" else event.get("reason"))
+            if event["type"] in notify.CALL_EVENTS
+            else None
         )
+        picture = self._picture(reason)
         for nickname, group in by_nickname.items():
             personal = notify.to_friend(text, nickname) if nickname else text
-            self._send(group, personal, tag, buttons, level, look)
+            self._send(group, personal, tag, buttons, level, picture)
+
+    def _picture(self, reason: str | None) -> str | None:
+        """Its own look beside a notification's words (a call: its need's face),
+        so two pets are told apart at a glance: its frame on a badge in its
+        shell's colour (look.LookView), signed for a day so the phone may fetch
+        it from this Home Assistant. Without a shell colour, the plain frame."""
+        assert self.state is not None
+        species, stage = self.state.species, model.life_stage(self.state)
+        plain = notify.icon(species, stage, reason)
+        colour = look.shell_colour(self.world_colour, self.state.shell_finish)
+        mood = notify.ICON_MOODS.get(reason or "", "content")
+        badge = look.path(species, stage, mood, colour) if plain and colour else None
+        if badge is None:
+            return plain
+        return async_sign_path(
+            self.hass, badge, timedelta(days=1), use_content_user=True
+        )
 
     def _send(
         self,

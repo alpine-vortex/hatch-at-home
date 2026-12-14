@@ -861,10 +861,12 @@ async def test_notifications_go_to_the_users_who_opted_in(
     await hass.async_block_till_done()
     assert [c.data["message"] for c in mine] in call_texts("hunger")
     assert mine[0].data["data"]["tag"] == "virtual_pet_test_pet_call"
-    # Its own look beside the words: its kind at its stage, with its hungry face.
+    # Its own look beside the words: its kind at its stage, with its hungry face,
+    # on a badge in its shell's colour (woodland's plastic), signed for the phone.
     stage = model.life_stage(pet.state)
-    assert mine[0].data["data"]["icon_url"] == (
-        f"/virtual_pet/frontend/sprites/otter/{stage}_hungry_1.png"
+    picture = mine[0].data["data"]["icon_url"]
+    assert picture.startswith(
+        f"/api/virtual_pet/look/otter/{stage}_hungry/e8834a.png?authSig="
     )
     [button] = mine[0].data["data"]["actions"]
     assert button["title"] == "Feed"

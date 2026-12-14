@@ -98,6 +98,7 @@ from .coordinator import (
 )
 from .defaults import default_weather
 from .home import news_text
+from .look import LookView
 from .model import GAMES, birthday_next, valid_birthday
 from .people import (
     ANSWERS,
@@ -305,6 +306,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await hass.http.async_register_static_paths(
         [StaticPathConfig(FRONTEND_URL, str(Path(__file__).parent / "frontend"), True)]
     )
+    # Each pet's notification picture: its frame on a badge in its shell's colour.
+    hass.http.register_view(LookView(hass))
     # The card's URL carries the version and a hash of the card file, so
     # browsers fetch a changed card even when VERSION was not bumped (dev, a
     # forgotten bump). The hash is taken once, here: a dev edit to the card
