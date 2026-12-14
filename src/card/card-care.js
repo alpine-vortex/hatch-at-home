@@ -217,6 +217,11 @@ const SCENES = {
       sc.twinkle = s.worldKey === "nightsky";
       sc.gate = v === "B" ? 950 : 650;
       sc.landAt = v === "B" || sc.water ? 600 : 450;
+      // Its kind's way to the bowl (GAITS): from as the bowl comes down (B: once it has slid in;
+      // on water, once it has sunk), so the walk fits before the gate. A glide starts as before.
+      const pinnedGait = s.pinVariant && "gait" in s.pinVariant ? s.pinVariant.gait : undefined; // "glide": none
+      sc.gait = pinnedGait !== undefined ? (GAITS[pinnedGait] ? pinnedGait : null) : GAIT_OF[s.speciesId] ?? null;
+      sc.walkFrom = !sc.gait ? (v === "B" ? 600 : 450) : v === "B" ? 600 : sc.water ? 450 : 300;
       const look = v === "D" ? 400 : 0;
       // Never past FEED_MAX_MS: a slow pet's bites shrink back toward the plain length.
       const len = Math.floor(Math.min(len0 * pace, (FEED_MAX_MS - sc.gate - look - 900) / n));
@@ -323,8 +328,10 @@ const SCENES = {
         el.style.bottom = `${base + sc.bowlW * 0.55 + dy}px`;
       });
       // The pet: looks to the pad, steps up to the bowl, leans into each bite, steps back.
-      const step = sc.step * (ease(v === "B" ? 600 : 450, sc.gate) - ease(sc.fullAt, sc.fullAt + 300));
-      s.pet.style.translate = `${step}px 0`;
+      const walk = gaitAt(sc.gait, ramp(sc.walkFrom, sc.gate)); // its kind's way there (null: a glide)
+      const step = sc.step * ((walk ? walk.x : ease(sc.walkFrom, sc.gate)) - ease(sc.fullAt, sc.fullAt + 300));
+      const lift = walk && t < sc.gate ? walk.y * sh : 0;
+      s.pet.style.translate = lift ? `${step}px ${lift}px` : `${step}px 0`;
       s.perch.style.translate = `${step}px 0`;
       // B turns to watch the bowl come in from the left, then back (the flip wins over a lean, 4.9).
       const turned = v === "B" && t >= 100 && t < 500;
@@ -336,6 +343,7 @@ const SCENES = {
       let lean = -4 * (ease(0, 100) - ease(200, 300)); // a look toward the pad
       for (const b of sc.bites) lean += 4 * (ease(b.at, b.at + 60) - ease(b.at + 120, b.at + 200));
       if (sc.lookUp != null) lean -= 3 * (ease(sc.lookUp, sc.lookUp + 100) - ease(sc.lookUp + 300, sc.lookUp + 400));
+      if (walk && t < sc.gate) lean += walk.lean;
       if (v === "B" && t < 700) lean = 0;
       s.pet.style.rotate = turned ? "" : `${lean}deg`;
       // Beats that start a CSS move: the chomp's squash, a performer's hop, the breath at the end.
@@ -685,6 +693,55 @@ const LIGHTS_TIRED_AT = 95; // under this energy the card expects a tuck to work
 const LIGHTS_QUIET_MS = 600; // the call is back and nothing changed this long after: the tap did nothing (4.3b)
 const DRAPE_RETRY_MS = 60000; // a drape file that failed before any loaded is tried again after this long
 const DRAPE_ART = { ok: undefined, at: 0, asked: new Set() }; // ok false: none has loaded and one failed (at): no blanket until the retry
+// How each kind walks up to its bowl (owner, 2026-12-14: "per species variation on how they
+// approach food"): the feed scene's step, from when the bowl lands to the first bite (the gate).
+// A kind not listed glides, as every kind did before. The bench pins one: pinVariant.gait.
+const GAITS = {
+  hop: ["bunny", "treefrog", "bird", "squirrel", "deer"], // two little hops
+  waddle: ["duckling", "puffin", "seal", "opossum", "beaver"], // side to side
+  slither: ["ballpython", "bananaslug", "axolotl", "octopus"], // a smooth ripple
+  scurry: ["hamster", "ferret", "gecko", "hermitcrab", "tarantula"], // four quick steps
+  pounce: ["kitten", "fox", "corgi"], // a crouch, then a leap
+  flutter: ["bat", "firefly", "lunamoth", "owl"], // a float, wings beating
+  plod: ["tortoise", "pondturtle", "beardeddragon"], // two heavy steps
+  swim: ["otter"], // a bob
+};
+const GAIT_OF = Object.fromEntries(Object.entries(GAITS).flatMap(([gait, kinds]) => kinds.map((kind) => [kind, gait])));
+// Where a gait is at k (0-1 over the approach): x the share of the step taken (0 at its place, 1 at
+// the bowl, never back), y a lift in screen heights (up is negative), lean degrees on top of the
+// scene's own. Each ends at the bowl, on the ground, upright. null: a glide (the scene's own ease).
+function gaitAt(gait, k) {
+  k = Math.min(1, Math.max(0, k));
+  const smooth = (u) => u * u * (3 - 2 * u);
+  const arc = (u) => Math.sin(Math.PI * u);
+  const steps = (n, u0 = k) => { // n steps; each a smooth share of the way
+    const i = Math.min(n - 1, Math.floor(u0 * n));
+    return { i, u: u0 * n - i };
+  };
+  if (gait === "hop") {
+    const { i, u } = steps(2);
+    return { x: (i + smooth(u)) / 2, y: -0.05 * arc(u), lean: 0 };
+  }
+  if (gait === "scurry") {
+    const { i, u } = steps(4);
+    return { x: (i + smooth(u)) / 4, y: -0.012 * arc(u), lean: 0 };
+  }
+  if (gait === "plod") { // each step, then a pause on the planted foot
+    const { i, u } = steps(2);
+    const go = Math.min(1, u / 0.7);
+    return { x: (i + smooth(go)) / 2, y: 0, lean: 2 * arc(go) };
+  }
+  if (gait === "pounce") {
+    if (k < 0.4) return { x: 0, y: 0, lean: -5 * smooth(k / 0.4) }; // crouch back
+    const q = (k - 0.4) / 0.6;
+    return { x: smooth(q), y: -0.07 * arc(q), lean: -5 * (1 - smooth(q)) + 4 * arc(q) };
+  }
+  if (gait === "waddle") return { x: smooth(k), y: 0, lean: 5 * Math.sin(4 * Math.PI * k) };
+  if (gait === "slither") return { x: smooth(k), y: 0, lean: 2 * Math.sin(3 * Math.PI * k) };
+  if (gait === "flutter") return { x: smooth(k), y: -0.05 * arc(k) - 0.012 * Math.abs(Math.sin(3 * Math.PI * k)) * (1 - k), lean: 0 };
+  if (gait === "swim") return { x: smooth(k), y: 0.015 * Math.sin(2 * Math.PI * k), lean: 0 };
+  return null;
+}
 const FEED_GOBBLE = 30; // under this hunger the feed may be a gobble (variant C)
 const FEED_MAX_MS = 3200; // a feed scene never runs longer, whatever the pace (plan 8)
 const FEED_EXTRA_ODDS = 0.25; // a heart, a lick or a burp at the end of a meal

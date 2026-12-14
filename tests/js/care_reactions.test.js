@@ -431,7 +431,8 @@ function feedEntry() {
   const fn = (name) => src.match(new RegExp(`\\nfunction ${name}\\([\\s\\S]*?\\n\\}\\n`))[0];
   const ctx = { Math, Number, Array, Set, spriteSrc: (id, sp) => `${id}/${sp}`, Date, bowlColour: () => "#8a5a2b" };
   vm.runInNewContext([line("FEED_FULL_AT"), line("FEED_GOBBLE"), line("FEED_MAX_MS"), line("FEED_EXTRA_ODDS"), line("PACE_SCALE"),
-    line("mealPart"), line("isHeavy"), konst("NATURE_VALUES"), fn("nature"), fn("paceOf"), block,
+    line("mealPart"), line("isHeavy"), konst("NATURE_VALUES"), fn("nature"), fn("paceOf"),
+    konst("GAITS"), line("GAIT_OF"), fn("gaitAt"), block,
     "this.SCENES = SCENES;"].join("\n"), ctx);
   return ctx.SCENES.feed;
 }
@@ -716,7 +717,8 @@ function snackEntry(over = {}) {
     seasonNow: () => over.season || null, MINE: 4, MINE_MS: 3000, REFUSALS: { spoiled: "hehe, whining works" }, ...over.ctx };
   vm.runInNewContext([line("FEED_FULL_AT"), line("FEED_GOBBLE"), line("FEED_MAX_MS"), line("FEED_EXTRA_ODDS"), line("SNACK_LINE_ODDS"),
     line("SNACK_NIBBLES"), line("PACE_SCALE"), line("mealPart"), line("isHeavy"), konst("NATURE_VALUES"), konst("HEAVY_SNACK"), konst("SNACK_LINES"),
-    fn("nature"), fn("paceOf"), fn("catchPoint"), block, "this.SCENES = SCENES; this.catchPoint = catchPoint;"].join("\n"), ctx);
+    fn("nature"), fn("paceOf"), fn("catchPoint"), konst("GAITS"), line("GAIT_OF"), fn("gaitAt"), block,
+    "this.SCENES = SCENES; this.catchPoint = catchPoint;"].join("\n"), ctx);
   return ctx;
 }
 // The test's own override of the dice: Math.random() is `r` in the entry (0.1 is under every odds, 0.9 over).

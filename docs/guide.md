@@ -456,8 +456,10 @@ up to four parts, in this order:
 - **Care scenes.** Every care gets a reaction from the pet, not only a prop. Five play
   as a short scene that starts at your tap: *medicine* (it sniffs the pill, or doesn't,
   takes it and hops happily), *clean* (a broom crosses the floor, or a net on the water
-  worlds; the pet hops over it and shakes off), *feed* (the bowl arrives, the pet eats
-  in bites and the bowl goes; now and then it licks its lips, pats its tummy or burps),
+  worlds; the pet hops over it and shakes off), *feed* (the bowl arrives, the pet goes
+  to it its own kind's way, a bunny in two hops, a kitten with a crouch and a
+  pounce, a duckling waddling, a snake in a ripple, a tortoise in two heavy steps,
+  then eats in bites and the bowl goes; now and then it licks its lips, pats its tummy or burps),
   *snack* (tossed and caught, or a pounce that misses; its favourite snack earns a bigger
   hop and a sparkle) and the *lights* button, which tucks the pet in (it yawns, lies
   down, a blanket falls over it and the screen dims in steps) or, when it's asleep,
