@@ -181,11 +181,11 @@ test("calm: the wait ends at 5000 with no fill, the screen cuts at once; a tap i
   assert.deepStrictEqual(calls(v, "_dirView"), [700], "the wait is stopped");
 });
 
-test("the moments held while booting are said when the boot ends", () => {
+test("the moments held while booting are said when the boot ends (live: each pet in its own time)", () => {
   const w = bootWorld();
   w.slide.bootMoments = ["m1", "m2"];
   w.run(5600);
-  assert.deepStrictEqual(w.calls.filter((c) => c.name === "_moment").map((c) => c.args[1]), ["m1", "m2"]);
+  assert.deepStrictEqual(w.calls.filter((c) => c.name === "_liveMoment").map((c) => c.args[1]), ["m1", "m2"]);
   assert.deepStrictEqual([...w.slide.bootMoments], []);
 });
 

@@ -639,7 +639,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
       this._slides.forEach((x) => {
         const held = x.bootMoments || [];
         x.bootMoments = [];
-        if (!x.deferred && !x.pendingArt) held.forEach((m) => this._moment(x, m));
+        if (!x.deferred && !x.pendingArt) held.forEach((m) => this._liveMoment(x, m));
       });
     };
     if (calm()) {
@@ -1093,7 +1093,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
 
   // This pet's own character (the life_stage sensor's `character`, model.character_for): its
   // voice and pace against its kind's, how often its idle moves come, how late it notices the
-  // house, its quirk and how it talks. Missing or out of range (an older server, the bench):
+  // house and how often it lets a quiet moment pass, its quirk and how it talks. Missing or out of range (an older server, the bench):
   // the plain pet of its kind, so nothing changes.
   _character(s) {
     const c = this._state(s, "sensor.life_stage")?.attributes?.character;
@@ -1106,6 +1106,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
       noticeSeconds: num(c?.notice_seconds, 0, 120, 0),
       quirk: word(c?.quirk),
       style: word(c?.style) || "plain",
+      shrug: num(c?.shrug, 0, 0.5, 0),
     };
   }
 

@@ -57,7 +57,13 @@ LAG_MAX_MINUTES = 30
 VOICE_SEMITONES = 2.0  # its babble this much higher or lower than its kind's
 TALK_PACE_SPREAD = 0.12  # it types and babbles this much faster or slower
 IDLE_PACE_SPREAD = 0.15  # its idle moves come this much more or less often
-NOTICE_MAX_SECONDS = 90  # a change in the house reaches it up to this late
+# A house moment (the sunset, the TV, the washer) reaches its card up to this
+# late, after the house's own 10 s debounce; only its words and cue wait, the
+# house and the bus hear it at once (card _liveMoment).
+NOTICE_MAX_SECONDS = 40
+# Now and then it lets a quiet moment pass unremarked (the sun, the TV, the
+# weather): this share of them, its own between the two.
+SHRUG_CHANCE = (0.05, 0.25)
 
 # --- While asleep (per hour) ----------------------------------------------
 

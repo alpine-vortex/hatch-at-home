@@ -488,6 +488,10 @@ const CHANNEL_MOMENT_KEYS = 64;
 const CHANNEL_ONLY = new Set(["bond_up", "bond_record", "bond_favourite", "friend_home", "tucked_in", "watching", "listening",
   "house_live", "news_live", "doorbell_live"]);
 const MEDIA_MOMENTS = new Set(["watching", "listening"]);
+// A house moment each pet notices in its own time (its character's noticeSeconds, card _liveMoment);
+// the quiet ones (a line and a look, no rim cue) it may also let pass (its shrug).
+const SHRUG_MOMENTS = new Set(["sunrise", "sunset", "watching", "listening", "tv_off_late", "weather"]);
+const NOTICE_MOMENTS = new Set([...SHRUG_MOMENTS, "robot_out", "robot_home", "appliance_done"]);
 const momentKey = (m) => m && `${m.at}|${m.type}`;
 // Every line has a class (PR 2a). A higher class may interrupt a lower one; one
 // that can't waits in s.queue (kept, care and beats) or, flavour, is dropped if

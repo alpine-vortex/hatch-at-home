@@ -1029,6 +1029,7 @@ class Character(NamedTuple):
     notice_seconds: float = 0.0  # how late a change in the house reaches it
     quirk: str | None = None  # QUIRKS, shown before teen
     style: str = "plain"  # SPEECH_STYLES
+    shrug: float = 0.0  # the share of quiet house moments it lets pass
 
 
 def character_for(pet_id: str, born: float) -> Character:
@@ -1044,6 +1045,7 @@ def character_for(pet_id: str, born: float) -> Character:
         notice_seconds=round(rng.uniform(0, R.NOTICE_MAX_SECONDS)),
         quirk=rng.choice(QUIRKS),
         style=rng.choice(SPEECH_STYLES),
+        shrug=round(rng.uniform(*R.SHRUG_CHANCE), 2),
     )
 
 

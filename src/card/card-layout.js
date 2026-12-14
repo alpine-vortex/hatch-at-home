@@ -700,7 +700,7 @@ class HatchPetCardLayout extends HatchPetCardBuild {
       const sick = batch.findIndex((m) => m.type === "became_sick");
       const morning = batch.findIndex((m) => m.type === "good_morning");
       if (sick > morning && morning >= 0) batch.splice(morning, 0, ...batch.splice(sick, 1));
-      batch.forEach((m) => this._moment(s, m));
+      batch.forEach((m) => this._liveMoment(s, m));
     }
     const egg = stage === "egg";
     // The picker (no mode) ends here; a server game's idle and these reasons are its shell mode's exit

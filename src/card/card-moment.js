@@ -1,4 +1,19 @@
 class HatchPetCardMoment extends HatchPetCardVisit {
+  // A moment heard live (the sensor's list, the channel, or held through power-on): a house moment
+  // reaches each pet in its own time, its character's noticeSeconds, so two pets don't remark on the
+  // sunset in the same second; and a quiet one (SHRUG_MOMENTS) it lets pass its shrug's share of the
+  // time, by a hash of the pet, the moment and its time (the same on every screen, no draw). The rest,
+  // the catch-up and card-check's own _moment calls are as ever. The house, the bus and the sensors
+  // heard it on time; only the words wait (and the rim cue said with them).
+  _liveMoment(s, m) {
+    if (!NOTICE_MOMENTS.has(m.type)) return this._moment(s, m);
+    const { noticeSeconds, shrug } = this._character(s);
+    if (SHRUG_MOMENTS.has(m.type) && shrug > 0 &&
+      turnHash(`${s.ids?.device}|${m.type}|${m.at}`) / 2 ** 32 < shrug) return;
+    if (!(noticeSeconds > 0)) return this._moment(s, m);
+    this._later(s, noticeSeconds * 1000, () => this._moment(s, m));
+  }
+
   // Something happened in HA: show it. From sensor.last_care "moments", or
   // from the private channel (the viewer's own moments, the house's shows).
   _moment(s, m, capture = null) {

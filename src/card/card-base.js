@@ -487,7 +487,7 @@ class HatchPetCardBase extends HTMLElement {
   _channelMoment(s, m) {
     if (s.deferred || s.pendingArt) return; // the retained moment is available on the first look
     if (this._booting) (s.bootMoments ||= []).push(m);
-    else this._moment(s, m);
+    else this._liveMoment(s, m);
   }
 
   // A snapshot suppresses its own live echoes. Keep deduplication for as long
