@@ -36,7 +36,7 @@ vm.runInNewContext([
   grab(/\nfunction oncePerDay\([\s\S]*?\n\}\n/),
   grab(/\nfunction usedToday\([\s\S]*?\n\}\n/),
   "const pick = (list) => list[Math.floor(Math.random() * list.length)];",
-  `class Card {${["_speciesAdds", "_idleScale", "_clockLines", "_skyReact"].map(method).join("")}}`,
+  `class Card {${["_speciesAdds", "_idleScale", "_character", "_clockLines", "_skyReact"].map(method).join("")}}`,
   "this.out = { Card, nature, paceOf, NATURE_VALUES, SPECIES_ADDS, SKY_FLAGS, SKY_REACT, CLOCK_LINES, PACE_SCALE, oncePerDay, usedToday };",
 ].join("\n"), ctx);
 const { Card, nature, paceOf, NATURE_VALUES, SPECIES_ADDS, SKY_FLAGS, SKY_REACT, CLOCK_LINES, PACE_SCALE, oncePerDay } = ctx.out;

@@ -656,7 +656,7 @@ class HatchPetCardStatus extends HatchPetCardMoment {
         if (on) { // a sample; this tap also unlocks audio on phones
           unlockAudio();
           skipped = this._maySample(s);
-          if (skipped === null) audio.resume().then(() => babble(`${s.species.voice.sound} hello there`, s.species.voice));
+          if (skipped === null) audio.resume().then(() => babble(`${s.species.voice.sound} hello there`, this._voice(s)));
         } else this._touchChirp(e, s);
       } catch (err) {
         // no WebAudio

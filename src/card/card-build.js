@@ -1091,6 +1091,24 @@ class HatchPetCardBuild extends HatchPetCardBase {
     return held && key in held ? held[key] : this._live(s, key);
   }
 
+  // This pet's own character (the life_stage sensor's `character`, model.character_for): its
+  // voice and pace against its kind's, how often its idle moves come, how late it notices the
+  // house, its quirk and how it talks. Missing or out of range (an older server, the bench):
+  // the plain pet of its kind, so nothing changes.
+  _character(s) {
+    const c = this._state(s, "sensor.life_stage")?.attributes?.character;
+    const num = (v, lo, hi, plain) => (typeof v === "number" && v >= lo && v <= hi ? v : plain);
+    const word = (v) => (typeof v === "string" && /^[a-z_]{1,24}$/.test(v) ? v : null);
+    return {
+      voiceSemitones: num(c?.voice_semitones, -3, 3, 0),
+      talkPace: num(c?.talk_pace, 0.8, 1.25, 1),
+      idlePace: num(c?.idle_pace, 0.8, 1.25, 1),
+      noticeSeconds: num(c?.notice_seconds, 0, 120, 0),
+      quirk: word(c?.quirk),
+      style: word(c?.style) || "plain",
+    };
+  }
+
   // The sitter's visit, or null (sitter plan 6.1): the channel's `house.sitter` (the real mood and
   // sleep, unmasked, for every card). A card with no channel (not subscribed, or an older server that
   // sends no `sitter` key) reads the mood sensor: "away" there is the sitter without its mood, so a

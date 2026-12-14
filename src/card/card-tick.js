@@ -434,10 +434,14 @@ class HatchPetCardTick extends HatchPetCardSitter {
     return n && (st?.state === "teen" || st?.state === "adult") && SPECIES_ADDS[n.habit] || [];
   }
 
-  // The idle cadence's scale for this species' pace: 1 for a calm card, a baby or no nature.
+  // The idle cadence's scale: its kind's pace (1 for a baby or no nature), then its own
+  // (_character: a pet whose moves come 10% more often waits 1/1.1 as long). 1 for an egg or a
+  // calm card.
   _idleScale(s) {
     const stage = this._state(s, "sensor.life_stage")?.state;
-    return !nature(s.species) || calm() || stage === "baby" || stage === "egg" ? 1 : PACE_SCALE[paceOf(s.species)];
+    if (calm() || stage === "egg") return 1;
+    const kind = !nature(s.species) || stage === "baby" ? 1 : PACE_SCALE[paceOf(s.species)];
+    return kind / this._character(s).idlePace;
   }
 
   // An egg on show rocks by itself, sparsely: once every 40-90 s, twice in a row (a double
@@ -558,8 +562,18 @@ class HatchPetCardTick extends HatchPetCardSitter {
   // babbled, if this browser wants that). Screen readers get the plain line,
   // once; the sound is hidden from them. With catch: true (lines that name
   // nobody), every third such voiced line ends with its catchphrase.
-  _speak(s, said, ms = 4500, { catch: catchy = false, cls = 0, immediate = false } = {}) {
+  // Its voice: its kind's (species.json "voice") at its own pitch and pace (_character).
+  _voice(s) {
     const voice = s.species?.voice;
+    const c = this._character(s);
+    if (!voice || (c.voiceSemitones === 0 && c.talkPace === 1)) return voice;
+    const pitch = voice.pitch > 0 ? voice.pitch * 2 ** (c.voiceSemitones / 12) : voice.pitch;
+    const pace = voice.pace > 0 ? voice.pace * c.talkPace : voice.pace;
+    return { ...voice, pitch, pace };
+  }
+
+  _speak(s, said, ms = 4500, { catch: catchy = false, cls = 0, immediate = false } = {}) {
+    const voice = this._voice(s);
     const sound = this._soundFor(s, said);
     if (bigOn() && ms <= 10000) ms = Math.round(ms * 1.5); // larger words are read slower (F9); a question keeps its own 60 s
     let text = said;
