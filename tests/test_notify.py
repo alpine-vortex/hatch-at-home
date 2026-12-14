@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from datetime import date, timedelta
 import logging
+import re
 
 from homeassistant.core import HomeAssistant, ServiceCall
 import pytest
@@ -13,39 +14,94 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.virtual_pet import notify
 
 
-def test_every_call_reads_as_one_sentence():
+def test_a_call_is_the_pet_talking():
+    """Its name is the title (send), so the words are its own: first person, no
+    name, one sentence that asks for what it needs."""
     for reason in notify.CALLS:
         text = notify.message({"type": "call_started", "reason": reason}, "Pip", {})
-        assert text is not None and text.startswith("Pip")  # "Pip is", "Pip's"
+        assert text is not None and "Pip" not in text
         assert not text.endswith("?!") and text[-1] in "!?"
     assert notify.message({"type": "call_started", "reason": "energy"}, "Pip", {}) in {
-        "Pip is sleepy. Lights out?",
-        "Pip is yawning. Lights out?",
-        "Pip is drowsy. Lights out?",
+        "so sleepy. lights out?",
+        "*yawns* lights out?",
+        "I'm drowsy. lights out?",
     }
 
 
 NEEDS = {
-    "hunger": ("hungry", "tummy", "meal"),
+    "hunger": (
+        "hungry",
+        "tummy",
+        "{food}",
+        "snack",
+        "fuel",
+        "bite",
+        "something",
+        "starving",
+    ),
     "happiness": ("play", "game"),
-    "energy": ("Lights out",),
-    "dirty": ("clean", "wash", "Bath"),
-    "sick": ("medicine", "Medicine", "sick"),
+    "energy": ("lights out", "sleep", "tuck me in", "night"),
+    "dirty": ("clean", "wash", "bath", "freshen", "sparkle", "muddy", "messy"),
+    "sick": ("medicine", "sick", "yucky", "not well"),
 }
+# The card's copy rules (scripts/copy-scan.js): no nagging, no shouting.
+NAG = re.compile(r"\b(still|again|why|never|pleas\w*|sad|cry|alone|forgot\w*)\b", re.I)
+
+
+def _every_call_line() -> list[tuple[str, str]]:
+    pools = [notify.CALLS, notify.YOUNG_CALLS]
+    lines = [(r, line) for pool in pools for r, ps in pool.items() for line in ps]
+    lines += [
+        (r, line) for own in notify.PERSONA_CALLS.values() for r, line in own.items()
+    ]
+    return lines
 
 
 def test_call_phrasings_fit_end_and_name_the_need():
-    # Fresh-expand E11: 3 per reason, each a sentence that fits with a 12-letter name
-    # and says what the pet needs.
-    for reason, pool in notify.CALLS.items():
-        assert len(pool) == 3
-        for template in pool:
-            text = template.format(name="W" * 12)
-            assert len(text) <= 40, text
-            assert text[-1] in ".!?", text
-            assert any(word in text for word in NEEDS[reason]), text
-            friend = notify.to_friend(text, "sunbeam")
-            assert friend.endswith(text[-1]) and ", sunbeam" in friend
+    # Fresh-expand E11: 3 per reason (a baby's or child's too), one per personality,
+    # each short with the longest food word and sound, saying what the pet needs.
+    for pool in (notify.CALLS, notify.YOUNG_CALLS):
+        assert set(pool) == set(NEEDS) and all(len(p) == 3 for p in pool.values())
+    from custom_components.virtual_pet import model
+
+    assert set(notify.PERSONA_CALLS) == set(model.PERSONALITIES)
+    for own in notify.PERSONA_CALLS.values():
+        assert set(own) == set(NEEDS)
+    for reason, template in _every_call_line():
+        assert any(w in template.lower() for w in NEEDS[reason]) or (
+            "{sound}" in template and reason in ("dirty", "sick", "energy")
+        ), template
+        text = template.format(food="bloodworms", sound="squeak")
+        assert len(text) <= 40, text
+        assert "!!!" not in text and not NAG.search(text), text
+        assert "Pip" not in text and not any(c.isdigit() for c in text), text
+        friend = notify.to_friend(text, "sunbeam")
+        assert ", sunbeam" in friend, friend
+
+
+def test_a_baby_talks_simply_and_a_teen_in_its_personality():
+    day = date(2026, 11, 2)
+    otter = notify.Voice(sound="squeak", food="clams", young=True, persona="bouncy")
+    said = {
+        notify.call_line("hunger", "Pip", day + timedelta(days=i), otter)
+        for i in range(9)
+    }
+    assert said == {"squeak! hungry!", "squeak! tummy rumbly!", "clams? clams!"}
+    teen = notify.Voice(sound="squeak", food="clams", persona="fancy")
+    days = [
+        notify.call_line("hunger", "Pip", day + timedelta(days=i), teen)
+        for i in range(60)
+    ]
+    own = days.count("a little clams, if you would ♪")
+    assert 15 <= own <= 45, own  # about half the days its personality's line
+    assert set(days) - {"a little clams, if you would ♪"} <= {
+        line.format(food="clams") for line in notify.CALLS["hunger"]
+    }
+    assert notify.call_line("hunger", "Pip", day, teen) == notify.call_line(
+        "hunger", "Pip", day, teen
+    )
+    plain = notify.call_line("hunger", "Pip", day, notify.Voice())
+    assert plain in {line.format(food="food") for line in notify.CALLS["hunger"]}
 
 
 def test_a_call_reads_the_same_all_day_and_differently_over_three():
@@ -126,7 +182,7 @@ def test_halloween_morning_reads_well_and_only_on_the_day():
         and notify.holiday(date(2026, 11, 1)) is None
     )
     text = notify.message({"type": "holiday", "holiday": "halloween"}, "Pip", {})
-    assert text == "Happy Halloween! Pip is dressed up and ready to trick or treat 🎃"
+    assert text == "happy Halloween! I'm dressed up and ready to trick or treat 🎃"
     assert notify.message({"type": "holiday", "holiday": "nope"}, "Pip", {}) is None
 
 
@@ -141,7 +197,7 @@ def test_thanksgiving_is_the_fourth_thursday_of_november():
         and notify.holiday(date(2026, 11, 27)) is None
     )
     text = notify.message({"type": "holiday", "holiday": "thanksgiving"}, "Pip", {})
-    assert text == "Happy Thanksgiving! Pip is thankful for you 🦃"
+    assert text == "happy Thanksgiving! I'm thankful for you 🦃"
 
 
 def test_winter_lights_mornings_name_no_festival_and_stay_off_the_fav_season_note():
@@ -155,26 +211,35 @@ def test_winter_lights_mornings_name_no_festival_and_stay_off_the_fav_season_not
     assert notify.holiday(date(2026, 12, 21)) is None
     lights = notify.message({"type": "holiday", "holiday": "winter_lights"}, "Pip", {})
     treat = notify.message({"type": "holiday", "holiday": "winter_treat"}, "Pip", {})
-    assert lights == "The winter lights are up! Pip is all aglow ✨"
-    assert treat == "Winter lights day! Pip saved you a star cookie ✨"
+    assert lights == "the winter lights are up! I'm all aglow ✨"
+    assert treat == "winter lights day! I saved you a star cookie ✨"
     for text in (lights, treat):
         assert not any(w in text for w in ("Christmas", "Hanukkah", "New Year"))
-        assert notify.to_friend(text, "bean") == text
+        assert notify.to_friend(text, "bean").endswith(", bean ✨")
 
 
 def test_a_friend_is_told_by_nickname():
-    assert notify.to_friend("Pip is hungry!", "sunbeam") == "Pip is hungry, sunbeam!"
+    assert notify.to_friend("I'm hungry!", "sunbeam") == "I'm hungry, sunbeam!"
     assert (
-        notify.to_friend("Pip is sleepy. Lights out?", "bean")
-        == "Pip is sleepy. Lights out, bean?"
+        notify.to_friend("so sleepy. lights out?", "bean")
+        == "so sleepy. lights out, bean?"
     )
-    holiday = notify.HOLIDAY_MORNINGS["thanksgiving"].format(name="Pip")
-    assert notify.to_friend(holiday, "bean") == holiday
+    assert notify.to_friend("play with me? ♥", "bean") == "play with me, bean? ♥"
+    assert notify.to_friend("nap time...", "bean") == "nap time, bean..."
+    assert notify.to_friend("the star needs a snack ★", "bean") == (
+        "the star needs a snack, bean ★"
+    )
+    holiday = notify.HOLIDAY_MORNINGS["thanksgiving"]
+    assert notify.to_friend(holiday, "bean") == (
+        "happy Thanksgiving! I'm thankful for you, bean 🦃"
+    )
+    deep = "my love of snow runs deep now: ★★"
+    assert notify.to_friend(deep, "bean") == deep
 
 
 def test_each_pet_talks_its_own_way_and_a_friend_is_still_named():
     """A pet's speech style (model.SPEECH_STYLES) changes only how a call ends:
-    the name and the reason's words stay, it still ends in . ! or ?, and the
+    the reason's words stay, it still ends in . ! or ?, and the
     nickname still goes in before the mark. The same all day (one phrasing a day)."""
     from custom_components.virtual_pet import model
 
@@ -190,7 +255,7 @@ def test_each_pet_talks_its_own_way_and_a_friend_is_still_named():
                 assert text == notify.message(
                     event, "Pip", {}, day + timedelta(days=n), style
                 )
-                assert text.startswith("Pip") and text[-1] in ".!?", text
+                assert "Pip" not in text and text[-1] in ".!?", text
                 assert "!!!" not in text and len(text) <= len(plain) + 2, text
                 edge = text.rstrip(".!?").rstrip("aeiouy")
                 assert edge == plain.rstrip(".!?").rstrip("aeiouy"), text
@@ -199,19 +264,19 @@ def test_each_pet_talks_its_own_way_and_a_friend_is_still_named():
                 assert friend == f"{body}, sunbeam{text[len(body) :]}", friend
                 seen.setdefault(style, set()).add(text)
     assert seen["plain"] == {
-        notify.CALLS[r][n].format(name="Pip") for r in notify.CALLS for n in range(3)
+        notify.CALLS[r][n].format(food="food") for r in notify.CALLS for n in range(3)
     }
     for style in ("bubbly", "soft", "stretchy"):
         assert seen[style] != seen["plain"], style
-    assert notify.styled("Pip is hungry!", "soft") == "Pip is hungry."
-    assert notify.styled("Pip is hungry!", "bubbly") == "Pip is hungry!!"
-    assert notify.to_friend("Pip is hungry!!", "bean") == "Pip is hungry, bean!!"
-    assert notify.styled("Pip is hungry!", "stretchy") == "Pip is hungryyy!"
-    assert notify.styled("Pip noticed the first frost.", "bubbly") == (
-        "Pip noticed the first frost!"
+    assert notify.styled("I'm hungry!", "soft") == "I'm hungry."
+    assert notify.styled("I'm hungry!", "bubbly") == "I'm hungry!!"
+    assert notify.to_friend("I'm hungry!!", "bean") == "I'm hungry, bean!!"
+    assert notify.styled("I'm hungry!", "stretchy") == "I'm hungryyy!"
+    assert notify.styled("I noticed the first frost.", "bubbly") == (
+        "I noticed the first frost!"
     )
-    assert notify.styled("Pip is hungry!", "plain") == "Pip is hungry!"
-    trait = "Pip's love of snow runs deep now: ★★"
+    assert notify.styled("I'm hungry!", "plain") == "I'm hungry!"
+    trait = "my love of snow runs deep now: ★★"
     assert notify.styled(trait, "bubbly") == trait  # no mark to change
 
 
@@ -244,11 +309,11 @@ def test_stretchy_says_a_word_long_never_a_silent_e_or_a_question():
             word = text.rstrip(".!?").rsplit(" ", 1)[-1]
             assert word[-3:] in ("aaa", "ooo", "yyy"), text
     assert stretched >= 3
-    assert notify.styled("Pip is hungry!", "stretchy") == "Pip is hungryyy!"
-    assert notify.styled("Pip needs some medicine!", "stretchy") == (
-        "Pip needs some medicine!"
+    assert notify.styled("I'm hungry!", "stretchy") == "I'm hungryyy!"
+    assert notify.styled("I need some medicine!", "stretchy") == (
+        "I need some medicine!"
     )
-    assert notify.styled("Pip ok... sorry.", "bubbly") == "Pip ok... sorry."
+    assert notify.styled("ok... sorry.", "bubbly") == "ok... sorry."
 
 
 def test_a_notification_wears_the_pets_own_look():
@@ -289,21 +354,45 @@ async def test_the_look_goes_on_the_push(hass: HomeAssistant) -> None:
     )
     hass.services.async_register("notify", "mobile_app_my_phone", phone)
     look = notify.icon("otter", "baby", "hunger")
-    await notify.send(hass, None, "Pip is hungry!", "t", icon_url=look)
-    await notify.send(hass, None, "Pip is hungry!", "t")
-    assert len(sent) == 2
+    await notify.send(hass, None, "I'm hungry!", "t", icon_url=look, title="Pip")
+    await notify.send(hass, None, "I'm hungry!", "t")
+    await notify.send(hass, None, "clear_notification", "t", title="Pip")
+    assert len(sent) == 3
     assert sent[0].data["data"]["icon_url"] == look
-    assert "icon_url" not in sent[1].data["data"]
+    assert sent[0].data["title"] == "Pip"  # iOS shows the look only with a title
+    assert "icon_url" not in sent[1].data["data"] and "title" not in sent[1].data
+    assert "title" not in sent[2].data  # a clear is no message
 
 
 def test_send_offs_read_well():
     assert (
-        notify.send_off("rain", "Pip", "sunbeam")
-        == "Pip says: rain today, take an umbrella, sunbeam ☂"
+        notify.send_off("rain", "sunbeam") == "rain today, take an umbrella, sunbeam ☂"
     )
+    assert notify.send_off("hot", None) == "it's a hot one, stay cool! ☀"
+    assert notify.birthday("bean") == "happy birthday, bean! ♥"
+
+
+def test_a_tap_opens_that_pet():
+    assert notify.open_on("/pets/home", "dev1") == "/pets/home?hatch_pet=dev1"
     assert (
-        notify.send_off("hot", "Pip", None) == "Pip says: it's a hot one, stay cool! ☀"
+        notify.open_on("/pets/home?kiosk", "dev1") == "/pets/home?kiosk&hatch_pet=dev1"
     )
+    assert notify.open_on("/pets/home", None) == "/pets/home"
+    assert notify.open_on(None, "dev1") is None
+
+
+def test_every_trait_reads_in_its_own_words():
+    from custom_components.virtual_pet import rates as R
+
+    for trait in notify.TRAITS:
+        text = notify.message({"type": "trait_learned", "trait": trait}, "Pip", {})
+        assert text is not None and text.startswith(
+            ("I'm ", "I love ", "I ride ", "I have ")
+        )
+        assert text.endswith(" now."), text
+    assert notify.own_trait("night_owl") == "I'm a night owl"
+    assert notify.own_trait("thunder_heart") == "I have a thunder heart"
+    assert hasattr(R, "PACE_SPREAD")
 
 
 def test_poop_calls_recalls_and_a_sickness_told_already_send_no_call_push():
@@ -321,15 +410,17 @@ def test_poop_calls_recalls_and_a_sickness_told_already_send_no_call_push():
 
 
 def _asking(pet_id: str, name: str, users: list[str], nick: str | None = None):
-    return notify.Asking(pet_id, name, f"{name} is hungry!", users, lambda user: nick)
+    return notify.Asking(pet_id, name, "I'm hungry!", users, lambda user: nick)
 
 
 class _Phone:
     def __init__(self) -> None:
         self.sent: list[tuple[list[str], str]] = []
+        self.ones: list[notify.Asking | None] = []
 
-    def send(self, users: list[str], text: str):
+    def send(self, users: list[str], text: str, one: notify.Asking | None = None):
         self.sent.append((users, text))
+        self.ones.append(one)
         return asyncio.sleep(0)
 
 
@@ -344,16 +435,20 @@ def test_a_recall_bundle_names_every_pet_still_asking():
     recalls, phone = notify.Recalls(), _Phone()
     pip = _asking("pip", "Pip", ["me"], nick="sunbeam")
     _run(recalls.update([pip], "pip", 0.0, phone.send))
-    assert phone.sent == [(["me"], "Pip is hungry, sunbeam!")]  # one pet: its call
+    # One pet: its own call, sent as it (its name the title, its look, its link).
+    assert phone.sent == [(["me"], "I'm hungry, sunbeam!")]
+    assert phone.ones == [pip]
     mochi, bo = _asking("mochi", "Mochi", ["me"]), _asking("bo", "Bo", ["me", "you"])
     later = notify.R.RECALL_HOURS * 3600
     _run(recalls.update([pip, mochi], "mochi", later, phone.send))
     assert phone.sent[-1] == (["me"], "Mochi and Pip would like a visit")
+    assert phone.ones[-1] is None  # several: the house's words, no one pet's title
     _run(recalls.update([pip, mochi, bo], "bo", 2 * later, phone.send))
     assert phone.sent[-2:] == [
         (["me"], "Bo, Mochi and Pip would like a visit"),
-        (["you"], "Bo is hungry!"),
+        (["you"], "I'm hungry!"),
     ]
+    assert phone.ones[-2:] == [None, bo]
 
 
 def test_a_recall_bundle_waits_4_hours_and_clears_once_nobody_asks():

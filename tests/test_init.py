@@ -96,10 +96,17 @@ async def press(hass: HomeAssistant, entity_id: str) -> None:
     )
 
 
-def call_texts(reason: str, name: str = "Pip") -> list[list[str]]:
+def call_texts(
+    reason: str, name: str = "Pip", voice: notify.Voice | None = None
+) -> list[list[str]]:
     """A call's phone message as one of its phrasings (E11: one a day by the
-    call's start day): each as the one-message list a test compares with."""
-    return [[t.format(name=name)] for t in notify.CALLS[reason]]
+    call's start day), in any pet's own words (a test pet with no kind says
+    "eep" and "food"; or this voice's sound and food): each as the one-message
+    list a test compares with."""
+    pools = [notify.CALLS[reason], notify.YOUNG_CALLS[reason]]
+    pools.append([own[reason] for own in notify.PERSONA_CALLS.values()])
+    sound, food = (voice.sound, voice.food) if voice else ("eep", "food")
+    return [[t.format(food=food, sound=sound)] for pool in pools for t in pool]
 
 
 @pytest.fixture
@@ -859,7 +866,7 @@ async def test_notifications_go_to_the_users_who_opted_in(
     for _ in range(6):  # half an hour: hunger drops below 25 and it calls
         await settle(hass, freezer, 5 * 60)
     await hass.async_block_till_done()
-    assert [c.data["message"] for c in mine] in call_texts("hunger")
+    assert [c.data["message"] for c in mine] in call_texts("hunger", voice=pet.voice)
     assert mine[0].data["data"]["tag"] == "virtual_pet_test_pet_call"
     # Its own look beside the words: its kind at its stage, with its hungry face,
     # on a badge in its shell's colour (woodland's plastic), signed for the phone.
@@ -2147,7 +2154,8 @@ async def test_halloween_morning_greets_the_phones_once(
     texts = [c.data["message"] for c in phone if "Halloween" in c.data["message"]]
     assert len(texts) == expected
     if expected:
-        assert texts[0].startswith("Happy Halloween! Pip is dressed up")
+        assert texts[0].startswith("happy Halloween! I'm dressed up")
+        assert phone[0].data["title"] == "Pip"
     # Another morning moment the same day sends nothing more.
     hass.states.async_set("binary_sensor.hall", "off")
     await settle(hass, freezer, 20 * 60)
@@ -2636,8 +2644,9 @@ async def test_a_send_off_on_a_rainy_morning_a_few_times_a_week(
     coordinator.people.person(me.id)["my_day"] = True
     await leave_and_return()
     assert [c.data["message"] for c in phone] == [
-        "Pip says: rain today, take an umbrella, sunbeam ☂"
+        "rain today, take an umbrella, sunbeam ☂"
     ]
+    assert phone[0].data["title"] == "Pip"  # from the pet, by name
     assert phone[0].data["data"]["push"] == {"interruption-level": "passive"}
     await leave_and_return()
     assert len(phone) == 1  # once a day
@@ -3357,9 +3366,8 @@ async def test_a_birthday_on_the_phone_once_by_nickname(
     coordinator._birthday_morning()
     coordinator._birthday_morning()  # a second morning moment: no second message
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert [c.data["message"] for c in phone] == [
-        "Pip says: happy birthday, sunbeam! ♥"
-    ]
+    assert [c.data["message"] for c in phone] == ["happy birthday, sunbeam! ♥"]
+    assert phone[0].data["title"] == "Pip"
 
 
 async def test_one_birthday_message_across_pets_from_the_closest(
@@ -3409,7 +3417,8 @@ async def test_one_birthday_message_across_pets_from_the_closest(
         pet._birthday_morning()
     await hass.async_block_till_done(wait_background_tasks=True)
     # Once, from Bo (the closest), by Bo's nickname.
-    assert [c.data["message"] for c in phone] == ["Bo says: happy birthday, sunbeam! ♥"]
+    assert [c.data["message"] for c in phone] == ["happy birthday, sunbeam! ♥"]
+    assert phone[0].data["title"] == "Bo"
 
 
 async def test_a_best_friends_photo_is_theirs_alone(
@@ -3681,6 +3690,8 @@ async def test_an_old_latch_recalls_once_in_the_bundle_as_a_normal_push(
     data = phone[0].data["data"]
     assert data["tag"] == "virtual_pet_recalls"
     assert "push" not in data and "actions" not in data  # normal, no buttons
+    # One pet asking: its own words under its name, with its look.
+    assert phone[0].data["title"] == "Pip"
     # Fed: the bundle names no pet still asking, so it goes.
     await press(hass, "button.pip_feed")
     await hass.async_block_till_done()
@@ -3706,6 +3717,30 @@ async def test_a_call_keeps_its_start_days_phrasing_past_midnight(
     assert coordinator._call_day() == dt_util.now().date()
 
 
+async def test_each_pet_sounds_like_its_kind_its_age_and_its_personality(
+    hass: HomeAssistant, now: float, hass_storage: dict[str, Any]
+) -> None:
+    hass_storage[STORE_KEY] = hatched_pet(now)
+    await setup(hass)
+    pet = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+    pet.state.species = "otter"
+    young = pet.voice
+    assert model.life_stage(pet.state) in ("baby", "child")
+    assert (young.sound, young.food, young.young) == ("squeak", "clams", True)
+    assert young.persona is None
+    pet.state.age_hours = 6 * 24  # a teen now, with its personality
+    pet.state.personality = "fancy"
+    grown = pet.voice
+    assert model.life_stage(pet.state) == "teen"
+    assert not grown.young and grown.persona == "fancy"
+    pet.state.species = "lunamoth"  # a kind whose food changes as it grows
+    moth = pet.food_words["lunamoth"]
+    assert pet.voice.food == moth.get("teen", moth[""])
+    state, pet.state = pet.state, None
+    assert pet.voice == notify.Voice()
+    pet.state = state
+
+
 async def test_became_sick_speaks_today_not_an_older_open_calls_day(
     hass: HomeAssistant, now: float, hass_storage: dict[str, Any]
 ) -> None:
@@ -3721,13 +3756,14 @@ async def test_became_sick_speaks_today_not_an_older_open_calls_day(
     today = dt_util.now().date()
     before = coordinator._call_day()
     assert before != today
-    assert notify.call_line("sick", "Pip", before) != notify.call_line(
-        "sick", "Pip", today
+    voice = coordinator.voice
+    assert notify.call_line("sick", "Pip", before, voice) != notify.call_line(
+        "sick", "Pip", today, voice
     )
     coordinator._notify({"type": "became_sick", "cause": "poop"}, False)
     await hass.async_block_till_done()
     assert [c.data["message"] for c in phone] == [
-        notify.call_line("sick", "Pip", today)
+        notify.call_line("sick", "Pip", today, voice)
     ]
     assert coordinator._call_day("became_sick") == today
     assert coordinator._call_day() == before  # call_started keeps the call's day

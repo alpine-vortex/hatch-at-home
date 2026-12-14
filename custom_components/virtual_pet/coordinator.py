@@ -319,6 +319,10 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         self.species_notes: dict[str, str] = {}
         self.own_food_stages: dict[str, set[str]] = {}
         self.catchphrases: dict[str, str] = {}  # each creature's own
+        # Each creature's sound and food words, for its own notifications (notify.Voice).
+        self.sounds: dict[str, str] = {}
+        # Food words by stage ("" for every stage).
+        self.food_words: dict[str, dict[str, str]] = {}
         self.state: model.PetState | None = None
         self._ticked = False  # the first tick after a load can't fail setup
         self._damage_backup: str | None = None  # a damaged save's copy, once
@@ -435,6 +439,31 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
     def dashboard(self) -> str | None:
         """The dashboard a tap on this pet's notifications opens, if one is set."""
         return notify.dashboard_path(self.config_entry.options.get(CONF_DASHBOARD))
+
+    @property
+    def open_url(self) -> str | None:
+        """The dashboard, with the card told to open on this pet (its device), so
+        a tap on its own notification shows it, not the person's favourite."""
+        device = dr.async_get(self.hass).async_get_device_by_identifier(
+            (DOMAIN, self.pet_id), self.pet_id
+        )
+        return notify.open_on(self.dashboard, device.id if device else None)
+
+    @property
+    def voice(self) -> notify.Voice:
+        """How it sounds in its own notifications: its kind's sound and food word,
+        a baby's or child's simpler talk, a teen's or adult's personality."""
+        state = self.state
+        if state is None:
+            return notify.Voice()
+        stage = model.life_stage(state)
+        foods = self.food_words.get(state.species or "", {})
+        return notify.Voice(
+            sound=self.sounds.get(state.species or "", ""),
+            food=foods.get(stage) or foods.get("", ""),
+            young=stage in ("baby", "child"),
+            persona=state.personality if stage in ("teen", "adult") else None,
+        )
 
     @property
     def week(self) -> list[dict[str, Any]]:
@@ -565,6 +594,8 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             voice = data.get("voice") if isinstance(data.get("voice"), dict) else {}
             if isinstance(voice.get("catchphrase"), str):
                 self.catchphrases[key] = voice["catchphrase"]
+            if isinstance(voice.get("sound"), str) and voice["sound"]:
+                self.sounds[key] = voice["sound"]
             likes = voice.get("likes")
             self.likes[key] = (
                 [x for x in likes if isinstance(x, str) and x]
@@ -575,6 +606,13 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             if isinstance(note, str) and note:
                 self.species_notes[key] = note
             words = data.get("words") if isinstance(data.get("words"), dict) else {}
+            self.food_words[key] = {
+                stage: food
+                for stage, w in [("", words), *words.items()]
+                if isinstance(w, dict)
+                and isinstance(food := w.get("food"), str)
+                and food
+            }
             self.own_food_stages[key] = {
                 stage
                 for stage, w in words.items()
@@ -1904,9 +1942,10 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         self.people.save()
         self._send(
             [user],
-            notify.send_off(kind, self.state.name, nickname),
+            notify.send_off(kind, nickname),
             f"{DOMAIN}_send_off",
             level="passive",
+            icon_url=self._picture(None),
         )
 
     def _send_off_kind(self, today: str) -> str | None:
@@ -2962,13 +3001,11 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                 ),
             )
             assert closest.state is not None
-            text = notify.birthday(
-                closest.state.name,
-                person.get("call_me") or closest.bond_for(user)[1],
-            )
+            text = notify.birthday(person.get("call_me") or closest.bond_for(user)[1])
+            sender = (closest.state.name, closest.open_url, closest._picture(None))
             self.config_entry.async_create_background_task(
                 self.hass,
-                self._send_birthday(user, birthday, year, text, attempt),
+                self._send_birthday(user, birthday, year, text, attempt, sender),
                 f"{DOMAIN} birthday",
             )
 
@@ -2979,7 +3016,10 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         year: str,
         text: str,
         attempt: tuple[str, float, set[str]],
+        sender: tuple[str, str | None, str | None] | None = None,
     ) -> None:
+        """sender: the closest pet's name (the title), open url and picture."""
+        title, url, picture = sender or (None, self.dashboard, None)
         attempts = self.people.birthday_pushes
         today, _, delivered = attempt
         try:
@@ -2998,8 +3038,10 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                     [user],
                     text,
                     f"{DOMAIN}_birthday",
-                    url=self.dashboard,
+                    url=url,
                     delivered=delivered,
+                    icon_url=picture,
+                    title=title,
                 )
             if (
                 accepted
@@ -3062,10 +3104,13 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                 self.species_names,
                 self._call_day(),
                 self.character.style,
+                self.voice,
             )
             or state.name,
             list(state.notify_users),
             lambda user: self.bond_for(user)[1],
+            self.open_url,
+            lambda: self._picture(reason),
         )
 
     def _call_day(self, event_type: str = "call_started") -> date:
@@ -3089,9 +3134,21 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                 self.hass, send, f"{DOMAIN} notify"
             )
 
-    async def _send_recall(self, users: list[str], text: str) -> None:
-        # A normal push with no buttons (several pets); a tap opens the dashboard.
-        await notify.send(self.hass, users, text, notify.RECALL_TAG, url=self.dashboard)
+    async def _send_recall(
+        self, users: list[str], text: str, one: notify.Asking | None = None
+    ) -> None:
+        # A normal push with no buttons; a tap opens the dashboard. Several pets: the
+        # house's words. One pet: its own words, its name as the title, its look,
+        # and a tap opens it.
+        await notify.send(
+            self.hass,
+            users,
+            text,
+            notify.RECALL_TAG,
+            url=one.url if one else self.dashboard,
+            icon_url=one.look() if one and one.look else None,
+            title=one.name if one else None,
+        )
 
     def _notify(
         self,
@@ -3140,6 +3197,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             self.species_names,
             self._call_day(event["type"]),
             self.character.style,  # its own way of talking (notify.styled)
+            self.voice,  # its own words (notify.call_line)
         )
         if text is None:
             return
@@ -3205,6 +3263,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         level: str | None = None,
         icon_url: str | None = None,
     ) -> None:
+        """Its own notification: its name as the title, a tap opens it."""
         self.config_entry.async_create_background_task(
             self.hass,
             notify.send(
@@ -3213,9 +3272,10 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                 text,
                 tag,
                 buttons,
-                self.dashboard,
+                self.open_url,
                 level,
                 icon_url=icon_url,
+                title=self.state.name if self.state else None,
             ),
             f"{DOMAIN} notify",
         )

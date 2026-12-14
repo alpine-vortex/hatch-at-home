@@ -734,14 +734,18 @@ class HatchPetCardBuild extends HatchPetCardBase {
       this._openFrom = Date.now();
       // The pet this person opens on (favourite §5.3) beats the shelf, unless they swiped in this
       // browser session (a view switch brings the card back where they were; FM, audit s2748).
-      const open = shelfSwiped(devices) ? null : openOnRead(this._openKey());
+      // A tap on a pet's own notification beats both (openParamTake): that pet, this once.
+      const asked = openParamTake(devices.map((d) => d.device));
+      const open = asked || (shelfSwiped(devices) ? null : openOnRead(this._openKey()));
       let at = open ? devices.findIndex((d) => d.device === open) : -1;
       this._openedOn = at >= 0;
+      if (asked) this._userMoved = true; // the favourite's late move (_openOnSync) doesn't take it away
       if (at < 0) at = devices.findIndex((d) => d.device === shelfRead(devices));
       if (at > 0) this._index = at;
     }
     this._index = Math.min(this._index, devices.length - 1);
     this._shelfDevices = devices.map((d) => d.device);
+    this._openParam(); // a pet that came onto the shelf late (the first build took it above)
     const width = this._viewport.clientWidth;
 
     for (let i = 0; i < devices.length; i++) {
@@ -1065,6 +1069,18 @@ class HatchPetCardBuild extends HatchPetCardBase {
     if (sharedScreen()) this._goShared();
     else this._goPersonal();
   };
+
+  // The app opened a pet's notification while this card was up (HA's location-changed):
+  // show that pet. Or a late pet on the shelf was the one asked for (_build).
+  _onLocation = () => this._openParam();
+
+  _openParam() {
+    const asked = this._shelfDevices?.length && openParamTake(this._shelfDevices);
+    if (!asked) return;
+    const i = this._shelfDevices.indexOf(asked);
+    if (i >= 0 && i !== this._index && this._slides?.[i]) this._go(i);
+    else this._userMoved = true;
+  }
 
   _onMono = () => {
     this._card?.classList.toggle("mono", monoOn());

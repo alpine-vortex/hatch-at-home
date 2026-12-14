@@ -1398,6 +1398,49 @@ async function main() {
     emptyCard.admin?.shown && emptyCard.admin.text === "add a pet ›" && emptyCard.to === "/_my_redirect/config_flow_start?domain=virtual_pet" &&
     emptyCard.user && !emptyCard.user.shown && emptyCard.user.sub === "Ask whoever runs Home Assistant to add a pet." &&
     emptyCard.after === false, JSON.stringify(emptyCard));
+  // A tap on a pet's own notification (notify.open_on) opens the dashboard with ?hatch_pet=<its device>:
+  // a card that shows that pet opens on it (not the favourite) and takes the word off the address; a card
+  // already up goes to it on HA's location-changed. A device it doesn't show leaves the word alone.
+  const tapOpen = await card.evaluate(async (el) => {
+    const out = {};
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const home = location.pathname + location.search;
+    const devices = el._slides.map((x) => x.ids?.device);
+    const want = devices[devices.length - 1];
+    window.removeEventListener("location-changed", el._onLocation); // this card stays where it is
+    let one = null;
+    try {
+      one = document.createElement(el.localName);
+      one.style.cssText = "position:fixed;left:0;top:0;width:400px;z-index:-1";
+      history.replaceState(history.state, "", `${location.pathname}?hatch_pet=${want}`);
+      one.setConfig(el._config);
+      document.body.append(one);
+      one.hass = el._hass;
+      for (let i = 0; i < 40 && !one._slides?.[one._index]?.species; i++) await wait(100);
+      out.opened = one._slides[one._index]?.ids?.device === want;
+      out.cleared = !location.search.includes("hatch_pet");
+      one._go(0);
+      await wait(200);
+      history.pushState(history.state, "", `${location.pathname}?hatch_pet=${want}`);
+      window.dispatchEvent(new CustomEvent("location-changed"));
+      await wait(200);
+      out.moved = one._slides[one._index]?.ids?.device === want;
+      out.clearedAgain = !location.search.includes("hatch_pet");
+      history.pushState(history.state, "", `${location.pathname}?hatch_pet=someone-else`);
+      window.dispatchEvent(new CustomEvent("location-changed"));
+      await wait(100);
+      out.othersKept = location.search.includes("hatch_pet=someone-else");
+    } finally {
+      one?.remove();
+      window.addEventListener("location-changed", el._onLocation);
+      history.replaceState(history.state, "", home);
+    }
+    out.pets = devices.length;
+    return out;
+  });
+  check("a tap on a pet's notification opens the card on that pet, once, and a card already up goes to it",
+    tapOpen.pets >= 2 && tapOpen.opened && tapOpen.cleared && tapOpen.moved && tapOpen.clearedAgain && tapOpen.othersKept,
+    JSON.stringify(tapOpen));
   // UX fix 4, F1: while a pet's states are `unavailable` (an Options reload, an HA restart) it stays in
   // its own world's device, says one line and has no live buttons; back, the real bubble returns.
   const gone = await card.evaluate(async (el) => {

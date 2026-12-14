@@ -467,7 +467,7 @@ async def test_the_push_says_call_me_then_the_nickname_then_no_name(
 ) -> None:
     freezer.move_to("2026-10-28 08:00:00+00:00")
     assert await push_text(hass, hass_storage, call_me="Bee", nickname="sunbeam") == [
-        "Pip says: happy birthday, Bee! ♥"
+        "happy birthday, Bee! ♥"
     ]
 
 
@@ -476,7 +476,7 @@ async def test_the_push_falls_back_to_the_nickname(
 ) -> None:
     freezer.move_to("2026-10-28 08:00:00+00:00")
     assert await push_text(hass, hass_storage, nickname="sunbeam") == [
-        "Pip says: happy birthday, sunbeam! ♥"
+        "happy birthday, sunbeam! ♥"
     ]
 
 
@@ -484,7 +484,7 @@ async def test_the_push_without_either_names_no_one(
     hass: HomeAssistant, hass_storage: dict[str, Any], freezer: FrozenDateTimeFactory
 ) -> None:
     freezer.move_to("2026-10-28 08:00:00+00:00")
-    assert await push_text(hass, hass_storage) == ["Pip says: happy birthday! ♥"]
+    assert await push_text(hass, hass_storage) == ["happy birthday! ♥"]
 
 
 async def test_birthday_push_recovers_after_morning_and_retries_only_the_failed_phone(

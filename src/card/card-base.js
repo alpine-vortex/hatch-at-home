@@ -165,6 +165,7 @@ class HatchPetCardBase extends HTMLElement {
     // Mono screen turned on or off in another card on this page, or another tab
     // (or while the card was away).
     window.addEventListener(MONO_EVENT, this._onMono);
+    window.addEventListener("location-changed", this._onLocation); // a tap on a pet's notification (_openParam)
     window.addEventListener("storage", this._onMonoStorage);
     this._card?.classList.toggle("mono", monoOn());
     this._card?.classList.toggle("bigtext", bigOn());
@@ -263,6 +264,7 @@ class HatchPetCardBase extends HTMLElement {
     window.removeEventListener(SHARED_EVENT, this._onSharedEvent);
     window.removeEventListener("storage", this._onSharedStorage);
     window.removeEventListener(MONO_EVENT, this._onMono);
+    window.removeEventListener("location-changed", this._onLocation);
     window.removeEventListener("storage", this._onMonoStorage);
     this._listenReady(null);
     // A game stops with the card, and so

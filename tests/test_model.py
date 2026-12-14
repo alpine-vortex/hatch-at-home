@@ -1479,18 +1479,18 @@ def test_an_old_saves_lights_flipped_on_and_off_while_away_change_nothing():
 @pytest.mark.parametrize(
     ("event", "text"),
     [
-        ({"type": "hatched", "species": "axolotl"}, "Pip hatched: it's an axolotl!"),
-        ({"type": "hatched", "species": "bird"}, "Pip hatched: it's a bird!"),
-        ({"type": "hatched"}, "Pip hatched: it's a new friend!"),
-        ({"type": "trait_learned", "trait": "fireside"}, "Pip loves the fireside now."),
-        ({"type": "trait_learned", "trait": "night_owl"}, "Pip is a night owl now."),
+        ({"type": "hatched", "species": "axolotl"}, "I hatched! I'm an axolotl!"),
+        ({"type": "hatched", "species": "bird"}, "I hatched! I'm a bird!"),
+        ({"type": "hatched"}, "I hatched! I'm a new friend!"),
+        ({"type": "trait_learned", "trait": "fireside"}, "I love the fireside now."),
+        ({"type": "trait_learned", "trait": "night_owl"}, "I'm a night owl now."),
         (
             {"type": "trait_deepened", "trait": "fireside", "level": 2},
-            "Pip's love of the fire runs deep now: ★★",
+            "my love of the fire runs deep now: ★★",
         ),
         (
             {"type": "stage_changed", "stage": "adult", "upbringing": "devoted"},
-            "Pip is all grown up!",
+            "I'm all grown up!",
         ),
         ({"type": "stage_changed", "stage": "child"}, None),
         ({"type": "stage_changed", "stage": "teen", "personality": "sweet"}, None),

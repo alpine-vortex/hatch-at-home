@@ -25,50 +25,141 @@ from homeassistant.util import dt as dt_util, slugify
 from . import rates as R
 from .const import FRONTEND_URL, LOGGER
 
-# A call's phrasings (fresh-expand E11): one a day per pet and reason (call_line), so an
-# alert reads the same all day and differently over a week. The first of each is the
-# line as it was. Each ends in ".", "!" or "?" (to_friend puts the nickname before it).
+# A call in the pet's own words (its name is the notification's title, so the
+# words are its own, in the first person, as on the card). One phrasing a day per
+# pet and reason (call_line), so an alert reads the same all day and differently
+# over a week. Each ends in ".", "!" or "?" (to_friend puts the nickname before
+# it; a trailing-off "..." keeps its dots after the nickname). {food} is its
+# kind's own food word, {sound} its kind's sound (a baby or child says it first).
 CALLS = {
     "hunger": (
-        "{name} is hungry!",
-        "{name}'s tummy is rumbling!",
-        "{name} could use a meal!",
+        "I'm hungry!",
+        "my tummy's rumbling!",
+        "could I have some {food}?",
     ),
     "happiness": (
-        "{name} wants to play!",
-        "{name} is up for a game!",
-        "{name} would love some playtime!",
+        "play with me?",
+        "I'm up for a game!",
+        "I'd love some playtime!",
     ),
     "energy": (
-        "{name} is sleepy. Lights out?",
-        "{name} is yawning. Lights out?",
-        "{name} is drowsy. Lights out?",
+        "so sleepy. lights out?",
+        "*yawns* lights out?",
+        "I'm drowsy. lights out?",
     ),
     "dirty": (
-        "{name} needs a clean-up!",
-        "{name} could use a wash!",
-        "{name} is a bit messy. Bath time?",
+        "I need a clean-up!",
+        "I could use a wash!",
+        "I'm a bit messy. bath time?",
     ),
     "sick": (
-        "{name} feels sick. Medicine?",
-        "{name} feels poorly. Medicine?",
-        "{name} needs some medicine!",
+        "I feel sick. medicine?",
+        "I feel poorly. medicine?",
+        "I need some medicine!",
     ),
+}
+# A baby's or child's calls: simpler, its kind's sound first (the card's baby talk).
+YOUNG_CALLS = {
+    "hunger": ("{sound}! hungry!", "{sound}! tummy rumbly!", "{food}? {food}!"),
+    "happiness": ("{sound}! play play!", "{sound}! play with me?", "play? ♪"),
+    "energy": ("{sound}... sleepy...", "*yawn* sleepy...", "night night?"),
+    "dirty": ("{sound}! messy!", "messy messy!", "bath time?"),
+    "sick": ("{sound}... feel yucky.", "{sound}... not well.", "medicine?"),
+}
+# A teen's or adult's personality (model.PERSONALITIES, the card's PERSONA): its
+# own line for each call, said on about half the days instead of the plain one.
+PERSONA_CALLS = {
+    "mellow": {
+        "hunger": "mm, a snack sounds nice...",
+        "happiness": "a slow game, maybe? ♪",
+        "energy": "nap time... lights out?",
+        "dirty": "a warm bath sounds nice...",
+        "sick": "mm, not feeling great. medicine?",
+    },
+    "sweet": {
+        "hunger": "could I have a little something? ♥",
+        "happiness": "play with me? ♥",
+        "energy": "so sleepy. tuck me in? ♥",
+        "dirty": "I'd love a bath ♥",
+        "sick": "I don't feel so good. medicine?",
+    },
+    "bouncy": {
+        "hunger": "fuel! I need fuel!",
+        "happiness": "game time! hup hup!",
+        "energy": "all hopped out. lights out?",
+        "dirty": "bath time! splash splash!",
+        "sick": "no hops today. medicine?",
+    },
+    "starry": {
+        "hunger": "the star needs a snack ★",
+        "happiness": "my audience awaits! play? ★",
+        "energy": "the star needs beauty sleep ★",
+        "dirty": "a star must sparkle. bath time? ★",
+        "sick": "the show can't go on... medicine?",
+    },
+    "old_soul": {
+        "hunger": "a bite to eat would be welcome.",
+        "happiness": "a game, for old times' sake?",
+        "energy": "a long day. lights out?",
+        "dirty": "a wash would be most welcome.",
+        "sick": "feeling my age. medicine?",
+    },
+    "fancy": {
+        "hunger": "a little {food}, if you would ♪",
+        "happiness": "shall we play a game?",
+        "energy": "time to retire. lights out?",
+        "dirty": "I simply must freshen up!",
+        "sick": "I feel rather poorly. medicine?",
+    },
+    "charming": {
+        "hunger": "got a snack for your favourite? ♥",
+        "happiness": "play with me? you're the best ♥",
+        "energy": "sleepy... tuck me in? ♥",
+        "dirty": "a bubble bath, maybe? ♥",
+        "sick": "medicine would help, I think ♥",
+    },
+    "plucky": {
+        "hunger": "I'm starving! well, nearly.",
+        "happiness": "bet I win this time! play?",
+        "energy": "I'm not tired! ok, a bit. lights out?",
+        "dirty": "I got all muddy! bath time?",
+        "sick": "I'm tough, but... medicine?",
+    },
 }
 
 
-def call_line(reason: str, name: str, day: date | None = None) -> str:
+@dataclass(frozen=True)
+class Voice:
+    """How a pet sounds in its own notifications: its kind's sound and food word,
+    a baby's or child's simpler talk, a teen's or adult's personality."""
+
+    sound: str = ""
+    food: str = ""
+    young: bool = False
+    persona: str | None = None
+
+
+def call_line(
+    reason: str, name: str, day: date | None = None, voice: Voice | None = None
+) -> str:
     """A call's phrasing on a day (the call's start day): the same all day for one pet
-    and reason, the next one the next day. An unknown reason is just calling."""
-    pool = CALLS.get(reason)
+    and reason, the next one the next day, in its own voice (a baby's or child's
+    simpler words, or on about half the days its personality's line). An unknown
+    reason is just calling."""
+    voice = voice or Voice()
+    pool = (YOUNG_CALLS if voice.young else CALLS).get(reason)
     if not pool:
-        return f"{name} is calling!"
+        return "it's me! come say hi?"
     when = day or dt_util.now().date()
     pick = (when.toordinal() + zlib.crc32(f"{name}|{reason}".encode())) % len(pool)
-    return pool[pick].format(name=name)
+    own = PERSONA_CALLS.get(voice.persona or "", {}).get(reason)
+    coin = zlib.crc32(f"{name}|{reason}|{when.toordinal()}".encode()) % 2
+    line = own if own and not voice.young and coin else pool[pick]
+    return line.format(food=voice.food or "food", sound=voice.sound or "eep")
 
 
-# How each trait reads in "Pip ... now" and "Pip's ... runs deep now".
+# How each trait reads in "Pip ... now" and "Pip's ... runs deep now" (the pet's own
+# notification says "I ... now", own_trait, and "my ... runs deep now").
 TRAITS = {
     "night_owl": ("is a night owl", "night-owl side"),
     "music_lover": ("is a music lover", "love of music"),
@@ -92,12 +183,12 @@ TRAITS = {
 # Holidays the pet greets on the phone in the morning (the card does the rest).
 HOLIDAYS: dict[tuple[int, int], str] = {(10, 31): "halloween"}
 HOLIDAY_MORNINGS = {
-    "halloween": "Happy Halloween! {name} is dressed up and ready to trick or treat 🎃",
-    "thanksgiving": "Happy Thanksgiving! {name} is thankful for you 🦃",
+    "halloween": "happy Halloween! I'm dressed up and ready to trick or treat 🎃",
+    "thanksgiving": "happy Thanksgiving! I'm thankful for you 🦃",
     # Winter lights (the card's December season): no festival names, since the
     # phone can't see a screen's "holiday names" switch.
-    "winter_lights": "The winter lights are up! {name} is all aglow ✨",
-    "winter_treat": "Winter lights day! {name} saved you a star cookie ✨",
+    "winter_lights": "the winter lights are up! I'm all aglow ✨",
+    "winter_treat": "winter lights day! I saved you a star cookie ✨",
 }
 # Mornings greeted on the phones only: holiday() feeds the fav-season note too,
 # which has words for Halloween and Thanksgiving only.
@@ -190,9 +281,13 @@ class Asking:
     text: str  # its usual call text, for what it asks about now
     users: list[str]  # who get its notifications
     nickname: Callable[[str], str | None]  # its nickname for a person
+    url: str | None = None  # a tap opens it (its open_url)
+    # Its look (icon_url), signed when sent.
+    look: Callable[[], str | None] | None = None
 
 
-Send = Callable[[list[str], str], Coroutine[Any, Any, None]]
+# (users, text, the one pet a bundle names alone, if so: its title, look and link).
+Send = Callable[..., Coroutine[Any, Any, None]]
 
 
 @dataclass
@@ -237,15 +332,16 @@ class Recalls:
             theirs = sorted(
                 (a for a in asking if user in a.users), key=lambda a: a.name
             )
-            if len(theirs) == 1:
-                nickname = new.nickname(user)
-                text = to_friend(new.text, nickname) if nickname else new.text
+            one = new if len(theirs) == 1 else None
+            if one:
+                nickname = one.nickname(user)
+                text = to_friend(one.text, nickname) if nickname else one.text
             else:
                 text = visit([a.name for a in theirs])
             self.last_sent[user] = now
             self.fresh.add(user)
             self.shown[user] = {a.pet_id for a in theirs}
-            sends.append(send([user], text))
+            sends.append(send([user], text, one))
         return sends
 
 
@@ -279,6 +375,16 @@ def _a(noun: str) -> str:
 def _trait(trait: str) -> tuple[str, str]:
     words = trait.replace("_", " ")
     return TRAITS.get(trait, (f"is {_a(words)}", words))
+
+
+# A trait's verb in the pet's own words: "is a night owl" -> "I'm a night owl".
+OWN_VERBS = {"is": "I'm", "loves": "I love", "rides": "I ride", "has": "I have"}
+
+
+def own_trait(trait: str) -> str:
+    """The trait as the pet says it of itself."""
+    verb, _, rest = _trait(trait)[0].partition(" ")
+    return f"{OWN_VERBS.get(verb, 'I ' + verb)} {rest}"
 
 
 # The pet's look on its notifications (the companion app's icon_url: Android's
@@ -336,11 +442,13 @@ def message(
     species: dict[str, str],
     day: date | None = None,
     style: str = "plain",
+    voice: Voice | None = None,
 ) -> str | None:
-    """The notification for a pet event, or None for events that don't notify. A
-    call's phrasing is its start day's (`day`; today if not given), in the pet's
-    own way of talking (`style`, styled)."""
-    text = _message(event, name, species, day)
+    """The notification for a pet event, or None for events that don't notify: the
+    pet's own words (its name is the title, see send). A call's phrasing is its
+    start day's (`day`; today if not given), in its own voice (`voice`, call_line)
+    and way of talking (`style`, styled). `name` only seeds the day's phrasing."""
+    text = _message(event, name, species, day, voice)
     return None if text is None else styled(text, style)
 
 
@@ -349,60 +457,69 @@ def _message(
     name: str,
     species: dict[str, str],
     day: date | None,
+    voice: Voice | None = None,
 ) -> str | None:
     kind = event["type"]
     if kind == "call_started":
-        return call_line(event.get("reason", ""), name, day)
+        return call_line(event.get("reason", ""), name, day, voice)
     if kind == "became_sick":
-        return call_line("sick", name, day)  # the same as that day's sick call
+        return call_line("sick", name, day, voice)  # the same as that day's sick call
     if kind == "hatched":
         found = species.get(event.get("species", ""), "new friend")
-        return f"{name} hatched: it's {_a(found.lower())}!"
+        return f"I hatched! I'm {_a(found.lower())}!"
     if kind == "stage_changed" and event.get("upbringing"):
-        return f"{name} is all grown up!"  # the upbringing isn't a grade to announce
+        return "I'm all grown up!"  # the upbringing isn't a grade to announce
     if kind == "trait_learned":
-        return f"{name} {_trait(event['trait'])[0]} now."
+        return f"{own_trait(event['trait'])} now."
     if kind == "trait_deepened":
         stars = "★" * event["level"]
-        return f"{name}'s {_trait(event['trait'])[1]} runs deep now: {stars}"
+        return f"my {_trait(event['trait'])[1]} runs deep now: {stars}"
     if kind == "first_snow":
-        return f"{name} saw the first snow of the season!"
+        return "I saw the first snow of the season!"
     if kind == "first_frost":
-        return f"{name} noticed the first frost of the season."
+        return "I noticed the first frost of the season."
     if kind == "holiday" and event.get("holiday") in HOLIDAY_MORNINGS:
-        return HOLIDAY_MORNINGS[event["holiday"]].format(name=name)
+        return HOLIDAY_MORNINGS[event["holiday"]]
     if kind == "egg_laid":
-        return f"{name} laid an egg: generation {event['generation']} is on its way."
+        return f"I laid an egg: generation {event['generation']} is on its way."
     return None
 
 
 def to_friend(text: str, nickname: str) -> str:
-    """The message for someone the pet has a nickname for: "Pip is hungry,
-    sunbeam!" (or "hungry, sunbeam!!", the marks kept together). One that
-    doesn't end in . ! or ? (a holiday's emoji) stays."""
-    body = text.rstrip(".!?")
-    if body != text:
-        return f"{body}, {nickname}{text[len(body) :]}"
-    return text
+    """The message for someone the pet has a nickname for: "I'm hungry,
+    sunbeam!" (or "hungry, sunbeam!!", the marks kept together; "nice,
+    sunbeam..."). A closing heart, star, note or emoji stays last: "play with
+    me, sunbeam? ♥", "trick or treat, sunbeam 🎃"."""
+    tail = TAIL.search(text)
+    core = text[: tail.start()] if tail else text
+    body = core.rstrip(".!?")
+    if (body == core and not tail) or body.endswith(":"):  # "deep now: ★★" stays
+        return text
+    return f"{body}, {nickname}{core[len(body) :]}{tail.group() if tail else ''}"
 
 
-# A morning send-off, by what the day holds ("my day" on; a few times a week).
+# A closing symbol after the words (a space, then no letter, digit or mark).
+TAIL = re.compile(r"\s+[^\w\s.!?]+$")
+
+
+# A morning send-off, by what the day holds ("my day" on; a few times a week), in
+# the pet's own words (its name is the title).
 SEND_OFFS = {
-    "rain": "{name} says: rain today, take an umbrella{to} ☂",
-    "snow": "{name} says: snow today! bundle up{to} ❄",
-    "hot": "{name} says: it's a hot one, stay cool{to}! ☀",
-    "cold": "{name} says: it's cold out, wrap up warm{to}!",
+    "rain": "rain today, take an umbrella{to} ☂",
+    "snow": "snow today! bundle up{to} ❄",
+    "hot": "it's a hot one, stay cool{to}! ☀",
+    "cold": "it's cold out, wrap up warm{to}!",
 }
 
 
-def send_off(kind: str, name: str, nickname: str | None) -> str:
+def send_off(kind: str, nickname: str | None) -> str:
     """The send-off for someone heading out."""
-    return SEND_OFFS[kind].format(name=name, to=f", {nickname}" if nickname else "")
+    return SEND_OFFS[kind].format(to=f", {nickname}" if nickname else "")
 
 
-def birthday(name: str, nickname: str | None) -> str:
+def birthday(nickname: str | None) -> str:
     """A friend's birthday, on their own phone (a nickname, never a name)."""
-    return f"{name} says: happy birthday{f', {nickname}' if nickname else ''}! ♥"
+    return f"happy birthday{f', {nickname}' if nickname else ''}! ♥"
 
 
 def welcome(name: str) -> str:
@@ -422,6 +539,17 @@ def dashboard_path(value: str | None) -> str | None:
     """A dashboard path as notifications want it: "/name/view", or None."""
     value = (value or "").strip().strip("/")
     return f"/{value}" if value else None
+
+
+OPEN_PARAM = "hatch_pet"  # the card's openParam (world.js): which pet a tap opens
+
+
+def open_on(dashboard: str | None, device: str | None) -> str | None:
+    """The dashboard with the card told which pet to open on (its device ID), so a
+    tap on one pet's notification shows that pet. No device: the dashboard."""
+    if not dashboard or not device:
+        return dashboard
+    return f"{dashboard}{'&' if '?' in dashboard else '?'}{OPEN_PARAM}={device}"
 
 
 def phones(
@@ -451,9 +579,12 @@ async def send(
     level: str | None = None,
     delivered: set[str] | None = None,
     icon_url: str | None = None,
+    title: str | None = None,
 ) -> bool:
     """Send to every phone of every subscribed user (None: every phone in the
     house); a failure only logs. A url is what tapping the notification opens.
+    A title is the pet's name over its own words: iOS shows the icon_url as the
+    sender's picture only on a notification with a title.
     A level: "time-sensitive" (a call: may break through a focus the person
     allows) or "passive" (a send-off: no sound); none is an ordinary one, which
     the phone holds during focus or do not disturb like any other. An icon_url
@@ -490,7 +621,8 @@ async def send(
             await hass.services.async_call(
                 "notify",
                 service,
-                {"message": text, "data": data},
+                {"message": text, "data": data}
+                | ({"title": title} if title and text != "clear_notification" else {}),
                 blocking=True,
             )
             accepted.add(service)

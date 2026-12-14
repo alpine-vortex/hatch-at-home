@@ -298,7 +298,7 @@ download, restart. HACS replaces the folder you copied.
   - an early alarm tomorrow on an Android phone (the Next alarm sensor, which is
     off by default in the app): "early start tomorrow! sleep well ♥", from 19:00,
     when it's at least 45 minutes before your usual (level 3);
-  - a send-off on your phone on a notable morning as you leave ("Pip says: rain
+  - a send-off on your phone on a notable morning as you leave (from Pip: "rain
     today, take an umbrella, sunbeam ☂"), with "notify me" on, at most three times a
     week, from the pet you're closest to (or the pet your card opens on, if your bond
     with it is level 3 or more and it's home and hatched), and silent (level 3).
@@ -741,7 +741,7 @@ attribute and its `by`. Restarts still freeze the pet, as always; the sitter doe
 
 | Field | Default | What it does |
 | --- | --- | --- |
-| Dashboard to open | none | Tapping one of this pet's phone notifications opens this dashboard. Pick one or type a path, like `/lovelace/pets`. Empty opens the app as it was. Setup offers a second pet the first pet's dashboard to start with. |
+| Dashboard to open | none | Tapping one of this pet's phone notifications opens this dashboard, with the card on this pet. Pick one or type a path, like `/lovelace/pets`. Empty opens the app as it was. Setup offers a second pet the first pet's dashboard to start with. |
 
 ### Privacy: what the pets remember
 
@@ -960,13 +960,22 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
     notifications, only at the ends of what it says: never in a name, a nickname
     or a title.
 
-  Its phone notifications also show its own picture: its kind at its stage, with
-  the face of what it needs, on a round badge in its own shell's colour (its
-  world's plastic or the finish it wears). Two pets' notifications can be told
-  apart at a glance, even two of one kind (Android shows it as the
-  notification's icon; iOS uses it only for some kinds of notification). The
-  phone fetches the picture from your Home Assistant with a link that works for
-  a day; nothing is sent anywhere else. Reminders (a need asking again) have none. Diagnostics show the
+  Its phone notifications come from the pet itself: its name is the title and
+  the words are its own, as on the card ("my tummy's rumbling!"). A baby or child
+  talks simply, with its kind's sound and food ("squeak! hungry!", "clams?
+  clams!"); a teen or adult says its personality's line on about half the days
+  ("a little clams, if you would ♪"). Tapping one opens the card on that pet,
+  not on the pet your card usually opens on (with a dashboard set in the pet's
+  notification options).
+
+  They also show its own picture: its kind at its stage, with the face of what
+  it needs, on a round badge in its own shell's colour (its world's plastic or
+  the finish it wears). Two pets' notifications can be told apart at a glance,
+  even two of one kind. Android shows it as the notification's icon; an iPhone
+  shows it as the sender's picture, like a message from a friend. The phone
+  fetches the picture from your Home Assistant with a link that works for a
+  day; nothing is sent anywhere else. A reminder that names several pets at
+  once comes from the house instead, with no title or picture. Diagnostics show the
   character under `now.character`, and so does the life stage sensor's `character`
   attribute (not kept in history).
 - **Calls:** when hunger or happiness drops below 25, energy below 20, a poop

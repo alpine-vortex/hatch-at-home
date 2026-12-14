@@ -242,5 +242,13 @@ async def test_the_dashboard_opens_from_every_notification(
         await settle(hass, freezer, 5 * 60)
     await hass.async_block_till_done()
     assert [c.data["message"] for c in phones["Me"]] in call_texts("hunger")
-    assert phones["Me"][0].data["data"]["clickAction"] == "/pets"
+    # The dashboard, told to open on this pet (its device), with the pet's name on top.
+    from homeassistant.helpers import device_registry as dr
+
+    device = next(
+        iter(dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id))
+    )
+    assert phones["Me"][0].data["data"]["clickAction"] == f"/pets?hatch_pet={device.id}"
+    assert phones["Me"][0].data["data"]["url"] == f"/pets?hatch_pet={device.id}"
+    assert phones["Me"][0].data["title"] == "Pip"
     assert phones["Other"] == []

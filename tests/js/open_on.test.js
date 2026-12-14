@@ -31,6 +31,11 @@ function load() {
       setItem: (k, v) => session.set(k, String(v)),
     },
     clock: { now: 0 },
+    URL,
+    window: {
+      location: new URL("http://ha.local/pets/home"),
+      history: { state: null, replaceState(_st, _t, url) { ctx.window.location = new URL(url, ctx.window.location.href); } },
+    },
   };
   ctx.Date = { now: () => ctx.clock.now };
   const go = grab(/    if \(this\._shelfRestored && this\._shelfDevices\) \{\n      shelfWrite[\s\S]*?\n    \}\n/).replace(/\bto\b/, "index");
@@ -47,6 +52,8 @@ function load() {
     grab(/\nfunction shelfWrite\([\s\S]*?\n\}\n/),
     grab(/\nfunction shelfMark\([\s\S]*?\n\}\n/),
     grab(/\nfunction shelfSwiped\([\s\S]*?\n\}\n/),
+    grab(/\nconst OPEN_PARAM = [^\n]*\n/),
+    grab(/\nfunction openParamTake\([\s\S]*?\n\}\n/),
     // A card with the methods this needs: its first draw, a swipe, and the channel's sync.
     `function makeCard(user, devices) {
       const card = {
@@ -66,6 +73,7 @@ function load() {
     }`,
     "this.out = { makeCard, openOnKey };",
   ].join("\n"), ctx);
+  ctx.out.page = ctx.window;
   const { makeCard, openOnKey } = ctx.out;
   // A page load: the card's first draw over these devices.
   const open = (user, devices) => {
@@ -95,6 +103,22 @@ test("a kept choice opens the card on its pet, even over the shelf's place", () 
   // A choice of a pet this card doesn't hold: the shelf.
   store.set("hatch-open-u1", "dev-gone");
   assert.strictEqual(open("u1", PETS)._index, 2);
+});
+
+test("a tap on a pet's notification beats the kept choice, once, and is never kept", () => {
+  const { store, ctx, open, hear } = load();
+  store.set("hatch-open-u1", "dev-bo");
+  ctx.window.location = new URL("http://ha.local/pets/home?hatch_pet=dev-moss");
+  const card = open("u1", PETS);
+  assert.strictEqual(card._index, 2);
+  assert.strictEqual(ctx.window.location.search, ""); // the word is taken off the address
+  assert.strictEqual(store.get("hatch-open-u1"), "dev-bo"); // the favourite stays the favourite
+  // The channel's late move to the favourite doesn't take the tapped pet away.
+  ctx.clock.now = 100;
+  hear(card, 1, { mine: { open_on: true } });
+  assert.strictEqual(card._index, 2);
+  // The next load opens on the favourite again.
+  assert.strictEqual(open("u1", PETS)._index, 1);
 });
 
 test("with no choice, the shelf; with neither, the first", () => {

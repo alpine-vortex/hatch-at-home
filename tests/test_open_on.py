@@ -403,7 +403,8 @@ async def test_the_birthday_comes_from_the_chosen_pet(
     for pet in (pip, bo):
         pet._birthday_morning()
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert [c.data["message"] for c in phone] == ["Pip says: happy birthday, pal! ♥"]
+    assert [c.data["message"] for c in phone] == ["happy birthday, pal! ♥"]
+    assert phone[0].data["title"] == "Pip"
 
 
 # --- 30: the rest offer's answer (plan favourite-resting §6.4, R3) -------------------

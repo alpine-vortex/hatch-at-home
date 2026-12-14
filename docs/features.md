@@ -213,9 +213,10 @@ stand-in. **not built** = planned, nothing in the code.
 
 | Feature | What | Where | Switches | State |
 |---|---|---|---|---|
+| From the pet | every one pet's notification has its name as the title (iOS shows its picture only with one) and its own first-person words: a baby or child its kind's sound and food word (`YOUNG_CALLS`), a teen or adult its personality's line about half the days (`PERSONA_CALLS`), the rest `CALLS`; then its talk style. A tap opens the dashboard with `?hatch_pet=<device>` and the card opens on that pet once (`open_on`, card `openParamTake`, also on HA's location-changed) | notify `Voice`, `call_line`, `send(title=)`; coord `voice`, `open_url`; card `_openParam` | dashboard to open | live |
 | Calls with action buttons | Feed, Medicine, Lights out, Play or Scold; cleared when answered | notify `CALLS`, `actions` | notify me (per person, per pet) | live |
-| Re-call | an ordinary notification | notify `Recalls` | same | live |
-| Life events | hatch, grow up, traits, first snow and frost, new egg | notify `message` | same | live |
+| Re-call | an ordinary notification; one pet named alone is sent as that pet (title, look, link), several as the house's "A and B would like a visit" | notify `Recalls` | same | live |
+| Life events | hatch, grow up, traits, first snow and frost, new egg, in the pet's own words ("I'm a night owl now.") | notify `message`, `own_trait` | same | live |
 | Holiday mornings | Halloween, Thanksgiving, winter lights (1 and 21 December) | notify `HOLIDAY_MORNINGS` | same | live |
 | Send-off | "rain today, take an umbrella", at most 3 a week, from the closest pet or the one the person's card opens on | notify | notify me + my day | live |
 | Birthday | from the closest pet | notify `birthday` | birthday on my phone | live |

@@ -513,6 +513,31 @@ function shelfMark(ids) {
     // no storage: the favourite keeps opening the card
   }
 }
+// A tap on one pet's own notification (notify.open_on) opens the dashboard with
+// ?hatch_pet=<its device>: the card that shows that pet opens on it, once, and takes
+// the word off the address (a reload opens as usual). Never kept as a favourite. A
+// pet this card doesn't show: the word stays for the card that does.
+const OPEN_PARAM = "hatch_pet";
+function openParamTake(devices) {
+  if (!window.location.search.includes(OPEN_PARAM)) return null;
+  let url;
+  try {
+    url = new URL(window.location.href);
+  } catch (err) {
+    return null;
+  }
+  const device = url.searchParams.get(OPEN_PARAM);
+  if (!device || !devices.includes(device)) return null;
+  // Only the word goes: the rest of the address stays as it was ("?kiosk", not "?kiosk=").
+  const rest = url.search.slice(1).split("&").filter((part) => part.split("=")[0] !== OPEN_PARAM);
+  url.search = rest.length ? `?${rest.join("&")}` : "";
+  try {
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  } catch (err) {
+    // no history to write (a sandbox): the word stays, and a reload opens on it again
+  }
+  return device;
+}
 function shelfSwiped(devices) {
   try {
     return sessionStorage.getItem(`${shelfKey(devices)}-swiped`) === "1";
