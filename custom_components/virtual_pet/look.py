@@ -1,17 +1,22 @@
 """Each pet's picture on its phone notifications: its frame on a round badge in
-its own shell's colour, so two pets of one kind are told apart at a glance.
+its own shell's colour, so two pets of one kind are told apart at a glance;
+and on its big days a postcard, the moment as the card would show it.
 
-The badge is drawn here (Pillow, which Home Assistant ships) and served by
-LookView, an authenticated view; a notification carries a signed path to it
-(the coordinator signs it, as Home Assistant does for media), so the phone can
-fetch it from this house's Home Assistant with or without its own login. The
-art is the integration's own; nothing is drawn from anything a person typed.
+Both are drawn here (Pillow, which Home Assistant ships) and served by
+authenticated views (LookView, PostcardView); a notification carries a signed
+path (the coordinator signs it, as Home Assistant does for media), so the phone
+can fetch it from this house's Home Assistant with or without its own login.
+The art is the integration's own; nothing is drawn from anything a person typed.
 """
 
 from __future__ import annotations
 
 from collections import OrderedDict
+from collections.abc import Callable
 import io
+import json
+from pathlib import Path
+import random
 import re
 from typing import Any
 
@@ -31,6 +36,39 @@ COLOUR = re.compile(r"[0-9a-f]{6}")
 SIZE = 320  # the badge; the 256 px sprite sits on it unscaled (crisp pixels)
 RING = 0.72  # the rim: the face this much as bright
 RING_WIDTH = 14
+
+# Postcards: a life event's notification carries the moment as a picture.
+POSTCARD_URL = "/api/virtual_pet/postcard"
+WORLD = re.compile(r"[a-z]{1,20}")
+# The events that send one, and their moment.
+MOMENT_OF = {
+    "hatched": "hatched",
+    "stage_changed": "grown",  # only grown up reaches the phones
+    "trait_learned": "trait",
+    "trait_deepened": "trait",
+    "first_snow": "snow",
+    "first_frost": "frost",
+    "egg_laid": "egg",
+}
+# A moment's poses, the first its kind has at that stage (a child has no cheer),
+# and what else is in the picture.
+POSTCARDS: dict[str, tuple[tuple[str, ...], str | None]] = {
+    "hatched": (("cheer", "excited", "content"), None),
+    "grown": (("cheer", "excited", "content"), None),
+    "trait": (("excited", "cheer", "content"), None),
+    "snow": (("excited", "content"), "snow"),
+    "frost": (("cozy", "content"), "frost"),
+    "egg": (("aww", "cozy", "content"), "egg"),  # the parent, by the world's egg
+}
+LIGHTS = ("day", "night")
+SCENE = (512, 256)  # its backdrop (512 x 384) at 1:1, cut 2:1 (Android's big picture)
+SCENE_SCALE = 2  # then doubled, in whole pixels: crisp on a phone
+EDGE = 6  # the shell's colour round it, before doubling
+# The card's snow is frost on the glass (style.js, .hw.glass b:nth-child(1)):
+# hard rings at each corner, larger at top left and bottom right.
+FROST = (238, 247, 255)
+FROST_ALPHAS = (0.85, 0.5, 0.22)
+FROST_RADII = ((36, 60, 88), (32, 52, 76))
 
 # A finish's main colour (the card's FINISHES face, or its CSS mould's middle
 # band): a colour, or (mix, weight) with the world's colour as the card's mixHex
@@ -133,20 +171,183 @@ def badge(species: str, frame: str, hex_colour: str) -> bytes | None:
     return buffer.getvalue()
 
 
-class LookView(HomeAssistantView):
-    """GET a pet's badge: /api/virtual_pet/look/<kind>/<stage>_<mood>/<rrggbb>.png.
+def postcard_path(
+    world: str, species: str, stage: str, moment: str, light: str, colour: str
+) -> str | None:
+    """A postcard's path (unsigned), or None for one it doesn't draw."""
+    hex_colour = colour.lstrip("#").lower()
+    if not (
+        WORLD.fullmatch(world)
+        and SPECIES.fullmatch(species)
+        and stage in STAGES
+        and moment in POSTCARDS
+        and light in LIGHTS
+        and COLOUR.fullmatch(hex_colour)
+    ):
+        return None
+    return f"{POSTCARD_URL}/{world}/{species}/{stage}/{moment}/{light}/{hex_colour}.png"
 
-    Authenticated (a notification carries a signed path). Only the kinds and
-    frames on disk, in any colour; each answer is kept a while in memory."""
 
-    url = URL + "/{species}/{frame}/{colour}.png"
-    name = "api:virtual_pet:look"
+def _sprite(name: str, species: str) -> Path | None:
+    """A sprite name as the card finds it (spriteSrc): "kind/frame" in the
+    sprites folder, else the kind's own. None if missing or outside it."""
+    path = SPRITES / f"{name if '/' in name else f'{species}/{name}'}.png"
+    try:
+        path.resolve().relative_to(SPRITES.resolve())
+    except ValueError:
+        return None
+    return path if path.is_file() else None
+
+
+def _kind(species: str) -> dict[str, Any]:
+    path = SPRITES / species / "species.json"
+    if path.parent.parent != SPRITES or not path.is_file():
+        return {}
+    kind = json.loads(path.read_text(encoding="utf-8"))
+    return kind if isinstance(kind, dict) else {}
+
+
+def postcard_pose(species: str, stage: str, moment: str) -> Path | None:
+    """The moment's frame: its first pose the kind has at that stage."""
+    for mood in POSTCARDS[moment][0]:
+        if path := _sprite(f"{stage}_{mood}_1", species):
+            return path
+    return None
+
+
+def postcard_ground(species: str, light: str) -> Path | None:
+    """Its own backdrop, by day or night (else its day's, else any)."""
+    grounds = _kind(species).get("backgrounds") or {}
+    for name in (grounds.get(light), grounds.get("day"), *grounds.values()):
+        if isinstance(name, str) and (path := _sprite(name, species)):
+            return path
+    return None
+
+
+def world_egg(world: str) -> Path | None:
+    """The world's egg as the card draws it: the first on its roster with one."""
+    worlds = json.loads((FRONTEND_DIR / "worlds.json").read_text(encoding="utf-8"))
+    for kind in (worlds.get(world) or {}).get("roster", []):
+        idle = (_kind(kind).get("egg") or {}).get("idle")
+        if idle and (path := _sprite(idle[0], kind)):
+            return path
+    return None
+
+
+def _frost(scene: Any) -> None:
+    from PIL import Image, ImageDraw  # noqa: PLC0415
+
+    w, h = scene.size
+    layer = Image.new("RGBA", scene.size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    big, small = FROST_RADII
+    for (cx, cy), radii in (
+        ((0, 0), big),
+        ((w, 0), small),
+        ((0, h), small),
+        ((w, h), big),
+    ):
+        # The outer ring first, each inner one over it: hard steps, no blur.
+        for alpha, r in zip(reversed(FROST_ALPHAS), reversed(radii), strict=True):
+            fill = (*FROST, round(alpha * 0.9 * 255))  # the layer's .9
+            draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=fill)
+    scene.alpha_composite(layer)
+
+
+def _flakes(scene: Any) -> None:
+    from PIL import ImageDraw  # noqa: PLC0415
+
+    draw = ImageDraw.Draw(scene)
+    rng = random.Random(2)  # the same flakes on every postcard
+    w, h = scene.size
+    for _ in range(38):
+        x, y = rng.randrange(4, w - 6), rng.randrange(4, h - 6)
+        size = rng.choice((2, 2, 3))
+        draw.rectangle((x, y, x + size - 1, y + size - 1), fill=(*FROST, 235))
+
+
+def postcard(
+    world: str, species: str, stage: str, moment: str, light: str, hex_colour: str
+) -> bytes | None:
+    """The moment as the card would show it, framed in the shell's colour, as
+    PNG bytes; None if the kind or world lacks the art. Blocking (Pillow and
+    the disk): run it in the executor."""
+    from PIL import Image  # noqa: PLC0415 - only when a phone asks
+
+    pose = postcard_pose(species, stage, moment)
+    ground = postcard_ground(species, light)
+    extra = POSTCARDS[moment][1]
+    egg_art = world_egg(world) if extra == "egg" else None
+    if pose is None or ground is None or (extra == "egg" and egg_art is None):
+        return None
+    with Image.open(ground) as image:
+        scene = image.convert("RGBA")
+    with Image.open(pose) as image:
+        pet = image.convert("RGBA")
+    # Where the card stands it: centred, its frame's foot 4% above the bottom.
+    foot = scene.height - round(scene.height * 0.04)
+    x = (scene.width - pet.width) // 2 - (pet.width // 4 if egg_art else 0)
+    top = foot - pet.height
+    if egg_art:
+        with Image.open(egg_art) as image:
+            egg = image.convert("RGBA")
+        scene.alpha_composite(egg, (x + pet.width * 3 // 4, foot - egg.height))
+    scene.alpha_composite(pet, (x, top))
+    # The 2:1 cut: as low as it goes, with the pet's head always in it.
+    head = top + (pet.getbbox() or (0, 0, 0, 0))[1]
+    y0 = max(0, min(scene.height - SCENE[1], head - 14))
+    scene = scene.crop((0, y0, SCENE[0], y0 + SCENE[1]))
+    if extra in ("snow", "frost"):
+        _frost(scene)
+    if extra == "snow":
+        _flakes(scene)
+    face = _rgb(f"#{hex_colour}")
+    card = Image.new("RGBA", (SCENE[0] + 2 * EDGE, SCENE[1] + 2 * EDGE), (*face, 255))
+    card.alpha_composite(scene, (EDGE, EDGE))
+    out = card.convert("RGB").resize(
+        (card.width * SCENE_SCALE, card.height * SCENE_SCALE), Image.Resampling.NEAREST
+    )
+    buffer = io.BytesIO()
+    out.save(buffer, "PNG", optimize=True)
+    return buffer.getvalue()
+
+
+class _PictureView(HomeAssistantView):
+    """A drawn picture, kept a while in memory (the newest few)."""
+
     requires_auth = True
-    _kept: OrderedDict[tuple[str, str, str], bytes]
+    keep = 64
+    _kept: OrderedDict[tuple[str, ...], bytes]
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self._kept = OrderedDict()
+
+    async def _serve(
+        self, draw: Callable[..., bytes | None], *key: str
+    ) -> web.Response:
+        body = self._kept.get(key)
+        if body is None:
+            body = await self.hass.async_add_executor_job(draw, *key)
+            if body is None:
+                return web.Response(status=404)
+            self._kept[key] = body
+            while len(self._kept) > self.keep:
+                self._kept.popitem(last=False)
+        else:
+            self._kept.move_to_end(key)
+        headers: dict[str, Any] = {"Cache-Control": "private, max-age=86400"}
+        return web.Response(body=body, content_type="image/png", headers=headers)
+
+
+class LookView(_PictureView):
+    """GET a pet's badge: /api/virtual_pet/look/<kind>/<stage>_<mood>/<rrggbb>.png.
+
+    Authenticated (a notification carries a signed path). Only the kinds and
+    frames on disk, in any colour."""
+
+    url = URL + "/{species}/{frame}/{colour}.png"
+    name = "api:virtual_pet:look"
 
     async def get(
         self, request: web.Request, species: str, frame: str, colour: str
@@ -157,16 +358,28 @@ class LookView(HomeAssistantView):
             and COLOUR.fullmatch(colour)
         ):
             return web.Response(status=404)
-        key = (species, frame, colour)
-        body = self._kept.get(key)
-        if body is None:
-            body = await self.hass.async_add_executor_job(badge, species, frame, colour)
-            if body is None:
-                return web.Response(status=404)
-            self._kept[key] = body
-            while len(self._kept) > 64:
-                self._kept.popitem(last=False)
-        else:
-            self._kept.move_to_end(key)
-        headers: dict[str, Any] = {"Cache-Control": "private, max-age=86400"}
-        return web.Response(body=body, content_type="image/png", headers=headers)
+        return await self._serve(badge, species, frame, colour)
+
+
+class PostcardView(_PictureView):
+    """GET a postcard: /api/virtual_pet/postcard/<world>/<kind>/<stage>/<moment>/
+    <day|night>/<rrggbb>.png. Authenticated, as LookView; the moment names the
+    pose and the props, so no sprite name comes from outside."""
+
+    url = POSTCARD_URL + "/{world}/{species}/{stage}/{moment}/{light}/{colour}.png"
+    name = "api:virtual_pet:postcard"
+    keep = 16  # about 200 kB each
+
+    async def get(
+        self,
+        request: web.Request,
+        world: str,
+        species: str,
+        stage: str,
+        moment: str,
+        light: str,
+        colour: str,
+    ) -> web.Response:
+        if postcard_path(world, species, stage, moment, light, colour) is None:
+            return web.Response(status=404)
+        return await self._serve(postcard, world, species, stage, moment, light, colour)

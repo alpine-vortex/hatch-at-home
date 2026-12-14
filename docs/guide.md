@@ -985,7 +985,13 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
   even two of one kind. Android shows it as the notification's icon; an iPhone
   shows it as the sender's picture, like a message from a friend. The phone
   fetches the picture from your Home Assistant with a link that works for a
-  day; nothing is sent anywhere else. A reminder that names several pets at
+  day; nothing is sent anywhere else. On its big days (hatching, growing up, a
+  new or deeper trait, the season's first snow or frost, laying an egg) it sends
+  a postcard too: the moment as the card shows it, on its own backdrop by day
+  or night, framed in its shell's colour. Snow and frost are the card's frost on
+  the glass, and a new egg sits beside the parent. Android shows the postcard in
+  place of its picture, larger when opened; an iPhone shows it beside the words,
+  whole when opened. It comes from your Home Assistant the same way. A reminder that names several pets at
   once comes from the house instead, with no title or picture. Diagnostics show the
   character under `now.character`, and so does the life stage sensor's `character`
   attribute; its keepsake find is the `keepsake` attribute (neither kept in history).

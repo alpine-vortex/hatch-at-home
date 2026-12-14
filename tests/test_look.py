@@ -1,6 +1,6 @@
 # ruff: noqa: F811
 """Each pet's picture on its notifications: its frame on a badge in its shell's
-colour (look.py), served signed to the phone."""
+colour, and its big days' postcards (look.py), served signed to the phone."""
 
 from __future__ import annotations
 
@@ -9,10 +9,15 @@ import io
 
 from homeassistant.components.http.auth import async_sign_path
 from homeassistant.core import HomeAssistant
-from PIL import Image
+from PIL import Image, ImageChops
 import pytest
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_mock_service,
+)
 
 from custom_components.virtual_pet import look, model, rates as R
+from custom_components.virtual_pet.species import load_catalog
 
 from .test_init import now, setup  # noqa: F401 - now is a fixture
 
@@ -114,3 +119,135 @@ async def test_a_pets_notification_wears_its_own_shell(
     assert pet._picture(None) == (
         f"/virtual_pet/frontend/sprites/otter/{stage}_content_1.png"
     )
+
+
+def test_every_kind_has_a_postcard_for_every_big_day():
+    """Each ready kind has a pose for every moment at every stage and a
+    backdrop by day and night, and each world an egg: no big day goes out
+    without its picture, and a new kind short of art fails here."""
+    catalog = load_catalog()
+    for species in catalog.species:
+        for stage in look.STAGES:
+            for moment in look.POSTCARDS:
+                assert look.postcard_pose(species, stage, moment), (species, stage)
+        for light in look.LIGHTS:
+            assert look.postcard_ground(species, light), (species, light)
+    for world in catalog.worlds:
+        assert look.world_egg(world), world
+    assert look.world_egg("nowhere") is None
+    # Only the events the phones hear about, each to a moment it draws.
+    assert set(look.MOMENT_OF.values()) == set(look.POSTCARDS)
+
+
+def test_a_postcard_path_names_only_what_it_draws():
+    assert look.postcard_path(
+        "woodland", "otter", "baby", "snow", "day", "#E8834A"
+    ) == ("/api/virtual_pet/postcard/woodland/otter/baby/snow/day/e8834a.png")
+    for bad in (
+        ("Wood land", "otter", "baby", "snow", "day", "e8834a"),
+        ("woodland", "../x", "baby", "snow", "day", "e8834a"),
+        ("woodland", "otter", "egg", "snow", "day", "e8834a"),
+        ("woodland", "otter", "baby", "party", "day", "e8834a"),
+        ("woodland", "otter", "baby", "snow", "dusk", "e8834a"),
+        ("woodland", "otter", "baby", "snow", "day", "e8834"),
+    ):
+        assert look.postcard_path(*bad) is None, bad
+
+
+def _picture(body: bytes | None) -> Image.Image:
+    assert body is not None
+    with Image.open(io.BytesIO(body)) as image:
+        return image.convert("RGB")
+
+
+def test_a_postcard_is_the_moment_framed_in_its_shell():
+    card = _picture(
+        look.postcard("woodland", "otter", "baby", "hatched", "day", "3f7f8c")
+    )
+    w, h = (look.SCENE[0] + 2 * look.EDGE), (look.SCENE[1] + 2 * look.EDGE)
+    assert card.size == (w * look.SCENE_SCALE, h * look.SCENE_SCALE)  # about 2:1
+    assert card.getpixel((0, 0)) == (0x3F, 0x7F, 0x8C)  # its shell's colour round it
+    # Whole pixels only: halved and doubled again, nothing changes.
+    small = card.resize((w, h), Image.Resampling.NEAREST)
+    again = small.resize(card.size, Image.Resampling.NEAREST)
+    assert ImageChops.difference(card, again).getbbox() is None
+    # Snow and frost are the card's frost on the glass, in the corners; snow
+    # adds flakes. Night is its night backdrop.
+    corner = (look.EDGE * look.SCENE_SCALE + 4,) * 2
+    frost = _picture(
+        look.postcard("woodland", "otter", "baby", "frost", "day", "3f7f8c")
+    )
+    snow = _picture(look.postcard("woodland", "otter", "baby", "snow", "day", "3f7f8c"))
+    plain = _picture(
+        look.postcard("woodland", "otter", "baby", "trait", "day", "3f7f8c")
+    )
+    assert sum(frost.getpixel(corner)) > sum(plain.getpixel(corner))
+    centre = (card.width // 2, 0, card.width, card.height // 3)
+    assert ImageChops.difference(snow.crop(centre), plain.crop(centre)).getbbox()
+    night = _picture(
+        look.postcard("woodland", "otter", "baby", "trait", "night", "3f7f8c")
+    )
+    assert ImageChops.difference(night, plain).getbbox()
+    # A parent's egg is its world's egg: none without one.
+    assert look.postcard("woodland", "otter", "adult", "egg", "day", "3f7f8c")
+    assert look.postcard("nowhere", "otter", "adult", "egg", "day", "3f7f8c") is None
+    assert (
+        look.postcard("woodland", "nobody", "adult", "trait", "day", "3f7f8c") is None
+    )
+
+
+async def test_the_view_serves_a_signed_postcard_and_nothing_else(
+    hass: HomeAssistant, now: float, hass_client_no_auth
+) -> None:
+    await setup(hass)
+    client = await hass_client_no_auth()
+    path = look.postcard_path("woodland", "otter", "child", "grown", "day", "#e8834a")
+    assert path is not None
+    assert (await client.get(path)).status == 401  # never without a login
+    signed = async_sign_path(hass, path, timedelta(days=1), use_content_user=True)
+    resp = await client.get(signed)
+    assert resp.status == 200
+    assert resp.content_type == "image/png"
+    body = await resp.read()
+    assert (await (await client.get(signed)).read()) == body  # kept in memory
+    for bad in (
+        "/api/virtual_pet/postcard/woodland/otter/child/party/day/e8834a.png",
+        "/api/virtual_pet/postcard/woodland/nobody/child/grown/day/e8834a.png",
+        "/api/virtual_pet/postcard/nowhere/otter/adult/egg/day/e8834a.png",
+        "/api/virtual_pet/postcard/woodland/otter/child/grown/dusk/e8834a.png",
+    ):
+        resp = await client.get(
+            async_sign_path(hass, bad, timedelta(days=1), use_content_user=True)
+        )
+        assert resp.status == 404, bad
+
+
+async def test_a_big_day_sends_its_postcard(hass: HomeAssistant, now: float) -> None:
+    """A life event's push carries the moment's picture, signed; a call or a
+    holiday morning carries none."""
+    config = await setup(hass)
+    pet = config.runtime_data
+    me = await hass.auth.async_create_user("Me")
+    MockConfigEntry(
+        domain="mobile_app", data={"user_id": me.id, "device_name": "My Phone"}
+    ).add_to_hass(hass)
+    mine = async_mock_service(hass, "notify", "mobile_app_my_phone")
+    pet.state.notify_users = [me.id]
+    pet.state.species = "otter"
+    pet.state.age_hours = 30.0
+    stage = model.life_stage(pet.state)
+    pet._notify({"type": "first_snow"}, False)
+    await hass.async_block_till_done()
+    [push] = mine
+    assert push.data["data"]["image"].startswith(
+        f"/api/virtual_pet/postcard/woodland/otter/{stage}/snow/day/e8834a.png?authSig="
+    )
+    assert push.data["data"]["icon_url"]  # its look stays beside the words
+    hass.states.async_set("sun.sun", "below_horizon")
+    assert "/trait/night/" in (pet._postcard({"type": "trait_learned"}) or "")
+    egg = pet._postcard({"type": "egg_laid", "parent_species": "otter"})
+    assert egg and egg.startswith("/api/virtual_pet/postcard/woodland/otter/adult/egg/")
+    assert pet._postcard({"type": "call_started", "reason": "hunger"}) is None
+    assert pet._postcard({"type": "holiday", "holiday": "halloween"}) is None
+    pet.world_colour = None  # an older worlds.json: no colour, no postcard
+    assert pet._postcard({"type": "first_snow"}) is None

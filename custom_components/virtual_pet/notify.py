@@ -580,6 +580,7 @@ async def send(
     delivered: set[str] | None = None,
     icon_url: str | None = None,
     title: str | None = None,
+    image: str | None = None,
 ) -> bool:
     """Send to every phone of every subscribed user (None: every phone in the
     house); a failure only logs. A url is what tapping the notification opens.
@@ -588,7 +589,9 @@ async def send(
     A level: "time-sensitive" (a call: may break through a focus the person
     allows) or "passive" (a send-off: no sound); none is an ordinary one, which
     the phone holds during focus or do not disturb like any other. An icon_url
-    is the pet's look (icon): Android's icon, iOS's sender picture.
+    is the pet's look (icon): Android's icon, iOS's sender picture. An image is
+    a big day's postcard: Android shows it in place of the icon, iOS beside the
+    words and whole when the notification is opened.
 
     The text "clear_notification" removes the tagged notification instead.
     Return whether all currently linked services accepted the call. A caller
@@ -607,6 +610,8 @@ async def send(
         data["clickAction"] = url  # Android
     if icon_url:
         data["icon_url"] = icon_url
+    if image:
+        data["image"] = image
     if user_ids is None:
         services = phones(hass, None)
     else:

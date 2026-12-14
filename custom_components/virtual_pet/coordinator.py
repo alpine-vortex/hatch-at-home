@@ -3233,9 +3233,10 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             else None
         )
         picture = self._picture(reason)
+        card = self._postcard(event)
         for nickname, group in by_nickname.items():
             personal = notify.to_friend(text, nickname) if nickname else text
-            self._send(group, personal, tag, buttons, level, picture)
+            self._send(group, personal, tag, buttons, level, picture, card)
 
     def _picture(self, reason: str | None) -> str | None:
         """Its own look beside a notification's words (a call: its need's face),
@@ -3254,6 +3255,31 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             self.hass, badge, timedelta(days=1), use_content_user=True
         )
 
+    def _postcard(self, event: model.Event) -> str | None:
+        """A big day's picture on its notification (look.postcard): the moment
+        as the card would show it, by day or night, framed in its shell's
+        colour, signed for a day like its look. None for any other event."""
+        moment = look.MOMENT_OF.get(event["type"])
+        if moment is None or self.state is None:
+            return None
+        if moment == "egg":  # the parent, now retired: the device holds the egg
+            species, stage = event.get("parent_species") or "", "adult"
+        else:
+            species, stage = self.state.species, model.life_stage(self.state)
+        colour = look.shell_colour(self.world_colour, self.state.shell_finish)
+        sun = self.hass.states.get("sun.sun")
+        light = "night" if sun is not None and sun.state == "below_horizon" else "day"
+        path = (
+            look.postcard_path(self.world, species, stage, moment, light, colour)
+            if colour and species
+            else None
+        )
+        if path is None:
+            return None
+        return async_sign_path(
+            self.hass, path, timedelta(days=1), use_content_user=True
+        )
+
     def _send(
         self,
         users: list[str] | None,
@@ -3262,6 +3288,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         buttons: list[dict[str, str]] | None = None,
         level: str | None = None,
         icon_url: str | None = None,
+        image: str | None = None,
     ) -> None:
         """Its own notification: its name as the title, a tap opens it."""
         self.config_entry.async_create_background_task(
@@ -3276,6 +3303,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                 level,
                 icon_url=icon_url,
                 title=self.state.name if self.state else None,
+                image=image,
             ),
             f"{DOMAIN} notify",
         )

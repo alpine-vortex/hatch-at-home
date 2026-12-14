@@ -875,6 +875,7 @@ async def test_notifications_go_to_the_users_who_opted_in(
     assert picture.startswith(
         f"/api/virtual_pet/look/otter/{stage}_hungry/e8834a.png?authSig="
     )
+    assert "image" not in mine[0].data["data"]  # a postcard is for big days only
     [button] = mine[0].data["data"]["actions"]
     assert button["title"] == "Feed"
     assert notify.parse_action(button["action"]) == (

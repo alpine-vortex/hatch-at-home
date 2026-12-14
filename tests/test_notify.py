@@ -357,8 +357,11 @@ async def test_the_look_goes_on_the_push(hass: HomeAssistant) -> None:
     await notify.send(hass, None, "I'm hungry!", "t", icon_url=look, title="Pip")
     await notify.send(hass, None, "I'm hungry!", "t")
     await notify.send(hass, None, "clear_notification", "t", title="Pip")
-    assert len(sent) == 3
+    await notify.send(hass, None, "I hatched!", "t", icon_url=look, image="/a.png")
+    assert len(sent) == 4
     assert sent[0].data["data"]["icon_url"] == look
+    assert "image" not in sent[0].data["data"]
+    assert sent[3].data["data"]["image"] == "/a.png"  # a big day's postcard
     assert sent[0].data["title"] == "Pip"  # iOS shows the look only with a title
     assert "icon_url" not in sent[1].data["data"] and "title" not in sent[1].data
     assert "title" not in sent[2].data  # a clear is no message
