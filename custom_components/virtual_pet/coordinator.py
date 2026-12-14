@@ -272,9 +272,9 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             always_update=True,
         )
         self.pet_id = entry.entry_id
-        # Its own pace and lag (model.rhythm), from its id: two pets no longer
-        # call, wake and doze in the same tick.
-        self.pace, self.lag_minutes = model.rhythm(self.pet_id)
+        # Its own pace (model.rhythm) and day lag (model.day_lag), from its id:
+        # two pets no longer call, wake and doze in the same tick.
+        self.pace = model.rhythm(self.pet_id)
         self.store = PetStore(
             hass,
             STORE_VERSION,
@@ -419,7 +419,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                 options.get(CONF_WAKE_TIME, R.DEFAULT_WAKE_TIME)
             ),
             pace=self.pace,
-            lag_minutes=self.lag_minutes,
+            rhythm_id=self.pet_id,
         )
 
     @property

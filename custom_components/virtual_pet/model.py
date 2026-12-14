@@ -13,6 +13,7 @@ from collections.abc import Collection
 import copy
 from dataclasses import asdict, dataclass, field, fields
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
+from functools import lru_cache
 import math
 import random
 import re
@@ -972,11 +973,15 @@ class Settings:
     bedtime: time = field(default_factory=lambda: parse_hhmm(R.DEFAULT_BEDTIME))
     wake_time: time = field(default_factory=lambda: parse_hhmm(R.DEFAULT_WAKE_TIME))
     home: HomeEffect = field(default_factory=HomeEffect)  # what the house is doing
-    # The pet's own rhythm (rhythm()): a factor on each PACED need's decay, and
-    # how many minutes its day runs behind the wake time and bedtime. None given
+    # The pet's own rhythm: a factor on each PACED need's decay (rhythm()), and
+    # whose day lags behind the wake time and bedtime (day_lag()). None given
     # (tests, the balance sim) is the plain rates and times.
     pace: dict[str, float] = field(default_factory=dict)
-    lag_minutes: float = 0.0
+    rhythm_id: str = ""
+
+    def lag_minutes(self, day: date) -> float:
+        """How many minutes this pet's day runs behind the house's on a day."""
+        return day_lag(self.rhythm_id, day)
 
 
 # The needs whose decay each pet runs at its own pace (energy is parted by the
@@ -984,19 +989,29 @@ class Settings:
 PACED = ("hunger", "happiness")
 
 
-def rhythm(pet_id: str) -> tuple[dict[str, float], float]:
-    """A pet's own rhythm: a pace for each PACED need (its decay is that much
-    slower, by up to R.PACE_SPREAD, never faster: the rates are the hardest a
-    pet gets) and how many minutes its day runs behind the house's (up to
-    R.LAG_MAX_MINUTES).
+def rhythm(pet_id: str) -> dict[str, float]:
+    """A pet's own pace for each PACED need: its decay is that much slower, by up
+    to R.PACE_SPREAD, never faster (the rates are the hardest a pet gets).
 
     Without it two pets cared for together, with the same wake time, called,
     woke and dozed in the same tick for ever: a meal or a night tops both up to
     the same clamp. Drawn from the pet's id on its own generator, never the
-    shared rng, so it is the same at every load with nothing saved."""
+    shared rng, so it is the same at every load with nothing saved, for life."""
     rng = random.Random(f"rhythm-{pet_id}")
-    pace = {need: round(rng.uniform(1 - R.PACE_SPREAD, 1.0), 3) for need in PACED}
-    return pace, round(rng.uniform(0, R.LAG_MAX_MINUTES), 1)
+    return {need: round(rng.uniform(1 - R.PACE_SPREAD, 1.0), 3) for need in PACED}
+
+
+@lru_cache(maxsize=64)
+def day_lag(pet_id: str, day: date) -> float:
+    """How many minutes a pet's day runs behind the house's on a day: it wakes
+    that long after the wake time that morning, and dozes off that much later
+    that night. Up to R.LAG_MAX_MINUTES, a new amount each day (from its id and
+    the date, nothing saved), so two pets that woke in the same tick today most
+    likely won't tomorrow. No pet ("": tests, the balance sim) is no lag."""
+    if not pet_id:
+        return 0.0
+    rng = random.Random(f"lag-{pet_id}-{day.isoformat()}")
+    return round(rng.uniform(0, R.LAG_MAX_MINUTES), 1)
 
 
 def parse_hhmm(value: str) -> time:
@@ -1359,11 +1374,12 @@ def fast_forward(
 
 def next_wake(ts: float, settings: Settings) -> float:
     """The pet's next wake after ts, as a timestamp (DST-safe): the wake time,
-    plus its lag (rhythm)."""
+    plus that morning's lag (day_lag). Yesterday's wake time first: its lag may
+    carry it past midnight (a 23:50 wake with 15 minutes is today's 00:05)."""
     local = datetime.fromtimestamp(ts, settings.tz)
-    lag = timedelta(minutes=settings.lag_minutes)
-    for days in (0, 1):
+    for days in (-1, 0, 1):
         day = local.date() + timedelta(days=days)
+        lag = timedelta(minutes=settings.lag_minutes(day))
         wake = datetime.combine(day, settings.wake_time, tzinfo=settings.tz) + lag
         if wake.timestamp() > ts:
             break
@@ -1409,7 +1425,11 @@ def _sleep(state: PetState, t: float, settings: Settings, events: list[Event]) -
         state.stayed_up_since = t
     elif (
         t - state.stayed_up_since
-        >= (_stay_up_minutes(state) + settings.lag_minutes) * 60
+        >= (
+            _stay_up_minutes(state)
+            + settings.lag_minutes(_local_day(state.stayed_up_since, settings))
+        )
+        * 60
     ):
         # Nobody turned the lights out; it dozes off anyway. No penalty.
         _fall_asleep(state, False, events, t, settings, "dozed")
@@ -1904,6 +1924,10 @@ def _trait_bonus(state: PetState, t: float, settings: Settings) -> dict[str, flo
         if flag in settings.home.flags:
             happiness += rate * _scale(state, trait)
     return {"happiness": happiness} if happiness else {}
+
+
+def _local_day(ts: float, settings: Settings) -> date:
+    return datetime.fromtimestamp(ts, settings.tz).date()
 
 
 def _minutes_since_wake(ts: float, settings: Settings) -> int:

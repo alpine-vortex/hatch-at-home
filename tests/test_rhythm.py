@@ -2,13 +2,14 @@
 
 Without it, two pets with the same wake time, the same rates and the same care
 (fed together, topped up to the same clamp) called, woke and dozed in the same tick
-for ever. Each pet's needs now run a little faster or slower, and its day a few
-minutes behind the house's, the same for its whole life (model.rhythm).
+for ever. Each pet's hunger and happiness now drain at a pace of its own, for life
+(model.rhythm), and its day runs a few minutes behind the house's, a new amount
+each day (model.day_lag).
 """
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 import random
 import statistics
 
@@ -21,6 +22,7 @@ pytestmark = pytest.mark.own_rhythm
 HOUR = 3600.0
 MIN = 60.0
 TICK = R.TICK_MINUTES * MIN
+DAY = date(2026, 10, 1)
 
 
 class NoLuck(random.Random):
@@ -46,13 +48,25 @@ def hatched(now: float) -> model.PetState:
 
 
 def paced(pet_id: str) -> model.Settings:
-    pace, lag = model.rhythm(pet_id)
-    return model.Settings(tz=UTC, pace=pace, lag_minutes=lag)
+    return model.Settings(tz=UTC, pace=model.rhythm(pet_id), rhythm_id=pet_id)
+
+
+@pytest.fixture
+def lag(monkeypatch):
+    """Settings whose pet lags by a fixed number of minutes every day."""
+
+    def lagging(minutes: float, **kwargs) -> model.Settings:
+        monkeypatch.setattr(
+            model, "day_lag", lambda pet_id, day: minutes if pet_id else 0.0
+        )
+        return model.Settings(tz=UTC, rhythm_id="pet", **kwargs)
+
+    return lagging
 
 
 def live(pets: list[tuple[model.PetState, model.Settings]], start: float, days: int):
     """Tick the pets together as the coordinators do, feeding and playing with
-    each to the same level at 07:30 (after any lag). Returns each pet's
+    each to the same level at 08:00 (after any lag). Returns each pet's
     (type, reason, tick)."""
     seen: list[list[tuple[str, str | None, float]]] = [[] for _ in pets]
     t = start
@@ -62,34 +76,46 @@ def live(pets: list[tuple[model.PetState, model.Settings]], start: float, days: 
             for e in model.advance(pet, t, settings, NoLuck(), max_gap=None):
                 log.append((e["type"], e.get("reason"), t))
             clock = datetime.fromtimestamp(t, UTC)
-            if (clock.hour, clock.minute) == (7, 30):
+            if (clock.hour, clock.minute) == (8, 0):
                 pet.hunger = pet.happiness = 60.0
     return seen
 
 
-def first(log, kind: str, reason: str | None = None) -> list[float]:
+def ticks(log, kind: str, reason: str | None = None) -> list[float]:
     return [t for k, r, t in log if k == kind and (reason is None or r == reason)]
 
 
-def test_rhythm_is_the_pets_own_for_life():
-    pace, lag = model.rhythm("pet_a")
-    assert model.rhythm("pet_a") == (pace, lag)  # stable across restarts
-    assert set(pace) == set(model.PACED)
+def test_the_pace_is_the_pets_own_for_life():
+    pace = model.rhythm("pet_a")
+    assert model.rhythm("pet_a") == pace  # stable across restarts
+    assert set(pace) == set(model.PACED) == {"hunger", "happiness"}
     for factor in pace.values():
         assert 1 - R.PACE_SPREAD <= factor <= 1.0  # never faster than the rates
-    assert 0 <= lag <= R.LAG_MAX_MINUTES
-    assert model.rhythm("pet_b") != (pace, lag)
+    assert model.rhythm("pet_b") != pace
 
 
-def test_rhythm_spreads_over_its_whole_range():
+def test_the_lag_is_new_each_day():
+    lags = [model.day_lag("pet_a", DAY + timedelta(days=n)) for n in range(30)]
+    assert lags[0] == model.day_lag("pet_a", DAY)  # stable across restarts
+    assert all(0 <= lag <= R.LAG_MAX_MINUTES for lag in lags)
+    assert len(set(lags)) > 25
+    assert model.day_lag("pet_b", DAY) != lags[0]
+    assert model.day_lag("", DAY) == 0.0  # no pet, no lag
+
+
+def test_the_rhythm_spreads_over_its_whole_range():
     """Pets fill the range evenly: from the rates down to PACE_SPREAD slower,
     and from no lag to LAG_MAX_MINUTES."""
-    rhythms = [model.rhythm(f"pet_{i}") for i in range(4000)]
-    for stat in model.PACED:
-        paces = [p[stat] for p, _ in rhythms]
-        assert statistics.mean(paces) == pytest.approx(1 - R.PACE_SPREAD / 2, abs=0.005)
-        assert min(paces) < 1 - 0.9 * R.PACE_SPREAD and max(paces) > 0.99
-    lags = [lag for _, lag in rhythms]
+    paces = [model.rhythm(f"pet_{i}") for i in range(4000)]
+    for need in model.PACED:
+        values = [p[need] for p in paces]
+        assert statistics.mean(values) == pytest.approx(
+            1 - R.PACE_SPREAD / 2, abs=0.005
+        )
+        assert min(values) < 1 - 0.9 * R.PACE_SPREAD and max(values) > 0.99
+    lags = [
+        model.day_lag(f"pet_{i % 200}", DAY + timedelta(days=i)) for i in range(4000)
+    ]
     assert statistics.mean(lags) == pytest.approx(R.LAG_MAX_MINUTES / 2, abs=0.5)
 
 
@@ -97,11 +123,11 @@ def test_settings_without_a_rhythm_are_the_plain_rates():
     """Settings built with no rhythm (tests, the balance sim) keep the old pace."""
     settings = model.Settings(tz=UTC)
     assert settings.pace == {}
-    assert settings.lag_minutes == 0.0
+    assert settings.lag_minutes(DAY) == 0.0
     assert model.next_wake(at(23), settings) == at(7, day=2)
 
 
-def test_pace_scales_each_needs_decay():
+def test_pace_scales_hunger_and_happiness_decay():
     start = at(9)
     pet = hatched(start)
     settings = model.Settings(
@@ -129,19 +155,38 @@ def test_pace_scales_decay_while_asleep():
     )
 
 
-def test_a_lagging_pet_wakes_after_wake_time():
-    settings = model.Settings(tz=UTC, lag_minutes=12.5)
+def test_a_lagging_pet_wakes_after_wake_time(lag):
+    settings = lag(12.5)
     assert model.next_wake(at(23), settings) == at(7, 12, day=2) + 30
     # In the lag itself the morning's wake is still ahead, not tomorrow's.
     assert model.next_wake(at(7, 5), settings) == at(7, 12) + 30
     assert model.next_wake(at(7, 13), settings) == at(7, 12, day=2) + 30
 
 
-def test_a_lagging_pet_sleeps_through_its_lag_and_wakes_once():
-    settings = model.Settings(tz=UTC, lag_minutes=15)
+def test_each_morning_has_its_own_lag():
+    """The wake follows that morning's lag, not the night's."""
+    settings = model.Settings(tz=UTC, rhythm_id="pet_a")
+    for n in range(1, 6):
+        morning = DAY + timedelta(days=n)
+        expected = at(7, day=1 + n) + model.day_lag("pet_a", morning) * MIN
+        assert model.next_wake(at(23, day=n), settings) == pytest.approx(expected)
+
+
+def test_a_lag_past_midnight_wakes_the_same_night(lag):
+    """A 23:50 wake with a 15-minute lag is 00:05: put to bed at 00:02, it
+    wakes three minutes later, not a day after."""
+    settings = lag(
+        15, bedtime=model.parse_hhmm("16:00"), wake_time=model.parse_hhmm("23:50")
+    )
+    assert model.next_wake(at(0, 2, day=2), settings) == at(0, 5, day=2)
+    assert model.next_wake(at(0, 6, day=2), settings) == at(0, 5, day=3)
+    assert model.next_wake(at(23, 55), settings) == at(0, 5, day=2)
+
+
+def test_a_lagging_pet_sleeps_through_its_lag_and_wakes_once(lag):
+    settings = lag(15)
     start = at(22)
     pet = hatched(start)
-    model.advance(pet, start, settings, NoLuck(), max_gap=None)
     pet.asleep, pet.wake_at = True, model.next_wake(start, settings)
     woke = []
     t = start
@@ -153,11 +198,10 @@ def test_a_lagging_pet_sleeps_through_its_lag_and_wakes_once():
     assert woke == [("morning", at(7, 15, day=2))]
 
 
-def test_a_lagging_pet_dozes_off_later():
+def test_a_lagging_pet_dozes_off_later(lag):
     """Nobody turns the lights out: it dozes off its lag after the plain pet."""
-    plain, lagging = model.Settings(tz=UTC), model.Settings(tz=UTC, lag_minutes=15)
     dozed = {}
-    for name, settings in (("plain", plain), ("lagging", lagging)):
+    for name, settings in (("plain", model.Settings(tz=UTC)), ("lagging", lag(15))):
         start = at(22)
         pet = hatched(start)
         pet.energy = 100.0
@@ -172,7 +216,8 @@ def test_a_lagging_pet_dozes_off_later():
 
 def test_two_pets_cared_for_together_fall_out_of_step():
     """The bug: same night, same care, same wake time. With the plain rates the
-    two logs are the same tick for tick; with each pet's rhythm they part."""
+    two logs are the same tick for tick; with each pet's rhythm few events of
+    the two share a tick."""
     start = at(5)
 
     def asleep(settings):
@@ -181,7 +226,7 @@ def test_two_pets_cared_for_together_fall_out_of_step():
         return pet, settings
 
     def twins(settings_a, settings_b):
-        return live([asleep(settings_a), asleep(settings_b)], start, 3)
+        return live([asleep(settings_a), asleep(settings_b)], start, 7)
 
     plain_a, plain_b = twins(model.Settings(tz=UTC), model.Settings(tz=UTC))
     assert plain_a == plain_b  # lockstep, the way it was
@@ -189,15 +234,18 @@ def test_two_pets_cared_for_together_fall_out_of_step():
     a, b = twins(
         paced("01JPETAAAAAAAAAAAAAAAAAAAA"), paced("01JPETBBBBBBBBBBBBBBBBBBBB")
     )
+    shared = total = 0
     for kind, reason in (
         ("call_started", "hunger"),
         ("call_started", "happiness"),
         ("woke_up", None),
         ("fell_asleep", None),
     ):
-        times_a, times_b = first(a, kind, reason), first(b, kind, reason)
+        times_a, times_b = ticks(a, kind, reason), ticks(b, kind, reason)
         assert times_a and times_b, (kind, reason)
-        assert not set(times_a) & set(times_b), (kind, reason, times_a, times_b)
+        shared += len(set(times_a) & set(times_b))
+        total += len(times_a)
+    assert shared / total < 0.25, (shared, total)
 
 
 def test_most_pairs_of_pets_call_apart():
@@ -206,18 +254,35 @@ def test_most_pairs_of_pets_call_apart():
     hours_to_call = (100 - R.CALL_THRESHOLDS["hunger"][0]) / R.HUNGER_DECAY
     gaps = []
     for i in range(1000):
-        pa, _ = model.rhythm(f"house{i}_a")
-        pb, _ = model.rhythm(f"house{i}_b")
-        gap = abs(hours_to_call / pa["hunger"] - hours_to_call / pb["hunger"]) * 60
-        gaps.append(gap)
+        pa, pb = model.rhythm(f"house{i}_a"), model.rhythm(f"house{i}_b")
+        gaps.append(abs(hours_to_call / pa["hunger"] - hours_to_call / pb["hunger"]))
+    gaps = [g * 60 for g in gaps]
     assert statistics.mean(gaps) > 25
     assert sum(g < R.TICK_MINUTES for g in gaps) / len(gaps) < 0.15
+
+
+def test_no_two_pets_share_their_mornings_for_long():
+    """Two pets wake in the same tick now and then (a fifth of mornings or less),
+    but never the same pair morning after morning: over two weeks no pair of 500
+    shares even half its mornings."""
+    tick = R.TICK_MINUTES
+    worst, same = 0, 0
+    for i in range(500):
+        together = 0
+        for n in range(14):
+            day = DAY + timedelta(days=n)
+            a, b = model.day_lag(f"house{i}_a", day), model.day_lag(f"house{i}_b", day)
+            together += a // tick == b // tick
+        worst, same = max(worst, together), same + together
+    assert same / (500 * 14) < 0.2
+    assert worst < 7
 
 
 async def test_two_pets_in_one_house_get_their_own_rhythm(hass) -> None:
     """The coordinator gives each pet the rhythm of its own id, and every model
     call it makes reads it through its settings."""
     from homeassistant.const import CONF_NAME
+    from homeassistant.util import dt as dt_util
     from pytest_homeassistant_custom_component.common import MockConfigEntry
 
     from custom_components.virtual_pet.const import DOMAIN
@@ -239,8 +304,12 @@ async def test_two_pets_in_one_house_get_their_own_rhythm(hass) -> None:
         await hass.async_block_till_done()
         entries.append(entry)
     pip, mew = (entry.runtime_data.settings for entry in entries)
-    assert (pip.pace, pip.lag_minutes) == model.rhythm("pet_pip")
-    assert (mew.pace, mew.lag_minutes) == model.rhythm("pet_mew")
-    assert (pip.pace, pip.lag_minutes) != (mew.pace, mew.lag_minutes)
+    assert (pip.pace, pip.rhythm_id) == (model.rhythm("pet_pip"), "pet_pip")
+    assert (mew.pace, mew.rhythm_id) == (model.rhythm("pet_mew"), "pet_mew")
+    assert pip.pace != mew.pace
+    today = dt_util.now().date()
     diag = await async_get_config_entry_diagnostics(hass, entries[0])
-    assert diag["now"]["rhythm"] == {"pace": pip.pace, "lag_minutes": pip.lag_minutes}
+    assert diag["now"]["rhythm"] == {
+        "pace": pip.pace,
+        "lag_minutes_today": model.day_lag("pet_pip", today),
+    }

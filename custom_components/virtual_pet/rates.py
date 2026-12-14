@@ -42,10 +42,12 @@ DISCIPLINE_DECAY = 0.25  # per awake hour: habits fade unless reminded (~4 a day
 # healthy weight), and so does slower energy with slower hunger (a responder's
 # pet gets heavy).
 PACE_SPREAD = 0.10
-# And its day runs up to this many minutes behind the house's: it wakes this long
-# after the wake time, and dozes off this much later when nobody puts it to bed.
-# This is what parts two pets' energy (a night tops both up to full).
-LAG_MAX_MINUTES = 20
+# And its day runs up to this many minutes behind the house's, a new amount each
+# day: it wakes that long after the wake time, and dozes off that much later when
+# nobody puts it to bed. This is what parts two pets' mornings and energy (a night
+# tops both up to full). The bands hold with a lag of 30 or 40; at 60 a missed
+# supper reaches the health floor.
+LAG_MAX_MINUTES = 30
 
 # --- While asleep (per hour) ----------------------------------------------
 

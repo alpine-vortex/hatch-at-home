@@ -662,7 +662,7 @@ Bedtime and wake time are targets: the pet may turn in up to an hour either side
 | Field | Default | What it does | Example |
 | --- | --- | --- | --- |
 | Bedtime | 23:00 | Drowsy 30 minutes before. If nobody puts it to bed, it dozes off an hour after. Turning lights-out off after bedtime costs a little happiness. | 23:00 |
-| Wake time | 07:00 | It wakes up on its own, up to 20 minutes after (each pet its own rhythm). | 07:00 |
+| Wake time | 07:00 | It wakes up on its own, up to 30 minutes after (each pet its own rhythm, a new amount each day). | 07:00 |
 | Bedtime lights | none | All off (from an hour before bedtime) plus a quiet house means bed. A light left on late doesn't keep it up past its bedtime. | bedroom lights |
 | Motion sensors | none | Movement in the last 10 minutes means the house isn't quiet yet. | indoor occupancy sensors |
 
@@ -932,12 +932,12 @@ its own settings.
 All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
 
 - **Its own rhythm:** each pet gets hungry and bored up to 10% more slowly than
-  the rates (never faster), each its own, and its day runs up to 20
-  minutes behind your wake time and bedtime (it wakes that much later, and dozes off
-  that much later if nobody puts it to bed). Its rhythm comes from the pet itself
-  and stays the same for its whole life, so two pets fed together at the same
-  moment ask for their next meal at different times. Diagnostics show it under
-  `now.rhythm`.
+  the rates (never faster), each its own and the same for its whole life, so two
+  pets fed together at the same moment usually ask for their next meal at
+  different times. Its day also runs up to 30 minutes behind your wake time and
+  bedtime, a new amount each day: it wakes that much later, and dozes off that much
+  later if nobody puts it to bed. Two pets may still wake together now and then, but
+  not morning after morning. Diagnostics show it under `now.rhythm`.
 - **Calls:** when hunger or happiness drops below 25, energy below 20, a poop
   sits for 8 hours, or it gets sick, the pet calls. You have 20 minutes to
   answer (feed, play, lights out, clean, medicine). A missed call is a
