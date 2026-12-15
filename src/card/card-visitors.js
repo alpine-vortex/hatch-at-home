@@ -136,13 +136,14 @@ class HatchPetCardVisitors extends HatchPetCardSeason {
     if (!this._visitorFree(s, now)) return;
     if (s.lookVisit === "rain") return; // the snail after rain came on this look: no visitor too (7b)
     const v = this._visitorDue(s) || this._visitorLate(s);
-    if (v && oncePerDay(`visit-${s.ids?.device}`, this._visitDay(s))) {
+    const visitorStarted = !!v && oncePerDay(`visit-${s.ids?.device}`, this._visitDay(s));
+    if (visitorStarted) {
       this._visitorStart(s, v);
       return;
     }
     // The snail after rain (7b): once a day on this screen, in the server's window, on a look
-    // the day's visitor isn't due on.
-    const r = !v && !s.lookVisit && !s.seasonVisit && this._rainSnailDue(s);
+    // no visitor started on this look (none due, or the day's visit was already spent).
+    const r = !visitorStarted && !s.lookVisit && !s.seasonVisit && this._rainSnailDue(s);
     if (r && oncePerDay(`visit-rain-${s.ids?.device}`, this._rainDay(s))) {
       this._visitorStart(s, r, { world: "woodland", count: false, rain: true });
       return;

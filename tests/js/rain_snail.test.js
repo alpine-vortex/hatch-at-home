@@ -103,6 +103,12 @@ test("never on a dark screen, over the season's visitor, or on a look the day's 
   due.tick();
   assert.deepStrictEqual(due.starts().map((c) => c.args[1].id), ["heron"], "the day's visitor first");
   assert.ok(![...ls.m.keys()].some((k) => k.startsWith("hatch-visit-rain-")), "the snail's day left for a later look");
+
+  const spentLs = store();
+  spentLs.setItem("hatch-visit-dev-Sat Dec 05 2026", "1");
+  const spent = make({ ls: spentLs, due: { id: "heron", name: "heron", hours: "day" } });
+  spent.tick();
+  assert.deepStrictEqual(spent.starts().map((c) => c.args[1].id), ["snail"], "a spent visitor yields this look to the rain snail");
 });
 
 test("a free screen is the visitor's: not free, no snail", () => {
