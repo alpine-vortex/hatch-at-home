@@ -95,7 +95,7 @@ test("patStep: 11+ is the quiet; pats in it do not count or extend it; the first
 
 // A card with the real _pat ladder around stubs that record what happens.
 function card({ calm = false, random = 0.99, klass = [], mood = "content", drawn = "adult", egg = false, asleep = false } = {}) {
-  const log = { reacted: [], animated: [], lines: [], hearts: 0, looks: 0, poses: 0 };
+  const log = { reacted: [], animated: [], lines: [], hearts: 0, looks: 0, poses: 0, togetherZones: [], patZones: [] };
   const classes = new Set(klass);
   const ctx = {
     calm: () => calm, Date, Number, Math: { ...Math, random: () => random }, MINE: 4, pick: (l) => l[0],
@@ -107,20 +107,32 @@ function card({ calm = false, random = 0.99, klass = [], mood = "content", drawn
       toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), [Symbol.iterator]: () => classes[Symbol.iterator]() } },
     pat: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) },
     species: { moods: ["content", "sleepy", "cozy"], frames: 2, extras: {}, reactions: {} },
-    moodState: mood, drawn, egg, asleep, poseUntil: 0 };
+    moodState: mood, drawn, egg, asleep, poseUntil: 0, together: { bodyKey: false } };
   const self = {
     ...ctx.api, ...adapters(), // the ledger the lean's timers go on (nothing is scheduled)
     _patOn: () => true, _swiped: false, _tapped: () => {}, _chirp: () => {}, _look: () => { log.looks++; },
     _animate: (_s, _el, cls) => log.animated.push(cls), _moving: () => {},
     _reactFrames: (_s, kind, opts) => log.reacted.push([kind, opts]),
+    _togetherPat: (slide, step, spot) => {
+      if (!slide.together.bodyKey) return false;
+      log.togetherZones.push(spot.zone);
+      return step.n <= 2 ? "anim" : false;
+    },
+    _patMove: (slide, step, spot, reacting, still) => {
+      if (!slide.together.bodyKey) return ctx.api._patMove.call(self, slide, step, spot, reacting, still);
+      log.patZones.push(spot.zone);
+      return "anim";
+    },
     _patPose: () => { log.poses++; }, _bondHearts: () => { log.hearts++; },
     _patMayTalk: () => true, _line: (_s, _c, text) => log.lines.push(text), _fresh: (_s, _k, list) => list[0],
     _lines: (_s, _k, normal) => ({ text: normal }), _state: () => ({ state: "adult" }), _show: () => {}, _poseEnd: () => {},
   };
-  const tap = (x, y, at) => {
+  const tap = (x, y, at, bodyKey = false) => {
     const real = Date.now;
     Date.now = () => 1e12 + at;
-    try { ctx.api._pat.call(self, s, { stopPropagation() {}, detail: x === undefined ? 0 : 1, clientX: x, clientY: y }); } finally { Date.now = real; }
+    s.together.bodyKey = bodyKey;
+    try { ctx.api._pat.call(self, s, { stopPropagation() {}, detail: x === undefined ? 0 : 1, clientX: x, clientY: y }); }
+    finally { s.together.bodyKey = false; Date.now = real; }
   };
   return { s, log, tap, classes };
 }
@@ -171,6 +183,13 @@ test("the table: the body wiggles, its third pat is ticklish, 4-6 the habit move
   for (let i = 0; i < 12; i++) q.tap(...HEAD_L, 1000 + i * 1000);
   assert.deepStrictEqual(q.log.animated.slice(-2), ["pat-soft", "pat-soft"], "past 10: pat-soft only");
   assert.strictEqual(q.log.reacted.filter((r) => r[0] === "flopped").length, 1, "one flop");
+});
+
+test("the third B key pat reaches the body tickle zone", () => {
+  const b = card();
+  for (let i = 0; i < 3; i++) b.tap(undefined, undefined, 1000 + i * 500, true);
+  assert.deepStrictEqual(b.log.togetherZones, ["body", "body", "body"]);
+  assert.deepStrictEqual(b.log.patZones, ["body"], "the first two are species-play beats; the third falls through to the body pat");
 });
 
 test("the head's third pat gives a heart; PAT_SPOT only for n <= 3", () => {

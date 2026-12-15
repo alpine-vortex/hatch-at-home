@@ -1171,7 +1171,8 @@ class HatchPetCardTick extends HatchPetCardSitter {
     s.patRun = step.run;
     if (s.egg) return this._patEgg(s, step, still, now);
     if (s.asleep) return this._patAsleep(s, step, still, now);
-    const spot = patZone(Number.isFinite(e.clientX) ? s.pat.getBoundingClientRect() : null, e.clientX, e.clientY, e.detail);
+    let spot = patZone(Number.isFinite(e.clientX) ? s.pat.getBoundingClientRect() : null, e.clientX, e.clientY, e.detail);
+    if (s.together?.bodyKey) spot = { ...spot, zone: "body" };
     // A reaction running plays whole: the pat still speaks, but adds no move of its own.
     const reacting = s.poseUntil > now;
     if (step.quiet) { // the 8 s after the flop: a soft pat, the cozy frame kept, no line, nothing counted
