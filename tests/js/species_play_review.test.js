@@ -1,0 +1,80 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const ROOT = path.join(__dirname, "..", "..");
+const read = file => fs.readFileSync(path.join(ROOT, file), "utf8");
+const cardSource = require("./card-source");
+const method = (source, name) => source.match(new RegExp(`\\n  ${name}\\([^\\n]*\\) \\{[\\s\\S]*?\\n  \\}\\n`))[0];
+const konst = (source, name) => source.match(new RegExp(`\\nconst ${name} = [^\\n]*;[^\\n]*\\n`))[0];
+
+test("_freeBody can ignore only the status page when joining from it", () => {
+  const tick = cardSource;
+  const ctx = { Date, IDLE_MOODS: new Set(["content"]), card: null };
+  vm.runInNewContext(`${konst(tick, "IDLE_MOODS")}class Card {${method(tick, "_freeBody")}}this.check = Card.prototype._freeBody;`, ctx);
+  const s = {
+    species: {}, asleep: false, calling: false, scene: false, linking: false, power: false, visitor: false,
+    moodState: "content", screen: { classList: { contains: name => name === "show-status" } },
+    poseUntil: 0, propUntil: 0, flairUntil: 0, movingUntil: 0,
+  };
+  const card = { _owned: () => false };
+  assert.equal(ctx.check.call(card, s), false, "Status still blocks ordinary body actions");
+  assert.equal(ctx.check.call(card, s, { status: false }), true, "the status page alone is exempt");
+  s.movingUntil = Date.now() + 1000;
+  assert.equal(ctx.check.call(card, s, { status: false }), false, "a moving body remains busy");
+});
+
+function joinHarness({ busy }) {
+  const source = read("src/card/together-controller.js");
+  const join = source.match(/    function join\(\) \{[\s\S]*?\n    \}\n    function move\(/)[0].replace(/\n    function move\($/, "");
+  let status = true;
+  const log = [];
+  const s = { screen: { classList: { contains: name => name === "show-status" && status } } };
+  const card = {
+    _freeBody: (_s, options) => { log.push(["free", options]); return !busy; },
+    _toggleStatus: () => { log.push(["close"]); status = false; },
+    _activityOpen: () => { log.push(["open"]); return true; },
+    _habitatSync: () => {},
+  };
+  const ctx = {
+    ready: () => true, s, card, message: () => {}, clear: () => {}, begin: () => {}, state: { layout: 0 },
+    start: () => {}, title: "Test", line: () => "", buttons: () => [], board: () => {}, options: {},
+    session: null, rest: () => {},
+  };
+  vm.runInNewContext(`${join}this.join = join;`, ctx);
+  return { join: ctx.join, log, isStatusOpen: () => status };
+}
+
+test("join leaves Status open when the body is busy", () => {
+  const h = joinHarness({ busy: true });
+  h.join();
+  assert.equal(h.isStatusOpen(), true);
+  assert.equal(h.log.length, 1);
+  assert.equal(h.log[0][0], "free");
+  assert.equal(h.log[0][1].status, false);
+});
+
+test("join closes Status and opens the round when the body is free", () => {
+  const h = joinHarness({ busy: false });
+  h.join();
+  assert.equal(h.isStatusOpen(), false);
+  assert.deepEqual(h.log.map(row => row[0]), ["free", "close", "open"]);
+});
+
+test("the Status entry button is disabled whenever the body cannot start a round", () => {
+  const source = read("src/card/card-together.js");
+  const ctx = { WoodlandRules: { titles: { bird: "Woodland Play" } } };
+  vm.runInNewContext(`class Card {${method(source, "_togetherLinks")}}this.render = Card.prototype._togetherLinks;`, ctx);
+  const slide = {};
+  const play = { id: "bird", ready: () => true };
+  const card = {
+    _togetherFor: () => play,
+    _freeBody: (_s, options) => options.status === false && !slide.busy,
+  };
+  slide.busy = true;
+  assert.match(ctx.render.call(card, slide, value => value), /together-entry[^>]* disabled/);
+  slide.busy = false;
+  assert.match(ctx.render.call(card, slide, value => value), /together-entry[^>]*>Woodland Play/);
+});

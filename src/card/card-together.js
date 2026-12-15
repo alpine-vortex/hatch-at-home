@@ -125,7 +125,7 @@ class HatchPetCardTogether extends HatchPetCardWorldPuzzles {
   _togetherLinks(s,escape) {
     const play=this._togetherFor(s);
     if(!play)return "";
-    const disabled=play.ready() ? "" : " disabled";
+    const disabled=play.ready() && this._freeBody(s,{status:false}) ? "" : " disabled";
     return `<div class="together-links">
       <button class="together-entry" data-focus="species-play"${disabled}>${escape(WoodlandRules.titles[play.id])}</button>
       <button class="together-entry" data-focus="body-pat"${disabled}>Body pat</button>

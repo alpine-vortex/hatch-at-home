@@ -148,10 +148,10 @@ class HatchPetCardTick extends HatchPetCardSitter {
   }
 
   // Free but for a line being said: a move with no words may play over it (fresh-moment 7).
-  _freeBody(s) {
+  _freeBody(s, { status = true } = {}) {
     const now = Date.now();
     return s.species && !s.asleep && !s.calling && !this._owned(s) && !s.scene && !s.linking && !s.power && !s.visitor &&
-      IDLE_MOODS.has(s.moodState) && !s.screen.classList.contains("show-status") &&
+      IDLE_MOODS.has(s.moodState) && (!status || !s.screen.classList.contains("show-status")) &&
       !(s.poseUntil > now) && !(s.propUntil > now) && !(s.flairUntil > now) && !(s.movingUntil > now);
   }
 

@@ -424,11 +424,8 @@ const TogetherScenes = (() => {
     }
     function join() {
       if (!ready()) return;
+      if (!card._freeBody(s, { status: false })) return;
       if (s.screen.classList.contains("show-status")) card._toggleStatus(s);
-      if (!card._freeBody(s)) {
-        message("Give me a moment, then try again.");
-        return;
-      }
       clear();
       begin(state.layout);
       const ok = card._activityOpen(s, {
