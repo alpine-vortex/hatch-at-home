@@ -199,6 +199,25 @@ test("storage that reads but won't write (full, private mode): the ring lives in
   assert.strictEqual(page.todayBitAvoid("d1", 301), 9);
 });
 
+test("memory wins over stale readable storage after a write fails", () => {
+  const store = storage();
+  store.setItem("hatch-bag-k", JSON.stringify({ t: 1, r: [0] }));
+  store.setItem("hatch-todaybit-d1", JSON.stringify({ t: 299, h: 1, a: null }));
+  store.setItem = () => { throw new Error("quota"); };
+  const page = load(store);
+
+  const random = Math.random;
+  try {
+    Math.random = () => 0;
+    assert.strictEqual(page.freshPick("k", ["a", "b"]), "b");
+    assert.strictEqual(page.freshPick("k", ["a", "b"]), "a", "the new ring overrides the stale readable ring");
+  } finally {
+    Math.random = random;
+  }
+  page.todayBitTold("d1", 9, 300);
+  assert.strictEqual(page.todayBitAvoid("d1", 301), 9, "the newer told bit overrides the stale record");
+});
+
 test("a ring cleared from storage is gone (memory holds only what storage refused)", () => {
   const store = storage();
   const page = load(store);

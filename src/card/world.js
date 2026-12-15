@@ -413,13 +413,14 @@ function turnPick(list, salt = "", date = turnNow()) {
 const TODAY_BIT_PREFIX = "hatch-todaybit-";
 function todayBitRead(device) {
   const key = `${TODAY_BIT_PREFIX}${device}`;
+  if (todayBitRead.mem?.has(key)) return todayBitRead.mem.get(key);
   let rec = null;
   try {
     rec = JSON.parse(localStorage.getItem(key) || "null");
   } catch (err) {
     // no storage: memory
   }
-  return rec || todayBitRead.mem?.get(key) || null;
+  return rec || null;
 }
 // The bit hash today's line must not repeat: yesterday's, if one was told.
 function todayBitAvoid(device, day = dayOrdinal()) {
@@ -445,10 +446,12 @@ function freshPick(key, list, keep, prefer) {
   if (n < 2) return list?.[0];
   const full = `${BAG_PREFIX}${key}`;
   const mem = (freshPick.mem ??= new Map()); // only what storage refused
-  let ring = null;
+  let ring = mem.has(full) ? mem.get(full) : null;
   try {
-    const kept = JSON.parse(localStorage.getItem(full) || "null");
-    if (Array.isArray(kept?.r)) ring = kept.r;
+    if (ring === null) {
+      const kept = JSON.parse(localStorage.getItem(full) || "null");
+      if (Array.isArray(kept?.r)) ring = kept.r;
+    }
   } catch (err) {
     // no storage (or a ring that isn't ours): memory
   }
@@ -560,13 +563,14 @@ function openingPick(options, salt, last = null, date = turnNow()) {
 const OPENING_PREFIX = "hatch-opening-";
 function openingLast(key) {
   const full = `${OPENING_PREFIX}${key}`;
+  if (openingLast.mem?.has(full)) return openingLast.mem.get(full);
   try {
     const rec = JSON.parse(localStorage.getItem(full) || "null");
     if (rec && typeof rec.id === "string") return rec.id;
   } catch (err) {
     // no storage: memory
   }
-  return openingLast.mem?.get(full) ?? null;
+  return null;
 }
 function openingTold(key, id, day = dayOrdinal()) {
   const full = `${OPENING_PREFIX}${key}`;

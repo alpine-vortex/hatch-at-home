@@ -121,6 +121,15 @@ test("the last opening is kept per device and slot ({t, id}, no text), and in me
   assert.strictEqual(bare.openingLast("d1|morning"), "pose");
 });
 
+test("the in-memory opening wins over stale readable storage after a write fails", () => {
+  const store = storage();
+  store.setItem("hatch-opening-d1|morning", JSON.stringify({ t: 99, id: "stretch" }));
+  store.setItem = () => { throw new Error("quota"); };
+  const { openingLast, openingTold } = load(store);
+  openingTold("d1|morning", "pose", 100);
+  assert.strictEqual(openingLast("d1|morning"), "pose");
+});
+
 // ---- _openingTick: waits for a free body, plays once, spends the slot's key only when it plays ----
 
 function tick({ options = ["pose"] } = {}) {
