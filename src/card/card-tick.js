@@ -347,7 +347,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
     const device = s.ids?.device;
     // A later beat of the opening plays only while nothing else took the screen or the body.
     // And only on the slide still on show: _go stops the group on a slide left (Luna, slice 2).
-    const still = () => this._slides?.[this._index] === s && !s.scene && !s.calling && !s.asleep && !this._owned(s) && !this._petOneShot(s);
+    const still = () => this._slides?.[this._index] === s && !s.screen.classList.contains("show-status") && !s.scene && !s.calling && !s.asleep && !this._owned(s) && !this._petOneShot(s);
     const pose = (frames, ms) => {
       s.poseFrames = frames;
       s.poseUntil = now + ms;
@@ -364,7 +364,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
       }
       case "basket": // over to the basket (it sits at the right) and a poke; it still opens only on a tap
         this._hold(s, s.pet, "wander-r", 2200, { remove: ["wander-r", "look"] });
-        this._later(s, 1150, () => still() && this._animate(s, s.pet, "perk", 320), { group: "opening" });
+        this._later(s, 1150, () => still() && this._animate(s, s.pet, "perk", 320), { group: "opening", hidden: "tab" });
         return 3100;
       case "costume": // today's hat, no line (the first look's lines play over it)
         this._costume(s, seasonNow(this._config), null);
@@ -390,7 +390,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
             if (!still()) return;
             s.stretched = Date.now(); // the woke_up moment's own stretch is skipped (card-moment)
             this._animate(s, s.pet, "stretch", 1100);
-          }, { group: "opening" });
+          }, { group: "opening", hidden: "tab" });
         }
         return isCalm ? 2500 : 2700;
       }

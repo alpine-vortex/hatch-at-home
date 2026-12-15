@@ -202,3 +202,34 @@ test("_openingTick: nothing applies, so no key is spent and the usual first move
   assert.deepStrictEqual([...spent], []);
   assert.strictEqual(s.firstMoveAt, due);
 });
+
+function stretchOpening() {
+  const w = world({
+    methods: ["_openingPlay"],
+    screen: true,
+    returns: { _openingYawn: ["yawn", "yawn"] },
+  });
+  w.slide.screen.classList.add("show-status");
+  const moves = [];
+  w.card._animate = (_s, _pet, cls) => moves.push(cls);
+  w.card._show = () => {};
+  w.card._openingPlay(w.slide, "stretch");
+  return { w, moves };
+}
+
+test("opening stretch: Status opened before 1.6 s leaves the yawn unstretched", () => {
+  const { w, moves } = stretchOpening();
+  w.advance(1600);
+  assert.deepStrictEqual(moves, []);
+  assert.strictEqual(w.slide.stretched, undefined);
+});
+
+test("opening stretch: a hidden tab drains the later beat", () => {
+  const { w, moves } = stretchOpening();
+  assert.strictEqual(w.director.pending(w.slide), 1);
+  w.director.hidden("tab");
+  assert.strictEqual(w.director.pending(w.slide), 0);
+  w.advance(1600);
+  assert.deepStrictEqual(moves, []);
+  assert.strictEqual(w.slide.stretched, undefined);
+});

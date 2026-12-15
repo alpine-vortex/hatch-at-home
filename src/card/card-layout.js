@@ -883,7 +883,7 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     if (wasSettings) this._settingsReact(s); // closed from the sheet: the pet's word on a change
     else if (!open) {
       s.settingsChanged = null;
-      this._perk(s); // the pet is back: it perks up (F13)
+      if (!this._petOneShot(s)) this._perk(s); // the pet is back: it perks up (F13)
     }
     if (s === this._slides[this._index]) {
       this._card.querySelector(".statusbtn").setAttribute("aria-pressed", open ? "true" : "false");

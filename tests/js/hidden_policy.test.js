@@ -94,7 +94,7 @@ test("entries that are not listed still fire on time after a hidden tab (backlig
 test("the listed sites carry hidden: \"tab\" and the unlisted state-changing ones do not (source guard)", () => {
   const files = ["card-flair", "card-season", "card-moment", "card-visit", "card-tick", "card-visitors"];
   const tabbed = files.reduce((n, f) => n + (read(`src/card/${f}.js`).match(/hidden: "tab"/g) || []).length, 0);
-  assert.strictEqual(tabbed, 13, "flair 1, season 4, bubble pop, hearts, sparkle, house fx, robot, speck, find ring, birthday paint");
+  assert.strictEqual(tabbed, 15, "flair 1, season 4, bubble pop, hearts, sparkle, house fx, robot, speck, find ring, birthday paint, opening basket and stretch");
   assert.match(read("src/card/card-fetch.js"), /key: "fetch.motion", hidden: "tab", undo: finish/);
   assert.match(read("src/card/card-shore-crab.js"), /\.\.\.SHORE_CRAB_MOTION, hidden: "tab"/);
   const habitat = read("src/card/card-habitat.js");
@@ -104,5 +104,5 @@ test("the listed sites carry hidden: \"tab\" and the unlisted state-changing one
   assert.match(read("src/card/card-base.js"), /if \(x\.together\) this\._togetherDrop\(x\)/);
   const all = fs.readdirSync(path.join(ROOT, "src/card")).filter((f) => f.endsWith(".js") && f !== "interaction-director.js")
     .reduce((n, f) => n + (read(`src/card/${f}`).match(/hidden: "tab"/g) || []).length, 0);
-  assert.strictEqual(all, 18, "fetch, crab, habitat and species play also finish or clear their visual beats on a hidden tab");
+  assert.strictEqual(all, 20, "fetch, crab, habitat, species play and opening beats also finish or clear their visual beats on a hidden tab");
 });

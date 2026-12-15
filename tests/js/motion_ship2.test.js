@@ -93,6 +93,22 @@ test("only a close that moves starts the wipe: the card's own state is closed at
   assert.match(m, /s\.screen\.classList\.toggle\("show-status", open\);/); // not held for the wipe
 });
 
+test("closing Status skips its perk during a one-shot and keeps it otherwise", () => {
+  for (const oneShot of [true, false]) {
+    const w = world({
+      methods: ["_toggleStatus"],
+      screen: true,
+      watch: ["_perk"],
+      returns: { _petOneShot: oneShot },
+      fields: { _card: { querySelector: () => ({ setAttribute() {} }) } },
+      slide: (el) => ({ status: el("status") }),
+    });
+    w.slide.screen.classList.add("show-status");
+    w.card._toggleStatus(w.slide);
+    assert.strictEqual(w.calls.filter((c) => c.name === "_perk").length, oneShot ? 0 : 1);
+  }
+});
+
 test("the game counter is a flip-clock: rotateX away and back in two steps, the swap at the edge, a win keeps the perk", () => {
   assert.match(src, /@keyframes flip-clock \{ 0%, 100% \{ rotate: x 0deg; \} 50% \{ rotate: x 90deg; \} \}/);
   assert.match(rule(".game .gnum.flip"), /animation: flip-clock \.16s steps\(2\);/);
