@@ -42,5 +42,16 @@
   },
   "signature": {"adult": ["adult_croak_1", "adult_croak_2"]},
   "waves": {"baby": ["baby_wave_1", "baby_wave_2"], "teen": ["teen_wave_1", "teen_wave_2"], "adult": ["adult_wave_1", "adult_wave_2"]},
-  "acts": {"eat": ["baby", "teen", "adult"], "cheer": ["baby", "teen", "adult"], "pat": ["baby", "child", "teen", "adult"], "refuse": ["baby", "teen", "adult"], "aww": ["baby", "teen", "adult"], "ready": ["baby", "teen", "adult"], "splash": ["baby", "teen", "adult"]}
+  "acts": {"eat": ["baby", "teen", "adult"], "cheer": ["baby", "teen", "adult"], "pat": ["baby", "child", "teen", "adult"], "refuse": ["baby", "teen", "adult"], "aww": ["baby", "teen", "adult"], "ready": ["baby", "teen", "adult"], "splash": ["baby", "teen", "adult"]},
+  "together": {
+    "version": 1, "activity": "chorus", "routes": ["Near","Far"],
+    "art": {"head":"together_head","body":"together_body","feed":"together_feed","clean":"together_clean","lights":"together_lights","invite":"together_invite","work":"together_work"},
+    "pieces": {"gift":"frog_silhouette","alternate":"ripple_ring","detail":"opening_bud","meal":"tongue_tip","wash":"small_splash"},
+    "poses": {
+      "baby": {"anchor":[0.625,0.578],"head":"pat_1","body":"pat_2","invite":"ready_1","work":"excited_1","feed":"eat_1","clean":"splash_1","lights":"asleep_1","contact":[0.787,0.75],"blanket":[48,205,208,229]},
+      "child": {"anchor":[0.602,0.453],"head":"pat_1","body":"pat_2","invite":"content_1","work":"croak_1","feed":"croak_1","clean":"croak_1","lights":"asleep_1","contact":[0.812,0.65],"blanket":[38,198,216,229]},
+      "teen": {"anchor":[0.656,0.281],"head":"pat_1","body":"pat_2","invite":"ready_1","work":"excited_1","feed":"eat_1","clean":"splash_1","lights":"asleep_1","contact":[0.887,0.65],"blanket":[24,188,232,229]},
+      "adult": {"anchor":[0.711,0.375],"head":"pat_1","body":"pat_2","invite":"ready_1","work":"croak_1","feed":"eat_1","clean":"splash_1","lights":"asleep_1","contact":[0.887,0.65],"blanket":[18,193,236,229]}
+    }
+  }
 }

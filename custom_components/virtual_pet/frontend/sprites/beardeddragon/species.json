@@ -99,5 +99,16 @@
   },
   "signature": {"adult": ["adult_bask_1", "adult_bask_2"]},
   "waves": {"baby": ["baby_wave_1", "baby_wave_2"], "teen": ["teen_wave_1", "teen_wave_2"], "adult": ["adult_wave_1", "adult_wave_2"]},
-  "acts": {"eat": ["baby", "teen", "adult"], "cheer": ["baby", "teen", "adult"], "pat": ["baby", "child", "teen", "adult"], "refuse": ["baby", "teen", "adult"], "aww": ["baby", "teen", "adult"], "ready": ["baby", "teen", "adult"], "splash": ["baby", "teen", "adult"]}
+  "acts": {"eat": ["baby", "teen", "adult"], "cheer": ["baby", "teen", "adult"], "pat": ["baby", "child", "teen", "adult"], "refuse": ["baby", "teen", "adult"], "aww": ["baby", "teen", "adult"], "ready": ["baby", "teen", "adult"], "splash": ["baby", "teen", "adult"]},
+  "together": {
+    "version": 1, "activity": "shadows", "routes": ["Tall","Broad"],
+    "art": {"head":"together_head","body":"together_body","feed":"together_feed","clean":"together_clean","lights":"together_lights","invite":"together_invite","work":"together_work"},
+    "pieces": {"gift":"lamp","alternate":"screen_rock","detail":"silhouette_cutout","meal":"cricket","wash":"shade_patch"},
+    "poses": {
+      "baby": {"anchor":[0.672,0.578],"head":"pat_1","body":"pat_2","invite":"ready_1","work":"excited_1","feed":"eat_1","clean":"splash_1","lights":"asleep_1","contact":[0.75,0.7],"blanket":[40,208,216,229]},
+      "child": {"anchor":[0.742,0.547],"head":"pat_1","body":"pat_2","invite":"content_1","work":"beard_puff_1","feed":"beard_puff_1","clean":"beard_puff_1","lights":"asleep_1","contact":[0.787,0.675],"blanket":[22,206,232,229]},
+      "teen": {"anchor":[0.766,0.469],"head":"pat_1","body":"pat_2","invite":"ready_1","work":"excited_1","feed":"eat_1","clean":"splash_1","lights":"asleep_1","contact":[0.9,0.575],"blanket":[0,203,256,229]},
+      "adult": {"anchor":[0.797,0.531],"head":"pat_1","body":"pat_2","invite":"ready_1","work":"bask_1","feed":"eat_1","clean":"splash_1","lights":"asleep_1","contact":[0.875,0.562],"blanket":[2,203,252,229]}
+    }
+  }
 }

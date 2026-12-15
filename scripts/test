@@ -6,4 +6,5 @@ node scripts/build-card.js # the card from src/card/ (pytest's filters can skip 
 .venv/bin/ruff check .
 .venv/bin/ruff format --check .
 .venv/bin/pytest "$@"
-node --test tests/js/*.test.js # the card's pure helpers (visitorDay)
+.venv/bin/python dev/bench/together/test_finish.py
+node --test tests/js/*.test.js dev/bench/together/*.test.js

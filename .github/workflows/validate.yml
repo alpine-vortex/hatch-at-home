@@ -98,6 +98,31 @@ jobs:
           node scripts/check-release-card.js
       - run: HATCH_CARD_MIN=1 node --test tests/js/leak_guard.test.js tests/js/audio_suspend.test.js tests/js/lazy_card.test.js
 
+  # Keep the two browser suites separate from the timed unit-test job.
+  species:
+    needs: gate
+    if: needs.gate.outputs.passed != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - run: scripts/setup
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.64.1-${{ runner.os }}-${{ matrix.browser }}
+      - run: npm install --no-save playwright@1.64.1 && npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node dev/bench/together/export.js --check ${{ matrix.browser }}
+      - run: node dev/bench/together/normal-check.js ${{ matrix.browser }}
+      - run: .venv/bin/python -m pytest -q tests/bench_together.py
+        env:
+          HATCH_TEST_BROWSER: ${{ matrix.browser }}
+
   # scripts/card-check against a throwaway HA: navigation, the status screen,
   # action feedback, the editor, and no errors in the browser console.
   card:

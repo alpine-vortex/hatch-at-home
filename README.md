@@ -72,7 +72,7 @@ Pick a world and its little device. Each starts with its own first pet.
 - 🧬 **Own personality!** Traits, tricks, a family that goes on
 - 💌 **Wishes, dreams and visitors!** A little news every day
 - 💛 **Bonds!** It gets to know each person at home
-- 🎃 **Seasons!** Halloween, Thanksgiving and winter lights
+- 🎃 **Seasons!** Halloween, Thanksgiving, winter lights, new year, spring and summer
 - 📱 **Phone alerts!** Optional, with buttons to answer
 
 ## 🏠 IT KNOWS YOUR HOUSE!

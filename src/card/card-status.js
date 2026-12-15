@@ -170,6 +170,7 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       ${!teenOrAdult && this._quirk(s) ? row(null, "quirk", `<span>${QUIRK_NAMES[this._quirk(s)]}</span>`).replace('class="row"', 'class="row quirkrow"') : ""}
       ${stageAttrs.personality && teenOrAdult ? row(null, "personality", `<span>${escape(stageAttrs.personality.replaceAll("_", " "))}</span>`) : ""}
       ${fieldNote ? row(null, "nature", `<span>${escape(fieldNote)}</span>`).replace('class="row"', 'class="row naturerow"') : ""}
+      ${this._togetherLinks?.(s,escape) || ""}
       ${nextStage ? row(null, nextStage[0], `<span>${nextStage[1]}</span>`) : ""}
       ${nextEgg ? row(null, "next egg", `<span>${escape(nextEgg)}</span>`) : ""}
       ${layLink ? `<button class="laylink">${SETUP_COPY.layLink}</button>` : ""}
@@ -182,6 +183,7 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       <div class="status-feedback" role="status" aria-live="polite" hidden></div>`;
     if (!this._setStatus(s, html)) return;
     // The friends row says what it counts (UX8 F9); the tap is not a tap on the screen behind.
+    this._togetherStatus?.(s);
     const friends = s.status.querySelector(".friendsrow");
     friends?.addEventListener("click", (e) => {
       e.stopPropagation();

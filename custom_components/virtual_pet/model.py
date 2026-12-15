@@ -502,6 +502,32 @@ def _visit(v: Any) -> dict[str, Any] | None:
     return out
 
 
+def _after_rain(v: Any) -> dict[str, Any] | None:
+    """The snail-after-rain window as loaded (daily-variety 7b): an ISO day, a
+    world and a numeric window no longer than one, else None (no snail; the next rain stopping in
+    the day sets one). A later version's keys are kept."""
+    if not (
+        isinstance(v, dict)
+        and _str(v.get("day"))
+        and _str(v.get("world"))
+        and _num(v.get("from"))
+        and _num(v.get("until"))
+    ):
+        return None
+    try:
+        date.fromisoformat(v["day"])
+    except ValueError:
+        return None
+    # A window that ends before it starts, or runs longer than one, is damage, not a
+    # snail: it would credit on the next tick (Luna, 7b).
+    if not 0 < float(v["until"]) - float(v["from"]) <= R.AFTER_RAIN_HOURS * 3600 + 1:
+        return None
+    out = dict(v)
+    out["from"], out["until"] = float(v["from"]), float(v["until"])
+    out["credited"] = v.get("credited") is True
+    return out
+
+
 def collection_from(v: Any) -> dict[str, dict[str, Any]]:
     """The device's collection, {world: {visitors: {id: day}, finds: {id: day}}}:
     a world that isn't a str key with a dict page is dropped, the rest kept.
@@ -521,9 +547,10 @@ def collection_from(v: Any) -> dict[str, dict[str, Any]]:
 
 def basket_from(v: Any) -> list[dict[str, Any]]:
     """The basket as loaded (plan visitors v2 §6): each entry a dict with a str
-    id and world, `new` a bool (set when it was rolled) and `from` a str
-    visitor id or absent; a later version's keys are kept. Bad entries are
-    dropped. Ids no worlds.json knows are kept: the coordinator trims to the
+    id and world, `new` a bool (set when it was rolled), `from` a str visitor
+    id or absent, and `day` the local date it came (daily-variety 3) or absent
+    (an older save's: never today); a later version's keys are kept. Bad
+    entries are dropped. Ids no worlds.json knows are kept: the coordinator trims to the
     first BASKET_SIZE known entries plus every unknown one (review V-B #9)."""
     out = []
     for entry in v if isinstance(v, list) else []:
@@ -537,6 +564,8 @@ def basket_from(v: Any) -> list[dict[str, Any]]:
         entry["new"] = entry.get("new") is True
         if not _str(entry.get("from")):
             entry.pop("from", None)
+        if not _str(entry.get("day")):
+            entry.pop("day", None)
         out.append(entry)
     return out
 
@@ -736,6 +765,9 @@ class PetState:
     # device's, kept across generations; no person is in either.
     visit: dict[str, Any] | None = None
     collection: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # The snail after rain (daily-variety 7b): the day's window once the house's
+    # rain stopped, {day, world, from, until, credited}; the device's, like visit.
+    after_rain: dict[str, Any] | None = None
     # Finds (plan visitors v2 §2-§3): up to BASKET_SIZE known finds waiting for
     # a tap, [{id, world, new, from?}] (credited to the collection when rolled;
     # `new`: first of its kind then), and when the next roll is due (None:
@@ -919,6 +951,7 @@ class PetState:
         kwargs["bonds"] = bonds_from(kwargs.get("bonds"))
         kwargs["favourites"] = _str_map(kwargs.get("favourites"))
         kwargs["visit"] = _visit(kwargs.get("visit"))
+        kwargs["after_rain"] = _after_rain(kwargs.get("after_rain"))
         kwargs["collection"] = collection_from(kwargs.get("collection"))
         kwargs["basket"] = basket_from(kwargs.get("basket"))
         kwargs["social"] = social_from(kwargs.get("social"))
@@ -977,6 +1010,7 @@ class PetState:
             "bonds": bonds_from,
             "collection": collection_from,  # the device's, lifelong
             "visit": _visit,  # an uncredited visit still gets its credit
+            "after_rain": _after_rain,  # and the snail's (7b)
             "basket": basket_from,  # finds waiting for a tap
         }
         for key, read in readers.items():
@@ -1112,7 +1146,9 @@ def character_for(pet_id: str, born: float) -> Character:
     )
 
 
-def keepsake(state: PetState, world: str, pet_id: str) -> str | None:
+def keepsake(
+    state: PetState, world: str, pet_id: str, shared_ids: set[str]
+) -> str | None:
     """The find it keeps by it: one of the first finds (KEEPSAKE_FROM, by the day
     found) in its world's page of the collection, picked by its id, so two pets
     with the same finds may still treasure different ones. It settles once it
@@ -1121,7 +1157,12 @@ def keepsake(state: PetState, world: str, pet_id: str) -> str | None:
     finds = page.get("finds") if isinstance(page, dict) else None
     if not isinstance(finds, dict) or not finds:
         return None
-    first = sorted(finds, key=lambda f: (str(finds[f]), f))[:KEEPSAKE_FROM]
+    # A stale save can contain unknown or gift-only entries. Filter before
+    # taking the first three so those entries cannot affect the public pick.
+    eligible = finds.keys() & shared_ids
+    if not eligible:
+        return None
+    first = sorted(eligible, key=lambda f: (str(finds[f]), f))[:KEEPSAKE_FROM]
     return first[zlib.crc32(f"keepsake-{pet_id}".encode()) % len(first)]
 
 
@@ -2550,6 +2591,7 @@ def lay_egg(
     egg.unknown.pop("outing", None)
     egg.unknown.pop("shore_crab", None)
     egg.unknown.pop("habitat", None)
+    egg.unknown.pop("together", None)
     egg.unknown.pop("family_bedtime", None)
     egg.unknown.pop("household_hop", None)
     egg.unknown.pop("tasting", None)
@@ -2558,6 +2600,7 @@ def lay_egg(
     # its world no longer matches) and the collection, across generations.
     egg.visit = copy.deepcopy(state.visit)
     egg.collection = copy.deepcopy(state.collection)
+    egg.after_rain = copy.deepcopy(state.after_rain)  # its snail's credit too (7b)
     # Finds wait in the basket, even across a world change; the egg can't roll,
     # so the find clock starts again when the hatchling can (review V-B #8).
     egg.basket = copy.deepcopy(state.basket)
@@ -3299,6 +3342,7 @@ def refuse_hop_settle(state: PetState) -> str | None:
 
 def _board_find(
     state: PetState,
+    now: float,
     day: str,
     world: str,
     find: dict[str, Any] | None,
@@ -3310,7 +3354,7 @@ def _board_find(
         return None
     find_id = find["id"]
     seen = find_id in state.collection.get(world, {}).get("finds", {})
-    if add_find(state, day, world, find_id, known):
+    if add_find(state, now, day, world, find_id, known):
         events.append({"type": "found", "id": find_id, "world": world})
         return "basket"
     return "duplicate" if seen else "collection"
@@ -3343,7 +3387,7 @@ def settle_hop(
         # The house's flags are None until it is read once: {} then (every
         # `when` token missing, the rare fallback weight), never a raise.
         find = pick_find(state, world, finds, flags or {}, rng)
-        disposition = _board_find(state, day, world, find, known, events)
+        disposition = _board_find(state, now, day, world, find, known, events)
     counts = state.games.setdefault("hop", {"played": 0, "won": 0})
     reward = None
     if paid:
@@ -3453,7 +3497,7 @@ def settle_crate_push(
     disposition = None
     if find_due:
         find = pick_find(state, world, finds, flags or {}, rng)
-        disposition = _board_find(state, day, world, find, known, events)
+        disposition = _board_find(state, now, day, world, find, known, events)
         state.crate_day["neat"] = True
     counts = state.games.setdefault("crate-push", {"played": 0, "won": 0})
     counts["played"] += 1
@@ -3711,7 +3755,7 @@ def daily_visit(
         # Tonight it may dream of the visitor (top10 6d; other seeds come first).
         dream_seed(state, {"kind": "visitor", "id": visit["id"], "world": world}, now)
     if changed and finds is not None and rng.random() < R.VISIT_LEAVES_FIND:
-        leave_find(state, visit, visitors, finds, known or {}, rng)
+        leave_find(state, now, visit, visitors, finds, known or {}, rng)
     if visit and visit.get("day") == today:
         return changed
     if visit and visit.get("id") and not visit.get("credited"):
@@ -3743,6 +3787,66 @@ def daily_visit(
         "credited": False,
     }
     return True
+
+
+# --- The snail after rain (daily-variety 7b) ----------------------------------
+
+RAIN_SNAIL = "snail"  # the roster id it is credited as, where the world has one
+
+
+def after_rain_start(
+    state: PetState,
+    now: float,
+    today: str,
+    hour: int,
+    world: str,
+    visitors: list[dict[str, Any]],
+) -> bool:
+    """The house's rain stopped: in the day visitors' hours, today's window for
+    the snail, from now for R.AFTER_RAIN_HOURS. At most one a local day; an
+    older window ready for its credit gets it first. True if the save changed."""
+    first, last = R.VISIT_DAY_STARTS
+    if not first <= hour < last + R.VISIT_HOURS:
+        return False
+    changed = credit_after_rain(state, now, world, visitors)
+    if state.after_rain and state.after_rain.get("day") == today:
+        return changed
+    state.after_rain = {
+        "day": today,
+        "world": world,
+        "from": now,
+        "until": now + R.AFTER_RAIN_HOURS * 3600,
+        "credited": False,
+    }
+    return True
+
+
+def credit_after_rain(
+    state: PetState, now: float, world: str, visitors: list[dict[str, Any]]
+) -> bool:
+    """At its window's end the snail joins the collection, seen or not, as a
+    visit does, but only in a world whose roster has it (woodland: the other
+    collection pages have no snail). Never overwrites a first meeting's day.
+    True if the save changed."""
+    rain = state.after_rain
+    if (
+        not rain
+        or rain.get("credited")
+        or rain.get("world") != world
+        or now < rain["until"]
+        or not any(v.get("id") == RAIN_SNAIL for v in visitors)
+    ):
+        return False
+    page = state.collection.setdefault(world, {"visitors": {}, "finds": {}})
+    page.setdefault("visitors", {}).setdefault(RAIN_SNAIL, rain["day"])
+    rain["credited"] = True
+    return True
+
+
+def live_after_rain(state: PetState, now: float) -> dict[str, Any] | None:
+    """The snail's window while it is open, else None."""
+    rain = state.after_rain
+    return rain if rain and rain["from"] <= now < rain["until"] else None
 
 
 # --- Finds and the basket (plan visitors v2 §2-§3) --------------------------
@@ -3792,6 +3896,12 @@ def basket_known(state: PetState, known: dict[str, set[str]]) -> list[dict[str, 
     return [e for e in state.basket if e["id"] in known.get(e["world"], ())]
 
 
+def basket_today(state: PetState, known: dict[str, set[str]], day: str) -> int:
+    """How many of the basket's known entries came on `day` (daily-variety 3):
+    a count, never which. An entry with no day (an older save) is not today's."""
+    return sum(1 for e in basket_known(state, known) if e.get("day") == day)
+
+
 def trim_basket(state: PetState, known: dict[str, set[str]]) -> None:
     """After load (review V-B #9): the first BASKET_SIZE known entries and
     every unknown one, in order."""
@@ -3807,6 +3917,7 @@ def trim_basket(state: PetState, known: dict[str, set[str]]) -> None:
 
 def add_find(
     state: PetState,
+    now: float,
     day: str,
     world: str,
     find_id: str,
@@ -3815,16 +3926,21 @@ def add_find(
 ) -> bool:
     """A find joins the collection at once, tapped or not (review V-B #1), and
     waits in the basket if it has room (known entries of every world count).
-    Its basket entry keeps whether it was new then. True if it went in the
-    basket; else it went straight to the collection, unseen (R1)."""
+    Its basket entry keeps whether it was new then, and the day it came
+    (daily-variety 3: the card's afternoon beat counts today's). Every find,
+    basket or not, is a dream seed (daily-variety 6), the latest only, so a
+    day of finds doesn't crowd out the day's other moments. True if it went in
+    the basket; else it went straight to the collection, unseen (R1)."""
     page = state.collection.setdefault(world, {"visitors": {}, "finds": {}})
     met = page.setdefault("finds", {})
     new = find_id not in met
     met.setdefault(find_id, day)
     week_mark(state, day, "find", find_id)  # the day's first, for its evening note
+    state.dream_seeds = [s for s in state.dream_seeds if s.get("kind") != "find"]
+    dream_seed(state, {"kind": "find", "id": find_id, "world": world}, now)
     if len(basket_known(state, known)) >= R.BASKET_SIZE:
         return False
-    entry: dict[str, Any] = {"id": find_id, "world": world, "new": new}
+    entry: dict[str, Any] = {"id": find_id, "world": world, "new": new, "day": day}
     if left_by is not None:
         entry["from"] = left_by
     state.basket.append(entry)
@@ -3884,13 +4000,14 @@ def roll_find(
     if not due or rng.random() >= R.FIND_CHANCE:
         return []
     find = pick_find(state, world, finds, flags, rng)
-    if find is None or not add_find(state, day, world, find["id"], known):
+    if find is None or not add_find(state, now, day, world, find["id"], known):
         return []
     return [{"type": "found", "id": find["id"], "world": world}]
 
 
 def leave_find(
     state: PetState,
+    now: float,
     visit: dict[str, Any] | None,
     visitors: list[dict[str, Any]],
     finds: list[dict[str, Any]],
@@ -3915,7 +4032,7 @@ def leave_find(
         if not commons:
             return
         leaves = rng.choice(commons)
-    add_find(state, visit["day"], world, leaves, known, left_by=visit["id"])
+    add_find(state, now, visit["day"], world, leaves, known, left_by=visit["id"])
 
 
 def collect_basket(state: PetState, known: dict[str, set[str]]) -> list[dict[str, Any]]:
@@ -4181,13 +4298,26 @@ def plain_dream(pet_id: str, today: str) -> str:
     return kinds[pos]
 
 
+def find_dream_day(pet_id: str, today: str) -> bool:
+    """A morning a find seed is dreamed (daily-variety 6): one in
+    FIND_DREAM_EVERY_DAYS, never two running, offset per pet by a fixed hash
+    (crc32: hash() is salted per process)."""
+    key = zlib.crc32(f"finddream|{pet_id}".encode())
+    return (date.fromisoformat(today).toordinal() + key) % R.FIND_DREAM_EVERY_DAYS == 0
+
+
 def dream_on_waking(
     state: PetState, now: float, today: str, rng: random.Random, pet_id: str = ""
 ) -> list[Event]:
     """In the morning, the pet dreamed of one of yesterday's moments (or, with
-    none, of something plain: plain_dream). The seeds are used up either way."""
+    none, of something plain: plain_dream). The seeds are used up either way.
+    A find seed is dreamed only on a find_dream_day, over every other seed (a
+    picked dream still wins), with that morning's plain dream as the card's
+    fallback; on other days it is as if there were none."""
     fresh = [s for s in state.dream_seeds if now - s["at"] < R.DREAM_SEED_HOURS * 3600]
     state.dream_seeds = []
+    finds = [s for s in fresh if s.get("kind") == "find"]
+    fresh = [s for s in fresh if s.get("kind") != "find"]
     picks = [p for p in state.dream_picks if now - p["at"] < R.DREAM_PICK_HOURS * 3600]
     state.dream_picks = []
     if picks:
@@ -4201,7 +4331,13 @@ def dream_on_waking(
         }
         week_mark(state, today, "dream", "picked")  # the strip's ✦ (E14)
         return [{"type": "dreamed", "kind": "picked"}]
-    if fresh:
+    if finds and find_dream_day(pet_id, today):
+        seed = rng.choice(finds)
+        state.dream = {k: v for k, v in seed.items() if k != "at"} | {
+            "plain": plain_dream(pet_id, today),
+            "day": today,
+        }
+    elif fresh:
         # A visitor's dream only when nothing else happened (top10 6d).
         seed = rng.choice([s for s in fresh if s.get("kind") != "visitor"] or fresh)
         state.dream = {k: v for k, v in seed.items() if k != "at"} | {"day": today}

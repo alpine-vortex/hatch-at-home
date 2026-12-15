@@ -1,4 +1,4 @@
-class HatchPetCard extends HatchPetCardWorldPuzzles {
+class HatchPetCard extends HatchPetCardTogether {
   // --- Trait flair ----------------------------------------------------------
 
   _flairTick(s) {

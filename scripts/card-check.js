@@ -147,8 +147,19 @@ function pinAwakeFn(el) {
     };
   }
   el.__pinAwake = true;
+  // Daily-variety 3, 3b: today's afternoon beat and thought of the day count as said here, so a check's
+  // first look queues what it always did (they're spent only when said, and checks clear their queues
+  // unsaid; an afternoon run would add the beat). The day-beat checks (moments, personality) clear them.
+  // Daily-variety 4: the day's slow surface and the weather-while-away onset count as spent too, so no
+  // visitor, link, mark or onset comes 20-40 s into an unrelated check (winter, infrared and devicefx clear them).
+  const day = new Date().toDateString();
   for (const s of el._slides) {
-    Object.assign(s, { asleep: false, lightsOut: false, game: null, power: null, queue: [], sayUntil: 0 });
+    Object.assign(s, { asleep: false, lightsOut: false, game: null, power: null, queue: [], sayUntil: 0, lookExtra: null, slowAt: 0, slowDue: null });
+    try {
+      for (const k of ["thought", "beat-afternoon", "slow", "weatheraway"]) if (s.ids?.device) localStorage.setItem(`hatch-${k}-${s.ids.device}-${day}`, "1");
+    } catch (err) {
+      // no storage
+    }
   }
   el._booting = false;
   return { hour, asleep: was };
@@ -224,6 +235,36 @@ async function skip(pg, ms) {
 function check(name, ok, detail = "") {
   results.push({ name, ok, detail });
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` (${detail})` : ""}`);
+}
+
+// Daily-variety 5's turned copy, read from the built card when first asked: the hour's hellos
+// (HOUR_HELLO) and the away note's frames (AWAY_FRAMES).
+let turnedCopy = null;
+function turned() {
+  if (!turnedCopy) {
+    const src = fs.readFileSync(path.join(__dirname, "..", "custom_components", "virtual_pet", "frontend", "hatch-pet-card.js"), "utf8");
+    const vm = require("vm");
+    turnedCopy = {
+      hello: vm.runInNewContext(`(${src.match(/\nconst HOUR_HELLO = (\{[\s\S]*?\n\});/)[1]})`),
+      away: vm.runInNewContext(src.match(/\nconst AWAY_FRAMES = (\[[^\n]*\]);/)[1]),
+    };
+  }
+  return turnedCopy;
+}
+// Any slot's hour hello: named with `name`, or a shared screen's nameless one (name null).
+function hourHello(line, name = "Dev") {
+  const h = turned().hello;
+  return name ? Object.values(h.named).flat().some((f) => f(name) === line) : Object.values(h.shared).flat().includes(line);
+}
+// The bits an away note says, in any of its frames, or null.
+function awayBits(note) {
+  for (const frame of turned().away) {
+    const [pre, post] = frame.split("{bits}");
+    if (typeof note === "string" && note.length > pre.length + post.length && note.startsWith(pre) && note.endsWith(post)) {
+      return note.slice(pre.length, note.length - post.length);
+    }
+  }
+  return null;
 }
 
 async function api(method, url, token, body, form = false) {
@@ -1258,6 +1299,11 @@ async function main() {
     // A check that needs one calls the prototype's (protoCall) or sets its own.
     Object.assign(el, { _lucky: () => 0, _rareDay: () => false, _promiseLook: () => null,
       _promisePractice: () => false, _visitorGuest: () => null,
+      // The snail after rain (daily-variety 7b): the dev house's rain could open its window mid-run.
+      _rainSnailDue: () => null,
+      // The little project (daily-variety 7a): out by device and day; its afternoon line would take the
+      // beat's last turn. The decor section turns the real one on for its own rows.
+      _projectDay: () => false,
       // Species nature: the dev house may have the pet's sky up, and its once-a-day reaction would
       // take an idle and its draws. The sky cases are on the bench and in the JS tests.
       _skyReact: () => false });
@@ -2032,6 +2078,9 @@ async function main() {
     for (const s of el._slides || []) {
       if (s.house?.visit?.day) days.add(el._visitDay(s).toDateString());
       for (const day of days) localStorage.setItem(`hatch-visit-${s.ids?.device}-${day}`, "1");
+      // Daily-variety 4: no slow surface 20-40 s into the first look, nor a weather-while-away onset, before a
+      // section's pinAwake (_slowTick reads its key each tick); winter, infrared and devicefx clear them.
+      for (const k of ["slow", "weatheraway"]) localStorage.setItem(`hatch-${k}-${s.ids?.device}-${new Date().toDateString()}`, "1");
     }
   });
   await holdVisits();
@@ -2076,7 +2125,7 @@ async function main() {
     const said = await card.evaluate((el) => el.__said);
     greeting = said.find((l) => l.includes(USER.name)) || await bubble();
   }
-  await card.evaluate((el) => { delete el._speak; delete el.__said; delete el.__spoken; el._slides[el._index].nextIdle = 0; }); // idle life back
+  await card.evaluate((el) => { delete el._speak; delete el.__said; delete el.__spoken; });
   check("greets the viewer by first name", greeting.includes(USER.name), greeting);
   await shot("04a-greeting");
 
@@ -2109,7 +2158,10 @@ async function main() {
     s.sayUntil = 0;
   });
   let close = {};
-  for (let i = 0; i < 20 && !close.hearts; i++) {
+  // Keep idle chatter paused through both greetings. The first look can
+  // still be finishing its slot opening, which holds the body for over
+  // three seconds. Wait for the real greeting tick, including that delay.
+  for (let i = 0; i < 70 && !close.hearts; i++) {
     await page.waitForTimeout(150);
     close = await cur().evaluate((slide) => ({
       hearts: slide.querySelectorAll(".bondhearts img").length,
@@ -2117,6 +2169,7 @@ async function main() {
       said: slide.querySelector(".bubble").textContent,
     }));
   }
+  await card.evaluate((el) => { el._slides[el._index].nextIdle = 0; });
   check("a close bond greets with a hop and hearts", close.hearts === 4 && close.hop &&
     (close.said.includes("sunbeam") || close.said.includes(USER.name)), JSON.stringify(close));
   await shot("04b-close-bond");
@@ -2953,7 +3006,8 @@ async function main() {
     const put = ({ stage = "adult", raised, pick = null, nextWorld = null, eggRoster = roster, requests = ["lay_egg"], others = {}, admin = true }) => {
       const states = { ...realHass.states,
         [lifeId]: { ...life, state: stage, attributes: { ...life.attributes, raised, egg_roster: eggRoster, next_egg: pick, next_world: nextWorld } },
-        [moodId]: { ...mood, attributes: { ...mood.attributes, requests } },
+        // A live calling mood makes pinAwakeFn clear the synthetic requests.
+        [moodId]: { ...mood, state: "content", attributes: { ...mood.attributes, flags: [], requests } },
         [selId]: { ...sel, state: pick || sel.attributes.options[0] } };
       for (const [i, attrs] of Object.entries(others)) {
         const other = el._slides[i], id = other.ids["sensor.life_stage"];
@@ -3110,8 +3164,9 @@ async function main() {
       link?.click();
       out.laterLinkOpens = await until(isOpen) && !s.status.querySelector(".laylink");
       await wait(700);
-      s.status.querySelector(".laygo").click();
-      out.laterLinkLays = await until(closed) && calls.length === sent + 1;
+      const go = s.status.querySelector(".laygo");
+      go?.click();
+      out.laterLinkLays = !!go && await until(closed) && calls.length === sent + 1;
       el._layDrop(s);
       put({ raised: [a.id, c.id], requests: [] });
       el._toggleStatus(s);
@@ -6786,6 +6841,7 @@ async function main() {
     el._firstLook(s);
     const planned = s.firstMoveAt - t0;
     s.queue = [];
+    s.openingDue = null; // a slot's opening (daily-variety 2) is its own; this checks the usual first move
     s.firstMoveAt = Date.now() - 1;
     el._write(s, "a line on show", 5000);
     el._firstMove(s);
@@ -7048,7 +7104,7 @@ async function main() {
     .match(/\nconst WISH_MORE = (\{[\s\S]*?\n\});/)[1]})`).sunset];
   check("the first look tells the dream and wish first, then the day's news (fresh-moment 2)",
     firstLook[0] === "I dreamed about Bluey!" && SUNSET_SAID.includes(firstLook[1]) &&
-      /^while you were out, I (napped|watched the rain)/.test(firstLook[2]), firstLook.join(" | "));
+      /^(napped|watched the rain)/.test(awayBits(firstLook[2]) || ""), firstLook.join(" | ")); // any frame (daily-variety 5)
   // P3c: the media dream (sensor null, house.dream titled) is said once a day.
   const dreamAgain = await card.evaluate((el) => {
     const s = el._slides[el._index];
@@ -7061,6 +7117,107 @@ async function main() {
   });
   check("P3c: a show's dream comes from house.dream, once",
     !dreamAgain.some((t) => /dreamed/.test(t)), JSON.stringify(dreamAgain));
+  // Daily-variety 3: a beat for each part of the day. The browser's hour is whatever CI runs at, so
+  // the look stands in its slot through _daySlot; the once-keys (real Date, pinAwake spends the day
+  // beats' so other checks' looks queue what they expect) are cleared to re-arm. An adult mellow pet
+  // with an open wish; no away note or catch-up (seen and said just now). A look's lines are its
+  // queue, its one extra s.lookExtra, what was allotted s.lookOwn; "said" runs each line's then(),
+  // as _sayLine does, so its keys are spent.
+  const dayBeats = await card.evaluate((el) => {
+    const s = el._slides[el._index];
+    const device = s.ids.device;
+    const day = new Date().toDateString();
+    const real = { slot: el._daySlot, heard: el._channelHeard, held: el._resumeHeld, state: el._state, house: s.house };
+    const KEYS = /^hatch-(dream|wish|wishmention|today|thought|beat-afternoon|toldbit|opening)-/;
+    const clear = () => { for (const k of Object.keys(localStorage)) if (KEYS.test(k) && k.endsWith(day)) localStorage.removeItem(k); };
+    // Storage as it was, put back after: today's once-keys and this device's seen record.
+    const snap = Object.keys(localStorage).filter((k) => KEYS.test(k) && k.endsWith(day)).map((k) => [k, localStorage.getItem(k)]);
+    const seenWas = localStorage.getItem(`hatch-seen-${device}`);
+    const restore = () => {
+      clear();
+      for (const [k, v] of snap) localStorage.setItem(k, v);
+      if (seenWas === null) localStorage.removeItem(`hatch-seen-${device}`);
+      else localStorage.setItem(`hatch-seen-${device}`, seenWas);
+    };
+    let bits = [];
+    el._state = function (slide, key) {
+      const st = real.state.call(this, slide, key);
+      if (key !== "sensor.life_stage" || !st || slide !== s) return st;
+      return { ...st, state: "adult", attributes: { ...st.attributes, personality: "mellow", wish: { kind: "play", open: true, granted: false } } };
+    };
+    const realBits = el._dayBits;
+    el._dayBits = function (...a) { return bits ?? realBits.apply(this, a); };
+    el._channelHeard = () => true;
+    el._resumeHeld = () => false;
+    const look = (slot, { say = true, house = {} } = {}) => {
+      el._daySlot = () => slot;
+      el._seenWrite(device, { seen: Date.now(), said: Date.now() + 3600e3 });
+      s.house = { ...(real.house || {}), dream: { kind: "watching", title: "Bluey" }, basket: 0, basket_today: 0, ...house };
+      Object.assign(s, { lookedFirst: false, queue: [], asleep: false, sayUntil: 0, lookExtra: null, lookOwn: null });
+      el._firstLook(s);
+      const out = { lines: s.queue.map((q) => q.text), own: s.lookOwn, extra: s.lookExtra?.text || null };
+      // The beat's own text: the one extra, or its inline line (the allotted lines end the queue, in order).
+      const inl = s.lookOwn?.inline || [];
+      const beatId = [...inl, s.lookOwn?.extra].find((id) => id?.startsWith("afternoon:"));
+      out.beatText = !beatId ? null : s.lookOwn.extra === beatId ? s.lookExtra?.text
+        : s.queue[s.queue.length - inl.length + inl.indexOf(beatId)]?.text;
+      if (say) {
+        for (const q of s.queue) if (!q.still || q.still()) q.then?.();
+        const x = s.lookExtra;
+        if (x && (!x.opts.still || x.opts.still())) x.opts.then();
+      }
+      Object.assign(s, { queue: [], lookExtra: null, openingDue: null });
+      return out;
+    };
+    const beatOf = (r) => [...(r.own?.inline || []), r.own?.extra].filter((id) => id?.startsWith("afternoon:"));
+    const out = {};
+    try {
+      clear();
+      bits = []; // no moment of today's: the wish or the type's line
+      out.morning = look("morning");
+      out.noon = look("afternoon");
+      out.later = look("afternoon"); // 14:00, the same day
+      clear();
+      out.findMorning = look("morning");
+      out.find = look("afternoon", { house: { basket: 1, basket_today: 1 } });
+      clear();
+      out.oldFind = look("afternoon", { say: false, house: { basket: 1, basket_today: 0 } }); // an older save's or server's
+      clear();
+      out.first = look("afternoon", { say: false }); // the day's first look at 13:00
+      clear();
+      bits = ["watched the rain"];
+      look("morning");
+      out.bit = look("afternoon");
+      out.bitKey = Object.keys(localStorage).some((k) => k.startsWith(`hatch-toldbit-${device}-`) && k.endsWith(day));
+    } finally {
+      Object.assign(el, { _daySlot: real.slot, _channelHeard: real.heard, _resumeHeld: real.held, _state: real.state, _dayBits: realBits });
+      s.house = real.house;
+      restore();
+      Object.assign(s, { lookedFirst: true, queue: [], sayUntil: 0, lookExtra: null });
+    }
+    for (const k of Object.keys(out)) if (out[k]?.own) out[k].beat = beatOf(out[k]);
+    return out;
+  });
+  check("daily-variety 3: a 13:00 look after a 07:30 one gets one afternoon beat (the morning none); a 14:00 look none",
+    dayBeats.morning.beat.length === 0 && dayBeats.noon.beat.length === 1 && dayBeats.later.beat.length === 0 &&
+      !dayBeats.later.own.inline.includes("thought") && !dayBeats.later.own.extra,
+    JSON.stringify([dayBeats.morning, dayBeats.noon, dayBeats.later]));
+  check("daily-variety 3: with no find and no moment, the afternoon's beat is the wish, in other words than the morning's, and spends the mention (Luna, 3)",
+    dayBeats.noon.beat[0] === "afternoon:wish" &&
+      (!!dayBeats.noon.beatText && ![...dayBeats.morning.lines, dayBeats.morning.extra].includes(dayBeats.noon.beatText) &&
+        dayBeats.later.beat.length === 0),
+    JSON.stringify([dayBeats.morning.lines, dayBeats.noon.lines]));
+  check("daily-variety 3: a find from today waiting in the basket gives the find beat; an entry with no day doesn't",
+    dayBeats.find.beat[0] === "afternoon:find" && dayBeats.oldFind.beat[0] !== "afternoon:find",
+    JSON.stringify([dayBeats.find, dayBeats.oldFind]));
+  check("daily-variety 3: the day's first look at 13:00 says the dream and wish as now, at most 3 lines, the beat in a free line or as the one extra",
+    dayBeats.first.lines.includes("I dreamed about Bluey!") && dayBeats.first.lines.some((t) => /game|play/.test(t)) &&
+      dayBeats.first.lines.length <= 3 && dayBeats.first.beat.length === 1 &&
+      (dayBeats.first.own.extra ? dayBeats.first.lines.length === 3 : dayBeats.first.lines.length <= 3) &&
+      dayBeats.first.beat[0] !== "afternoon:wish", JSON.stringify(dayBeats.first));
+  check("daily-variety 3: a moment from today becomes the bit beat once, and its key is kept",
+    dayBeats.bit.beat[0] === "afternoon:bit" && dayBeats.bit.lines.includes("earlier I watched the rain ♪") && dayBeats.bitKey,
+    JSON.stringify(dayBeats.bit));
   // Fresh-moment 1 (owner Q1): a tab back after AWAY_NOTE_AFTER_MS hidden is a new look
   // (greeting, first look, visit, the wish mention from scratch), once the house's states
   // come; a short absence changes nothing, and each line's once-key stops a double.
@@ -7167,6 +7324,30 @@ async function main() {
   check("top10 6d: a visitor's dream names it; an unknown one says nothing",
     JSON.stringify(visitorDream.known) === JSON.stringify(["I dreamed about the Steller's jay! ♪"]) && visitorDream.unknown.length === 0,
     JSON.stringify(visitorDream));
+  // Daily-variety 6: a find's dream names the find (worlds.json); an unknown find says the
+  // morning's plain dream the server sent with it.
+  const findDream = await card.evaluate((el) => {
+    const s = el._slides[el._index];
+    const said = (dream) => {
+      for (const k of Object.keys(localStorage)) if (/^hatch-dream-/.test(k)) localStorage.removeItem(k);
+      s.lookedFirst = false; s.queue = [];
+      s.house = { ...(s.house || {}), dream };
+      el._firstLook(s);
+      const out = s.queue.map((q) => q.text).filter((t) => /dream/.test(t));
+      s.queue = []; s.sayUntil = 0;
+      return out;
+    };
+    try {
+      return { known: said({ kind: "find", id: "acorn", world: "woodland", plain: "flying" }),
+        unknown: said({ kind: "find", id: "nothing", world: "woodland", plain: "flying" }) };
+    } finally {
+      s.house = { ...(s.house || {}), dream: null };
+    }
+  });
+  check("daily-variety 6: a find's dream names the find; an unknown one says the plain dream",
+    findDream.known.length === 1 && /\bacorn\b/.test(findDream.known[0]) &&
+      JSON.stringify(findDream.unknown) === JSON.stringify(["I dreamed I could fly!"]),
+    JSON.stringify(findDream));
   // P3c: the recap's TV and music come from the title-less public tv_on/music_on.
   const recapAt = new Date(Date.now() - 1800 * 1000).toISOString();
   await inject(pet["sensor.last_care"], {
@@ -7180,7 +7361,7 @@ async function main() {
     return el._awayNote(s, Date.now() - 3600 * 1000);
   });
   check("P3c: the recap keeps TV and music (tv_on, music_on)",
-    recap === "while you were out, I watched TV and listened to music!", recap);
+    awayBits(recap) === "watched TV and listened to music", recap); // in any frame (daily-variety 5)
   // Fresh-moment 2 (owner Q2): a note whose only news is a nap isn't said.
   const napAt = new Date(Date.now() - 1800 * 1000).toISOString();
   await inject(pet["sensor.last_care"], {
@@ -8740,9 +8921,9 @@ async function main() {
           return s.bubble.textContent;
         },
         idle: (mood) => { // with reduced motion on, the only idle move is a mumble
-          // N4: an adult's species.json "signature" adds a pose even when calm, so hide it for the call.
+          // Isolate the mumble from both nonverbal idles (signature and invitation).
           const saved = { moodState: s.moodState, drawn: s.drawn, species: s.species };
-          const { signature, ...bare } = s.species || {};
+          const { signature, together, ...bare } = s.species || {};
           Object.assign(s, { moodState: mood, drawn: "adult", species: bare, sayUntil: 0, nextIdle: 1, poseUntil: 0, movingUntil: 0 });
           s.plain = undefined;
           const shelf = el._slides;
@@ -8775,7 +8956,8 @@ async function main() {
       }
     }, { fn: fn.toString(), arg });
     // The dev user's bond may be close (the warm lines join in); never a nickname here.
-    const NORMAL_GREET = /^(morning|hi|evening), Dev!$|^Dev!! hi!$|^Dev! I missed you ♥$|^yay, Dev's here!$/;
+    // The hour's hellos turn for a teen or an adult (daily-variety 5): any slot's, from HOUR_HELLO.
+    const NORMAL_GREET = { test: (l) => hourHello(l) || /^Dev!! hi!$|^Dev! I missed you ♥$|^yay, Dev's here!$/.test(l) };
     const BABY_GREET = /^hi hi, Dev!$|^Dev!! hi hi!$|^Dev!! ♥$|^yay yay, Dev!$/;
     // Off (as it starts): a baby's greeting and idle lines are the normal ones.
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -9235,6 +9417,12 @@ async function main() {
 
   }
   if (enter("personality")) {
+  // The day beats count as said today (as pinAwake leaves them), so this section's looks queue what
+  // they always did when it runs alone (--only personality); its daily-variety 3b checks clear them.
+  await card.evaluate((el) => {
+    const day = new Date().toDateString();
+    for (const s of el._slides) for (const k of ["thought", "beat-afternoon"]) if (s.ids?.device) localStorage.setItem(`hatch-${k}-${s.ids.device}-${day}`, "1");
+  });
   // 4c. Personality (P1): a "personality" row for a teen and an adult, none for a
   // baby or an older server; the type on the journal line, none on an old record.
   // The life stage is stubbed in-page and kept until the screenshot is taken.
@@ -9472,6 +9660,93 @@ async function main() {
       e7[0] === own.reply_tough[0] && base.tough.includes(e7[1]) &&
       e7.slice(2).every((l) => [...own.reply_great, ...base.great].includes(l)), JSON.stringify(e7));
   }
+  // Daily-variety 3b: a thought of the day. An adult mellow pet with no wish, no find and no moment
+  // of today's (so the afternoon's beat is its last resort, the type's line); the slot stood in
+  // through _daySlot; the once-keys (real Date) cleared to re-arm, and set back after as pinAwake
+  // leaves them. "Said" runs each line's then(), as _sayLine does.
+  {
+    const PF = require("vm").runInNewContext(`(${fs.readFileSync(path.join(__dirname, "..", "custom_components", "virtual_pet",
+      "frontend", "hatch-pet-card.js"), "utf8").match(/\nconst PERSONA_FRESH = (\{[\s\S]*?\n\});/)[1]})`).mellow;
+    const th = await card.evaluate((el) => {
+      const s = el._slides[el._index];
+      const device = s.ids.device;
+      const day = new Date().toDateString();
+      const real = { slot: el._daySlot, heard: el._channelHeard, held: el._resumeHeld, state: el._state, bits: el._dayBits, house: s.house };
+      const KEYS = /^hatch-(dream|wish|wishmention|today|thought|beat-afternoon|toldbit|opening)-/;
+      const clear = () => { for (const k of Object.keys(localStorage)) if (KEYS.test(k) && k.endsWith(day)) localStorage.removeItem(k); };
+      // Storage as it was, put back after: today's once-keys and this device's seen record.
+      const snap = Object.keys(localStorage).filter((k) => KEYS.test(k) && k.endsWith(day)).map((k) => [k, localStorage.getItem(k)]);
+      const seenWas = localStorage.getItem(`hatch-seen-${device}`);
+      const restore = () => {
+        clear();
+        for (const [k, v] of snap) localStorage.setItem(k, v);
+        if (seenWas === null) localStorage.removeItem(`hatch-seen-${device}`);
+        else localStorage.setItem(`hatch-seen-${device}`, seenWas);
+      };
+      let stage = "adult";
+      el._state = function (slide, key) {
+        const st = real.state.call(this, slide, key);
+        if (key !== "sensor.life_stage" || !st || slide !== s) return st;
+        return { ...st, state: stage, attributes: { ...st.attributes, personality: "mellow", wish: null } };
+      };
+      el._dayBits = () => [];
+      el._channelHeard = () => true;
+      el._resumeHeld = () => false;
+      const look = (slot) => {
+        el._daySlot = () => slot;
+        el._seenWrite(device, { seen: Date.now(), said: Date.now() + 3600e3 });
+        s.house = { ...(real.house || {}), basket: 0, basket_today: 0 };
+        Object.assign(s, { lookedFirst: false, queue: [], asleep: false, sayUntil: 0, lookExtra: null, lookOwn: null });
+        el._firstLook(s);
+        const own = s.lookOwn || { inline: [], extra: null };
+        const ids = [...own.inline, own.extra].filter(Boolean);
+        const out = { ids, lines: [...s.queue.map((q) => q.text), s.lookExtra?.text].filter(Boolean) };
+        for (const q of s.queue) if (!q.still || q.still()) q.then?.();
+        const x = s.lookExtra;
+        if (x && (!x.opts.still || x.opts.still())) x.opts.then();
+        Object.assign(s, { queue: [], lookExtra: null, openingDue: null });
+        return out;
+      };
+      const out = {};
+      const was = globalThis.__hatchDayShift;
+      try {
+        clear();
+        out.morning = look("morning"); // the day's first look: the thought
+        out.again = look("morning"); // once a day
+        out.noon = look("afternoon"); // the thought said: no type's afternoon line
+        clear();
+        out.noonFirst = look("afternoon"); // the type's afternoon line, so no thought...
+        out.evening = look("evening"); // ...all day
+        clear();
+        stage = "child";
+        out.child = look("morning");
+        stage = "adult";
+        out.days = [];
+        for (let d = 0; d < 14; d++) {
+          globalThis.__hatchDayShift = (Number(was) || 0) + d;
+          out.days.push(el._thoughtWant(s)?.text ?? null);
+        }
+      } finally {
+        globalThis.__hatchDayShift = was;
+        Object.assign(el, { _daySlot: real.slot, _channelHeard: real.heard, _resumeHeld: real.held, _state: real.state, _dayBits: real.bits });
+        s.house = real.house;
+        restore();
+        Object.assign(s, { lookedFirst: true, queue: [], sayUntil: 0, lookExtra: null });
+      }
+      return out;
+    });
+    check("daily-variety 3b: the thought of the day comes at the day's first look, once a day; a child has none",
+      th.morning.ids.includes("thought") && !th.again.ids.includes("thought") && !th.child.ids.includes("thought"),
+      JSON.stringify([th.morning, th.again, th.child]));
+    check("daily-variety 3b: the thought and the afternoon's type line never both play in a day",
+      !th.noon.ids.includes("afternoon:type") && th.noonFirst.ids.includes("afternoon:type") &&
+        !th.noonFirst.ids.includes("thought") && !th.evening.ids.includes("thought") &&
+        th.noonFirst.lines.some((x) => PF.afternoon.includes(x)),
+      JSON.stringify([th.noon, th.noonFirst, th.evening]));
+    check("daily-variety 3b: over 14 shifted days the thought is never the same two days running, mostly the type's own",
+      th.days.every((t, i) => t && (i === 0 || t !== th.days[i - 1])) && th.days.filter((t) => PF.thought.includes(t)).length >= 5,
+      JSON.stringify(th.days));
+  }
 
   }
   if (enter("types")) {
@@ -9501,7 +9776,8 @@ async function main() {
       if (!LINK_KEYS.every((k) => keys[k]?.length)) bad.push(`${type}: no link lines`);
       for (const [key, lines] of Object.entries(keys)) {
         if (LINK_KEYS.includes(key)) continue;
-        if (lines.length < 2 || lines.length > 3) bad.push(`${type}.${key}: ${lines.length} lines`);
+        const most = ["mood_content", "mood_cozy"].includes(key) ? 5 : 3; // the resting line's most-seen moods (daily-variety 5)
+        if (lines.length < 2 || lines.length > most) bad.push(`${type}.${key}: ${lines.length} lines`);
         const named = ["hello", "hello_warm", "hello_hearts"].includes(key);
         const food = key === "favourite_snack";
         for (const entry of lines) {
@@ -9522,7 +9798,7 @@ async function main() {
         }
       }
     }
-    check("personality lines: all eight types, every key, 2-3 lines, 40 at most, no nagging, no asking, wishes credit nobody",
+    check("personality lines: all eight types, every key, 2-3 lines (resting content and cozy 5), 40 at most, no nagging, no asking, wishes credit nobody",
       bad.length === 0, bad.join(" | "));
     // Fresh-expand copy (E1): every table in the card's fresh-expand block is named in
     // COPY_TABLES (scripts/copy-scan.js) and scanned: no nagging, 40 at most with the
@@ -9586,8 +9862,12 @@ async function main() {
         random: (r) => { Math.random = r === null ? realRandom : typeof r === "function" ? r : () => r; },
         shared: (on) => localStorage.setItem("hatch-shared-screen", on ? "on" : "off"),
         baby: (on) => localStorage.setItem(`hatch-baby-talk-${me}`, on ? "on" : "off"),
+        // A fresh bag each time (freshPick's hatch-bag- rings, daily-variety 1), so the pinned dice
+        // pick as a plain pick would: index 0 at random 0.1.
+        unbag: () => Object.keys(localStorage).filter((k) => k.startsWith("hatch-bag-")).forEach((k) => localStorage.removeItem(k)),
         greet: () => {
           free();
+          t.unbag();
           localStorage.removeItem(`hatch-greet-${el._hass.user.id}-${s.ids?.device}`);
           s.greeted = false;
           el._greet(s); el._stopTyping(s);
@@ -9599,6 +9879,7 @@ async function main() {
           until: ["sayUntil", "poseUntil", "propUntil", "flairUntil", "movingUntil"].filter((k) => s[k] > Date.now()) }),
         moment: (m) => { // what's said now, and what's queued after it
           free();
+          t.unbag();
           s.sayEntry = null;
           el._moment(s, { at: new Date().toISOString(), ...m }); el._stopTyping(s);
           const out = { said: s.bubble.textContent, saidCatch: !!s.sayEntry?.opts?.catch, // (2a: said at once, or queued)
@@ -9638,9 +9919,11 @@ async function main() {
       const real = { bits: el._dayBits, seen: el._visitSeen, evening: el._evening, catchUp: el._catchUp };
       const dreamKey = `hatch-dream-${s.ids?.device}-${new Date().toDateString()}`;
       const dreamWas = localStorage.getItem(dreamKey);
-      const clearToday = () => { for (const k of Object.keys(localStorage)) if (/^hatch-today-/.test(k)) localStorage.removeItem(k); };
+      // The day's keys, and the today bit (yesterday's bit is skipped, daily-variety 1): a clean slate.
+      const clearToday = () => { for (const k of Object.keys(localStorage)) if (/^hatch-today(bit)?-/.test(k)) localStorage.removeItem(k); };
       try {
         el._visitSeen = () => null;
+        clearToday();
         // A live grant earlier may have told the wish today (E6 W-b): that skips the wish.
         localStorage.removeItem(`hatch-todaywish-${s.ids?.device}-${new Date().toDateString()}`);
         t.pet("adult", "mellow", 6, { wish: { kind: "bath", granted: true } });
@@ -9713,7 +9996,7 @@ async function main() {
       return out;
     }, { types: TYPES, moments: MOMENTS });
     const NORMAL = {
-      greet: /^(morning|hi|evening), Dev!$|^Dev!! hi!$/,
+      greet: { test: (l) => hourHello(l) || l === "Dev!! hi!" }, // any slot's hour hello (daily-variety 5)
       // The normal lines, or this species' own clock lines (species nature N1, CLOCK_LINES).
       good_morning: /^morning!! you're up!$|^morning! ♪$|^morning!! what a bright one ♪$|^morning\.\.\. \*stretch\* getting there$|^five more minutes\.\.\. ♥$|^rise and shine ♪ \*bounces\*$|^\*slow blink\* morning, more or less$|^\*curls up tighter\* too early\.\.\.$/,
       sunset: /^ooh, the sunset\.\.\.$|^pretty sky tonight$|^the sun's going down$|^\*winds down for the evening\*$|^ooh, evening! \*perks up\* ♪$|^\*stirs\* the night is starting ♪$|^\*settles in as the light fades\*$|^the evening is here ♪ \*wiggles\*$|^\*wakes right up\* hello, dark ♪$/,
@@ -9793,7 +10076,7 @@ async function main() {
       return out;
     }, TYPES);
     const helloBad = [];
-    const nameless = /^(morning|hi|evening)!$|^hi hi!$/;
+    const nameless = { test: (l) => hourHello(l, null) || l === "hi hi!" }; // a shared screen's hour hellos (daily-variety 5)
     for (const type of TYPES) {
       const h = hellos[type];
       const own = (key) => filled(type, key, "Dev");
@@ -12667,6 +12950,45 @@ async function main() {
   await page.setViewportSize({ width: 420, height: 860 });
   await page.waitForTimeout(300);
 
+  // Daily-variety 4 (owner Q2): weather that changed while you were away. This browser keeps the last weather the
+  // glass showed (hatch-glass-<device>, the ambience class names only); a first look (_firstLook sets s.glassDue,
+  // _glassAway compares once on show) that finds rain where it kept dry plays the shortened onset once, then not
+  // again that day (weatheraway-<device>), and the record follows what shows (_glassKeep, weatherOf, awayCue).
+  // Reduced motion: the still sheen and nothing spent. pinAwake spends the day's key; these put it back.
+  const awayRun = (body) => fx(`await quiet(); cool();
+    const rec = "hatch-glass-" + s.ids.device;
+    const dayKey = "hatch-weatheraway-" + s.ids.device + "-" + new Date().toDateString();
+    const keptRec = localStorage.getItem(rec), keptDay = localStorage.getItem(dayKey);
+    localStorage.removeItem(dayKey);
+    channel(s, { house: rainHouse(false) }, me);
+    localStorage.setItem(rec, ""); // the last look was dry
+    s.glassDue = true; // a new look: nothing is recorded before its compare
+    channel(s, { house: rainHouse(true) }, me); // rain came meanwhile (hours ago: no ring entry, no 90 s echo)
+    const before = localStorage.getItem(rec);
+    el._glassAway(s);
+    const out = { before, first: cls(), spent: !!localStorage.getItem(dayKey), rec: localStorage.getItem(rec), due: s.glassDue };
+    ${body}
+    await quiet(); el._director.cancel(s, "check");
+    if (keptRec === null) localStorage.removeItem(rec); else localStorage.setItem(rec, keptRec);
+    if (keptDay === null) localStorage.removeItem(dayKey); else localStorage.setItem(dayKey, keptDay);
+    return out;`);
+  const awayOnce = await awayRun(`
+    await quiet(); cool();
+    s.glassDue = true; // a later look that day; the weather changed again (rain to snow)
+    channel(s, { house: weatherHouse({ snow: true }) }, me);
+    el._glassAway(s);
+    Object.assign(out, { again: cls(), rec2: localStorage.getItem(rec) });`);
+  check("devicefx away (daily-variety 4): rain since a dry last look plays the shortened onset on the first look; the record waits for the compare, then is the class only",
+    awayOnce.before === "" && awayOnce.first === "dir-drop,dir-echo,dir-wet" && awayOnce.spent && awayOnce.rec === "dir-wet" && awayOnce.due === false,
+    JSON.stringify(awayOnce));
+  check("devicefx away: once that day: rain to snow on a later look paints the frost and plays nothing; the record follows",
+    awayOnce.again === "dir-frost" && awayOnce.rec2 === "dir-frost", JSON.stringify(awayOnce));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const awayCalm = await awayRun("");
+  await page.emulateMedia({ reducedMotion: null });
+  check("devicefx away: reduced motion shows the still sheen, no onset, the day not spent; the record is kept",
+    awayCalm.first === "dir-wet" && !awayCalm.spent && awayCalm.rec === "dir-wet", JSON.stringify(awayCalm));
+
   // Put everything back.
   await fx(`await quiet();
     el._director.cancel(s, "check");
@@ -13451,6 +13773,30 @@ async function main() {
     await page.mouse.click(r.x + r.width * fx, r.y + r.height * fy);
     await page.waitForTimeout(80);
   };
+  // Exercise the active channel's new gestures first. Then use the older
+  // sprite contract for the original lean and two-rock fallback assertions.
+  const gesture = () => card.evaluate((el) => {
+    const s = el._slides[el._index];
+    const actor = s.screen.querySelector(".together-layer .together-actor");
+    return { pose: actor?.dataset.pose, moving: s.movingUntil > Date.now(),
+      shown: !!actor && getComputedStyle(actor).visibility === "visible" };
+  });
+  await touch(0.2, 0.15);
+  const speciesHead = await gesture();
+  await touch(0.8, 0.8);
+  const speciesBody = await gesture();
+  await page.waitForTimeout(1300);
+  const settled = await gesture();
+  check("touch: a species head pat, then body contact, gives the screen back to the pet",
+    speciesHead.pose === "head" && speciesBody.pose === "body" && speciesHead.moving &&
+    speciesBody.moving && speciesHead.shown && speciesBody.shown && !settled.shown,
+    JSON.stringify({ speciesHead, speciesBody, settled }));
+  await card.evaluate((el) => {
+    const s = el._slides[el._index];
+    s.checkSpecies = s.species;
+    s.species = { ...s.species, together: undefined };
+  });
+  await patReset();
   const petClasses = () => card.evaluate((el) => [...el._slides[el._index].pet.classList]);
   await card.evaluate((el) => { const s = el._slides[el._index]; s.pet.classList.remove("look"); });
   await touch(0.2, 0.15);
@@ -13472,6 +13818,8 @@ async function main() {
   await page.waitForTimeout(1400);
   const ladder = await card.evaluate(async (el) => {
     const s = el._slides[el._index];
+    s.species = s.checkSpecies;
+    delete s.checkSpecies;
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     Object.assign(s, { patAt: 0, patRun: null, queue: [], sayUntil: 0, sayClass: 0, poseUntil: 0 });
     s.pet.classList.remove("look", "rock2", "lean-l", "lean-r");
@@ -13999,7 +14347,8 @@ async function main() {
       const realState = el._state;
       for (const withActs of [true, false]) {
         const k = withActs ? "acts" : "none";
-        s.species = { ...sp0, acts: withActs ? ALL : undefined };
+        // This fixture exercises acts.pat on a species with no single-pose overlay.
+        s.species = { ...sp0, together: undefined, acts: withActs ? ALL : undefined };
         // Warm every probe once (unknown plays), then let the loads finish.
         reset(); el._reactFrames(s, "refused"); el._pat(s, ev); s.patPoseUntil = 0; reset();
         await wait(500);
@@ -15066,7 +15415,8 @@ async function main() {
       }
       const view = (el) => el.evaluate(async (c) => {
         const s = c._slides[c._index];
-        for (let i = 0; i < 100 && !(s.house && "visit" in s.house); i++) await new Promise((r) => setTimeout(r, 100));
+        for (let i = 0; i < 100 && !(s.species && s.house && "visit" in s.house); i++) await new Promise((r) => setTimeout(r, 100));
+        if (!s.species || !s.house || !("visit" in s.house)) throw new Error("visitor fixture missing species or visit plan");
         return { visit: s.house?.visit ?? null, flagDay: c._visitDay(s).toDateString(), browserDay: new Date().toDateString() };
       });
       out.a = await view(card);
@@ -15075,8 +15425,13 @@ async function main() {
       const tryVisit = (step) => el2.evaluate((el, { V0, haDay, step }) => {
         const s = el._slides[el._index];
         const now = Math.floor(Date.now() / 1000);
-        if (step === "plan") s.house = { ...(s.house || {}), visit: { day: haDay, id: V0.id, hours: V0.hours, from: now - 3600, until: now + 7200 } };
-        if (step === "clear") for (const k of Object.keys(localStorage)) if (k.startsWith("hatch-visit-")) localStorage.removeItem(k);
+        // A fresh tab can have a find waiting. Check that it blocks the floor,
+        // then keep the floor clear for the day-key test, even after a publish.
+        s.house = { ...s.house, basket: step === "basket" ? 1 : 0 };
+        if (step === "basket") {
+          s.house.visit = { day: haDay, id: V0.id, hours: V0.hours, from: now - 3600, until: now + 7200 };
+          for (const k of Object.keys(localStorage)) if (k.startsWith("hatch-visit-")) localStorage.removeItem(k);
+        }
         if (step === "fallback") { const { visit, ...rest } = s.house || {}; s.house = rest; }
         el._visitorEnd(s);
         Object.assign(s, { poseUntil: 0, propUntil: 0, movingUntil: 0, flairUntil: 0, visitUntil: 0, queue: [], sayUntil: 0,
@@ -15087,16 +15442,18 @@ async function main() {
         el._link = null;
         el._visitShown = { s, at: Date.now() - 60000 };
         el._linkEndedAt = undefined;
+        el._basketSync(s);
+        const basket = el._basketShows(s);
         const real = el._visitorDue;
         el._visitorDue = () => V0;
         try { el._visitorTick(s); } finally { el._visitorDue = real; }
         const on = !!s.visitor;
         el._visitorEnd(s);
         Object.assign(s, { poseUntil: 0, sayUntil: 0, visitUntil: 0, flairUntil: 0, queue: [] });
-        return { on, browserDay: new Date().toDateString(), keys: Object.keys(localStorage).filter((k) => k.startsWith("hatch-visit-")) };
+        return { on, basket, browserDay: new Date().toDateString(), keys: Object.keys(localStorage).filter((k) => k.startsWith("hatch-visit-")) };
       }, { V0, haDay, step });
-      await tryVisit("plan");
-      out.first = await tryVisit("clear");
+      out.waiting = await tryVisit("basket");
+      out.first = await tryVisit("first");
       out.again = await tryVisit("none");
       const midnight = await p2.evaluate(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 1).getTime(); });
       await p2.clock.setSystemTime(midnight);
@@ -15111,6 +15468,8 @@ async function main() {
       !out.error && !!tz && JSON.stringify(out.a.visit) === JSON.stringify(out.b.visit) &&
       (out.a.visit === null || (out.a.flagDay === out.b.flagDay && out.b.flagDay !== out.b.browserDay)), JSON.stringify(out));
     const haKey = (() => { const [y, m, d] = haDay.split("-").map(Number); return new Date(y, m - 1, d).toDateString(); })();
+    check("visitors: a visible basket delays the visit without spending the day flag",
+      !out.error && out.waiting.basket && !out.waiting.on && !out.waiting.keys.length && !out.first.basket, JSON.stringify(out.waiting || out));
     check("visitors: crossing the browser's own midnight inside one HA day, the visit plays once (flag keyed by house.visit.day)",
       !out.error && out.first.on && !out.again.on && !out.crossed.on && out.crossed.browserDay !== out.first.browserDay &&
       out.crossed.keys.length === 1 && out.crossed.keys[0].endsWith(haKey), JSON.stringify(out));
@@ -15200,6 +15559,43 @@ async function main() {
     return bad;
   }, Object.entries(VIS).flatMap(([w, l]) => l.flatMap((v) => [1, 2].map((n) => `visitor_${w}_${v.id}_${n}`))));
   check("visitors: all 36 visitor frames load", frames.length === 0, frames.join(", "));
+  // The snail after rain (daily-variety 7b): with the server's window open (house.after_rain) it comes
+  // once a day on this screen, woodland's snail on the floor in any world, and not after the window.
+  await vprep(null);
+  const rainSnail = await card.evaluate((el) => {
+    const s = el._slides[el._index];
+    const real = { house: s.house, due: el._rainSnailDue };
+    delete el._rainSnailDue; // the real one (hush pins it off)
+    const out = {};
+    const go = () => {
+      el._visitorEnd(s);
+      s.lookVisit = null;
+      el.__vtick(s);
+      const vis = s.visitor && s.visitor.rain ? s.visitor.el : null;
+      return vis ? { who: vis.dataset.visitor, walk: vis.classList.contains("walk") } : null;
+    };
+    try {
+      s.screen.classList.remove("night", "dim");
+      const now = Date.now() / 1000;
+      const day = new Date().toISOString().slice(0, 10);
+      s.house = { ...(s.house || {}), after_rain: { day, from: now - 600, until: now + 3600 } };
+      out.first = go();
+      out.again = go();
+      for (const k of Object.keys(localStorage)) if (k.startsWith("hatch-visit-rain-")) localStorage.removeItem(k);
+      s.house = { ...s.house, after_rain: { day, from: now - 7200, until: now - 60 } };
+      out.over = go();
+    } finally {
+      el._visitorEnd(s);
+      el._rainSnailDue = real.due;
+      s.house = real.house;
+      s.lookVisit = null;
+      for (const k of Object.keys(localStorage)) if (k.startsWith("hatch-visit-rain-")) localStorage.removeItem(k);
+    }
+    return out;
+  });
+  check("visitors: the snail after rain comes in its window, once a day here, woodland's on the floor; none after it",
+    rainSnail.first?.who === "woodland/snail" && rainSnail.first.walk && !rainSnail.again && !rainSnail.over,
+    JSON.stringify(rainSnail));
   await card.evaluate((el) => {
     const s = el._slides[el._index];
     el._visitorEnd(s);
@@ -15236,6 +15632,47 @@ async function main() {
   });
   check("decor: the left floor piece changes as the day moves (0..4)", new Set(decor.seen).size > 1, JSON.stringify(decor.seen));
   check("decor: in a season the right piece is season_*_deco", /\/ui\/season_winter_deco\.png/.test(decor.right), decor.right);
+  // Daily-variety 7a: the pet's little project on the floor. Out on about 3 days in 7 (projectDay over the
+  // turn day, moved by __hatchDayShift), never two running; its stage follows the slot (_daySlot pinned):
+  // morning 1, afternoon 2, evening 3 (a morning before 05:00 by the real clock is the evening before's: 3).
+  const project = await card.evaluate(async (el) => {
+    const s = el._slides[el._index];
+    const art = () => (s.project.style.display === "none" ? null : s.project.getAttribute("src").replace(/^.*\/ui\/|\.png.*$/g, ""));
+    const was = globalThis.__hatchDayShift;
+    const slot = el._daySlot;
+    const pinned = Object.hasOwn(el, "_projectDay") ? el._projectDay : null;
+    delete el._projectDay; // the real one (hush pins it off)
+    const days = [];
+    const stages = {};
+    try {
+      el._daySlot = () => "afternoon";
+      for (let d = 0; d < 14; d++) {
+        globalThis.__hatchDayShift = (Number(was) || 0) + d;
+        el._projectSync(s);
+        days.push(art());
+      }
+      globalThis.__hatchDayShift = (Number(was) || 0) + Math.max(0, days.findIndex(Boolean));
+      for (const sl of ["morning", "afternoon", "evening"]) {
+        el._daySlot = () => sl;
+        el._projectSync(s);
+        stages[sl] = art();
+      }
+    } finally {
+      globalThis.__hatchDayShift = was;
+      el._daySlot = slot;
+      if (pinned) el._projectDay = pinned;
+      el._projectSync(s);
+    }
+    return { days, stages, world: s.worldKey, small: new Date().getHours() < 5,
+      why: { egg: !!s.egg, scene: !!s.scene, owned: el._owned(s), linking: !!s.linking } };
+  });
+  const on = project.days.map(Boolean);
+  check("decor: the little project is out on some of 14 days and off on others, never two running",
+    on.includes(true) && on.includes(false) && !on.some((x, i) => x && on[i - 1]), JSON.stringify(project));
+  const want = (n) => `project_${project.world}_${n}`;
+  check("decor: the project's stage follows the slot (morning 1, afternoon 2, evening 3)",
+    project.stages.morning === want(project.small ? 3 : 1) && project.stages.afternoon === want(2) &&
+    project.stages.evening === want(3), JSON.stringify(project));
   }
   if (enter("winter")) {
   // Winter lights (docs/plan-2026-10-31-winter-lights.md): 1-31 December after
@@ -15256,8 +15693,8 @@ async function main() {
       christmas: [24, 25].map((d) => C.seasonLines(winter, new Date(2026, 11, d, 12), true).dated.join("/")).join(" | "),
     };
   });
-  check("winter: 1-31 December, Thanksgiving keeps 1 Dec in the years it reaches it",
-    wDates.keys === "- winter winter - thanksgiving thanksgiving", wDates.keys);
+  check("winter: 1-31 December, Thanksgiving keeps 1 Dec in the years it reaches it; new year follows",
+    wDates.keys === "- winter winter newyear thanksgiving thanksgiving", wDates.keys);
   check("winter: Hanukkah from the browser's Hebrew calendar, 2025-2032",
     wDates.hanukkah === "12/15 12/5 12/25 12/13 12/2 12/21 12/10 11/28" &&
       wDates.christmas === "Christmas Eve! ♪/merry Christmas! ♥ | merry Christmas! ♥", JSON.stringify(wDates)); // no Eve on the day
@@ -15380,6 +15817,57 @@ async function main() {
     !hareKept.inGame.text.includes("oh!") && !hareKept.inGame.hare && !hareKept.inGame.on, JSON.stringify(hareKept.inGame));
   check("snacks are cookies in winter", /season_winter_cookie/.test(hare.prop), hare.prop.split("/").pop());
   await shot("05-winter-hare");
+  // Daily-variety 4: the day's first look brings one slow surface forward to 20-40 s (_slowArm, _slowTick, in turn
+  // by slowPick; here only the visitor may apply, the link and the mark pinned off): the hare's own 60-120 s first
+  // wait is pulled to then, it starts by _seasonTick's own gates and only then spends the day's key (slow-<device>);
+  // its repeat stays 4-7 min (SEASON_VISITOR_MS). A later look that day arms nothing and keeps the 60-120 s first wait.
+  const slowHare = await card.evaluate(async (el) => {
+    const s = el._slides[el._index];
+    const key = `hatch-slow-${s.ids.device}-${new Date().toDateString()}`;
+    const kept = localStorage.getItem(key);
+    localStorage.removeItem(key);
+    const realFacts = el._slowFacts;
+    el._slowFacts = (x) => ({ ...realFacts.call(el, x), link: false, mark: false });
+    el._basketShows = () => false; // a walker waits while the basket shows: not this check's
+    el._seasonVisitEnd(s);
+    s.screen.querySelector(".costume")?.remove();
+    const far = Date.now() + 600000;
+    Object.assign(s, { sayUntil: 0, flairUntil: 0, visitUntil: 0, movingUntil: 0, poseUntil: 0, propUntil: 0, nextVisitCheck: 0, queue: [],
+      nextVisitor: 0, nextCostume: far, nextFlyer: far, nextNightFlyer: far, counted: true });
+    const t0 = Date.now();
+    el._slowArm(s);
+    const armed = s.slowAt - t0;
+    el._seasonTick(s); // before 20-40 s: the hare keeps its own first wait
+    const own = s.nextVisitor - t0;
+    const early = !!s.seasonVisit;
+    s.slowAt = Date.now() - 1; // 20-40 s on (the card's clock; not waited out here)
+    el._slowTick(s);
+    const due = s.slowDue;
+    const pulled = s.nextVisitor <= Date.now();
+    const unspent = !localStorage.getItem(key);
+    el._seasonTick(s);
+    const started = !!s.seasonVisit;
+    const spent = !!localStorage.getItem(key);
+    const repeat = s.nextVisitor - Date.now();
+    el._seasonVisitEnd(s);
+    el._slowArm(s); // a later look that day
+    const later = s.slowAt;
+    Object.assign(s, { nextVisitor: 0, sayUntil: 0, flairUntil: 0, visitUntil: 0 });
+    el._seasonTick(s);
+    const firstWait = s.nextVisitor - Date.now();
+    const none = !s.seasonVisit;
+    delete el._slowFacts;
+    delete el._basketShows;
+    if (kept === null) localStorage.removeItem(key); else localStorage.setItem(key, kept);
+    Object.assign(s, { nextVisitor: far, slowAt: 0, slowDue: null, sayUntil: 0, flairUntil: 0, visitUntil: 0, nextVisitCheck: 0 });
+    return { armed, own, early, due, pulled, unspent, started, spent, repeat, later, firstWait, none };
+  });
+  check("winter (daily-variety 4): the day's first look brings the snow hare 20-40 s in, before its own 60-120 s; the key is spent when it starts",
+    slowHare.armed >= 20000 && slowHare.armed <= 40000 && slowHare.own >= 60000 && slowHare.own <= 120000 && !slowHare.early &&
+      slowHare.due === "visitor" && slowHare.pulled && slowHare.unspent && slowHare.started && slowHare.spent, JSON.stringify(slowHare));
+  check("winter: after the early hare the repeat is 4-7 min; a later look that day arms nothing and keeps the 60-120 s first wait",
+    slowHare.repeat >= 235000 && slowHare.repeat <= 420000 && slowHare.later === 0 && slowHare.firstWait >= 60000 &&
+      slowHare.firstWait <= 120000 && slowHare.none, JSON.stringify(slowHare));
   const treat = await card.evaluate(async (el) => {
     const s = el._slides[el._index];
     const season = el.constructor.seasons.find((x) => x.key === "winter");
@@ -15470,6 +15958,98 @@ async function main() {
   await page.waitForTimeout(600);
   check("winter: seasonal: false takes it away again",
     await card.evaluate((el) => el._slides[el._index].seasonBox.children.length === 0));
+  // More seasons (daily-variety 7c, docs/plan-2026-12-05-more-seasons.md): new year 1-7 January (the party's
+  // hat, bunting and confetti, winter's twinkles), spring 20 March-20 May (the duckling), summer 21 June-
+  // 31 August (the tide pool's crab walks). Each dresses the scene and every piece loads (borrowed art
+  // too), keeps the world's own right-hand decoration (no deco art), seats every costume, sends its
+  // walker by with its own lines, and makes the snack its own.
+  const moreDates = await card.evaluate((el) => {
+    const at = (y, m, d) => el.constructor.seasonNow({}, new Date(y, m - 1, d, 12))?.key || "-";
+    return [[2026, 12, 31], [2027, 1, 1], [2027, 1, 7], [2027, 1, 8], [2027, 3, 19], [2027, 3, 20], [2027, 5, 20],
+      [2027, 5, 21], [2027, 6, 20], [2027, 6, 21], [2027, 8, 31], [2027, 9, 1], [2028, 2, 29]].map((d) => at(...d)).join(" ");
+  });
+  check("more seasons: new year, spring and summer by their windows",
+    moreDates === "winter newyear newyear - - spring spring - - summer summer - -", moreDates);
+  for (const key of ["newyear", "spring", "summer"]) {
+    await card.evaluate((el, key) => { el.setConfig({ ...el._config, seasonal: key }); el.hass = el._hass; el._renderShelf(); }, key);
+    await page.waitForTimeout(800);
+    const more = await card.evaluate(async (el, key) => {
+      const s = el._slides[el._index];
+      const C = el.constructor;
+      const season = C.seasons.find((x) => x.key === key);
+      Object.assign(s, { sayUntil: 0, flairUntil: 0, visitUntil: 0, movingUntil: 0, nextVisitCheck: 0, queue: [] });
+      s.nextVisitor = s.nextFlyer = s.nextCostume = Date.now() + 600000; // only what this check sends
+      s.screen.querySelector(".costume")?.remove();
+      const names = [...season.lanterns, season.corner, season.sweet, season.snack,
+        season.bunting === true ? "bunting" : season.bunting, ...season.flyer.art, ...(season.visitor?.art || []),
+        ...season.costumes.map((c) => c.art), ...(Array.isArray(season.leaves) ? season.leaves : [])].filter(Boolean);
+      const missing = [];
+      const lantern = s.seasonBox.querySelector(".lantern");
+      await Promise.all(names.map((n) => new Promise((res) => {
+        const img = new Image();
+        img.onload = () => res();
+        img.onerror = () => { missing.push(n); res(); };
+        img.src = lantern.src.replace(/\/ui\/[^/?]+\.png/, `/ui/${C.seasonArt(season, n)}.png`);
+      })));
+      const [hx, hy] = s.species.hat?.[s.drawn] || s.species.head[s.drawn];
+      el._headTopAll(s, hx, hy);
+      await new Promise((r) => setTimeout(r, 600));
+      const top = el._hatSeat(s)?.top ?? null;
+      const r = s.pet.getBoundingClientRect();
+      const sr = s.screen.getBoundingClientRect();
+      const headTop = r.top - sr.top + top * (r.height / 256);
+      const seats = [];
+      for (const costume of season.costumes) {
+        s.sayUntil = 0; s.flairUntil = 0; s.movingUntil = 0;
+        el._costume(s, { ...season, costumes: [{ ...costume, skip: [] }] }, costume.art);
+        await new Promise((res) => setTimeout(res, 700));
+        const img = s.screen.querySelector(".costume .hat img");
+        seats.push(`${costume.art} ${Math.round(img.getBoundingClientRect().bottom - sr.top - headTop)}${img.naturalWidth ? "" : " (no art)"}`);
+      }
+      s.screen.querySelector(".costume")?.remove();
+      const out = {
+        pieces: [...new Set([...s.seasonBox.querySelectorAll("img, div")].map((i) => i.className.split(" ")[0]))].join(" "),
+        inSeason: s.screen.classList.contains(`s-${key}`), missing, seats,
+        deco: el.shadowRoot.querySelector(".deco.right")?.getAttribute("src") || "",
+      };
+      if (season.visitor) {
+        const v = season.visitor;
+        Object.assign(s, { sayUntil: 0, flairUntil: 0, visitUntil: 0, nextVisitCheck: 0, queue: [] });
+        el._seasonVisitor(s, season);
+        const until = async (f, ms = 8000) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 25)); };
+        await until(() => s.bubble.textContent === v.startle);
+        out.walker = !!s.seasonBox.querySelector(`.${v.cls}.walk.flap`);
+        out.startle = s.bubble.textContent;
+        await until(() => v.greet.includes(s.bubble.textContent));
+        out.greet = s.bubble.textContent;
+        out.greets = v.greet;
+        el._seasonVisitEnd(s);
+      }
+      el._react(s, { action: "snack", result: "ok", at: Date.now() / 1000 });
+      out.prop = s.prop.getAttribute("src") || "";
+      return out;
+    }, key);
+    check(`${key} dresses the scene and every piece loads`, more.inSeason && /lantern/.test(more.pieces) &&
+      /bunting/.test(more.pieces) && (key === "newyear" || /corner/.test(more.pieces)) && more.missing.length === 0,
+      `${more.pieces}; missing ${more.missing.join(", ")}`);
+    check(`${key} keeps the world's own right-hand decoration`, !/\/ui\/season_/.test(more.deco), more.deco);
+    check(`every ${key} costume sits on the head`,
+      more.seats.every((x) => { const d = Number(x.split(" ").pop()); return d > 0 && d < 20 && !/no art/.test(x); }), more.seats.join(", "));
+    if (key !== "newyear") {
+      check(`${key}: its walker walks by; the pet startles, then greets it`, more.walker && more.greets.includes(more.greet),
+        JSON.stringify(more));
+    }
+    check(`${key}: the snack is the season's`, more.prop.includes(`season_${key}_`), more.prop.split("/").pop());
+    await shot(`05-${key}`);
+    await card.evaluate((el) => {
+      const s = el._slides[el._index];
+      s.screen.querySelector(".costume")?.remove();
+      Object.assign(s, { poseUntil: 0, sayUntil: 0, visitUntil: 0, flairUntil: 0, nextVisitCheck: 0, queue: [] });
+    });
+    await page.waitForTimeout(400);
+  }
+  await card.evaluate((el) => { el.setConfig({ ...el._config, seasonal: false }); el.hass = el._hass; el._renderShelf(); });
+  await page.waitForTimeout(600);
   await unpinAwake(card);
   }
   if (enter("care")) {
@@ -16447,6 +17027,48 @@ async function main() {
     check(`the day's first link waits for a touched, shown look 1-3 min in (${width}px)`,
       first.tries.watched && !first.tries.untouched && !first.tries.soon && !first.tries.stale && !first.tries.hidden && !first.tries.offscreen
       && first.lo >= 60000 && first.hi <= 180000, JSON.stringify(first));
+    // Daily-variety 4: on the day's first look the link may be the slow surface brought forward to 20-40 s
+    // (_slowTick's pick, here the only one let apply), long before its 1-3 min: still only a touched, shown look,
+    // and the day's key (slow-<device>) is spent when it starts, not when it is picked.
+    await prep();
+    const early = await card.evaluate((el) => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith("hatch-link-")) localStorage.removeItem(k);
+      for (const s of el._slides) Object.assign(s, { queue: [], sayUntil: 0, poseUntil: 0, propUntil: 0, flairUntil: 0, movingUntil: 0 });
+      const h = el._slides[el._index];
+      const key = `hatch-slow-${h.ids.device}-${new Date().toDateString()}`;
+      const kept = localStorage.getItem(key);
+      localStorage.removeItem(key);
+      const realFacts = el._slowFacts;
+      el._slowFacts = (x) => ({ ...realFacts.call(el, x), visitor: false, mark: false });
+      el._linkEnd();
+      const now = Date.now();
+      el._touchedAt = now - 1000; el._lookAt = now - 30000; el._linkFirstMs = 150000; // 30 s into a touched look
+      el._slowArm(h);
+      const armed = h.slowAt - now;
+      el._linkTick(h);
+      const before = !!el._link; // not yet: 1-3 min, and no pick yet
+      h.slowAt = Date.now() - 1;
+      el._slowTick(h);
+      const due = h.slowDue;
+      const unspent = !localStorage.getItem(key);
+      el._touchedAt = null;
+      el._linkTick(h);
+      const untouched = !!el._link;
+      el._touchedAt = Date.now() - 1000;
+      el._linkTick(h);
+      const started = !!el._link;
+      const spent = !!localStorage.getItem(key);
+      el._linkEnd();
+      delete el._slowFacts;
+      if (kept === null) localStorage.removeItem(key); else localStorage.setItem(key, kept);
+      Object.assign(h, { slowAt: 0, slowDue: null });
+      el._linkAt = Date.now() + 1e9;
+      localStorage.setItem(`hatch-link-cardcheck-${new Date().toDateString()}`, "1");
+      return { armed, before, due, unspent, untouched, started, spent };
+    });
+    check(`the day's first look may bring the link to 20-40 s, touched only, its key spent when it starts (${width}px)`,
+      early.armed >= 20000 && early.armed <= 40000 && !early.before && early.due === "link" && early.unspent && !early.untouched &&
+        early.started && early.spent, JSON.stringify(early));
 
     // A full visit, with frames along the way.
     await prep();
@@ -16686,6 +17308,8 @@ async function main() {
         const extra = `${nm(guest)}, we do cosy well ♥`;
         const real = Math.random;
         Math.random = () => 0;
+        // A fresh bag (freshPick's hatch-bag- rings, daily-variety 1): random 0 picks the type's first hello each run.
+        Object.keys(localStorage).filter((k) => k.startsWith("hatch-bag-")).forEach((k) => localStorage.removeItem(k));
         try { el._linkStart(host, guest); } finally { Math.random = real; }
         const seen = { during: false, live: false, after: false, endMs: 0, hello: false };
         const t0 = Date.now();
@@ -17758,7 +18382,7 @@ async function main() {
     }
   }, { world: basketSeed.world, ids: seedB.map((f) => f.id) });
   check("V-C: the away note says \"found <a find>\", newest first, an unknown find skipped (V8)",
-    note === `while you were out, I found ${aOf(seedB[2].id)} and found ${aOf(seedB[1].id)}!`, JSON.stringify(note));
+    awayBits(note) === `found ${aOf(seedB[2].id)} and found ${aOf(seedB[1].id)}`, JSON.stringify(note)); // any frame (daily-variety 5)
   await card.first().evaluate((el) => { const s = el._slides[el._index]; el._revealEnd(s); s.queue = []; delete el.__calls; });
   }
   }

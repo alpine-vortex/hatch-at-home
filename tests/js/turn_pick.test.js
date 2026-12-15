@@ -17,11 +17,13 @@ const helpers = [
   grab(/\nfunction turnPick\([\s\S]*?\n\}\n/),
 ].join("");
 const fresh = grab(/\n {2}_fresh\(s, key, list\) \{[\s\S]*?\n {2}\}\n/);
+const bag = grab(/\n {2}_bag\(s, key, list, keep, prefer\) \{[\s\S]*?\n {2}\}\n/);
 const lines = grab(/\n {2}_lines\(s, key, normal, arg, [\s\S]*?\n {2}\}\n/);
+const freshPick = grab(/\nconst BAG_PREFIX = [\s\S]*?\nfunction freshPick\([\s\S]*?\n\}\n/);
 const ctx = {};
 vm.runInNewContext(`const pick = (list) => list[Math.floor(Math.random() * list.length)];
-  ${helpers}
-  class Card { ${fresh} ${lines} _babySet() { return null; } _persona(s) { return s.persona; } }
+  ${helpers} ${freshPick}
+  class Card { ${fresh} ${bag} ${lines} _babySet() { return null; } _babyStage() { return null; } _persona(s) { return s.persona; } }
   this.turnPick = turnPick; this.dayOrdinal = dayOrdinal; this.Card = Card;`, ctx);
 const { turnPick, Card } = ctx;
 
@@ -83,7 +85,7 @@ test("a DST day is still one day", () => {
   }
 });
 
-test("_fresh never repeats twice in a row over 200 picks", () => {
+test("_fresh never repeats twice in a row over 200 picks (freshPick, in memory: no storage here)", () => {
   const card = new Card();
   const s = {};
   const list = ["a", "b", "c"];

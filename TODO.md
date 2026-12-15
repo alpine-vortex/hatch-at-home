@@ -4,17 +4,33 @@
 
 - [ ] Check foods on a phone card at 1/1 odds, and 6a/6b crate rows [owner]
 
+- [ ] Start a look on a wall tablet when someone is there — part-of-day beats, openings; docs/plan-2026-12-05-daily-variety.md (closing review)
+- [ ] Grow each mood's resting pool past 6 lines so none repeats within 3 days — same plan, known limits
+
 - [ ] Let past pets visit — a retired or departed pet pays a visit to the current one [someday]
 
 ### Hatch performance plan
 
 Baseline at `1722e74a`. The pinned minified card measured 757,357 B, with 184,984 B Brotli and 224,492 B gzip siblings. The previous release guard rejected anything over 700,000 B. The full zip measured 20.23 MB. On a cold Chromium card bench at 430 px, one pet used 94 kB of PNG bodies and 181 shadow DOM elements. Eight pets used 472 kB and 1,182 elements. The bench has synthetic pets and local assets.
 
-- [x] **1. Restore release validation.** Validate and Release share the same checker for the pinned mangle-only card. It requires valid JavaScript over 100,000 B and caps JavaScript at 800,000 B, Brotli at 200,000 B and gzip at 250,000 B. Both encodings must decompress byte for byte to the card. The 30 MB release zip ceiling still applies. Local verification covered the packaged build, rejection of each missing, corrupt, stale or oversized encoding, and recovery on a repeat minified build.
+- [x] **1. Restore release validation.** Validate and Release share the same checker for the pinned mangle-only card. It requires valid JavaScript over 100,000 B and caps JavaScript at 930,000 B, Brotli at 235,000 B and gzip at 285,000 B. Both encodings must decompress byte for byte to the card. The 0.55.0 budgets allow about 3% above the combined species play and daily check-in build. The 30 MB release zip ceiling still applies. Local verification covered the packaged build, rejection of each missing, corrupt, stale or oversized encoding, and recovery on a repeat minified build.
 - [x] **2. Bound event deduplication.** Keep ten private moments for the first look and up to 64 replay keys per slide. Private keys use timestamp and type. Media keys use timestamp. Live keys expire after 15 seconds on the server-adjusted clock, with up to five seconds of future skew allowed. If a burst fills the history, skip cues through the newest untracked timestamp until newer cues have room. Snapshot and live duplicates, pet resets, out-of-order messages, and 10,000 arrivals of each kind are covered by tests.
 - [x] **3. Defer the globally registered payload.** The automatically registered loader publishes picker metadata and shares a versioned fetch between the editor and cards. A legacy manual resource still works as a classic script. A fresh Home Assistant dashboard without Hatch requested only the 3.1 kB loader. Browser checks covered loading the editor first, sharing the request, coexistence with a manual resource, and recovery after a failed request.
 - [x] **4. Defer distant shelf slides.** Keep lightweight records and subscriptions for every pet. Build controls and art as pets enter the visible shelf, and retain slides once visited. Faraway pets use plain navigation rings until their art loads. In the eight-pet Chromium fixture, cold startup dropped from 472 kB to 100 kB of PNG bodies, from 1,182 to 336 shadow DOM elements, and from eight species requests to two. The offscreen fixture built zero slides until it entered view. Browser checks covered opening on a favourite, jumping to the last pet, keyboard navigation, and reordering while offscreen.
 - [x] **5. Avoid building unused channel views.** At zero subscribers the coordinator drains the live effects and skips building the house view. A first watcher still gets the snapshot echo. The completed seven-move Household Hop fixture spent about 41 µs per view in the Home Assistant test environment. Board validation still runs when building a watched view.
+
+#### Loading less on first open
+
+The 0.55.0 size investigation used the same Terser settings and compression as Release. These estimates omit whole sections before minifying. They exclude the code needed to load those sections later and do not represent working split builds.
+
+| Code deferred | Initial JS (B) | Brotli (B) | gzip (B) |
+|---|---:|---:|---:|
+| Species play alone | 819,904 | 201,100 | 244,662 |
+| Species play and boards | 769,976 | 189,273 | 230,050 |
+| Play picker, server games, boards, picker activities and their main CSS | 798,825 | 202,838 | 245,073 |
+| Same plus journal views and photos | 781,987 | 199,053 | 240,061 |
+
+The old limits were 800,000 / 200,000 / 250,000 B. Moving all species code would delay ordinary pats, care and keepsakes for every supported pet. Prefer a trial loading games on Play and journal views on demand. The last estimate leaves less than 1 kB of Brotli headroom, so measure again with the actual imports. Keep the shared picker exit, foreground sync and teardown available. The class chain and shared styles currently assume synchronous loading. Check both the loader and manual card, a failed import and retry, a pet switch during loading and first-tap latency on a cold phone before adopting a split.
 
 ### Hatch sound cues
 

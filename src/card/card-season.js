@@ -23,10 +23,11 @@ class HatchPetCardSeason extends HatchPetCardCrate {
     if (season.bunting) {
       const bunting = document.createElement("div");
       bunting.className = "bunting";
-      bunting.style.backgroundImage = `url(${BASE}/ui/season_${season.key}_bunting.png?v=${VERSION})`;
+      const art = seasonArt(season, season.bunting === true ? "bunting" : season.bunting);
+      bunting.style.backgroundImage = `url(${BASE}/ui/${art}.png?v=${VERSION})`;
       s.seasonBox.append(bunting);
     }
-    const src = (n) => `${BASE}/ui/season_${season.key}_${n}.png?v=${VERSION}`;
+    const src = (n) => `${BASE}/ui/${seasonArt(season, n)}.png?v=${VERSION}`;
     const add = (name, cls) => {
       const img = document.createElement("img");
       img.className = cls;
@@ -35,14 +36,16 @@ class HatchPetCardSeason extends HatchPetCardCrate {
       s.seasonBox.append(img);
     };
     if (part.lantern && season.lanterns) {
-      add(dailyPick(season.lanterns, season.key), `lantern lantern-${part.lantern}`);
+      const lantern = turnPick(season.lanterns, season.key); // in turns: never the same two days running
+      add(lantern, `lantern lantern-${part.lantern} lt-${lantern}`);
     }
     if (season.corner) for (const side of part.corners || []) add(season.corner, `corner ${season.corner} ${side}`);
     if (part.sweets && season.sweet) add(season.sweet, `sweet ${season.sweet}`);
-    // Leaves drift down, each on its own path and pace.
+    // Leaves (or petals) drift down, each on its own path and pace.
     if (season.leaves) {
+      const leaves = season.leaves === true ? ["leaf_1", "leaf_2", "leaf_3"] : season.leaves;
       for (let i = 0; i < 6; i++) {
-        add(`leaf_${(i % 3) + 1}`, "leaf");
+        add(leaves[i % leaves.length], "leaf");
         const leaf = s.seasonBox.lastChild;
         leaf.style.left = `${8 + i * 15 + Math.random() * 6}%`;
         const lane = document.createElement("div"); // the lane that falls (translate); the leaf drifts inside it
@@ -72,7 +75,8 @@ class HatchPetCardSeason extends HatchPetCardCrate {
       if (now >= s.nextFlyer) {
         const [lo, hi] = SEASON_FLYER_MS;
         s.nextFlyer = now + lo + Math.random() * (hi - lo);
-        if (!isCalm && (dark || part.dayFlyers) && !(s.visitUntil > now)) this._seasonFlyer(s, season);
+        const sky = season.flyer.dayOnly ? !dark : dark || part.dayFlyers; // a bee keeps to the day
+        if (!isCalm && sky && !(s.visitUntil > now)) this._seasonFlyer(s, season);
       }
     }
     if (season.nightFlyer && part.nightFlyer) {
@@ -109,6 +113,7 @@ class HatchPetCardSeason extends HatchPetCardCrate {
         const [lo, hi] = SEASON_VISITOR_MS;
         s.nextVisitor = now + lo + Math.random() * (hi - lo);
         this._seasonVisitor(s, season);
+        this._slowStarted(s, "visitor"); // the day's first look brought it forward (daily-variety 4)
         return;
       }
     }
@@ -126,7 +131,8 @@ class HatchPetCardSeason extends HatchPetCardCrate {
       }
       if (fresh) {
         const named = season.treatLine && unnamed([season.treatLine]).length;
-        this._costume(s, season, named ? season.treatLine : seasonLine(season, today));
+        this._costume(s, season, named ? season.treatLine : seasonLine(season, today, undefined, (k, list) => this._bag(s, `season|${season.key}|${k}`, list)));
+        if (season.confetti) this._confetti(s);
         this._later(s, 1600, () => this._seasonTreat(s, season), { group: "season" });
         return;
       }
@@ -136,11 +142,13 @@ class HatchPetCardSeason extends HatchPetCardCrate {
     if (now < s.nextCostume) return;
     const [lo, hi] = SEASON_COSTUME_MS;
     s.nextCostume = now + lo + Math.random() * (hi - lo);
-    const fresh = season.costumes && oncePerDay(`costume-${season.key}-${s.ids?.device}`);
+    const first = season.costumes && oncePerDay(`costume-${season.key}-${s.ids?.device}`);
+    const fresh = first && season.costumes.length > 1; // one hat all season (new year): no "new costume" line
     const line = fresh ? { text: "new costume today! look at me ♪", baby: false }
-      : this._lines(s, `season.${season.key}`, seasonLine(season, today));
+      : this._lines(s, `season.${season.key}`, seasonLine(season, today, undefined, (k, list) => this._bag(s, `season|${season.key}|${k}`, list)));
     this._costume(s, season, line.text, !line.baby);
-    if (fresh && season.chirp) this._chirp(s, season.chirp);
+    if (season.confetti) this._confetti(s); // new year: the party's confetti with the hat
+    if (first && season.chirp) this._chirp(s, season.chirp);
   }
 
   // Its yearly birthday (the server's date): confetti and the party hat at
@@ -510,7 +518,8 @@ class HatchPetCardSeason extends HatchPetCardCrate {
     return top === null ? null : { x: p[0], top };
   }
 
-  // The hat sits on top of the head, brim sunk in a little.
+  // The hat sits on top of the head, brim sunk in a little. A null line says nothing (a slot's
+  // opening, daily-variety 2: the first look's lines play over it).
   _costume(s, season, line, catchy = true) {
     const head = s.species?.head?.[s.drawn];
     if (!head) return; // no head point (an egg): no hat
@@ -526,7 +535,7 @@ class HatchPetCardSeason extends HatchPetCardCrate {
     const top = this._hatSeat(s)?.top ?? null;
     // Today's costume for this pet (the hat, without a list).
     const suits = (season.costumes || []).filter((c) => !c.skip?.includes(s.speciesId));
-    const costume = dailyPick(suits.length ? suits : [{ art: "hat", sink: 7, width: 64 }], s.ids?.device);
+    const costume = turnPick(suits.length ? suits : [{ art: "hat", sink: 7, width: 64 }], s.ids?.device); // in turns, a day each
     const brim = top === null ? at.hy + 14 * at.ks : r.top - sr.top + (top + costume.sink) * k;
     const x = own ? r.left - sr.left + own[0] * k : at.hx;
     const box = document.createElement("div");
@@ -534,12 +543,12 @@ class HatchPetCardSeason extends HatchPetCardCrate {
     box.style.setProperty("--fl-ms", `${FLAIR_MS + 1800}ms`);
     const hat = document.createElement("div");
     hat.className = "fx hat";
-    hat.innerHTML = `<img src="${BASE}/ui/season_${season.key}_${costume.art}.png?v=${VERSION}" alt="">`;
+    hat.innerHTML = `<img src="${BASE}/ui/${seasonArt(season, costume.art)}.png?v=${VERSION}" alt="">`;
     Object.assign(hat.style, { left: `${x}px`, top: `${brim}px`, width: `${costume.width * at.ks}px` });
     box.append(hat);
     s.screen.appendChild(box);
     s.flairUntil = Date.now() + FLAIR_MS + 1800;
-    this._speak(s, line, 4000, { catch: catchy });
+    if (line !== null) this._speak(s, line, 4000, { catch: catchy });
     this._animate(s, s.pet, "perk", 320);
     this._later(s, FLAIR_MS + 1800, () => box.remove(), { group: "season", hidden: "tab", undo: () => box.remove() });
   }
@@ -553,7 +562,7 @@ class HatchPetCardSeason extends HatchPetCardCrate {
     if (season.sweet) {
       const sweet = document.createElement("div");
       sweet.className = "fx pop";
-      sweet.innerHTML = `<img src="${BASE}/ui/season_${season.key}_${season.sweet}.png?v=${VERSION}" alt="">`;
+      sweet.innerHTML = `<img src="${BASE}/ui/${seasonArt(season, season.sweet)}.png?v=${VERSION}" alt="">`;
       Object.assign(sweet.style, { left: `${at.cx + at.half * 1.1}px`, top: `${at.fy}px`, width: `${48 * at.ks}px` });
       box.append(sweet);
     }
@@ -586,7 +595,7 @@ class HatchPetCardSeason extends HatchPetCardCrate {
     if (top !== null) el.style.top = `${top}%`;
     const frames = Array.isArray(art) ? art : [art];
     el.innerHTML = frames.map((n) =>
-      `<img src="${BASE}/ui/season_${season.key}_${n}.png?v=${VERSION}" alt="">`).join("");
+      `<img src="${BASE}/ui/${seasonArt(season, n)}.png?v=${VERSION}" alt="">`).join("");
     if (frames.length > 1) el.classList.add("flap");
     s.seasonBox.append(el);
     this._later(s, ms + 200, () => el.remove(), { group: "season", hidden: "tab", undo: () => el.remove() });
@@ -622,7 +631,7 @@ class HatchPetCardSeason extends HatchPetCardCrate {
     });
     at(3400, () => {
       if (!this._mayInterrupt(s, FLAVOUR)) return;
-      this._line(s, FLAVOUR, pick(unnamed(greet)), 3000);
+      this._line(s, FLAVOUR, this._bag(s, `seasonvisit|${season.key}|${namedHolidays() ? 1 : 0}`, unnamed(greet)), 3000);
       this._animate(s, s.pet, "perk", 320);
     });
     at(ms, () => this._seasonVisitEnd(s, { passed: true }));

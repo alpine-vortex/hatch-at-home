@@ -30,7 +30,7 @@ Where things live:
 | part | holds |
 |---|---|
 | prefs | VERSION, BOOT_VERSION, icons, actions, games, sound/lcd/mono/shared prefs, chirps |
-| world | odds, ms, flair, SEASONS, hanukkah, turn/visitor day, once-per-day, season helpers |
+| world | odds, ms, flair, SEASONS, hanukkah, turn/visitor day, once-per-day, season helpers, `daySlot` and the openings (`openingOptions`, `openingPick`), the little project (`PROJECTS`, `projectDay`, `projectAt`) |
 | hop-engine | `HATCH_HOP`, Hop of the Day's rules (one frozen namespace; hop.py's twin, no `this`) |
 | crate-push-engine | `HATCH_CRATE_PUSH`, the crate board's rules (one frozen namespace; crate_push.py's twin, no `this`) |
 | interaction-director | `HATCH_DIRECTOR`, the device-alive director: track leases, generation tokens, `BUSY_OWNERS` (one frozen namespace, pure, no `this`, no DOM; the card creates one per card in `_build`, device-fx.js is its first adapter); and the **ledger** of the card's own timers (docs/plan-2026-11-06-director-migration.md 1.3): `later`, `every`, `frame`, `adopt`, `stop` (silent), `drain` (runs each `undo`), `has`, `hidden(why)`, `pending`, `inspect().timers`, `drainAll` (tests, bench). Undo runs only on a drain; `detach` drains, `reset()` does not. A new card timer goes through it (card-base's `_later`, `_hold`, `_waapi`), not a bare `setTimeout`: `tests/js/timer_rule.test.js` is an allowlist (a reason and a count per part and method; an unused entry fails), so a bare timer needs an entry there. Traces: `tests/js/timer_trace.js` |
@@ -44,9 +44,9 @@ Where things live:
 | style | `STYLE`, `SCENE_STYLE` (CSS strings; the one part over 1,000 lines) |
 | card-base | setConfig, hass, connect, channel, finding pets; the ledger's adapters `_later`, `_hold`, `_waapi`, `_stop`, `_drain`, `_has` (scope first: a slide, or `this._dirCard` where there may be none) |
 | card-build | `_build`, `_buildSlide`, low battery, power-on, `_update`, `_forget`, `_go` |
-| card-layout | `_layout`, `_mould`, `_renderShelf`, `_dress`, `_renderSlide`, `_say`, frames |
+| card-layout | `_layout`, `_mould`, `_renderShelf`, `_dress`, `_renderSlide`, `_say`, frames, the little project's `_projectSync` |
 | card-sitter | the sitter's life (`HatchPetCardSitter`): the art load (`frontend/sitter/`, `sitters.json`), `_sitterSync` (drawn by `_renderSlide`), beats, cues, idles, the one timer is `_sitterTick` (called by `_tick`), `_sitterAt` (the bench) |
-| card-tick | `_tick`, ghosting, idle, tricks, promise, `_speak`, `_pat`, `_sayLine` |
+| card-tick | `_tick`, ghosting, idle, tricks, promise, `_speak`, `_pat`, `_sayLine`, a slot's opening (`_openingTick`) |
 | card-looks | `_firstLook`, follow-ups, gifts, welcome, wishes |
 | card-visit | `_catchUp`, greet, `_visit`, `_ask`, hearts, chirp, fx |
 | card-moment | `_moment`, `_care`, dreams, night/meal, `_react` |
@@ -70,6 +70,8 @@ Where things live:
 | card-habitat | Woodland furnishings and collection unlocks |
 | card-family-bedtime, card-household-hop | family visit, saved shared board and adult relay |
 | card-world-puzzles | Night Sky Star trail and Terrarium Sun shelter |
+| together-* | Species play. The catalog, turn helpers and world rules feed the round and save engine. The scene parts and controller draw the board, everyday reactions and keepsakes. The offline comparison adapter and synthetic checks live in dev/bench/together/. |
+| card-together | Per-slide species play, the Status actions, pats, care and invitations. Sends a completed approach through virtual_pet/together. |
 | card-flair | trait flair, quit/end game; ends the class (`HatchPetCard`) |
 | editor | `HatchPetCardEditor` |
 | boot | statics on the card, `customElements.define`, `customCards`, banner |

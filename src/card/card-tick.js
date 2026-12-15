@@ -44,6 +44,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
       if (seen) this._sitterTick(s); // the sitter's frame, step and idle: the one timer (sitter plan S3a)
       this._patSync(s);
       this._basketSync(s);
+      this._projectSync(s); // the slot may have turned (a wall tablet): the next stage, no timer of its own
       if (s === this._slides[this._index] && !s.reloading && !s.empty) { // a reloading pet greets and asks nothing
         const birthdayFirst = !this._booting && this._birthdayFirst(s);
         const birthdayGift = !this._booting && !birthdayFirst && this._birthdayGiftTick(s);
@@ -56,6 +57,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
         this._firstLook(s); // before the visit: it tells the server what's queued
         this._giftReturn(s);
         if (!holdBirthday) this._followEvening(s);
+        if (!holdBirthday) this._lookExtraTick(s); // the first look's one extra line (daily-variety 3)
         this._visit(s);
         if (!this._booting) {
           this._sayQueued(s, holdBirthday);
@@ -70,13 +72,16 @@ class HatchPetCardTick extends HatchPetCardSitter {
         if (!holdBirthday) {
           this._flairTick(s);
           this._birthdaySoonTick(s);
+          this._openingTick(s);
           this._firstMove(s);
+          this._slowTick(s); // before the season's, the link's and the mark's own ticks (daily-variety 4)
         }
         this._seasonTick(s, holdBirthday);
         this._partyTick(s, holdBirthday);
         this._linkTick(s);
         this._visitorTick(s, holdBirthday);
       }
+      if (s === this._slides[this._index]) this._glassAway(s); // the weather that changed while you were away (daily-variety 4)
       if (s === this._slides[this._index]) this._rareGlass(s, Date.now()); // the rare glass mark's gate (slice 6)
       if (!s.sayUntil && s.species && !s.reloading && !s.empty) {
         const mood = this._state(s, "sensor.mood");
@@ -176,6 +181,228 @@ class HatchPetCardTick extends HatchPetCardSitter {
     }
   }
 
+  // --- Arrive mid-something (daily-variety 2) ---------------------------------------
+
+  // The part of the day on this browser's clock (daySlot): the opening's and the slot beat's
+  // (daily-variety 2, 3). A method, so card-check can stand at 13:00 (as _evening).
+  _daySlot() {
+    return daySlot();
+  }
+
+  // At a first look: the slot (daySlot) when this device has not opened in it today, else null.
+  // Read only: the key is spent when an opening plays (_openingTick), so a skipped one waits.
+  _openingDue(s) {
+    const slot = this._daySlot();
+    return usedToday(`opening-${s.ids?.device}-${slot}`) ? null : slot;
+  }
+
+  // A slot's first look opens with the pet already doing something (from ~0 s, before _firstMove's
+  // 6 s): as soon as the body is free (a line may be on, never a question with buttons, a scene, a
+  // call, a mode, a game, the status or the power-on screen: _freeBody) and no one-shot move is on the
+  // pet or due (the greeting's perk, the look's own trick or promise move at 600 ms: one at a time). Not free by firstMoveAt, or nothing applies: dropped unspent, and the usual
+  // first move comes. Played: the slot's key is spent, and _firstMove has nothing left to do.
+  _openingTick(s) {
+    const slot = s.openingDue;
+    if (!slot) return;
+    const now = Date.now();
+    if (!s.firstMoveAt || now >= s.firstMoveAt) {
+      s.openingDue = null;
+      return;
+    }
+    if (!this._freeBody(s) || this._questionOn(s) || this._booting || now <= (s.lookMoveAt || 0) ||
+      this._petOneShot(s)) return;
+    s.openingDue = null;
+    const device = s.ids?.device;
+    const id = this._openingPick(s, slot, openingOptions(this._openingFacts(s, slot)));
+    if (!id || !oncePerDay(`opening-${device}-${slot}`)) return;
+    openingTold(`${device}|${slot}`, id);
+    const ms = this._openingPlay(s, id);
+    s.opened = { id, at: now }; // what this look opened with, and when (the bench and the fresh probe read it)
+    s.firstMoveAt = 0;
+    s.openingUntil = now + ms; // a line's perk waits it out (_sayLine): one move at a time
+    this._moving(s, ms); // no idle, hat or flair over it
+    if (id === "flair") {
+      const [lo, hi] = FLAIR_EVERY_MS;
+      s.nextFlair = now + lo + Math.random() * (hi - lo);
+    }
+  }
+
+  // Today's pick from the options (the bench pins one by replacing this on the card).
+  _openingPick(s, slot, options) {
+    const key = `${s.ids?.device}|${slot}`;
+    return openingPick(options, `${key}|opening`, openingLast(key));
+  }
+
+  // A one-shot animation running on the pet (a keyframe move, not a loop: the resting breath and the
+  // excited hop don't count, nor a transition such as the look's flip).
+  _petOneShot(s) {
+    return (s.pet.getAnimations?.() || []).some((a) => a.animationName &&
+      a.effect?.getTiming?.().iterations !== Infinity && a.playState === "running");
+  }
+
+  // The idle moves of a list (IDLE_ADDS, SPECIES_ADDS) an opening can play: body moves only (a mumble is
+  // a line, a speck a scene piece), and not the perk (the hello's own), each once, in the list's order.
+  _openingMoves(list) {
+    return [...new Set((list || []).filter((m) => (IDLE_BODY_MOVES.has(m) || m === "hop") && m !== "perk"))];
+  }
+
+  // The pet's own pose: a child's species extras (not the house poses), else its stage's signature.
+  _openingPose(s) {
+    const sp = s.species || {};
+    if (s.drawn === "child") {
+      const own = Object.keys(sp.extras || {}).filter((k) => !SHARED_POSES.has(k));
+      const frames = own.length ? sp.extras[turnPick(own, `${s.ids?.device}|opening|pose`)] : null;
+      return frames ? [].concat(frames) : null;
+    }
+    const sig = sp.signature?.[s.drawn];
+    return Array.isArray(sig) && sig.length ? sig : null;
+  }
+
+  // The yawn: its sleepy mood's frames (every species draws them), or null.
+  _openingYawn(s) {
+    const frames = s.species?.moods?.includes("sleepy") && s.framesOf?.("sleepy");
+    return frames?.length ? frames : null;
+  }
+
+  // What applies on this slide now (openingOptions' facts).
+  _openingFacts(s, slot) {
+    const stage = this._state(s, "sensor.life_stage");
+    const season = seasonNow(this._config);
+    return {
+      slot,
+      calm: calm(),
+      glass: this._dirWeather(s),
+      furnish: !!this._habitatNext?.(s),
+      basket: this._basketShows(s) && !s.reveal && !s.collecting,
+      costume: !!season && !!s.species?.head?.[s.drawn] && !stage?.attributes?.birthday &&
+        !this._yourPartyOn?.(s) && this._hatSpot?.(s) !== null,
+      flair: stage?.state !== "egg" && (stage?.attributes?.traits || []).some((t) => FLAIR[t]),
+      type: this._openingMoves(this._typeAdds(s)).length > 0,
+      habit: this._openingMoves(this._speciesAdds(s)).length > 0,
+      pose: !!this._openingPose(s),
+      yawn: !!this._openingYawn(s),
+    };
+  }
+
+  // --- Slow surfaces inside a short look (daily-variety 4) -----------------------------------
+
+  // At a first look: the day's first on this device (`slow-<device>` unspent) arms one slow surface
+  // SLOW_MS in. Read only: the key is spent when the chosen surface starts (_slowStarted), so a look
+  // where it never could leaves it for the next.
+  _slowArm(s) {
+    s.slowDue = null;
+    const [lo, hi] = SLOW_MS;
+    s.slowAt = s.ids?.device && !usedToday(`slow-${s.ids.device}`) ? Date.now() + lo + Math.random() * (hi - lo) : 0;
+  }
+
+  // What could come now (slowOptions' facts): the season's visitor (not under reduced motion, not a
+  // walker while the basket shows, not over your own party); the link (2+ pets, none today on this
+  // browser, someone touching the card, as the day's first link always asks: gaps-seams 5a); the glass
+  // mark (the switch on, not under reduced motion, none showing).
+  _slowFacts(s) {
+    const now = Date.now();
+    const visitor = seasonNow(this._config)?.visitor;
+    return {
+      visitor: !!visitor && !calm() && !(visitor.walk && this._basketShows(s)) && !this._yourPartyOn?.(s),
+      link: (this._slides?.length || 0) >= 2 && !this._link && !linkedToday() &&
+        !!this._touchedAt && now - this._touchedAt < LINK_TOUCHED_MS,
+      mark: !!s.mark && lcdOn() && !calm() && !(s.markUntil > now),
+    };
+  }
+
+  // SLOW_MS in, with the body free and no question up: today's pick, in turn (slowPick), and only its
+  // own wait is pulled to now (the visitor's nextVisitor; the link's and the mark's read s.slowDue). It
+  // then starts by its own gates (_seasonTick, _linkTick, _rareGlass), so a care call, a question, a
+  // mode, a game, the status page or a scene still wins. None applies: nothing comes early this look.
+  _slowTick(s) {
+    if (!s.slowAt || s.slowDue) return;
+    if (usedToday(`slow-${s.ids?.device}`)) { // spent meanwhile (another tab, another card): nothing early
+      s.slowAt = 0;
+      return;
+    }
+    const now = Date.now();
+    if (now < s.slowAt || this._booting || !this._freeBody(s) || this._questionOn(s)) return;
+    s.slowAt = 0;
+    const id = slowPick(slowOptions(this._slowFacts(s)), `${s.ids?.device}|slow`);
+    if (!id) return;
+    s.slowDue = id;
+    if (id === "visitor") s.nextVisitor = now;
+  }
+
+  // The chosen surface started on this slide: the day's key is spent (the bench and the probe read
+  // s.slowShown).
+  _slowStarted(s, id) {
+    if (!s || s.slowDue !== id) return;
+    s.slowDue = null;
+    s.slowShown = { id, at: Date.now() };
+    oncePerDay(`slow-${s.ids?.device}`);
+  }
+
+  // Play one opening; returns how long it holds the body (ms). Moves that compose (AGENTS.md): a held
+  // pose (frames), the look's flip (rotate), the walk to the basket (translate) with a perk on arrival, the
+  // flair and the hat (no class on the pet); one keyframe move at most, started with nothing else on.
+  _openingPlay(s, id) {
+    const now = Date.now();
+    const isCalm = calm();
+    const device = s.ids?.device;
+    // A later beat of the opening plays only while nothing else took the screen or the body.
+    // And only on the slide still on show: _go stops the group on a slide left (Luna, slice 2).
+    const still = () => this._slides?.[this._index] === s && !s.scene && !s.calling && !s.asleep && !this._owned(s) && !this._petOneShot(s);
+    const pose = (frames, ms) => {
+      s.poseFrames = frames;
+      s.poseUntil = now + ms;
+      this._show(s, s.pet, frames[0]);
+    };
+    switch (id) {
+      case "glass": // looking out at the weather on the glass
+        this._look(s, 3000);
+        return 3000;
+      case "furnish": { // a furnishing in use (card-habitat's own act)
+        const next = this._habitatNext(s);
+        if (next) this._habitatAct(s, next.index, next.prop);
+        return 2100;
+      }
+      case "basket": // over to the basket (it sits at the right) and a poke; it still opens only on a tap
+        this._hold(s, s.pet, "wander-r", 2200, { remove: ["wander-r", "look"] });
+        this._later(s, 1150, () => still() && this._animate(s, s.pet, "perk", 320), { group: "opening" });
+        return 3100;
+      case "costume": // today's hat, no line (the first look's lines play over it)
+        this._costume(s, seasonNow(this._config), null);
+        return 2500;
+      case "flair":
+        this._flair(s);
+        return 2500;
+      case "type":
+      case "habit": {
+        const moves = this._openingMoves(id === "type" ? this._typeAdds(s) : this._speciesAdds(s));
+        const move = turnPick(moves, `${device}|opening|${id}`);
+        if (move === "hop") this._animate(s, s.pet, "greethop", 1400);
+        else this._idleMove(s, move);
+        return move === "settle" ? 2500 : move === "wander" ? 3100 : 1800;
+      }
+      case "pose":
+        pose(this._openingPose(s), 3000);
+        return 3000;
+      case "stretch": { // a yawn (its sleepy frames), then a stretch; calm: the yawn held still
+        pose(this._openingYawn(s), isCalm ? 2500 : 1600);
+        if (!isCalm) {
+          this._later(s, 1600, () => {
+            if (!still()) return;
+            s.stretched = Date.now(); // the woke_up moment's own stretch is skipped (card-moment)
+            this._animate(s, s.pet, "stretch", 1100);
+          }, { group: "opening" });
+        }
+        return isCalm ? 2500 : 2700;
+      }
+      default: { // "dusk": sat down cosy, watching the evening (the cozy frames and the look's flip; calm: the frames)
+        const cozy = s.framesOf?.("cozy");
+        pose(cozy?.length ? cozy : s.frames, 3200);
+        if (!isCalm) this._look(s, 3200);
+        return 3200;
+      }
+    }
+  }
+
   // A wander or a look moves the pet off its spot for a while; a hat placed
   // then would be left hovering where the pet was.
   _moving(s, ms) {
@@ -254,15 +481,16 @@ class HatchPetCardTick extends HatchPetCardSitter {
   // A line in baby talk, else half the time in its personality's words, else
   // the normal one: {text, baby}. A baby line never carries the catchphrase
   // (callers pass catch: !baby); a personality line may, as the normal one does.
-  // { fresh: true } (fresh-expand E1): the type's lines by _fresh, and never the same
-  // text as this key said last on this slide (the other side of the coin instead).
+  // The baby or type line comes from its bag (_bag: not one of the last few, daily-variety 1).
+  // { fresh: true } (fresh-expand E1): never the same text as this key said last on this
+  // slide (the other side of the coin instead).
   // { nature: "<key>" } (species nature N2) opts in to the species' action line: after the persona's
   // coin has failed, a teen or adult's habit cell for the key, 1 time in SPECIES_LINE_ODDS, said bare;
   // the result then also carries its move ({text, baby, move}). Without it, nothing changes.
   _lines(s, key, normal, arg, { fresh = false, nature: natureKey = null } = {}) {
     const set = this._babySet(s, key);
     const own = !set && this._persona(s)?.[key];
-    const take = (list) => (fresh ? this._fresh(s, key, list) : pick(list));
+    const take = (list) => this._bag(s, `lines|${key}|${set ? this._babyStage(s) : "own"}`, list);
     const fill = (line) => (typeof line === "function" ? line(arg) : line);
     let line = set ? take(set) : own && Math.random() < 0.5 ? take(own) : null;
     if (fresh && !set && own) {
@@ -299,14 +527,16 @@ class HatchPetCardTick extends HatchPetCardSitter {
     return pool.length && Math.random() < SPECIES_LINE_ODDS ? pick(pool) : null;
   }
 
-  // A random line, never the one this key gave last on this slide (memory only).
+  // A random line, never one of the last few this key gave for this pet on this browser
+  // (freshPick: a ring of indices, kept across reloads). The key names the list.
   _fresh(s, key, list) {
-    if (!list?.length) return undefined;
-    const last = (s.lastPick ??= {})[key];
-    const pool = list.length > 1 ? list.filter((line) => line !== last) : list;
-    const line = pick(pool.length ? pool : list);
-    s.lastPick[key] = line;
-    return line;
+    return this._bag(s, `fresh|${key}`, list);
+  }
+
+  // freshPick for this pet: the key gets the device in front (daily-variety 1). The key names
+  // one list (a pool, its kind, a stage), never anything the player typed.
+  _bag(s, key, list, keep, prefer) {
+    return freshPick(`${s.ids?.device || "card"}|${key}`, list, keep, prefer);
   }
 
   // The moves _idle picks from (P3): the common ones, and the copies this
@@ -505,6 +735,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
       : Array.isArray(sig) && sig.length ? ["signature"] : [];
     if (this._promisePractice(s)) return; // the promise's practice, days 1-3 (F3)
     if (this._skyReact(s, isCalm)) return; // its sky is up: a body reaction, once a day (species nature)
+    if (!s.vroom && this._togetherIdle?.(s)) return;
     if (!s.vroom && this._habitatIdle?.(s)) return;
     // While a robot is cleaning (vroom) it is the choice: across the floor, and the pet perks.
     const move = s.vroom && !isCalm && !s.screen.classList.contains("fx-robot")
@@ -550,14 +781,15 @@ class HatchPetCardTick extends HatchPetCardSitter {
         && this._linkName(pick(others));
       // A baby's or child's quirk adds its own lines to the pool (no extra draw).
       const quirky = !bodily && s.moodState !== "sick" && QUIRK_LINES[this._quirk(s)] || [];
-      const normal = pick([...lines, ...quirky]);
+      const stage = this._babyStage(s) || "";
+      const normal = this._bag(s, `idle|${s.moodState}|${stage}`, [...lines, ...quirky]);
       // Resting (R1): its own easy-going lines, unless its body has something to say.
       const restful = s.resting && !bodily && (this._babySet(s, "idle.resting") || RESTING_IDLE);
       // The species' own action line (N2) for the content and cozy idle only, with its move (not when calm).
       const said = restful || neighbour || bodily ? null
         : this._lines(s, key, normal, undefined, key === "idle" ? { nature: "idle" } : {});
-      this._write(s, this._styled(s, restful ? pick(restful)
-        : neighbour ? pick(NEIGHBOUR_LINES)(neighbour) : bodily ? normal : said.text), 2500);
+      this._write(s, this._styled(s, restful ? this._bag(s, `idle|resting|${stage}`, restful)
+        : neighbour ? this._bag(s, "neighbour", NEIGHBOUR_LINES)(neighbour) : bodily ? normal : said.text), 2500);
       s.plain = s.bubble.textContent; // idle chatter isn't read out
       if (said?.move && !isCalm) this._idleMove(s, said.move);
     }
@@ -950,7 +1182,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
       }
       return;
     }
-    const moved = this._patMove(s, step, spot, reacting, still);
+    const moved = this._togetherPat?.(s, step, spot, reacting) || this._patMove(s, step, spot, reacting, still);
     const sleepyOrSick = ["sleepy", "sick"].includes(s.moodState);
     // The tenth and the body's third pat have a line of their own; sleepy and sick keep their one line (it's news).
     const milestone = !sleepyOrSick && (step.flop ? "flop" : step.n === 3 && spot.zone === "body" ? "ticklish" : null);
@@ -1195,7 +1427,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
     if (q.write) this._write(s, q.text, q.ms, cls);
     else this._speak(s, q.text, q.ms, { ...q.opts, cls });
     s.sayEntry = { ...q, shownAt: now };
-    if (q.perk) this._animate(s, s.pet, "perk", 320);
+    if (q.perk && !(s.openingUntil > now)) this._animate(s, s.pet, "perk", 320); // not over a slot's opening
     if (q.at && cls === KEPT) this._markSaid(s, q.at);
     q.then?.();
   }
@@ -1272,7 +1504,12 @@ class HatchPetCardTick extends HatchPetCardSitter {
   _newLook(slides, { resumed = false } = {}) {
     for (const x of slides) {
       x.lookedFirst = x.greeted = false;
+      x.openingDue = null;
+      x.slowAt = 0; // the next first look arms its own (daily-variety 4)
+      x.slowDue = null;
+      x.glassDue = false;
       x.visitedAt = x.nextWish = 0;
+      x.lookVisit = null; // one world visitor a look, with the snail after rain (daily-variety 7b)
       x.birthdayHold = null;
       if (resumed) {
         x.giftAgain = true;

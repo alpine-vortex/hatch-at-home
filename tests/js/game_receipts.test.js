@@ -10,6 +10,7 @@ const Card = vm.runInNewContext(`
   class HatchPetCardCare {}
   ${source("card-games")}
   class HatchPetCardWorldPuzzles extends HatchPetCardGames {}
+  ${source("card-together")}
   ${source("card-flair")}
   HatchPetCard
 `, {

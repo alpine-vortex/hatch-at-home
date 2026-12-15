@@ -29,7 +29,7 @@ const fixed = (r) => Object.create(Math, { random: { value: () => r } });
 const COSTUME = {
   methods: ["_costume"], screen: true, watch: ["_speak", "_animate"],
   returns: { _flairAnchors: { hx: 10, hy: 20, ks: 1, cx: 30, half: 5, fy: 40 }, _hatSeat: { x: 1, top: 5 }, _hatSpot: null },
-  globals: { FLAIR_MS, dailyPick: (l) => l[0] },
+  globals: { FLAIR_MS, turnPick: (l) => l[0] },
   slide: () => ({ species: { head: { adult: [1, 2] } }, drawn: "adult" }),
 };
 
@@ -95,6 +95,38 @@ test("_seasonTick: the treat is once per day on this device (a seen day queues n
   assert.deepStrictEqual(calls(w, "_seasonTreat"), []);
 });
 
+test("_seasonTick: a confetti season (new year) throws the confetti with the treat's hat and with each costume moment", () => {
+  const confetti = { ...TICK, watch: [...TICK.watch, "_confetti"] };
+  const season = () => ({ key: "x", treat: "t", treatLine: null, confetti: true });
+  const w = world({ ...confetti, globals: { ...TICK.globals, seasonNow: season } });
+  w.card._config = {};
+  w.card._seasonTick(w.slide);
+  assert.deepStrictEqual(calls(w, "_costume", "_confetti"), ["0 _costume", "0 _confetti"]);
+  const later = world({ ...confetti, globals: { ...TICK.globals, seasonNow: season, localStorage: { getItem: () => "1", setItem: () => {} } } });
+  later.card._config = {};
+  later.slide.nextCostume = 1;
+  later.card._seasonTick(later.slide);
+  assert.deepStrictEqual(calls(later, "_costume", "_confetti"), ["0 _costume", "0 _confetti"]);
+  const plain = world({ ...confetti, globals: { ...TICK.globals, localStorage: { getItem: () => "1", setItem: () => {} } } });
+  plain.card._config = {};
+  plain.slide.nextCostume = 1;
+  plain.card._seasonTick(plain.slide);
+  assert.deepStrictEqual(calls(plain, "_costume", "_confetti"), ["0 _costume"]);
+});
+
+test("_seasonTick: the day's first costume says \"new costume today!\" only where the hats take turns (not new year's one)", () => {
+  const said = (costumes) => {
+    const w = world({ ...TICK, globals: { ...TICK.globals, oncePerDay: () => true,
+      seasonNow: () => ({ key: "x", costumes, chirp: "c" }), localStorage: { getItem: () => "1", setItem: () => {} } } });
+    w.card._config = {};
+    w.slide.nextCostume = 1;
+    w.card._seasonTick(w.slide);
+    return [w.calls.find((c) => c.name === "_costume")?.args[2], calls(w, "_chirp").length];
+  };
+  assert.deepStrictEqual(said([{ art: "a" }, { art: "b" }]), ["new costume today! look at me ♪", 1]);
+  assert.deepStrictEqual(said([{ art: "ui/season_party_hat" }]), ["t", 1]);
+});
+
 // ---- R46: _confetti ----
 
 test("_confetti: the box goes up with 18 bits and is removed 3600 ms later; under calm there is nothing", () => {
@@ -155,8 +187,8 @@ test("a flock leaves nothing behind; a two-frame flyer flaps and goes at ms + 20
 const VISIT = {
   methods: ["_seasonVisitor", "_seasonVisitEnd", "_seasonFly"], screen: true, slide: seasonBox,
   watch: ["_line", "_animate", "_look", "_chirp"],
-  returns: { _visitorLive: true, _mayInterrupt: true },
-  globals: { Math: fixed(0.1), FLAVOUR: "flavour", VISIT_AFTER_MS: 120000, pick: (l) => l[0], unnamed: (l) => l },
+  returns: { _visitorLive: true, _mayInterrupt: true, _bag: "hello" }, // _bag: the greet from its bag
+  globals: { Math: fixed(0.1), FLAVOUR: "flavour", VISIT_AFTER_MS: 120000, pick: (l) => l[0], unnamed: (l) => l, namedHolidays: () => true },
 };
 const ghost = { key: "x", chirp: "boo", visitor: { art: "ghost", cls: "ghost", ms: 9000, startle: "eek", jump: "perk", greet: ["hello"] } };
 const lines = (w) => w.calls.filter((c) => c.name === "_line").map((c) => `${c.t} ${c.args[3]} ${c.args[2]}`);

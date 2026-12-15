@@ -114,6 +114,7 @@ class HatchPetCardActions extends HatchPetCardMemory {
   // Start one if this care will work; refusals stay as they are (the server says no).
   // What a scene does is its SCENES entry (card-care.js); this is the frame they share.
   _sceneStart(s, kind) {
+    if (!s.together?.round) s.together?.clear();
     const entry = SCENES[kind];
     if (!entry || !s.species || this._owned(s) || s.screen.classList.contains("show-status")) return;
     const mood = this._state(s, "sensor.mood");
@@ -215,6 +216,7 @@ class HatchPetCardActions extends HatchPetCardMemory {
     const sc = s.scene;
     const entry = SCENES[sc.kind];
     const c = this._sceneClock(sc, t);
+    if (s.together) this._togetherCare(s, sc, t);
     entry.watch?.call(this, s, sc, t); // lights: the live state is the answer (plan 4.3b)
     const helpers = (now) => {
       const ramp = (a, b) => Math.min(1, Math.max(0, (now - a) / (b - a)));
@@ -279,6 +281,10 @@ class HatchPetCardActions extends HatchPetCardMemory {
     s.frame = 0;
     if (!quiet) this._redraw(s);
     if (!quiet && sc.result === "ok") entry?.done?.call(this, s, sc);
+    if (sc.playFinish && s.together === sc.playFinish) {
+      if (quiet || swipe || sc.result !== "ok") s.together.clear();
+      else s.together.finishCare(sc.kind);
+    }
     // The tuck, confirmed (the answer was a yes and the lie-down beat wrote s.wasAsleep): the lamps dim
     // on the rim. A wake wrote false, a refusal has no ok; the scene's own beats are not touched.
     if (!quiet && sc.kind === "lights" && !sc.wake && sc.result === "ok" && s.wasAsleep === true) this._rimCue(s, "lights");
@@ -365,6 +371,7 @@ class HatchPetCardActions extends HatchPetCardMemory {
       s.sceneFade = null;
       if (ok) {
         for (const el of [s.pet, s.prop]) el.animate?.([{ opacity: 0.2 }, { opacity: 1 }], { duration: 350 });
+        if (claimed && !s.scene) this._togetherCalm?.(s, kind);
         if (claimed && sound && !s.scene) this._chirp(s, sound);
       }
     }

@@ -98,5 +98,16 @@
   "murk": "treefrog/murk",
   "signature": {"adult": ["adult_bottoms_up_1", "adult_bottoms_up_2"]},
   "waves": {"baby": ["baby_wave_1", "baby_wave_2"], "teen": ["teen_wave_1", "teen_wave_2"], "adult": ["adult_wave_1", "adult_wave_2"]},
-  "acts": {"eat": ["baby", "child", "teen", "adult"], "cheer": ["baby", "teen", "adult"], "pat": ["baby", "child", "teen", "adult"], "refuse": ["baby", "teen", "adult"], "aww": ["baby", "teen", "adult"], "ready": ["baby", "teen", "adult"], "splash": ["baby", "teen", "adult"]}
+  "acts": {"eat": ["baby", "child", "teen", "adult"], "cheer": ["baby", "teen", "adult"], "pat": ["baby", "child", "teen", "adult"], "refuse": ["baby", "teen", "adult"], "aww": ["baby", "teen", "adult"], "ready": ["baby", "teen", "adult"], "splash": ["baby", "teen", "adult"]},
+  "together": {
+    "version": 1, "activity": "dabble", "routes": ["Shallows","Deep"],
+    "art": {"head":"together_head","body":"together_body","feed":"together_feed","clean":"together_clean","lights":"together_lights","invite":"together_invite","work":"together_work"},
+    "pieces": {"gift":"floating_leaf","alternate":"curling_stem","detail":"root_tuft","meal":"down_feather","wash":"spray_fan"},
+    "poses": {
+      "baby": {"anchor":[0.578,0.359],"head":"pat_1","body":"pat_2","invite":"ready_1","work":"excited_1","feed":"eat_1","clean":"splash_1","lights":"asleep_1","contact":[0.713,0.75],"blanket":[32,183,224,229]},
+      "child": {"anchor":[0.656,0.266],"head":"pat_1","body":"pat_2","invite":"content_1","work":"bottoms_up_1","feed":"eat_1","clean":"bottoms_up_1","lights":"asleep_1","contact":[0.762,0.725],"blanket":[10,175,244,229]},
+      "teen": {"anchor":[0.633,0.188],"head":"pat_1","body":"pat_2","invite":"ready_1","work":"excited_1","feed":"eat_1","clean":"splash_1","lights":"asleep_1","contact":[0.812,0.7],"blanket":[8,169,248,229]},
+      "adult": {"anchor":[0.68,0.344],"head":"pat_1","body":"pat_2","invite":"ready_1","work":"bottoms_up_1","feed":"eat_1","clean":"splash_1","lights":"asleep_1","contact":[0.825,0.7],"blanket":[12,179,244,229]}
+    }
+  }
 }

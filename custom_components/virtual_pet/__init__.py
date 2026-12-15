@@ -45,6 +45,7 @@ from . import (
     pond_channel,
     rates as R,
     tasting,
+    together_ws,
 )
 from .const import (
     ATTR_ACTION,
@@ -358,6 +359,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     pond_channel.register(hass)
     outing.register(hass)
     habitat.register(hass)
+    websocket_api.async_register_command(hass, together_ws.websocket_together)
     family_bedtime.register(hass)
     household_hop.register(hass)
     tasting.register(hass)

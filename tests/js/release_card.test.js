@@ -9,8 +9,8 @@ const { checkReleaseCard, checkReleaseLoader } = require("../../scripts/check-re
 
 const CARD = Buffer.from(`/* ${"a".repeat(101_000)} */\ncustomElements.define("hatch-pet-card", class extends HTMLElement {});\n`);
 const ENCODINGS = [
-  { suffix: ".br", compress: zlib.brotliCompressSync, oversizedBytes: 200_001 },
-  { suffix: ".gz", compress: zlib.gzipSync, oversizedBytes: 250_001 },
+  { suffix: ".br", compress: zlib.brotliCompressSync, oversizedBytes: 235_001 },
+  { suffix: ".gz", compress: zlib.gzipSync, oversizedBytes: 285_001 },
 ];
 
 function fixture(t, card = CARD) {
@@ -48,8 +48,8 @@ test("rejects a missing, truncated, invalid, or oversized JavaScript payload", (
   assert.throws(() => checkReleaseCard(file), /must contain the full card/);
   fs.writeFileSync(file, Buffer.concat([CARD, Buffer.from("const =")]));
   assert.throws(() => checkReleaseCard(file), SyntaxError);
-  fs.writeFileSync(file, Buffer.alloc(800_001));
-  assert.throws(() => checkReleaseCard(file), /over its 800000-byte limit/);
+  fs.writeFileSync(file, Buffer.alloc(930_001));
+  assert.throws(() => checkReleaseCard(file), /over its 930000-byte limit/);
 });
 
 for (const { suffix, compress, oversizedBytes } of ENCODINGS) {

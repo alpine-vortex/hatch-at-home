@@ -1,0 +1,41 @@
+// Only the opt-in pytest bridge launches this. Stdout carries synthetic finishes.
+// The browser has no server address or credentials and can only submit a turn.
+const assert = require("node:assert/strict");
+const {normalPage, winningSlots} = require("./normal");
+const {createInterface} = require("node:readline");
+const [engine, species] = process.argv.slice(2);
+const input = createInterface({input:process.stdin});
+const lines = input[Symbol.asyncIterator]();
+async function receive() {
+  const line = await lines.next();
+  if (line.done) throw Error("Test channel closed");
+  return JSON.parse(line.value);
+}
+
+(async () => {
+  const initial = await receive();
+  const browser = await require("playwright")[engine].launch();
+  try {
+    const {page, mount, start, verifyRequests} = await normalPage(browser);
+    await page.exposeFunction("testFinish", async data => {
+      process.stdout.write(JSON.stringify(data) + "\n");
+      const response = await receive();
+      if (!response) throw Error("Disconnected after save");
+      return response;
+    });
+    await mount(species, initial);
+    await start();
+    for (const slot of winningSlots(species)) {
+      await page.locator('.dock[data-slot="' + slot + '"]').tap();
+    }
+    await page.getByRole("button",{name:"Retry saving"}).tap();
+    await page.waitForFunction(() => slide.together.status === "saved");
+    await page.getByRole("button",{name:"Leave activity"}).tap();
+    assert.deepEqual(await page.evaluate(() => [
+      slide.together.view.revision, slide.screen.querySelector(".keepsake")?.dataset.route
+    ]), [1,"1"]);
+    assert.deepEqual(await verifyRequests(), []);
+  } finally {
+    await browser.close();
+  }
+})().catch(err => { console.error(err); process.exitCode = 1; }).finally(() => input.close());

@@ -390,16 +390,27 @@ class HatchPetCardHabitat extends HatchPetCardShoreCrab {
       this._habitatMessage(s, line);
       return;
     }
+    if (prop === "hideout" && home.spots[index].toss && s.together?.ready()) {
+      s.together.toss();
+      return;
+    }
     this._habitatAct(s, index, prop);
+  }
+
+  // The furnishing the pet would use next on its own ({index, prop}: not the last one, while there is
+  // another), or null when there is none or it can't now. The idle's, and a slot's opening (daily-variety 2).
+  _habitatNext(s) {
+    const home = s.habitatHome;
+    if (!home || home.layer.hidden || s.vroom || !this._habitatAvailable(s)) return null;
+    const options = home.spots.map((spot, index) => ({ prop: spot.id, index })).filter(({ prop }) => prop);
+    return options.find(({ prop }) => prop !== home.lastIdle) || options[0] || null;
   }
 
   _habitatIdle(s) {
     const home = s.habitatHome;
-    if (!home || home.layer.hidden || s.vroom || !this._habitatAvailable(s)) return false;
-    const options = home.spots.map((spot, index) => ({ prop: spot.id, index })).filter(({ prop }) => prop);
-    if (!options.length) return false;
+    const next = this._habitatNext(s);
+    if (!next) return false;
     if (++home.idleCount < 3) return false; // two ordinary idles between furnishing acts
-    const next = options.find(({ prop }) => prop !== home.lastIdle) || options[0];
     this._habitatAct(s, next.index, next.prop);
     return true;
   }

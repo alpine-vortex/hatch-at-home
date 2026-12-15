@@ -40,5 +40,16 @@
   },
   "signature": {"adult": ["adult_cache_1", "adult_cache_2"]},
   "waves": {"baby": ["baby_wave_1", "baby_wave_2"], "teen": ["teen_wave_1", "teen_wave_2"], "adult": ["adult_wave_1", "adult_wave_2"]},
-  "acts": {"eat": ["baby", "teen", "adult"], "cheer": ["baby", "teen", "adult"], "pat": ["baby", "child", "teen", "adult"], "refuse": ["baby", "teen", "adult"], "aww": ["baby", "teen", "adult"], "ready": ["baby", "teen", "adult"], "splash": ["baby", "teen", "adult"]}
+  "acts": {"eat": ["baby", "teen", "adult"], "cheer": ["baby", "teen", "adult"], "pat": ["baby", "child", "teen", "adult"], "refuse": ["baby", "teen", "adult"], "aww": ["baby", "teen", "adult"], "ready": ["baby", "teen", "adult"], "splash": ["baby", "teen", "adult"]},
+  "together": {
+    "version": 1, "activity": "pantry", "routes": ["Cone","Cap"],
+    "art": {"head":"together_cheek_cup","body":"together_open_paw","feed":"together_nibble","clean":"together_tail_flick","lights":"together_sleep_curl","invite":"together_brace_cone","work":"together_reach"},
+    "pieces": {"gift":"split_cone","alternate":"forked_rack","detail":"seed_pile","meal":"cone_scale","wash":"leaf_brush"},
+    "poses": {
+      "baby": {"anchor":[0.648,0.328],"head":"pat_1","body":"pat_2","invite":"ready_1","work":"excited_1","feed":"eat_1","clean":"splash_1","lights":"asleep_1","contact":[0.588,0.7],"blanket":[47,187,197,229]},
+      "child": {"anchor":[0.703,0.156],"head":"pat_1","body":"pat_2","invite":"content_1","work":"cache_1","feed":"cache_1","clean":"cache_1","lights":"asleep_1","contact":[0.625,0.675],"blanket":[24,172,205,229]},
+      "teen": {"anchor":[0.664,0.141],"head":"pat_1","body":"pat_2","invite":"ready_1","work":"excited_1","feed":"eat_1","clean":"splash_1","lights":"asleep_1","contact":[0.637,0.662],"blanket":[22,180,223,229]},
+      "adult": {"anchor":[0.703,0.203],"head":"pat_1","body":"pat_2","invite":"ready_1","work":"cache_1","feed":"eat_1","clean":"splash_1","lights":"asleep_1","contact":[0.637,0.65],"blanket":[18,192,206,229]}
+    }
+  }
 }

@@ -57,8 +57,10 @@ def test_two_pets_write_at_their_own_minutes():
 
 def test_the_day_keeps_its_first_find_and_its_note_once():
     state = model.PetState.new("Pip", 0.0)
-    assert model.add_find(state, "2026-12-14", "woodland", "acorn", {})
-    assert model.add_find(state, "2026-12-14", "woodland", "pinecone", {})
+    first = at("2026-12-14 09:00").timestamp()
+    assert model.add_find(state, first, "2026-12-14", "woodland", "acorn", {})
+    assert model.add_find(state, first + 60, "2026-12-14", "woodland", "pinecone", {})
+    assert [s["id"] for s in state.dream_seeds if s["kind"] == "find"] == ["pinecone"]
     assert state.social["2026-12-14"]["find"] == "acorn"  # the first stays
     assert model.evening_mark(state, "2026-12-14")
     assert not model.evening_mark(state, "2026-12-14")
@@ -124,7 +126,14 @@ async def test_an_evening_note_comes_once_and_only_if_asked_for(
     assert mine == []  # not from a pet already asleep
     pet.state.asleep = False
     model.week_mark(pet.state, "2026-10-26", "visit", pet.visitors[0]["id"])
-    model.add_find(pet.state, "2026-10-26", pet.world, pet.finds[0]["id"], {})
+    model.add_find(
+        pet.state,
+        freezer().timestamp(),
+        "2026-10-26",
+        pet.world,
+        pet.finds[0]["id"],
+        {},
+    )
     day = pet.state.social["2026-10-26"]  # the day's own visitor and first find
     visitor = next(v["name"] for v in pet.visitors if v["id"] == day["visit"])
     find = next(f["a"] for f in pet.finds if f["id"] == day["find"])

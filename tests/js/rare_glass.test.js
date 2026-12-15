@@ -43,14 +43,15 @@ const markEl = () => elOf((set) => SPOT_BOX[[...set].find((c) => SPOT_BOX[c])] |
 
 // A card with the three real methods and a fake director, on one slide.
 function rig(over = {}) {
-  const w = { t: T, timers: [], now: T, lcd: true, calm: false, shown: true };
+  const w = { t: T, timers: [], now: T, lcd: true, calm: false, shown: true, started: [] };
   const dir = D.create({ now: () => w.now, deviceNow: () => w.now, trusted: () => true, canRender: () => true, schedule: (ms, fn) => { const x = { at: w.now + ms, fn, live: true }; w.timers.push(x); return () => { x.live = false; }; }, recipes: F.RECIPES });
   const fake = {
     setTimeout: (fn, ms) => { const x = { at: w.now + ms, fn, live: true, id: w.timers.length + 1 }; w.timers.push(x); return x; },
     clearTimeout: (x) => { if (x && typeof x === "object") x.live = false; },
   };
-  const Card = vm.runInNewContext(`(class {\n${method("_rareGlass")}\n${method("_markClear")}\n${method("_markEnd")}\n${method("_later")}\n${method("_stop")}\n_dirShown(s) { return SHOWN(s); }\n})`, {
+  const Card = vm.runInNewContext(`(class {\n${method("_rareGlass")}\n${method("_markClear")}\n${method("_markEnd")}\n${method("_later")}\n${method("_stop")}\n_dirShown(s) { return SHOWN(s); }\n_slowStarted(s, id) { STARTED(s, id); }\n})`, {
     HATCH_DEVICE_FX: F, lcdOn: () => w.lcd, calm: () => w.calm, SHOWN: (s) => w.shown && s === w.slide,
+    STARTED: (s, id) => { w.started.push(id); if (s.slowDue === id) s.slowDue = null; }, // the card's _slowStarted: spends the day key
     pick: (l) => l[0], setTimeout: fake.setTimeout, clearTimeout: fake.clearTimeout, Math, Date,
   });
   const card = Object.assign(Object.create(Card.prototype), { _director: dir });
@@ -98,6 +99,42 @@ test("gate: no mark before the viewed-time threshold; one at it; the next not be
   const second = showing(w).find((c) => M.kinds.includes(c));
   assert.ok(second && second !== first, `not ${first} twice in a row`);
   assert.ok(!picked.includes(first), "the pick is offered a list without the last kind");
+});
+
+test("early (daily-variety 4): the day's first look's pick draws one on the first view, with no 20 minutes viewed; once, then the usual wait", () => {
+  const w = rig();
+  w.slide.slowDue = "mark";
+  w.run(1, (l) => l[0]); // the first viewed tick: _slowTick picked it 20-40 s into the look
+  assert.strictEqual(showing(w).length, 3, `drawn at once: ${showing(w)}`);
+  assert.deepStrictEqual(w.started, ["mark"], "the day's key is spent when it is drawn");
+  assert.strictEqual(w.slide.slowDue, null);
+  w.run(M.showMs + M.fadeMs + 2 * TICK, (l) => l[0]);
+  assert.deepStrictEqual(showing(w), []);
+  w.run(10 * MIN, () => { throw new Error("no second mark before the usual threshold"); });
+  assert.deepStrictEqual(w.started, ["mark"]);
+});
+
+test("early: every other gate stands (reduced motion, a busy owner such as a call or a question, not on show): it waits, unspent", () => {
+  const w = rig();
+  w.slide.slowDue = "mark";
+  w.calm = true;
+  w.run(5 * TICK, () => "dir-mark-paw");
+  assert.deepStrictEqual(showing(w), []);
+  w.calm = false;
+  for (const busy of [{ calling: true }, { asking: true }]) {
+    Object.assign(w.slide, busy);
+    w.run(5 * TICK, () => "dir-mark-paw");
+    assert.deepStrictEqual(showing(w), [], JSON.stringify(busy));
+    for (const k of Object.keys(busy)) delete w.slide[k];
+  }
+  w.shown = false;
+  w.run(5 * TICK, () => "dir-mark-paw");
+  assert.deepStrictEqual(showing(w), []);
+  assert.deepStrictEqual(w.started, []);
+  assert.strictEqual(w.slide.slowDue, "mark", "still due");
+  w.shown = true;
+  w.run(3 * TICK, () => "dir-mark-paw");
+  assert.deepStrictEqual(w.started, ["mark"]);
 });
 
 test("gate: the first view never draws, even with a counter already past the threshold; one mark at a time", () => {

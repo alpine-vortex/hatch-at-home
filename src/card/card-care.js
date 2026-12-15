@@ -970,7 +970,13 @@ class HatchPetCardCare extends HatchPetCardMode {
       DRAPE_ART.ok = undefined; // time to look again
       DRAPE_ART.asked.clear();
     }
-    return drapeOf(s.speciesId, s.drawn);
+    const info = drapeOf(s.speciesId, s.drawn);
+    if (info && s.species?.together?.poses?.[s.drawn] &&
+        s.screen.querySelector('.together-layer [data-pose="lights"][data-custom]')) {
+      const box = s.species.together.poses[s.drawn].blanket;
+      return box ? { ...info, box } : null; // Hanging bats sleep face down.
+    }
+    return info;
   }
 
   _drapeSrc(size, n) {

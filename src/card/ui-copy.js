@@ -69,6 +69,9 @@ const CAUGHT_GREETINGS = ["eager", "cool", "shy"];
 const CAUGHT_SPOT = 0.18; // of the screen's width, either side of its usual place
 const CAUGHT_NOTICE_MS = { eager: 1300, cool: 2400, shy: 1900 }; // busy this long before it notices you
 const CAUGHT_BACK_MS = { eager: 350, cool: 1100, shy: 1500 }; // then on its way over (shy: a look away first)
+
+const BASKET_GLANCE_MS = 400; // the afternoon's find beat: its glance waits out the line's 320 ms perk
+const LOOK_EXTRA_MS = 60000; // a first look's one extra line (daily-variety 3) waits this long for the queue, then goes unsaid
 // An adult's say on how it was raised (P2b): all happy, any type, at most once a
 // week per pet, at a first look that has room (docs/plan-2026-10-28-personality-types.md).
 const UPBRINGING_LINES = {
@@ -407,6 +410,16 @@ const tagDoor = (door, tag) => (Object.hasOwn(MEMORY_TAG_DOORS[door], tag || "")
 const MEMORY_DREAM_LABEL = { stars: "the stars", sea: "the sea", snacks: "snacks", you: "you" }; // door 4's {pick}
 const DREAM_FRIENDS = "I dreamed about my friends ♥"; // a "you" dream, to everyone but its asker
 const DREAM_CALLBACK_DAYS = [2, 3, 4]; // a told story's callback, days later (F2), by the pet and day
+// A dream about one of its own finds (daily-variety 6), by its name in worlds.json. The
+// third says "giant" bare for a find that is "some" (stardust, sea glass). The server dreams
+// a find one morning in FIND_DREAM_EVERY (rates.FIND_DREAM_EVERY_DAYS), so the lines turn
+// by that stretch of days, not the day: a find morning each turn.
+const FIND_DREAM_EVERY = 3;
+const FIND_DREAMS = [
+  (name) => `I dreamed about my ${name}! ♥`,
+  (name) => `I dreamed my ${name} could talk ♪`,
+  (name, some) => `in my dream I found ${some ? "" : "a "}giant ${name}!`,
+];
 const DREAMS = {
   watching: (d) => `I dreamed about ${short(d.title)}!`,
   listening: (d) => `♪ I dreamed of ${short(d.title)} ♪`,
@@ -454,7 +467,32 @@ const DREAMS = {
     const v = worlds?.[d.world]?.visitors?.find((x) => x.id === d.id);
     return v?.name ? `I dreamed about the ${v.name}! ♪` : null;
   },
+  // One of its own finds (daily-variety 6): this find morning's turn of FIND_DREAMS, the
+  // next turn when a name won't fit 40; an unknown find or none that fits: the morning's
+  // plain dream (the server sends `plain` with it), else no line. The turn follows the house's
+// day (`d.day`, the server's) when it came, so every card says the same line.
+  find: (d, w, worlds, date) => {
+    const day = typeof d.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.day) ? d.day.split("-").map(Number) : null;
+    if (day) date = new Date(day[0], day[1] - 1, day[2], 12);
+    const f = findOf(worlds, d.world, d.id);
+    const name = typeof f?.name === "string" ? f.name : "";
+    const turn = new Date(1970, 0, 1 + Math.floor(dayOrdinal(date) / FIND_DREAM_EVERY));
+    const first = FIND_DREAMS.indexOf(turnPick(FIND_DREAMS, "finddream", turn));
+    const line = name && FIND_DREAMS.map((_, i) => FIND_DREAMS[(first + i) % FIND_DREAMS.length](name, /^some /.test(f.a || "")))
+      .find((t) => t.length <= 40);
+    const plain = d.plain !== "find" && Object.hasOwn(DREAMS, d.plain) ? DREAMS[d.plain]({}, w) : null;
+    return line || plain || null;
+  },
 };
+// A dream as DREAMS says it. A kind this card has no line for (a later server's): the
+// morning's plain dream when it came with one, else a dream with no subject. A known kind
+// that returns null (an unknown visitor) stays unsaid.
+function dreamText(dream, words, worlds, date) {
+  if (typeof dream?.kind !== "string") return null;
+  if (Object.hasOwn(DREAMS, dream.kind)) return DREAMS[dream.kind](dream, words, worlds, date) || null;
+  const plain = Object.hasOwn(DREAMS, dream.plain) && DREAMS[dream.plain]({}, words);
+  return plain || DREAMS.trait();
+}
 const AWAY_NOTE_AFTER_MS = 3 * 3600 * 1000;
 // The evening's line about its own day (fresh-moment 4, owner 2026-11-01): from this hour,
 // at the first look; a granted wish's line by kind (tuck_in is granted at bedtime, after).

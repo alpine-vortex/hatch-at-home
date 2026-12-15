@@ -64,7 +64,7 @@ test("_idleMoves adds the quirk's moves when not calm, after the species', mumbl
   assert.match(body, /const moves = \["mumble"\];/);
   assert.match(body, /if \(!isCalm\) \{[\s\S]*_speciesAdds\(s\)\);\n\s*moves\.push\(\.\.\.this\._quirkAdds\(s\)\);[\s\S]*\}/);
   assert.match(method("_idle"), /QUIRK_LINES\[this\._quirk\(s\)\]/);
-  assert.match(method("_idle"), /const normal = pick\(\[\.\.\.lines, \.\.\.quirky\]\);/, "no extra draw");
+  assert.match(method("_idle"), /const normal = this\._bag\(s, `idle\|\$\{s\.moodState\}\|\$\{stage\}`, \[\.\.\.lines, \.\.\.quirky\]\);/, "one shared draw from the daily bag");
   assert.match(src, /!teenOrAdult && this\._quirk\(s\) \? row\(null, "quirk"[^\n]*class="row quirkrow"/);
 });
 

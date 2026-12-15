@@ -219,6 +219,45 @@ def test_every_creature_frame_is_on_the_species_art_grid(species: str) -> None:
     assert grid_problems(frames) == []
 
 
+@pytest.mark.parametrize("species", READY)
+def test_together_art_registration(species: str) -> None:
+    """All play frames and their small details have the same 2 px grid."""
+    folder = SPRITES / species
+    data = json.loads((folder / "species.json").read_text())["together"]
+    assert set(data["poses"]) == {"baby", "child", "teen", "adult"}
+    custom = set()
+    for age, poses in data["poses"].items():
+        assert len(poses["contact"]) == 2
+        assert all(0 <= n <= 1 for n in poses["contact"])
+        if species == "bat":
+            assert poses["blanket"] is None
+        else:
+            left, top, right, bottom = poses["blanket"]
+            assert 0 <= left < right <= 256 and 0 <= top < 224 <= bottom <= 256
+        for role, frame in data["art"].items():
+            if species == "bird" and role == "body":
+                assert frame == "pat_1"
+                continue
+            path = folder / f"{age}_{frame}.png"
+            custom.add(path)
+            with Image.open(path) as image:
+                assert image.size == (256, 256)
+                bounds = image.convert("RGBA").getchannel("A").getbbox()
+                assert bounds and bounds[1] > 0 and bounds[3] == 224
+    assert custom == set(folder.glob("*_together_*.png"))
+    assert len(custom) == (24 if species == "bird" else 28)
+    for name in data["pieces"].values():
+        with Image.open(SPRITES.parent / "ui" / f"{species}_{name}.png") as image:
+            assert image.size == (64, 64)
+            rgba = np.asarray(image.convert("RGBA"))
+            # The two proof species have palette-quantized alpha (253–255).
+            alpha = rgba[..., 3]
+            assert alpha.min() == 0 and alpha.max() >= 253
+            if species not in {"bird", "squirrel"}:
+                assert set(np.unique(alpha)) == {0, 255}
+            assert np.array_equal(rgba, rgba[::2, ::2].repeat(2, 0).repeat(2, 1))
+
+
 def test_the_grid_rule_fails_a_64_frame_in_a_128_species() -> None:
     """The gate can fail: one leftover 4 px frame among 2 px ones."""
     rng = np.random.default_rng(0)

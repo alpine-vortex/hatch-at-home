@@ -105,7 +105,12 @@ def test_daily_find_reports_where_it_went(game, outcome):
     if outcome != "basket":
         for _ in range(model.R.BASKET_SIZE):
             model.add_find(
-                pet, day, world, "leaf" if outcome == "collection" else "stone", known
+                pet,
+                at(9),
+                day,
+                world,
+                "leaf" if outcome == "collection" else "stone",
+                known,
             )
     args = (None, world, [{"id": "stone", "weight": 1}], {}, known, random.Random(1))
     if game == "hop":
@@ -116,6 +121,7 @@ def test_daily_find_reports_where_it_went(game, outcome):
         info, events = model.settle_crate_push(pet, at(9), day, "normal", True, *args)
         assert pet.crate_day["neat"]
     assert info["disposition"] == outcome
+    assert [s["id"] for s in pet.dream_seeds if s["kind"] == "find"] == ["stone"]
     assert info["found"] == (outcome != "duplicate")
     assert any(e["type"] == "found" for e in events) == (outcome == "basket")
     assert pet.collection[world]["finds"]["stone"] == day

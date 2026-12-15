@@ -345,6 +345,37 @@ const HATCH_DEVICE_FX = Object.freeze(
       return dir.enterView(slide, ringOf(recent), env.clockKnown === true);
     };
 
+    // The weather the glass shows (daily-variety 4, owner Q2): the ambience classes of the weather keys that are
+    // true, in WEATHER's order, joined by a space; "" is a known dry. Null while the house has reported no weather
+    // key (none yet after a restart, or no weather source): unknown is never dry. The card keeps this string (and
+    // nothing else about the weather) for this browser, per pet, as the last weather it showed.
+    const WEATHER_KEYS = Object.freeze(Object.keys(WEATHER));
+    const weatherOf = (amb) => {
+      if (!isObj(amb) || !WEATHER_KEYS.some((key) => typeof amb[key] === "boolean")) return null;
+      return WEATHER_KEYS.filter((key) => amb[key] === true).map((key) => WEATHER[key].ambient).join(" ");
+    };
+    // The weather that came while nobody looked: the first key (WEATHER's order) whose class shows now and is not
+    // in `stored` (weatherOf's string at the last look), as a house cue played as the 90 s echo is (shortened).
+    // Null when nothing was kept (null: never compared on this browser), nothing is new, or it is dry now. Pure.
+    const awayCue = (stored, amb, id) => {
+      if (typeof stored !== "string" || typeof id !== "string" || !id) return null;
+      const had = new Set(stored.split(" ").filter(Boolean));
+      const key = WEATHER_KEYS.find((k) => isObj(amb) && amb[k] === true && !had.has(WEATHER[k].ambient));
+      if (!key) return null;
+      return { id, kind: key, origin: "house", presentation: "echo", direction: "start", data: { key, value: true } };
+    };
+    // The first look's compare: reduced motion offers none (the still picture stays), nor the switch off; a busy
+    // body leaves the ambience only, as the echo's (enterView). The director decides the rest (on show, a cue
+    // already on the track, the cooldown).
+    const away = (dir, slide, stored, id, env) => {
+      if (env.calm) return { accepted: false, reason: "calm", effectId: 0 };
+      if (!env.lcdOn) return { accepted: false, reason: "switch", effectId: 0 };
+      const cue = awayCue(stored, dir.ambient(slide), id);
+      if (!cue) return { accepted: false, reason: "nothing-to-echo", effectId: 0 };
+      if (dir.isBusy(slide)) return { accepted: false, reason: "busy", effectId: 0 };
+      return dir.offer(slide, cue);
+    };
+
     // Draw one mark: its kind and spot, then `dir-mark-on` (which starts `dir-mark-life`). The caller has measured
     // the spot before this (placement); `markClear` takes every mark class off, the animation with it.
     const markDraw = (slide, kind, spot) => {
@@ -359,6 +390,6 @@ const HATCH_DEVICE_FX = Object.freeze(
       if (slide && slide.mark) slide.mark.classList.remove(...CLASSES_BY_LAYER.mark);
     };
 
-    return { MARK, markDraw, markStart, markClear, RECIPES, KINDS, WEATHER, ROOM, ROWS, CLASSES, CLASSES_BY_LAYER, RIM, HOUSE_RIM, RIM_CLASSES, moonOf, ambientOf, cueOf, ringOf, paint, sync, live, enter, rim, offerMoment };
+    return { MARK, markDraw, markStart, markClear, RECIPES, KINDS, WEATHER, ROOM, ROWS, CLASSES, CLASSES_BY_LAYER, RIM, HOUSE_RIM, RIM_CLASSES, moonOf, ambientOf, cueOf, ringOf, paint, sync, live, enter, rim, offerMoment, weatherOf, awayCue, away };
   })()
 );

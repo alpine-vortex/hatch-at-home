@@ -78,7 +78,12 @@ const FLAIR = {
 //   (thanks: the pet thanks whoever cared for it most; else treatSay); countdown: its name
 // - dated: lines for named days ({on: [[m, d], ...] or (year) => [[m, d], ...]}),
 //   about 1 in 3 of the costume lines on the day, only with holiday names on
-// - bunting, mist (at night), leaves (falling), chirp
+// - bunting, mist (at night), leaves (falling: true is leaf_1..3, or a list of art), chirp
+// - flyer.dayOnly: by day only, never at night (a bee, a butterfly)
+// - confetti: the party's confetti at each costume moment and the treat (new year)
+// - deco: false keeps the world's own right-hand decoration (no season_<key>_deco art)
+// Any art name may be another file in ui/ as "ui/<name>" (seasonArt): new year wears
+// the birthday party's hat and bunting, the summer crab is the tide pool's.
 const SEASONS = [
   {
     key: "halloween", from: [10, 20], to: [10, 31],
@@ -189,6 +194,94 @@ const SEASONS = [
     chirp: "harvest",
     bunting: true,
   },
+  {
+    // New year: 1-7 January, right after winter lights. Small on purpose: the birthday
+    // party's hat (PARTY's sink and width, copied: ui-copy loads after this), bunting and
+    // confetti, winter's twinkles, its own lanterns and a bun. No visitor.
+    key: "newyear", from: [1, 1], to: [1, 7],
+    worlds: {
+      "*": { lantern: "ground", corners: [], dayFlyers: false, sweets: false },
+    },
+    lines: ["happy new year! ♪", "a whole new year to play ♪", "sparkle sparkle ★", "fresh start! ♪",
+      "look how sparkly I am!", "cheers to us! ♥"],
+    treat: [1, 1],
+    treatLine: "happy new year!! ★",
+    treatSay: "a sweet bun to start ♪",
+    costumes: [
+      { art: "ui/season_party_hat", sink: 7, width: 56 },
+    ],
+    lanterns: ["red_lantern", "sparklers", "bell"],
+    snack: "bun",
+    snackLines: ["a sweet bun! ♪", "a lucky bun, yum ♥"],
+    flyer: { art: ["ui/season_winter_twinkle_1", "ui/season_winter_twinkle_2"], cls: "stwinkle", ms: 6500 },
+    chirp: "harvest",
+    bunting: "ui/party_bunting",
+    confetti: true,
+    deco: false,
+  },
+  {
+    // Spring: 20 March-20 May, blossom and rain. Northern, by the viewer's date (as winter).
+    // The server says the first day of spring (SEASON_START_LINES); the treat line is its own.
+    key: "spring", from: [3, 20], to: [5, 20],
+    worlds: {
+      "*": { lantern: "ground", corners: ["right"], dayFlyers: true, sweets: false },
+      hearth: { sweets: true }, // berries by the door
+      terrarium: { corners: ["left", "right"] },
+    },
+    lines: ["happy spring! ♪", "everything's blooming ♥", "smell the flowers~", "pitter patter, rain ♪",
+      "look, little sprouts!", "petals everywhere ♪", "a spring breeze~ ♥"],
+    treat: [3, 20],
+    treatLine: "the first blossoms! ♥",
+    treatSay: "fresh berries! ♪",
+    costumes: [
+      { art: "flower_crown", sink: 8, width: 64 },
+      { art: "rain_hat", sink: 6, width: 70 }, // a low hat: drawn a little wider
+      { art: "sprout_cap", sink: 9, width: 60 },
+      { art: "blossom_band", sink: 9, width: 76 },
+    ],
+    lanterns: ["blossom_lantern", "birdhouse", "watering_can"],
+    corner: "blossom",
+    sweet: "berries",
+    snack: "strawberry",
+    snackLines: ["strawberry!! ♪", "so juicy, yum ♪", "the first strawberry ♥"],
+    flyer: { art: ["butterfly_1", "butterfly_2"], cls: "sbutterfly", ms: 7500, dayOnly: true },
+    visitor: { art: ["duckling_1", "duckling_2"], cls: "sduckling", ms: 7500, walk: true, startle: "oh!", jump: "perk",
+      greet: ["hi, little duckling!", "quack quack to you too ♪", "a duckling! so fluffy ♥"] },
+    chirp: "harvest",
+    bunting: true,
+    leaves: ["petal_1"],
+    deco: false,
+  },
+  {
+    // Summer: 21 June-31 August, sun and the seaside. The walker is the tide pool's shore crab.
+    key: "summer", from: [6, 21], to: [8, 31],
+    worlds: {
+      "*": { lantern: "ground", corners: ["right"], dayFlyers: true, sweets: false },
+      hearth: { sweets: true }, // lemonade by the door
+      terrarium: { corners: ["left", "right"] },
+    },
+    lines: ["happy summer! ☀", "hello, sunshine ☀", "a cool breeze, ahh~", "sand between my toes ♪",
+      "long sunny days ♥", "splish splash ♪", "look at my summer hat!"],
+    treat: [6, 21],
+    treatLine: "sunshine all day! ☀ ♥",
+    treatSay: "cold lemonade! ♪",
+    costumes: [
+      { art: "sun_hat", sink: 6, width: 72 }, // a low brim: drawn wider
+      { art: "sailor_cap", sink: 8, width: 60 },
+      { art: "lei", sink: 9, width: 76 },
+    ],
+    lanterns: ["firefly_jar", "pinwheel", "sand_pail"],
+    corner: "palm",
+    sweet: "lemonade",
+    snack: "watermelon",
+    snackLines: ["watermelon!! ♪", "so cool and sweet ♪", "drippy watermelon, yum ♥"],
+    flyer: { art: ["bee_1", "bee_2"], cls: "sbee", ms: 6000, dayOnly: true },
+    visitor: { art: ["ui/visitor_tidepool_shorecrab_1", "ui/visitor_tidepool_shorecrab_2"], cls: "scrab", ms: 8000, walk: true,
+      startle: "eep!", jump: "perk", greet: ["hi, little crab!", "click clack, crab ♪", "a crab came to say hi ♥"] },
+    chirp: "harvest",
+    bunting: true,
+    deco: false,
+  },
 ];
 // Hanukkah's first day ([month, day]: the civil date of 25 Kislev) in a year,
 // from the browser's Hebrew calendar; null without one (then no Hanukkah lines,
@@ -234,10 +327,13 @@ function seasonLines(season, date = new Date(), named = namedHolidays()) {
     .some(([m, d]) => m === date.getMonth() + 1 && d === date.getDate());
   return { lines, dated: season.dated.filter((x) => today(x.on)).flatMap((x) => x.lines) };
 }
-// One costume line: a named day's about 1 in 3, else the season's own.
-function seasonLine(season, date = new Date(), named = namedHolidays()) {
+// One costume line: a named day's about 1 in 3, else the season's own. `draw(key, list)`
+// (the card's _bag, daily-variety 1) picks with a memory; the key names the list.
+function seasonLine(season, date = new Date(), named = namedHolidays(), draw = (key, list) => pick(list)) {
   const { lines, dated } = seasonLines(season, date, named);
-  return dated.length && Math.random() < 1 / 3 ? pick(dated) : pick(lines);
+  return dated.length && Math.random() < 1 / 3
+    ? draw(`dated|${date.getMonth() + 1}-${date.getDate()}|${named ? 1 : 0}`, dated)
+    : draw(`lines|${named ? 1 : 0}`, lines);
 }
 // Thanksgiving's [month, day] in a year (the fourth Thursday of November),
 // moved by `days`.
@@ -246,6 +342,8 @@ function thanksgiving(year, days = 0) {
   const at = new Date(year, 10, 1 + ((4 - first + 7) % 7) + 21 + days);
   return [at.getMonth() + 1, at.getDate()];
 }
+// A season piece's file in ui/ (no .png): its own, season_<key>_<name>, or a borrowed "ui/<name>".
+const seasonArt = (season, name) => (name.startsWith("ui/") ? name.slice(3) : `season_${season.key}_${name}`);
 const seasonDate = (when, year) => (typeof when === "function" ? when(year) : when);
 const HEAD_SPRITE = 75; // px the sprite is drawn at inside a head crop (UX7 F2)
 const HEAD_TOPS = new Map(); // frame|x -> the top of the head (see _headTop)
@@ -296,6 +394,256 @@ function turnPick(list, salt = "", date = turnNow()) {
   const order = turnOrder(n, salt, cycle);
   if (order[0] === turnOrder(n, salt, cycle - 1)[n - 1]) [order[0], order[1]] = [order[1], order[0]];
   return list[order[day % n]];
+}
+// A live line with a memory (daily-variety 1): a random pick from the list, never one of
+// the last `keep` this key gave on this browser (default 3, at most one fewer than the
+// list's distinct lines). An entry equal to a recent one counts as recent too, so a list
+// may weight a line by listing it twice. The ring keeps list indices only, never text,
+// in localStorage `hatch-bag-<key>` ({t: the day it was last used, r: the ring}; pruned
+// with the day keys, pruneDatedKeys); without storage, in memory for the page's life.
+// A key names one list (the device first, then what the list is): an index means
+// nothing in another list. Indices past a list that got shorter are dropped. `prefer`
+// (indices) narrows the pick to them while one of them is free (a coin between two pools
+// that share one memory), else any free line.
+// The evening's today line (daily-variety 1): which of the day's bits it told, as a hash
+// (turnHash of the bit, never its text: a find's bit carries a world's item), per device:
+// {t: the day (dayOrdinal), h: that day's hash or null (a wish, a visitor or the type's
+// line), a: the hash that day avoided (the day before's)}. Read by _todayLine, written by
+// the look that says it (todayBitTold); in memory without storage.
+const TODAY_BIT_PREFIX = "hatch-todaybit-";
+function todayBitRead(device) {
+  const key = `${TODAY_BIT_PREFIX}${device}`;
+  let rec = null;
+  try {
+    rec = JSON.parse(localStorage.getItem(key) || "null");
+  } catch (err) {
+    // no storage: memory
+  }
+  return rec || todayBitRead.mem?.get(key) || null;
+}
+// The bit hash today's line must not repeat: yesterday's, if one was told.
+function todayBitAvoid(device, day = dayOrdinal()) {
+  const rec = todayBitRead(device);
+  if (rec?.t === day) return rec.a ?? null;
+  return rec?.t === day - 1 ? rec.h ?? null : null;
+}
+function todayBitTold(device, h, day = dayOrdinal()) {
+  const key = `${TODAY_BIT_PREFIX}${device}`;
+  const rec = { t: day, h: h ?? null, a: todayBitAvoid(device, day) };
+  const mem = (todayBitRead.mem ??= new Map()); // only what storage refused
+  try {
+    localStorage.setItem(key, JSON.stringify(rec));
+    mem.delete(key);
+  } catch (err) {
+    mem.set(key, rec); // no storage (or full): for this page's life
+  }
+}
+const BAG_PREFIX = "hatch-bag-";
+const BAG_RING = 8;
+function freshPick(key, list, keep, prefer) {
+  const n = list?.length || 0;
+  if (n < 2) return list?.[0];
+  const full = `${BAG_PREFIX}${key}`;
+  const mem = (freshPick.mem ??= new Map()); // only what storage refused
+  let ring = null;
+  try {
+    const kept = JSON.parse(localStorage.getItem(full) || "null");
+    if (Array.isArray(kept?.r)) ring = kept.r;
+  } catch (err) {
+    // no storage (or a ring that isn't ours): memory
+  }
+  ring = (ring || mem.get(full) || []).filter((i) => Number.isInteger(i) && i >= 0 && i < n);
+  const distinct = new Set(list).size;
+  let k = Math.min(BAG_RING, distinct - 1, Number.isFinite(keep) ? Math.max(0, keep) : 3);
+  let free = [];
+  for (; k >= 0 && !free.length; k--) {
+    const recent = new Set(ring.slice(Math.max(0, ring.length - k)).map((i) => list[i]));
+    free = [...Array(n).keys()].filter((i) => !recent.has(list[i]));
+  }
+  const liked = prefer ? free.filter((i) => prefer.includes(i)) : [];
+  if (liked.length) free = liked;
+  const at = free[Math.floor(Math.random() * free.length)];
+  ring = [...ring, at].slice(-BAG_RING);
+  try {
+    localStorage.setItem(full, JSON.stringify({ t: Math.floor(Date.now() / 864e5), r: ring }));
+    mem.delete(full);
+  } catch (err) {
+    mem.set(full, ring); // no storage (or full): for this page's life
+  }
+  return list[at];
+}
+// The part of the day (daily-variety 2, 3): morning until 12:00, afternoon 12-17, evening from 17:00.
+// The browser's hour, as oncePerDay's day. Pure.
+function daySlot(date = new Date()) {
+  const h = date.getHours();
+  return h < 12 ? "morning" : h < 17 ? "afternoon" : "evening";
+}
+// The pet's little project (daily-variety 7a): a thing it builds by itself on the floor, begun in
+// the morning, bigger by the afternoon, finished in the evening. Per world, picked by turnPick (one
+// each for now, so more can join); its art is ui/<art>_<stage>.png (a 128 canvas, 32 art pixels).
+const PROJECTS = {
+  woodland: [{ id: "twig_den", art: "project_woodland" }],
+  terrarium: [{ id: "pebble_cairn", art: "project_terrarium" }],
+  hearth: [{ id: "cushion_fort", art: "project_hearth" }],
+  tidepool: [{ id: "sandcastle", art: "project_tidepool" }],
+  pond: [{ id: "reed_raft", art: "project_pond" }],
+  nightsky: [{ id: "stardust_jar", art: "project_nightsky" }],
+};
+const PROJECT_STAGE = { morning: 1, afternoon: 2, evening: 3 };
+// The days of a 7-day cycle it is out: 3, never two running. Each cycle takes one of the four ways to
+// place 3 days in its first 6 with a gap between each, and its 7th day is always off, so two cycles
+// never join up either.
+const PROJECT_WEEKS = [[0, 2, 4], [0, 2, 5], [0, 3, 5], [1, 3, 5]];
+// Is the project out on this day for this device? 3 days in 7, by the day (dayOrdinal, so card-check's
+// day shift moves it) and the device: the cycle starts on a weekday of its own and picks its days by a
+// hash of the cycle, so the days move week to week and two pets are not in step. Pure.
+function projectDay(device, date = turnNow()) {
+  // turnHash mixed once more: its low bits barely move between cycle numbers one apart.
+  const hash = (text) => {
+    let h = turnHash(text);
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+    h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+    return (h ^ (h >>> 16)) >>> 0;
+  };
+  const day = dayOrdinal(date) + (hash(`project|${device || ""}`) % 7);
+  const week = PROJECT_WEEKS[hash(`project|${device || ""}|${Math.floor(day / 7)}`) % PROJECT_WEEKS.length];
+  return week.includes(((day % 7) + 7) % 7);
+}
+// Today's project for a world, device and part of the day ({id, stage, art}), or null on a day off or
+// in a world with none. Its stage follows the slot. The small hours (a "morning" before 05:00) are
+// still the evening before: its project, finished, not a new one begun at midnight. `on` is
+// projectDay (the card passes its own, so the bench can pin a day). Pure.
+function projectAt(world, device, slot, date = turnNow(), on = projectDay) {
+  if (slot === "morning" && date.getHours() < 5) {
+    date = new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1, 20);
+    slot = "evening";
+  }
+  const list = PROJECTS[world];
+  if (!list?.length || !on(device, date)) return null;
+  const { id, art } = turnPick(list, `project|${world}|${device || ""}`, date);
+  const stage = PROJECT_STAGE[slot] ?? 3;
+  return { id, stage, art: `${art}_${stage}` };
+}
+// Arrive mid-something (daily-variety 2): the first look of a slot opens with the pet already doing
+// one of these, from what applies now. A fixed order, so turnPick takes turns over a steady list:
+// the weather on the glass (a held look), a furnishing in use, a walk to the basket, today's costume,
+// a trait's flair, a type's idle move, its habit's idle move, its own pose, the morning's yawn and
+// stretch, the evening's sit-and-watch. Each reuses a move the card already makes.
+const OPENINGS = ["glass", "furnish", "basket", "costume", "flair", "type", "habit", "pose", "stretch", "dusk"];
+// Under reduced motion: only those with a still form (a pose holds its first frame, the flair and
+// the hat stand, the furnishing has its own reduced path; the stretch is then the yawn alone, the
+// sit-and-watch the cosy frames alone).
+const OPENINGS_CALM = new Set(["furnish", "costume", "flair", "pose", "stretch", "dusk"]);
+// The ids that apply, in OPENINGS' order. `facts`: {slot, calm, and a truthy entry per id that the
+// slide can do now (glass, furnish, basket, costume, flair, type, habit, pose, yawn)}; the stretch is
+// the morning's (it opens with the yawn, so it needs the frames), the sit-and-watch the evening's. Pure.
+function openingOptions(facts) {
+  const f = facts || {};
+  const can = {
+    ...f,
+    stretch: f.slot === "morning" && !!f.yawn,
+    dusk: f.slot === "evening",
+  };
+  return OPENINGS.filter((id) => !!can[id] && (!f.calm || OPENINGS_CALM.has(id)));
+}
+// The opening for today: turnPick over the options (salt: device and slot), never the last one this
+// device opened with in that slot while another applies (the options change with the weather, the
+// basket and the season, which turnPick alone can't see). Pure.
+function openingPick(options, salt, last = null, date = turnNow()) {
+  if (!options?.length) return null;
+  const first = turnPick(options, salt, date);
+  if (first !== last || options.length < 2) return first;
+  return turnPick(options.filter((id) => id !== last), salt, date);
+}
+// The last opening per device and slot ("<device>|<slot>"): {t: its day (dayOrdinal), id}, in
+// localStorage `hatch-opening-<key>` (pruned with the day keys), in memory without storage.
+const OPENING_PREFIX = "hatch-opening-";
+function openingLast(key) {
+  const full = `${OPENING_PREFIX}${key}`;
+  try {
+    const rec = JSON.parse(localStorage.getItem(full) || "null");
+    if (rec && typeof rec.id === "string") return rec.id;
+  } catch (err) {
+    // no storage: memory
+  }
+  return openingLast.mem?.get(full) ?? null;
+}
+function openingTold(key, id, day = dayOrdinal()) {
+  const full = `${OPENING_PREFIX}${key}`;
+  const mem = (openingLast.mem ??= new Map()); // only what storage refused
+  try {
+    localStorage.setItem(full, JSON.stringify({ t: day, id }));
+    mem.delete(full);
+  } catch (err) {
+    mem.set(full, id);
+  }
+}
+// Slow surfaces inside a short look (daily-variety 4): the day's first look on a device may bring one
+// slow surface forward, SLOW_MS into the look, chosen in turn from those that apply at that moment:
+// the season's visitor (first wait 60-120 s, then SEASON_VISITOR_MS), the infrared link (1-3 min of a
+// touched look) and the rare glass mark (never on the first view). The day key `slow-<device>` is spent
+// only when the chosen one starts; the others keep their own timers.
+const SLOW_MS = [20000, 40000];
+const SLOW_SURFACES = ["visitor", "link", "mark"];
+// The ids that apply, in SLOW_SURFACES' order. `facts`: a truthy entry per id that can come now. Pure.
+function slowOptions(facts) {
+  const f = facts || {};
+  return SLOW_SURFACES.filter((id) => !!f[id]);
+}
+// Today's slow surface: turnPick over the options (salt: the device), or null. Pure.
+function slowPick(options, salt, date = turnNow()) {
+  return options?.length ? turnPick(options, salt, date) : null;
+}
+// A beat for each part of the day (daily-variety 3): the one allocation rule for a first look's own
+// beats, the slot's (the afternoon's) and then the thought of the day (3b). `used`: the lines the look
+// holds; `room`: the lines it may hold (FIRST_LOOK_LINES less the places kept for a gift's and a
+// follow-up's async lines); `wants`: the candidates in order, a falsy one skipped. Each takes a free
+// line at the end while there is one; the first that finds none is said on its own once the queue has
+// drained (`extra`), at most one a look; the rest wait unsaid (their once-keys unspent, for the next
+// look). Pure.
+function lookAllot(used, room, wants) {
+  const inline = [];
+  let extra = null;
+  let free = Math.max(0, room - used);
+  for (const w of wants || []) {
+    if (!w) continue;
+    if (free > 0) {
+      inline.push(w);
+      free--;
+    } else if (!extra) {
+      extra = w;
+    }
+  }
+  return { inline, extra };
+}
+// A thought of the day (daily-variety 3b): the shared lines (DAY_THOUGHTS) that apply on a date, its
+// weekday's and the part of the year's (a month's first day, its 15th, early January, December from
+// the 8th). The browser's own date (turnNow), never a hemisphere's season. Pure.
+function thoughtShared(table, date = turnNow()) {
+  const out = [...(table?.days?.[date.getDay()] || [])];
+  const year = table?.year || {};
+  const d = date.getDate();
+  const m = date.getMonth();
+  if (d === 1) out.push(...(year.month_start || []));
+  if (d === 15) out.push(...(year.mid_month || []));
+  if (m === 0 && d >= 2 && d <= 14) out.push(...(year.new_year || []));
+  if (m === 11 && d >= 8) out.push(...(year.year_end || []));
+  return out;
+}
+const THOUGHT_STAND_IN = 3; // a shared line stands in on about 1 day in 3 that has one
+// The day's thought for one pet: its type's lines in turns (turnPick, the pet's salt); on a day the
+// day's hash picks, a weekday or part-of-the-year line stands in, never the one it gave yesterday
+// (December's line would land on two days running), so no line comes two days in a row. Pure.
+function thoughtPick(own, table, salt, date = turnNow()) {
+  if (!own?.length) return null;
+  const raw = (d) => {
+    const shared = thoughtShared(table, d);
+    return shared.length && turnHash(`${salt}|${dayOrdinal(d)}`) % THOUGHT_STAND_IN === 0
+      ? turnPick(shared, `${salt}|shared`, d) : turnPick(own, salt, d);
+  };
+  const line = raw(date);
+  const yesterday = new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1, 12);
+  return line === raw(yesterday) && !own.includes(line) ? turnPick(own, salt, date) : line;
 }
 // World visitors (docs/plan-2026-10-31-visitors.md, v2: plan-2026-11-01-visitors-v2.md):
 // on about 4 days in 7 a small creature from the pet's world drops by at the scene's
@@ -601,7 +949,9 @@ function onceSeen(name) {
 const WEEK_OLD = ["one week old today! ♥", "a whole week together! ♥"]; // gaps-seams 1b
 // The card's own per-day keys (oncePerDay's `hatch-<name>-<Date.toDateString()>`, and the
 // treat's `hatch-treat-...-<toDateString>`) older than PRUNE_DAYS go, once at card start.
-// Only keys that start "hatch-" and end in a day like "Fri Oct 31 2026" are touched.
+// Only keys that start "hatch-" and end in a day like "Fri Oct 31 2026" are touched, and
+// freshPick's `hatch-bag-` rings, the today bit (`hatch-todaybit-`) and the last opening
+// (`hatch-opening-`) unused that long.
 const PRUNE_DAYS = 14;
 const DATED_KEY = /^hatch-.+-((?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{2} \d{4})$/;
 function pruneDatedKeys(now = Date.now()) {
@@ -612,6 +962,15 @@ function pruneDatedKeys(now = Date.now()) {
       const day = key && DATED_KEY.exec(key);
       const at = day && new Date(day[1]).getTime();
       if (at && now - at > PRUNE_DAYS * 86400000) old.push(key);
+      if (key?.startsWith(BAG_PREFIX) || key?.startsWith(TODAY_BIT_PREFIX) || key?.startsWith(OPENING_PREFIX)) { // freshPick's rings, the today bit, the last opening: by their own day
+        let t = null;
+        try {
+          t = JSON.parse(localStorage.getItem(key))?.t;
+        } catch (err) {
+          // not ours to read: dropped below
+        }
+        if (!Number.isFinite(t) || Math.floor(now / 864e5) - t > PRUNE_DAYS) old.push(key);
+      }
     }
     old.forEach((key) => localStorage.removeItem(key));
   } catch (err) {

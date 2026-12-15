@@ -13,7 +13,7 @@ The repo has no `node_modules`; point `NODE_PATH` at a checkout with Playwright
 the owner's browser; desktop Firefox at the shot's width, not Firefox for Android):
 
 ```sh
-export NODE_PATH=/home/poe/github/relink/node_modules
+export NODE_PATH=/path/to/node_modules
 node scripts/bench.js --preset shells     # 144 shots, ~8 s
 node scripts/bench.js --preset species    # 1230 shots, ~35 s
 node scripts/bench.js --preset signature  # species nature N4: every adult with a `signature`, content beside pose frames 1 and 2, a day and a night sheet
@@ -34,12 +34,12 @@ node scripts/bench.js --preset name        # 25 shots: the name sheet (settings 
 node scripts/bench.js --preset picker     # the shell picker: egg (locked) and teen, 420/330
 node scripts/bench.js --preset winter     # winter lights at 330: worlds day/night, mono night, hats, snow hare, auto, holiday names
 node scripts/bench.js --preset seasons    # ha-signals H7: the eight season-start lines at 330, the journal's season labels at 420/330
-node scripts/bench.js --preset visitors   # 28 shots at 330: every world visitor greeting, beats, night, calm, baby, child
+node scripts/bench.js --preset visitors   # 34 shots at 330: every world visitor greeting, beats, night, calm, baby, child, the snail after rain per world
 node scripts/bench.js --preset visitors-friends --sheet   # 18 shots: every visitor greeting as a friend (fresh-expand E3), a sheet per world
 node scripts/bench.js --preset visitors-rare --sheet      # 11 shots: a pair day per world and a guest from the next world (fresh-expand E10)
 node scripts/bench.js --preset finds      # Every find, the baskets, sparkle, V3, baby, calm, compact. --only request- checks the basket, lay and close targets together on all six shells at 284/300/330/420 px.
 node scripts/bench.js --preset gifts      # 11 shots: a gift's first look, V5 (longest name), V6 made/found, V7 baby, calm, compact, asleep
-node scripts/bench.js --preset look       # 8 shots at 330: a fresh morning look and a resumed tab at 5, 10, 20, 30 s (fresh-moment)
+node scripts/bench.js --preset look       # at 330: a fresh morning look and a resumed tab at 5, 10, 20, 30 s (fresh-moment); each slot opening at 0.75, 2 and 6 s (daily-variety 2)
 node scripts/bench.js --preset collection # 21 shots: the finds page, each world at 420/330, shared, empty, all met, mono, an older server
 node scripts/bench.js --preset memorytags # 11 shots: memory's tag chips in the big day's typed step at 420/330/300, weekend, porthole, big text, mono, memory off
 node scripts/bench.js --preset memory     # 13 shots: the "things you told me" page (memory M3a): the link, the gate, the shared fixture at 420/330/300, empty, one pattern, long (top and end), failed, big text, mono, memory off
@@ -49,6 +49,7 @@ node scripts/bench.js --preset dig        # 22 shots: the Berry dig at 420/330/3
 node scripts/bench.js --preset crate      # Crate push: 45 shots, each world's skin at 300/330/420 (the board at the start and solved) and the three levels in woodland. Shot field: `view: "crate"`, `crate: {level, moves, take}` (`moves`: "win" or letters, played through the card's `_crateMove`); `crate.hint` ({kind: step, letter, push} or {kind: stuck, back}) answers the hint key and shoots the pulse; `--preset cratehint` is its 6 shots (320 and 420, three levels); boards are `dev/bench/crate-boards.json`, made by `scripts/crate_bench_boards.py` from crate_push.py
 node scripts/bench.js --preset hop        # Hop ships 2b-4b: 156 shots, the picker with the Hop row at 300/330/420 (open, solved, tidy), a reload on a solved and a tidy day, then per family the board at start, a lit cell, spent, solved and tidy at each width, a blocked key, a baby, calm, and per twist world the board at start and its twist's state: woodland's stumps and hearth's rug after a move that lands off its named cell, terrarium's crackle half-sunk, tidepool's pools as stones and as water, pond's ripple after its chain sinks, nightsky's dark cells unlit and lit
 node scripts/bench.js --preset decor     # art S5: 77 shots, each world's three floor pieces on the left at 420 and 300 (300 is compact: no decor), day and night, one in-season shot per season, and the feed and snack scenes with a piece on the left. Shot field `deco`: a piece name (left) or `{left, right}`, each a pool of one; without it the world's own pools stand
+node scripts/bench.js --preset project   # daily-variety 7a: 66 shots, the pet's little project in each world at its three stages at 330, woodland and tidepool (the porthole) at 300 and 420, then beside a season's lantern, the basket, a visitor (left: it yields; right), the sitter, a furnishing, your party, three messes, at night, asleep, the small hours and a day off; and a furnishing on the left at 300, 330 and 420 (the project on the right; none with both furnished, a lantern or the basket on the right; faded for a right visitor). Each writes `<shot>.json` (`project`: its art, stage, boxes in screen percent and the boxes it overlaps)
 node scripts/bench.js --preset feed       # care B1: 135 shots of the feed scene: variants A-D every 200 ms, the push-away before and after the gate, the hold and exit, 300 px with poops, the child ladder, water and night-sky worlds, extras, breakfast and supper, resting, big text, mono, reduced motion
 node scripts/bench.js --preset bowls      # care B1: 480 close-ups, every feed bowl at full, 2/3, 1/3, gone (330/420, day/night), a sheet per world and scene, and the clip's pass rule (bowl-pass.json); care B2: and, for the 25 species with no bowl_rim, the feed scene just before, at, and after a bite's whole-bowl dip (a sheet per world, `bowls-<world>-dip`)
 node scripts/bench.js --preset motion2    # motion ship 2: 35 shots at 330, the edge-on swap (egg, baby, teen, adult at 0-150 ms), the sheet closing, the counter flipping, a find landing, each paused mid-motion and once under reduced motion
@@ -81,6 +82,7 @@ A shot (all optional):
 | `empty`, `admin` | `empty: true`: no pets at all (the first-run card, its "add a pet ›" for an admin); `admin: false`: the viewer is not an admin (default admin). The fake devices carry a `config_entries` id |
 | `shell` | `{shape, color, bezel, finish}` over the world's own; `finish: "none"` drops it. Shapes: egg tank house porthole pad moon |
 | `scene` | `day` (default), `night`, `dim` (lights out), `rain` |
+| `project` | the pet's little project (daily-variety 7a): `1`, `2` or `3` pins it out at that stage (its slot through the card's own `_daySlot`), `false` off. Unset: off, so no other shot changes with the pinned day, except a `look` (the fresh probe: the card's own day pick, and `project:<stage>` among its surfaces). `projectSmall: true` leaves `_daySlot` to the clock (a `time` before 05:00 shows the evening's). Writes `<shot>.json` (`project`) |
 | `season` | `false` (default: no seasonal touches), `"auto"` (by `time`), or a season key such as `halloween` |
 | `time` | pinned clock, ISO (default `2026-06-15T12:00:00Z`; the browser runs in UTC) |
 | `width` | card width in px (420, or 330 for the compact layout); `dpr` pixel ratio |
@@ -144,11 +146,11 @@ A shot (all optional):
 | `acts`, `missing`, `reactWait` | a fake species.json `acts` (`{eat: [stages], cheer: [...]}`) on every pet; sprite names (`adult_eat_1`) the server 404s; ms to wait for sprite probes before the shot. `link.cheer: true` runs the full visit (not calm) so the "hi hi" cheer plays: use `wait: 2000` |
 | `bubblePop` | a clean's extra bubble (fresh-expand M-b) through the card's own `_bubblePop`, paused at a share of its 1.2 s (`true`: .7, up and about to pop) |
 | `patTap` | `true`: one keyboard pat (the head, no side) through the card's own `_pat` (R2: `acts.pat` shows ~900 ms). An object `{n, zone: "head"\|"body", side: "left"\|"right", gap, at}` runs n pats `gap` ms apart (default 600, a pinned clock) landing in that zone of the pat box (touch, care ship C: `--preset touch` is the ladder), lets the lean finish and, with `at`, seeks the animations to `at` ms. With `acts`, the new poses (`pat refuse aww ready splash`) are served the species' `eat` frames, bench only. `react` also takes `lost` (acts.aww) and `ready` (acts.ready); `care: "clean"` with `careAt: 2000` shows `acts.splash` |
-| `visitor` | a world visitor pinned through the card's own `_visitorStart`/`_visitorGreet`, timers stopped, moves paused: `{id, beat: "arrive"\|"greet"\|"leave", frame: 1\|2, side: "left"\|"right"}` (default its world's first, `greet`, left). With `motion: reduce` it is the still visit. Baby talk needs `storage: {"hatch-baby-talk-bench-user": "on"}`. `friend: true` seeds this pet's sighting days (E3) so the greet is a friend line. `species: true` (N2) pins `Math.random` to 0 for the greet, so the species' visit cell is taken (an untyped pet: a solo species says "peeks first", a social watcher "ears up", a social explorer "sniffs the air"). `pair: true` makes it a pair day (E10 V-b: a friend of its world comes in from the other side); `guest: "<world>"` brings `id` from that world as a guest (V-c) ; `party: true` is a party guest in a hat (birthday plan 7.3, `visitor_<world>_<id>_party_<n>`); `pet: "<species>"` with `party: true` is a stranger pet at this pet's stage in its hat (7.5) |
+| `visitor` | a world visitor pinned through the card's own `_visitorStart`/`_visitorGreet`, timers stopped, moves paused: `{id, beat: "arrive"\|"greet"\|"leave", frame: 1\|2, side: "left"\|"right"}` (default its world's first, `greet`, left). With `motion: reduce` it is the still visit. Baby talk needs `storage: {"hatch-baby-talk-bench-user": "on"}`. `friend: true` seeds this pet's sighting days (E3) so the greet is a friend line. `species: true` (N2) pins `Math.random` to 0 for the greet, so the species' visit cell is taken (an untyped pet: a solo species says "peeks first", a social watcher "ears up", a social explorer "sniffs the air"). `pair: true` makes it a pair day (E10 V-b: a friend of its world comes in from the other side); `guest: "<world>"` brings `id` from that world as a guest (V-c) ; `party: true` is a party guest in a hat (birthday plan 7.3, `visitor_<world>_<id>_party_<n>`); `pet: "<species>"` with `party: true` is a stranger pet at this pet's stage in its hat (7.5); `rain: true` is the snail after rain (daily-variety 7b: woodland's snail in this pet's world, its own greet; `visitors/rain-<world>` in the `visitors` preset) |
 | `seasonVisitor` | the season's own visitor (the turkey, the snow hare) through the card's own `_seasonFly`, paused: `{season, at, frame, side}` (`at` 0-1 of its crossing, default .45; its first greet in the bubble) ; `party: true` in its party hat (birthday plan 7.3) |
 | `collection` | the finds page's `virtual_pet/collection` reply (`--collection` also sets `view: "collection"`): `true`, part met (two visitors; three plain finds and one with a `when`; gifts on a met find, an unfound one and the gift-only one), `"empty"`, `"error"` (an older server: the page goes back to the journal), or `{visitors, finds, gifts}` (`finds` ids or an `{id: day}` map). `gifts` reach only an unshared screen, as from the server. `scrollEnd: true` scrolls the status box to its foot |
 | `house`, `basket` | the house view the private channel would send (`house`, an object over it), and `basket`: how many finds wait (`house.basket`, 0-3), so the basket shows (visitors v2 §3) |
-| `look` | a look played over time by the card's own tick: `{at, resumed, seenAgo}`. The driver moves the pinned clock in 250 ms steps to `at` seconds and ticks each step (the first look, greeting, idle and flair run; the channel counts as heard). `resumed: true` is a tab back after 3 h hidden (fresh-moment 1); `seenAgo` is hours since this device last looked (the away note; from 20 minutes to 2 days, a pet with a `pet.character` `pastime` and `greeting` is caught in the act). `timers: true` runs the card's own timers on the pinned clock and seeks every move begun in the look to its age at the shot (the caught moment's notice and walk over need it). Writes `<shot>.json`: `{said, moves}`. The pet's `wish`, `dream`, `traits`, `trait_levels` and `moments` (`[{type, ago}]`, minutes) fill it |
+| `look` | a look played over time by the card's own tick: `{at, resumed, seenAgo}`. The driver moves the pinned clock in 250 ms steps to `at` seconds and ticks each step (the first look, greeting, idle and flair run; the channel counts as heard). `resumed: true` is a tab back after 3 h hidden (fresh-moment 1); `seenAgo` is hours since this device last looked (the away note; from 20 minutes to 2 days, a pet with a `pet.character` `pastime` and `greeting` is caught in the act). `timers: true` runs the card's own timers on the pinned clock and seeks every move begun in the look to its age at the shot (the caught moment's notice and walk over need it). `carry: true` keeps this browser's greet keys (the fresh probe); `opening: "<id>"` pins a slot's opening (daily-variety 2: glass, furnish, basket, costume, flair, type, habit, pose, stretch, dusk; none when it doesn't apply); `virtual: true` runs the page's timers on the pinned clock, as the probe does (the next shot gets a fresh page load). Without `timers`, the pet’s transitions finish before the shot. Writes `<shot>.json`: `{said, moves}`, and the probe's finer `rest` (the resting line), `acts` (each move by name, a furnishing in use as `habitat:<prop>`), `surfaces` (a visitor, the basket, a glass mark...) and `opening` (the slot's opening that played, by id). The pet's `wish`, `dream`, `traits`, `trait_levels` and `moments` (`[{type, ago}]`, minutes) fill it |
 | `gift` | a gift waiting for the viewer (visitors v2 §5): `{id, world}` set as `mine.gift`, the card's own first look forced (its other lines dropped), the take answered by the fake `callWS` (only `collect {gift: true, shared: false}`), the line said and the pop paused just in. `--gift woodland/pinecone` on the command line. Writes `<shot>.json` beside the PNG: `{lookedFirst, said, pop}`. An asleep, away or egg pet's first look doesn't run, so nothing is said |
 | `giftOpen` | with `gift`: the second queued line said too (birthday plan 8.3: on a party day the present's box, then the find) |
 | `lookLine` | `n`: the card's own first look run, its line `n` said (0 the first); `<shot>.json` gets `{look: [every line queued]}` (plan 8.2's party dream) |
@@ -168,6 +170,37 @@ grid and ghosting off, anything else leaves them on. `mono` (`--mono on`; `--mon
 leaves it off) sets `hatch-mono` to `"4"`, the mono screen switch, and the shot is
 measured for the pass rule below. `storage` seeds any other key. If the card changes these keys or values, update `normalize` in
 `scripts/bench.js`.
+
+## The fresh probe
+
+`scripts/fresh-probe.js` (daily-variety slice 0) measures how fresh the daily check-in is
+for an unmapped steady adult: 14 days of 45 s looks on the real card, nobody tapping. A
+dev tool, not a gate. About a minute for all four runs:
+
+```sh
+node scripts/fresh-probe.js   # --days N, --run reload|resumed|tablet|nostorage|all, --start YYYY-MM-DD, --season auto
+```
+
+- Runs: `reload` (a 07:30, a 13:00 and an 18:30 look, a page load each), `resumed` (one page, the tab
+  hidden between looks and shown again), `tablet` (one page left on, ticked a minute at a
+  time unwatched, asleep 23:00-07:00, looked at 07:30, 13:00 and 18:30) and `nostorage`
+  (reload with the storage cleared before each look). Each run is one browser's storage.
+- Each look moves the pinned clock (`time`), never `__hatchDayShift`; the page's timers run
+  on that clock (`bench.virtual`, probe only) and the card ticks every 700 ms, as it does.
+- The server's day comes from `model.py` (a Python helper: the venv's, else the main
+  checkout's, or `HATCH_PYTHON`): `plain_dream`, and `pick_wish` over an unmapped house's
+  wishes. The visitor is the card's own fallback (no `house.visit`).
+- It prints a table and writes `out/fresh-probe.json` (every look's `said`, `rest`, `acts`,
+  `surfaces`). Columns: `fresh3d` looks with a line or move not shown in 3 days; `laterNew`
+  later looks that day with a beat not shown earlier that day; `lineNew` those with a line
+  of their own (new that day, not the look's hello); `rep7d` lines on two days
+  within 7; `hello3d`, `first3d`, `rest3d` the hello, first-look lines and resting lines
+  again within 3 days; `open1d` a slot's opening (moves in the first 10 s) on two days
+  running; `slow1st` a day's first look with a slow surface in its 45 s (the season's visitor,
+  the link, a glass mark: daily-variety 4). A line is counted without the sound it may open
+  with ("tweet! ").
+- Not seen: finds and the basket, the server's `house.visit` and the dreams it seeds,
+  mapped entities, and anything that needs a tap.
 
 ## The mono preset
 

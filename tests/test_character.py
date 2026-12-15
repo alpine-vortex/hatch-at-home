@@ -82,20 +82,25 @@ def test_earlier_fields_stay_as_drawn_when_new_ones_are_added():
 
 def test_its_keepsake_is_one_of_its_first_finds_and_settles():
     state = model.PetState(name="Pip", born=0.0, last_updated=0.0)
-    assert model.keepsake(state, "hearth", "pet_a") is None  # nothing found yet
+    shared = {"button", "cookie", "lostsock", "brasskey"}
+    assert model.keepsake(state, "hearth", "pet_a", shared) is None  # nothing found yet
     state.collection = {"hearth": {"finds": {"button": "2026-12-01"}}}
-    assert model.keepsake(state, "hearth", "pet_a") == "button"
-    assert model.keepsake(state, "woodland", "pet_a") is None  # another world's page
+    assert model.keepsake(state, "hearth", "pet_a", shared) == "button"
+    assert (
+        model.keepsake(state, "woodland", "pet_a", shared) is None
+    )  # another world's page
     finds = state.collection["hearth"]["finds"]
     finds.update({"cookie": "2026-12-02", "lostsock": "2026-12-03"})
-    first = model.keepsake(state, "hearth", "pet_a")
+    first = model.keepsake(state, "hearth", "pet_a", shared)
     assert first in ("button", "cookie", "lostsock")
     finds.update({"brasskey": "2026-12-09", "knittedheart": "2026-12-10"})
-    assert model.keepsake(state, "hearth", "pet_a") == first  # settled: later finds
-    picks = {model.keepsake(state, "hearth", f"pet_{i}") for i in range(30)}
+    assert (
+        model.keepsake(state, "hearth", "pet_a", shared) == first
+    )  # settled: later finds
+    picks = {model.keepsake(state, "hearth", f"pet_{i}", shared) for i in range(30)}
     assert picks == {"button", "cookie", "lostsock"}  # two pets may treasure others
     state.collection = {"hearth": "broken"}
-    assert model.keepsake(state, "hearth", "pet_a") is None
+    assert model.keepsake(state, "hearth", "pet_a", shared) is None
 
 
 async def test_the_card_reads_it_from_the_life_stage_sensor(hass) -> None:
@@ -125,5 +130,16 @@ async def test_the_card_reads_it_from_the_life_stage_sensor(hass) -> None:
     assert "keepsake" in LifeStageSensor._unrecorded_attributes
     stage = hass.states.get("sensor.pip_life_stage").attributes
     assert "keepsake" in stage and stage["keepsake"] is None  # nothing found yet
+    # Simulate a saved collection with a gift-only item and an unknown id.
+    pet = entry.runtime_data
+    gift = next(f["id"] for f in pet.finds if f.get("gift_only"))
+    public = next(f["id"] for f in pet.finds if not f.get("gift_only"))
+    finds = {gift: "2026-12-01", "unknown": "2026-12-02"}
+    pet.state.collection = {pet.world: {"finds": finds}}
+    pet.async_update_listeners()
+    assert hass.states.get("sensor.pip_life_stage").attributes["keepsake"] is None
+    finds[public] = "2026-12-03"
+    pet.async_update_listeners()
+    assert hass.states.get("sensor.pip_life_stage").attributes["keepsake"] == public
     diag = await async_get_config_entry_diagnostics(hass, entry)
     assert diag["now"]["character"] == mine

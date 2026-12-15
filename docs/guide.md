@@ -57,7 +57,7 @@ devices:
 # or, as before, any one entity of each pet:
 entities:
   - sensor.pip_mood
-seasonal: false  # optional: no seasonal touches (on by default; "halloween", "thanksgiving" or "winter" previews one)
+seasonal: false  # optional: no seasonal touches (on by default; "halloween", "thanksgiving", "winter", "newyear", "spring" or "summer" previews one)
 ```
 
 **Upgrading from 0.3.x:** you added the card as a dashboard resource back then.
@@ -147,6 +147,23 @@ download, restart. HACS replaces the folder you copied.
     Assistant to confirm the win. Reopen it or retry before the day changes.
     Check the basket for finds. With three items in it, a new find goes straight
     into the collection and a repeat adds nothing.
+- **Each pet has its own game.** Open **Status** and scroll to the nature
+  note, or tap **Join** when your pet brings a toy. Choose how to start,
+  then watch what your pet does. A bird might lift one end of a twig for
+  you to brace. A squirrel might have the mushroom covered and need you
+  to sort the seeds. Tap the pieces or use the shell buttons. Take your
+  time. You can undo a move, start over or leave.
+  - Finish a round to change the little scene beside your pet. Try the
+    other route for a different keepsake. Three matching choices in the
+    last five finishes mark a favorite with a heart. **Toss** plays with
+    the world's toy. These games cost no energy and give no care credit,
+    joy or finds. If a save is uncertain, choose **Retry** before leaving.
+  - Pat near the top of your pet or lower down for different responses.
+    After a high tap, tap high on the other side to accept the offered
+    touch, or repeat on the same side for another head pat.
+    With the pet focused, use Enter or Space for a head pat or B for a body pat.
+    **Status** also has **Body pat**. After feeding or cleaning, try the
+    extra action on the screen or in Status. It won't repeat the care.
 - **More ways to play together**
   - **Tidepool** has **Outing** in Play. Follow the bubbles or the glint, then come
     home with a different discovery. You can leave a route and resume it on another screen.
@@ -197,8 +214,10 @@ download, restart. HACS replaces the folder you copied.
     tomorrow brings a new one.
   - **A dream**: it may dream about something from the day before (a show it watched,
     the rain, a game it won, its wish coming true) and tells the first person who
-    looks in that morning. On a quiet day it may dream of the day's world visitor
-    instead ("I dreamed about the chickadee! ♪"), and with nothing to dream about it
+    looks in that morning. After a day it found something, about one morning in
+    three it dreams of its latest find instead ("I dreamed my acorn could talk ♪"). On
+    a quiet day it may dream of the day's world visitor instead ("I dreamed about the
+    chickadee! ♪"), and with nothing to dream about it
     has a dream of its own ("I dreamed I found a secret door!"), a different one each
     morning for a month.
   - **While you were out**: open the card after a few hours away and it tells you what
@@ -209,6 +228,13 @@ download, restart. HACS replaces the folder you copied.
     (on each screen): its wish come true, a visitor it saw, something it did ("today I
     watched the sunset! ♪"), or a line of its own. The status screen shows it too, and
     before 17:00 it shows today's dream; the journal shows today's dream under its title.
+  - **An afternoon hello**: the first time you look in between noon and 5 pm (on each screen), it
+    has one thing of its own to say: a find from today waiting in its basket, something
+    that happened earlier, today's wish, how its little project is coming along, or a line
+    about the afternoon.
+  - **A thought of the day**: once a day (on each screen) a teen or adult shares a little
+    thought in its own voice, sometimes about the weekday or the time of year ("fridays
+    feel bouncy! ♪"). On a day it says the afternoon line, it keeps the thought to itself.
   - **Its own words, in turns**: most everyday lines (waking up, a pat, "good job!",
     meals at breakfast, lunch and supper, its wish, its answer to "how was your day?")
     take turns day by day, and a teen or adult often says them in its own way. Now and
@@ -334,7 +360,18 @@ download, restart. HACS replaces the folder you copied.
   visitor seen on a screen on three days becomes a friend there and greets it with its
   own lines; a visitor stays longer on a shared screen; on rare days two come together,
   or one drops in from another world. On a visitor day the pet may save it a crumb, let
-  it watch a Berry dig, or tell a linked pet about it.
+  it watch a Berry dig, or tell a linked pet about it. When the house's rain stops in the
+  daytime (with a weather entity or rain sensor mapped), a garden snail may cross the floor
+  in any world within the next two hours, once on each screen, never on the same look
+  as the day's visitor; in the woodland it counts as a snail visit for the finds page.
+- **Its little project**: on about 3 days in 7 (never two days running) the pet builds
+  something of its own on the floor to its left (a twig den, a pebble stack, a cushion
+  fort, a sandcastle, a reed raft, a jar of stardust): just begun in the morning, bigger
+  in the afternoon (a teen or adult may tell you how it's coming along) and finished in the
+  evening, when it stays out through the night. It grows by the clock, with nothing to tap,
+  and steps aside while a visitor or the sitter needs that spot, and on your party day. With a
+  furnishing in the left spot it moves to the right of the pet, unless the right is taken too
+  (the other furnishing, a season's lantern or the basket of finds).
 - **Seasons** (by the viewing device's date; card option `seasonal: false`, or "Seasonal
   decorations" in the card editor, turns them off): from 20 to 31 October it's **Halloween**. Bunting hangs across the scene, a
   jack-o'-lantern with a new carved face each day sits by the pet and glows at night (it
@@ -369,6 +406,23 @@ download, restart. HACS replaces the folder you copied.
   ("oh!", then "hi, little hare!"); snacks are star cookies; and on 21 December the
   first visit gets "so many lights! ♥" and a little treat. There's no countdown. The
   season goes by the device's date, so it's winter lights in a southern December too.
+  **New year** runs from 1 to 7 January, straight after. The birthday party's bunting
+  hangs across the scene and its party hat is the costume, often with a burst of
+  confetti; a red lantern, sparklers or a bell sits by the pet and glows at night;
+  little lights drift across the night sky; snacks are sweet buns; and on 1 January the
+  first visit gets "happy new year!! ★" and a little treat.
+  **Spring** runs from 20 March to 20 May: a blossom garland, petals drifting down, a
+  blossom lantern, a birdhouse or a watering can by the pet, blossom in the corner (both
+  corners of the Terrarium), berries by the door in Hearth, butterflies by day, and a
+  costume of the day (a flower cap, a rain hat, a sprout cap or a blossom band). A
+  duckling waddles by now and then ("oh!", then "hi, little duckling!"); snacks are
+  strawberries; and on 20 March the first visit gets "the first blossoms! ♥".
+  **Summer** runs from 21 June to 31 August: bunting, a firefly jar (it glows at
+  night), a pinwheel or a sand pail by the pet, a palm in the corner, lemonade by the
+  door in Hearth, bees by day, and a sun hat, a sailor cap or a flower lei. A little
+  shore crab scuttles by ("eep!", then "hi, little crab!"); snacks are watermelon; and
+  on 21 June the first visit gets "sunshine all day! ☀ ♥". Spring and summer go by the
+  device's date too (northern seasons), and name no holiday.
   All cosmetic. "holiday names" in settings turns festival names off (see below).
 - Tap the screen for the status page: hearts and meters, weight, traits (n/4) and
   the one it's learning next, upbringing with "missed calls" and "ignored whines"
@@ -424,8 +478,8 @@ up to four parts, in this order:
   text, so a card that is out of date shows a different code from a fresh one.
 - **Holiday names.** "holiday names" in the sheet's "this screen" part is on to begin
   with. Turned off, the pet on this screen never names a festival: no Christmas,
-  Hanukkah or New Year's Eve lines in December, no "happy Halloween!" or "happy
-  Thanksgiving!", no "3 sleeps till..." countdown, and "it's autumn, your favourite!"
+  Hanukkah or New Year's Eve lines in December, no "happy new year!" in January, no
+  "happy Halloween!" or "happy Thanksgiving!", no "3 sleeps till..." countdown, and "it's autumn, your favourite!"
   in place of "Thanksgiving in your favourite season!". The seasons' scenery, hats
   and generic lines ("happy holidays! ♥", "spooky~") stay. Phone messages are not
   changed by it.
@@ -526,8 +580,10 @@ pet; it's only how the screen looks.
   works from a rain sensor); a storm shows as a storm, not as rain. If the weather is unknown,
   for instance after a restart, nothing is painted and nothing is made up. When you
   see it start or end, it arrives with a short onset; open the card within 90 seconds
-  of a change and a shortened echo plays once. Nothing is stored, and nothing goes on
-  a sensor or into the history.
+  of a change and a shortened echo plays once. If the weather changed while you were
+  away (dry to rain, rain to snow), the day's first look plays that shortened onset once
+  (with reduced motion, just the still picture). Only the last look's weather is stored,
+  in this browser; nothing goes on a sensor or into the history.
 - **The room on the shell.** The room shows in the shell's plastic and glass too,
   while it lasts (set up under "The pet's room" and "The house helps"): *lights* (the
   rim is lit or dimmed, never over the backlight), the *fireplace* (embers along the
@@ -546,8 +602,10 @@ pet; it's only how the screen looks.
   The card works it out from the date, so it needs no sensor and no setting.
 - **Marks on the glass.** About once in 20 minutes of watching the pet, a faint paw,
   smudge or edge shadow shows in the screen's margin for 20 seconds, then fades. It
-  never lands over the pet, the bubble or the buttons, never on your first look, and
-  is only kept in the browser's memory.
+  never lands over the pet, the bubble or the buttons. On your first look it comes at
+  most once a day, 20 to 40 seconds into the day's first look (when it is that day's
+  turn, see below); otherwise never on a first look. The mark itself is only kept in the
+  browser's memory.
 - **Switching them off.** All of the glass, room, bezel, moon and mark effects follow
   the "screen effects here" switch (in the settings' "this screen" part, under "look").
   With reduced motion the weather and the room stay as a still picture, with no onset,
@@ -562,7 +620,8 @@ pet; it's only how the screen looks.
   doesn't turn the lights on, wake the pet or tell Home Assistant anything. With
   sounds on it clicks, except at night and while the pet sleeps.
 - **The infrared link.** With two or more pets on one card, now and then (once a day
-  at most for any pair, 10-25 minutes after you open the page) the pet on show and
+  at most for any pair; the day's first comes 1-3 minutes into a look in which you touch
+  the card, or 20-40 seconds in when it is that day's turn, see below) the pet on show and
   the one next to it visit: a small red beam hops along the tops of the devices,
   the screen shows a band of dots for a moment, and then both pets stand on the
   host's background, wave and hop, say hello and part. The visiting pet's own slide
@@ -573,6 +632,12 @@ pet; it's only how the screen looks.
   greet in their own personality's words, and two of the same type or of partner types
   (mellow and sweet, bouncy and starry, old soul and fancy, charming and plucky)
   sometimes get one more line from the host.
+- **One slow surprise, early.** The day's first look in each browser may bring one of
+  the slow ones forward to 20-40 seconds in, taking turns day by day among those that
+  can come: the season's visitor (the ghost, the turkey, the snow hare), the infrared
+  link (when you touch the card) and a mark on the glass. The others keep their own
+  pace. A care call, a question, a game, a mode, a care scene or the status page still
+  comes first, and a later look that day keeps the usual waits.
 - **Low battery after a restart.** When Home Assistant itself restarts, the pet's
   screen flickers once, a little battery blinks in the corner and the pet says it
   nearly lost power, then perks up and the battery fills and goes (about four

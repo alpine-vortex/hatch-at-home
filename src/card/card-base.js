@@ -125,6 +125,7 @@ class HatchPetCardBase extends HTMLElement {
   _onHidden = () => {
     if (document.hidden) {
       for (const x of this._slides || []) {
+        if (x.together) this._togetherDrop(x);
         if (x.textStep) this._askTextEnd(x);
         this._stopTyping(x);
       }
@@ -253,6 +254,7 @@ class HatchPetCardBase extends HTMLElement {
   }
 
   disconnectedCallback() {
+    for (const x of this._slides || []) if (x.together) this._togetherDrop(x);
     audioLeave();
     clearInterval(this._timer);
     if (this._director) this._stop(this._dirCard, { key: "head" }); // a card that never built has no ledger

@@ -59,7 +59,8 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     // A nap alone isn't news (fresh-moment 2, owner Q2): no note.
     if (bits.every((b) => b === "napped")) return null;
     const list = bits.slice(0, 2); // two at most: a bubble on a 330 px card
-    return `while you were out, I ${list.join(" and ")}!`;
+    // The frame takes turns (daily-variety 5): never one of the last few here; the bits unchanged.
+    return this._bag(s, "away", AWAY_FRAMES).replace("{bits}", list.join(" and "));
   }
 
   // What the pet did since then, newest first, as bits ("watched TV"): its moments, the
@@ -111,7 +112,11 @@ class HatchPetCardVisit extends HatchPetCardLooks {
   // visitor seen here today, else the newest of today's moments as a bit (not a nap, no
   // care), else its type's line. Names nobody and never an open wish, so a shared
   // screen gets it too. null: nothing to say (the away note's turn).
+  // Daily-variety 1: never yesterday's bit on this device (todayBitAvoid; an unmapped home
+  // sees a sunset every day), so the next bit, else the type's line, in turns (turnPick).
+  // Only reads storage (s.todayBit keeps the bit's hash): the look that says it records it (_todayTold).
   _todayLine(s, wishTold = false) {
+    s.todayBit = null;
     const life = this._state(s, "sensor.life_stage");
     if (life?.state !== "teen" && life?.state !== "adult") return null;
     const wish = life.attributes?.wish;
@@ -120,11 +125,22 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     const seen = this._visitSeen(s);
     if (seen) return `a ${seen} visited me today ♪`;
     const midnight = new Date().setHours(0, 0, 0, 0);
-    const bit = this._dayBits(s, midnight, false) // a find's bit, once shown, only if the line fits
-      .find((b) => b !== "napped" && b !== "got my wish" && `today I ${b}! ♪`.length <= 40);
-    if (bit) return `today I ${bit}! ♪`;
+    const bits = this._dayBits(s, midnight, false) // a find's bit, once shown, only if the line fits
+      .filter((b) => b !== "napped" && b !== "got my wish" && `today I ${b}! ♪`.length <= 40 &&
+        !usedToday(this._bitKey(s, b))); // not one the afternoon's beat told here (daily-variety 3)
+    const avoid = todayBitAvoid(s.ids?.device);
     const type = this._persona(s);
-    return type ? dailyPick(type.today, `${s.ids?.device}|today`) : null;
+    const bit = bits.find((b) => turnHash(b) !== avoid) || (!type?.today?.length && bits[0]);
+    if (bit) {
+      s.todayBit = turnHash(bit);
+      return `today I ${bit}! ♪`;
+    }
+    return type ? turnPick(type.today, `${s.ids?.device}|today`) : null;
+  }
+
+  // The today line _todayLine just gave was said here: which bit it told (its hash), or none.
+  _todayTold(s) {
+    todayBitTold(s.ids?.device, s.todayBit ?? null);
   }
 
   // The evening, for the today line: from TODAY_FROM_HOUR on this device's clock.
@@ -143,11 +159,17 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     }
   }
 
+  // The hour's hellos (daily-variety 5): HOUR_HELLO's for this part of the day (_daySlot), with
+  // the first name or a shared screen's nameless ones. A teen's or an adult's four go in the
+  // greeting's bag (rendered now, the bag keeps indices); anyone younger has the slot's first.
+  _hourHellos(first, grown = false) {
+    const slot = this._daySlot();
+    const list = first ? HOUR_HELLO.named[slot].map((line) => line(first)) : HOUR_HELLO.shared[slot];
+    return grown ? list : list.slice(0, 1);
+  }
+
   _hourHello(first) {
-    const hour = new Date().getHours();
-    return !first
-      ? (hour < 12 ? "morning!" : hour < 18 ? "hi!" : "evening!")
-      : hour < 12 ? `morning, ${first}!` : hour < 18 ? `hi, ${first}!` : `evening, ${first}!`;
+    return this._hourHellos(first)[0];
   }
 
   // Today's greeting is said already (the hatch's hello): no "hi, <name>!" for this person on this device.
@@ -181,11 +203,16 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     } catch (err) {
       // no storage (private window): greet anyway, once per page load
     }
-    const hello = this._hourHello(first);
+    // A teen or an adult turns through the hour's four hellos (daily-variety 5); anyone younger
+    // has the one, twice, as before.
+    const stage = this._state(s, "sensor.life_stage")?.state;
+    const hellos = this._hourHellos(first, stage === "teen" || stage === "adult");
+    const hi = first ? `${first}!! hi!` : "hi hi!";
+    const plain = hellos.length > 1 ? [...hellos, hi] : [hellos[0], hi, hellos[0]];
     // Baby talk (never on a shared screen, so only with a name): each set swaps
     // on its own, and names go in after the choice.
     const baby = (key, name, normal) => this._babySet(s, key)?.map((line) => line(name)) || normal;
-    const lines = first ? baby("greet", first, [hello, `${first}!! hi!`, hello]) : [hello, "hi hi!", hello];
+    const lines = first ? baby("greet", first, plain) : plain;
     if (level >= BOND.warm) lines.push(...baby("greet.warm", first, [`${first}! I missed you ♥`, `yay, ${first}'s here!`]));
     if (nickname) lines.push(...baby("greet.nickname", nickname, [`hi, ${nickname}!`, `${nickname}!! ♥`, `there's my ${nickname}!`]));
     // Its personality's hellos, filled the same way: half the time, one of
@@ -198,10 +225,20 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     // Resting (R1): now and then it was daydreaming; otherwise the usual hello.
     const daydream = s.resting && Math.random() < REST_DAYDREAM_ODDS
       && this._lines(s, "rest.visit", REST_LINES.visit).text;
-    this._speak(s, daydream || pick(own.length && Math.random() < 0.5 ? own : lines), 4000);
+    // One bag for both pools (daily-variety 1): never one of the last few hellos here. The coin
+    // picks the pool it prefers; when all of that pool is recent, the other's. The bag keeps
+    // indices, so the pools' shape is in the key: a bond step or a nickname that grows a pool
+    // starts a fresh bag rather than shifting the old one's indices (Luna, slice 1). A shared
+    // screen and a named one, a baby's and a grown pet's, and each part of the day (its own hellos,
+    // Luna 5) have their own. Counts only, nothing personal.
+    const all = [...lines, ...own];
+    const prefer = own.length && Math.random() < 0.5 ? own.map((_, i) => lines.length + i) : lines.map((_, i) => i);
+    const bag = `greet|${shared ? "shared" : "named"}|${this._babyStage(s) || ""}|${this._daySlot()}|${lines.length}.${own.length}`;
+    this._speak(s, daydream || this._bag(s, bag, all, undefined, prefer), 4000);
     const isCalm = calm();
-    if (level >= BOND.hop && !isCalm) this._animate(s, s.pet, "greethop", 1400);
-    else this._animate(s, s.pet, "perk", 320);
+    const opening = s.openingUntil > Date.now(); // a slot's opening is on the body: the hello is words only
+    if (level >= BOND.hop && !isCalm && !opening) this._animate(s, s.pet, "greethop", 1400);
+    else if (!opening) this._animate(s, s.pet, "perk", 320);
     if (level >= BOND.hearts && !isCalm) this._bondHearts(s);
   }
 
@@ -854,9 +891,55 @@ class HatchPetCardVisit extends HatchPetCardLooks {
       this._visible !== false && !document.hidden && !this._booting;
   }
 
+  // Weather showing on the glass now (rain, snow, fog, a storm, wind: an ambience class painted).
+  _dirWeather(s) {
+    return Object.values(HATCH_DEVICE_FX.WEATHER).some((w) => !!s?.glass?.classList.contains(w.ambient));
+  }
+
   // A house view arrived (the snapshot, or a diff): the ambient state, painted.
   _dirSync(s) {
     HATCH_DEVICE_FX.sync(this._director, s, s.house, this._dirEnv());
+    this._glassKeep(s); // on show after its look's compare: this browser saw it
+  }
+
+  // The weather changed while you were away (daily-variety 4, owner Q2). This browser keeps the last
+  // weather it showed on a pet's glass, `hatch-glass-<device>` (the ambience class names only, "" when dry;
+  // nothing else about the weather). A first look (s.glassDue, set by _firstLook) on show compares once:
+  // weather that is new since then plays its short onset (the 90 s echo's), at most once that day
+  // (`weatheraway-<device>`, spent when it plays). Reduced motion or the switch off: the still picture only.
+  // An onset already on the glass (the first view's own echo) wins. Then the record is what shows. Weather
+  // not known yet (a restart: weatherOf is null) waits, still due: unknown is never compared or kept as dry.
+  _glassAway(s) {
+    if (!s?.glassDue || !this._director || !this._dirShown(s) || !s.subscribed) return;
+    if (lcdOn() && HATCH_DEVICE_FX.weatherOf(this._director.ambient(s)) === null) return;
+    s.glassDue = false;
+    const device = s.ids?.device;
+    if (!device || !lcdOn()) return;
+    let stored = null;
+    try {
+      stored = localStorage.getItem(`hatch-glass-${device}`);
+    } catch (err) {
+      // no storage: nothing to compare with
+    }
+    if (stored !== null && !usedToday(`weatheraway-${device}`) && !this._director.inspect(s)?.tracks?.shellImpulse) {
+      const r = HATCH_DEVICE_FX.away(this._director, s, stored, `away-${device}-${dayOrdinal()}`, this._dirEnv());
+      if (r.accepted) oncePerDay(`weatheraway-${device}`);
+    }
+    this._glassKeep(s);
+  }
+
+  // The record follows what the glass shows: only the slide on show with the switch on, and only once its
+  // look has compared (a paint before that, a snapshot or a tab back, must not hide the change).
+  _glassKeep(s) {
+    const device = s?.ids?.device;
+    if (!device || !s.lookedFirst || s.glassDue || !this._director || !this._dirShown(s) || !lcdOn()) return;
+    const shown = HATCH_DEVICE_FX.weatherOf(this._director.ambient(s));
+    if (shown === null) return; // unknown: the last known stays
+    try {
+      localStorage.setItem(`hatch-glass-${device}`, shown);
+    } catch (err) {
+      // no storage: nothing kept
+    }
   }
 
   // A live {"fx": entry}: a pulse now, or the best one held for the first view. It never redraws.
@@ -924,7 +1007,10 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     s.glassViewed = (s.glassViewed || 0) + credit;
     const first = !s.glassSeen;
     s.glassSeen = true; // a mark is never drawn on the first view
-    if (first || s.glassViewed < M.everyMs) return;
+    // ...but for the day's first look, which may bring one forward 20-40 s in (daily-variety 4, owner Q1: at
+    // most once a day). Every other gate stands.
+    const early = s.slowDue === "mark";
+    if (!early && (first || s.glassViewed < M.everyMs)) return;
     // Due. Waits (still due) while reduced motion is on, an onset or echo is on the glass or the rim, or no spot is clear.
     if (calm() || this._director?.inspect(s)?.tracks?.shellImpulse) return;
     const kind = choose(M.kinds.filter((k) => k !== s.markLast));
@@ -934,6 +1020,7 @@ class HatchPetCardVisit extends HatchPetCardLooks {
       return;
     }
     HATCH_DEVICE_FX.markStart(s);
+    if (early) this._slowStarted(s, "mark"); // the day's key: spent by the card, not here
     s.markLast = kind;
     s.glassViewed = 0;
     s.markUntil = now + M.showMs + M.fadeMs;

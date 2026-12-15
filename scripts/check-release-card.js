@@ -9,10 +9,10 @@ const zlib = require("node:zlib");
 const { OUT } = require("./build-card");
 
 const MIN_JS_BYTES = 100_000;
-const MAX_JS_BYTES = 800_000;
+const MAX_JS_BYTES = 930_000;
 const ENCODINGS = [
-  { suffix: ".br", maxBytes: 200_000, decompress: zlib.brotliDecompressSync },
-  { suffix: ".gz", maxBytes: 250_000, decompress: zlib.gunzipSync },
+  { suffix: ".br", maxBytes: 235_000, decompress: zlib.brotliDecompressSync },
+  { suffix: ".gz", maxBytes: 285_000, decompress: zlib.gunzipSync },
 ];
 
 function readWithinBudget(file, maxBytes) {

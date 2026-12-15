@@ -26,5 +26,16 @@
   },
   "signature": {"adult": ["adult_cheeks_1", "adult_cheeks_2"]},
   "waves": {"baby": ["baby_wave_1", "baby_wave_2"], "teen": ["teen_wave_1", "teen_wave_2"], "adult": ["adult_wave_1", "adult_wave_2"]},
-  "acts": {"eat": ["baby", "teen", "adult"], "cheer": ["baby", "teen", "adult"], "pat": ["baby", "child", "teen", "adult"], "refuse": ["baby", "teen", "adult"], "aww": ["baby", "teen", "adult"], "ready": ["baby", "teen", "adult"], "splash": ["baby", "teen", "adult"]}
+  "acts": {"eat": ["baby", "teen", "adult"], "cheer": ["baby", "teen", "adult"], "pat": ["baby", "child", "teen", "adult"], "refuse": ["baby", "teen", "adult"], "aww": ["baby", "teen", "adult"], "ready": ["baby", "teen", "adult"], "splash": ["baby", "teen", "adult"]},
+  "together": {
+    "version": 1, "activity": "express", "routes": ["One trip","Shuttle"],
+    "art": {"head":"together_head","body":"together_body","feed":"together_feed","clean":"together_clean","lights":"together_lights","invite":"together_invite","work":"together_work"},
+    "pieces": {"gift":"seed_pellet","alternate":"pipe_bend","detail":"divided_tray","meal":"pouch_crumb","wash":"dust_puff"},
+    "poses": {
+      "baby": {"anchor":[0.617,0.391],"head":"pat_1","body":"pat_2","invite":"ready_1","work":"excited_1","feed":"eat_1","clean":"splash_1","lights":"asleep_1","contact":[0.5,0.75],"blanket":[48,187,206,229]},
+      "child": {"anchor":[0.625,0.281],"head":"pat_1","body":"pat_2","invite":"content_1","work":"cheeks_1","feed":"cheeks_1","clean":"cheeks_1","lights":"asleep_1","contact":[0.5,0.738],"blanket":[34,180,220,229]},
+      "teen": {"anchor":[0.648,0.188],"head":"pat_1","body":"pat_2","invite":"ready_1","work":"excited_1","feed":"eat_1","clean":"splash_1","lights":"asleep_1","contact":[0.55,0.725],"blanket":[22,176,232,229]},
+      "adult": {"anchor":[0.758,0.281],"head":"pat_1","body":"pat_2","invite":"ready_1","work":"cheeks_1","feed":"eat_1","clean":"splash_1","lights":"asleep_1","contact":[0.55,0.725],"blanket":[12,176,242,229]}
+    }
+  }
 }

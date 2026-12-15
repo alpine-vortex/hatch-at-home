@@ -219,6 +219,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
           <span class="label"></span>
           <div class="bezel"><i class="hw guts"></i><i class="mould"></i><i class="hw stripes"></i><i class="hw light"></i><i class="hw rim" aria-hidden="true"><b></b><b></b><b></b></i><div class="screen">
             <img class="bg" alt="">
+            <img class="project" alt="" style="display: none">
             <div class="awaylabel"></div>
             <div class="sitter" hidden aria-hidden="true"><img class="sit-seat" alt=""><img class="sit-img" alt=""><i class="sit-head"></i><i class="sit-body"></i><i class="sit-chair"></i></div>
             <div class="season"></div>
@@ -259,7 +260,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
       </div>`;
     const q = (sel) => slide.querySelector(sel);
     Object.assign(s, {
-      el: slide, device: q(".device"), label: q(".label"), screen: q(".screen"), bg: q(".bg"),
+      el: slide, device: q(".device"), label: q(".label"), screen: q(".screen"), bg: q(".bg"), project: q(".project"),
       awaylabel: q(".awaylabel"), sitterEl: q(".sitter"), pet: q(".pet"), prop: q(".prop"),
       perch: q(".perch"), drape: q(".drape"), drapeImg: q(".drape img"), ghost: q(".ghost"), monoGrid: q(".mono-grid"), pat: q(".pat"),
       attention: q(".attention"), bubble: q(".bubble"), status: q(".status"),
@@ -896,6 +897,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
   // A slide that now shows another pet starts fresh: nothing of the last
   // pet's (a game, an armed "sure?", the moments already seen) carries over.
   _forget(s) {
+    if (s.together) this._togetherDrop(s);
     if (s.deferred) {
       this._director?.detach(s);
       this._unsubscribe(s);
@@ -962,6 +964,10 @@ class HatchPetCardBuild extends HatchPetCardBase {
     s.collecting = false; // a reply on its way is the last pet's: dropped
     s.visitedAt = 0;
     s.lookedFirst = false;
+    s.openingDue = null;
+    s.slowAt = 0; // daily-variety 4: the last pet's slow surface and weather compare are not this one's
+    s.slowDue = null;
+    s.glassDue = false;
     s.giftAgain = false;
     s.wishDay = null;
     this._dropPhotos(s);
@@ -1174,6 +1180,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
       // A game stops on the slide being left: nobody plays it unseen.
       if (x.game && i !== to) this._quitGame(x, null);
       if (i !== to) this._modeExit(x, "slide"); // and a shell mode (a no-op once the game's end has left it)
+      if (i !== to) this._stop(x, { group: "opening" }); // an opening's later beat never plays on a pet left (daily-variety 2)
       this._stopTyping(x);
       if (x.laySheet && i !== to) this._closeLay(x); // the lay sheet stays with its pet
       if (x.nameSheet && i !== to) this._closeName(x); // and so does the name sheet (S3)
@@ -1197,6 +1204,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
     if (this._slides.some((x, i) => x.deferred && this._needsSlide(i))) this._redraw();
     this._slides.forEach((x, i) => {
       if (i !== to) {
+        if (x.together) this._togetherDrop(x);
         this._director?.cancel(x, "left", ["shellImpulse"]);
         this._markEnd(x); // a rare glass mark is not shown on a slide that is not on show; its counter stops (off-slide)
       }

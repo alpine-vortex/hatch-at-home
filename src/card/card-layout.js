@@ -305,10 +305,10 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     }
     const season = seasonNow(this._config);
     this._card.querySelectorAll(".deco").forEach((img, i) => {
-      // In season, the right-hand decoration is the season's; else the day's pick from the
-      // world's pool for that side (the first entry is the world's own, `deco[i]`).
+      // In season, the right-hand decoration is the season's (unless it has none: deco false);
+      // else the day's pick from the world's pool for that side (the first entry is the world's own, `deco[i]`).
       const pool = world.deco_pool?.[i ? "right" : "left"];
-      const name = season && i === 1 ? `season_${season.key}_deco`
+      const name = season && season.deco !== false && i === 1 ? `season_${season.key}_deco`
         : (pool?.length ? turnPick(pool, `deco|${s.worldKey || ""}|${i}`) : null) ?? world.deco?.[i];
       img.classList.toggle("big", !!name?.startsWith("deco_item_"));
       img.style.display = name ? "" : "none";
@@ -405,6 +405,52 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     s.screen.classList.toggle("faded", !own && scene !== "day" && scene !== "rain");
     s.screen.classList.toggle("night", scene === "night");
     s.screen.classList.toggle("dim", scene === "dim");
+  }
+
+  // --- The pet's little project (daily-variety 7a) ---------------------------------------
+
+  // Today's project for this slide ({id, stage, art}) or null: projectAt on the turn day, at the part
+  // of the day _daySlot gives (bench and card-check stand in a slot through it).
+  _project(s) {
+    return projectAt(s.worldKey, s.ids?.device, this._daySlot(), turnNow(), (device, date) => this._projectDay(device, date));
+  }
+
+  // Is it out on that day (projectDay)? A method, so the bench can pin a day on or off.
+  _projectDay(device, date) {
+    return projectDay(device, date);
+  }
+
+  // The project on the floor (style.js), at its stage. From _renderSlide and every _tick, so a slot that
+  // turns while the card stays open (a wall tablet) grows it with no timer of its own. Not on an empty,
+  // reloading or egg slide, a scene, a game or a mode (as the basket). Its side (data-side, the CSS
+  // places it): left of the pet; right when a furnishing stands in the left habitat spot. Off while
+  // something holds its spot for a while (so the afternoon line never names a project that isn't there):
+  // the sitter or your party on either side; on the right, a furnishing in the right spot, the season's
+  // lantern or sweet, or the basket (or its reveal). The CSS also hides it under the status page, fades
+  // it for a visitor standing on its side (a short stay), and for the basket and the furnishings at once,
+  // before the next tick. Static: nothing to calm. `s.projectOn` is what shows (the beat, the bench).
+  _projectSync(s) {
+    const img = s.project;
+    if (!img) return;
+    const home = s.habitatHome;
+    const furnished = (i) => !!home && !home.layer.hidden && !!home.spots[i]?.id;
+    const right = furnished(0);
+    const rightHeld = furnished(1) || !!s.seasonBox?.querySelector(".lantern, .sweet") ||
+      !!this._basketShows?.(s) || (right && s.together?.view?.tier > 0);
+    const held = !!s.sitter || !!s.screen?.querySelector(".yparty") || (right && rightHeld);
+    const show = !s.empty && !s.reloading && !s.pendingArt && !s.egg && !!s.species && !s.scene &&
+      !this._owned(s) && !s.linking && !held;
+    const p = show ? this._project(s) : null;
+    s.projectOn = p;
+    if (!p) {
+      if (img.style.display !== "none") img.style.display = "none";
+      return;
+    }
+    const src = `${BASE}/ui/${p.art}.png?v=${VERSION}`;
+    if (img.getAttribute("src") !== src) img.setAttribute("src", src);
+    img.dataset.stage = String(p.stage);
+    img.dataset.side = right ? "right" : "left";
+    if (img.style.display) img.style.display = "";
   }
 
   _show(s, img, sprite) {
@@ -523,6 +569,7 @@ class HatchPetCardLayout extends HatchPetCardBuild {
       this._show(s, s.perch, null);
       s.sitterEl.hidden = true;
       for (const img of [...s.poops, s.murk, s.attention, s.prop]) this._show(s, img, null);
+      this._projectSync(s); // none on the empty card
       s.frames = [];
       this._show(s, s.pet, sp.egg?.idle?.[0]);
       s.pet.alt = "";
@@ -584,6 +631,7 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     const scene = this._sceneKey(this._hass.states, flags, asleep || lightsOut);
     if (!lightsScene) this._bgApply(s, scene);
     this._renderSeason(s);
+    this._projectSync(s); // s.egg is set above
 
     this._show(s, s.perch, sp.perch);
     // Resting (R1): a quiet label, and slow breathing on the idle pose; asleep, sick and the egg
@@ -773,13 +821,14 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     const key = mood?.attributes.reason_key;
     if (!key) return reason;
     const mine = this._moodOwn(s, key);
-    // Hashed with the pet's birth (hatched_on), the key and the local date.
+    // In turns by day (turnPick), salted with the pet's birth (hatched_on) and the key: the
+    // server's sentence takes one turn in the cycle, the type's lines the rest (daily-variety 1).
     const born = this._state(s, "sensor.life_stage")?.attributes?.hatched_on || s.ids?.device;
-    return mine ? dailyPick([reason, reason, ...mine], `${born}|${key}`) : this._lines(s, `reason.${key}`, reason).text;
+    return mine ? turnPick([reason, ...mine], `${born}|${key}`) : this._lines(s, `reason.${key}`, reason).text;
   }
 
   // A teen or adult's own content, excited, cozy or bored mood line (P2b; cozy and
-  // bored since gaps-seams 4a), or null. It is picked by dailyPick (no Math.random):
+  // bored since gaps-seams 4a), or null. It is picked by turnPick (no Math.random):
   // the sentence is redrawn every tick, so it must not change until the date does.
   // Babies and children keep baby talk.
   _moodOwn(s, key) {

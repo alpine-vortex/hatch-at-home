@@ -389,6 +389,7 @@ function momentCard() {
     _line: (s, cls, text, ms, opts) => { log.order.push("line"); if (opts.then) opts.then(); },
     _animate: () => {},
     _look: () => {},
+    _bag: (s, key, list) => list[0], // freshPick for this pet (daily-variety 1)
     _houseFx: (s, fx) => log.order.push(`houseFx:${fx}`),
     _robotFx: () => log.order.push("robotFx"),
     _momentCue: (s, moment, variant) => { log.order.push(`rim:${moment}${variant ? `:${variant}` : ""}`); log.rim.push([moment, variant]); },
@@ -442,11 +443,11 @@ test("source: for each of the four handlers the rim call and the fx- call sit in
   const doorbell = block('case "doorbell_live"');
   assert.match(doorbell, /now\(\(\) => \{[^}]*this\._houseFx\(s, "fx-chime"\);\s*this\._momentCue\(s, "doorbell_live"\);[^}]*\}\);/);
   const appliance = block('case "appliance_done"');
-  assert.match(appliance, /speak\(pick\(lines\), 4500, \(\) => \{[^}]*this\._houseFx\(s, kind === "dryer" \? "fx-tumble" : "fx-suds"\);\s*this\._momentCue\(s, "appliance_done", kind\);[^}]*\}\);/);
+  assert.match(appliance, /speak\(this\._bag\(s, `house\|\$\{kind\}`, lines\), 4500, \(\) => \{[^}]*this\._houseFx\(s, kind === "dryer" \? "fx-tumble" : "fx-suds"\);\s*this\._momentCue\(s, "appliance_done", kind\);[^}]*\}\);/);
   const answered = block('case "house_answered"');
-  assert.match(answered, /speak\(pick\(HOUSE_LINES\[kind\]\), 4500, \(\) => \{[^}]*this\._houseFx\(s, kind === "heating" \? "fx-heat" : "fx-cool"\);\s*this\._momentCue\(s, "house_answered", kind\);[^}]*\}\);/);
+  assert.match(answered, /speak\(this\._bag\(s, `house\|\$\{kind\}`, HOUSE_LINES\[kind\]\), 4500, \(\) => \{[^}]*this\._houseFx\(s, kind === "heating" \? "fx-heat" : "fx-cool"\);\s*this\._momentCue\(s, "house_answered", kind\);[^}]*\}\);/);
   const robot = block('case "robot_out"');
-  assert.match(robot, /speak\(pick\(HOUSE_LINES\[m\.type\]\), 4500, \(\) => \{[^}]*this\._robotFx\(s\);\s*this\._momentCue\(s, m\.type\);[^}]*\}\);/);
+  assert.match(robot, /speak\(this\._bag\(s, `house\|\$\{m\.type\}`, HOUSE_LINES\[m\.type\]\), 4500, \(\) => \{[^}]*this\._robotFx\(s\);\s*this\._momentCue\(s, m\.type\);[^}]*\}\);/);
   // nothing else in _moment calls it, and nothing calls it outside the handlers
   assert.strictEqual((m.match(/_momentCue\(/g) || []).length, 4);
   assert.strictEqual((src.match(/\._momentCue\(/g) || []).length, 4, "only the four handlers call it");

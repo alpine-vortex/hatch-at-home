@@ -1,0 +1,39 @@
+html, body { min-height:100%; background:#172c27; color:#fff5d9; }
+body { background:radial-gradient(ellipse at top,#315247,transparent 75%); }
+main { text-align:center; margin:auto; max-width:940px; padding:16px 6px 28px; }
+header p, nav strong { font:700 11px system-ui; color:#c8dbc2; text-transform:uppercase; letter-spacing:.16em; margin:0; }
+h1 { font: bold 32px/1.12 Georgia,serif; margin:6px 0 14px; }
+button { font:600 14px system-ui; min-height:44px; padding:6px 14px; cursor:pointer; border:1px solid #78988a; color:#fff8e2; background:#26483e; border-radius:12px; }
+button:hover { background:#38634f; }
+button:focus-visible, input:focus-visible { outline:3px solid #ffc961; outline-offset:2px; }
+button[aria-pressed=true], article button { background:#ffdb99; border-color:#ffedc4; color:#3b2817; box-shadow:0 3px #80522c; }
+article button:hover { background:#ffebbc; }
+article button:active { translate:0 2px; box-shadow:none; }
+.stages, #compare, footer, #pair { display:flex; justify-content:center; flex-wrap:wrap; gap:6px; align-items:center; }
+#pair { margin:18px auto; gap:18px; align-items:flex-start; }
+article, article > div { max-width:100%; }
+article h2 { font:600 17px system-ui; margin:0 0 6px; }
+article button { margin:8px 0 3px; width:90%; }
+article output { display:block; font-size:14px; line-height:1.4; margin:8px auto 0; max-width:32ch; min-height:2.8em; color:#e2ecd9; }
+#compare { margin:9px auto 16px; }
+footer { border-top:1px solid #ffffff35; padding-top:10px; gap:8px 22px; font-size:14px; color:#d7e2d4; }
+footer p { width:100%; font-size:12px; margin:2px 0; }
+footer label { padding:10px 0; }
+#error { color:#ffcbac; }
+@media(max-width:640px) { main{ padding-top:10px } h1{ font-size:26px } button{ padding:6px 11px } #pair{gap:12px} }
+/* All cards must intersect the viewport for the real shelf to initialize.
+   On phones later cards normally starts below the fold. */
+#pair.mounting article { position:fixed; top:0; left:0; visibility:hidden; }
+#pair.mounting::before { content:"Setting out the toys…"; padding:48px 0; }
+#jump { display:flex; justify-content:center; flex-wrap:wrap; gap:6px; margin-top:10px; }
+@media(max-width:870px) {
+  article { scroll-margin-top:6px; }
+  article h2 { font-size:14px; }
+  #pair { margin-top:10px; }
+}
+/* Keep cards and the comparison controls stationary during play. */
+article.playing > :is(button,output) { visibility:hidden; }
+
+#worlds { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin:10px auto 16px; max-width:680px; }
+#worlds button { border-radius:22px; }
+@media(max-width:500px) { #worlds { display:grid; grid-template-columns:repeat(3,1fr); } #worlds button {padding:4px;font-size:13px;} }

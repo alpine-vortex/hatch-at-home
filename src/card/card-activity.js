@@ -38,7 +38,7 @@ const ACTIVITY_STYLE = `
 function activityStyle() {
   return ACTIVITY_STYLE + FETCH_STYLE + POND_CHANNEL_STYLE + OUTING_STYLE +
     SHORE_CRAB_STYLE + HABITAT_STYLE + FAMILY_BEDTIME_STYLE + HOUSEHOLD_HOP_STYLE +
-    TASTING_STYLE + WORLD_PUZZLE_STYLE;
+    TASTING_STYLE + WORLD_PUZZLE_STYLE + TOGETHER_STYLE;
 }
 
 class HatchPetCardActivity extends HatchPetCardLink {
@@ -198,6 +198,7 @@ class HatchPetCardActivity extends HatchPetCardLink {
       if (s.sick || s.calling) this._write(s, s.sick ? "medicine first, please" : "answer my call first");
     }
     super._patSync(s, hide);
+    this._togetherSync?.(s);
     this._activityAffordances(s);
   }
 

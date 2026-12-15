@@ -144,8 +144,9 @@
           put("sensor", "mood", "away", { ...moodAttrs, flags: ["away", ...flags], reason: "the sitter's here", reason_key: "away" });
         }
       } else put("sensor", "mood", mood, moodAttrs);
-      // `moments`: [{type, ago (minutes), ...}], the public moments the away note reads.
-      const moments = (pet.moments || []).map(({ ago = 30, ...m }) => ({ ...m, at: iso(-ago) }));
+      // `moments`: [{type, ago (minutes), ...}], the public moments the away note reads; an `at`
+      // (ISO) instead of `ago` holds still across a rehass (the fresh probe's kept page).
+      const moments = (pet.moments || []).map(({ ago = 30, ...m }) => ({ ...m, at: m.at || iso(-ago) }));
       put("sensor", "last_care", iso(-45), { log: pet.log || [], ...(pet.moments ? { moments } : {}) });
       put("sensor", "energy", String(pet.energy ?? 80));
       if (pet.weight !== undefined) put("sensor", "weight", String(pet.weight));
@@ -344,10 +345,13 @@
   // `look`: a look played over time by the card's own tick (the driver moves the pinned
   // clock and calls bench.step): {at: seconds in, resumed: a tab back after 3 h hidden
   // (fresh-moment 1), seenAgo: hours since this device last looked (the away note)}.
-  // The first look, greeting, idle and flair run; the channel counts as heard.
+  // The first look, greeting, idle and flair run; the channel counts as heard. `carry: true`
+  // (scripts/fresh-probe.js) keeps this browser's greet keys, as one device would.
+  let petBase = new Set(); // the pet's classes at rest (a look's start): a class beyond these is a move
   function lookStart(card, s, look) {
-    for (const k of Object.keys(localStorage)) if (/^hatch-greet-/.test(k)) localStorage.removeItem(k);
-    window.bench.info = { said: [], moves: [], t0: Date.now() };
+    if (!look.carry) for (const k of Object.keys(localStorage)) if (/^hatch-greet-/.test(k)) localStorage.removeItem(k);
+    petBase = new Set(s.pet.classList);
+    mark();
     if (look.seenAgo !== undefined) {
       localStorage.setItem(`hatch-seen-${s.ids.device}`, JSON.stringify({ seen: Date.now() - look.seenAgo * 3600e3, said: Date.now() }));
     }
@@ -371,6 +375,8 @@
       };
       window.bench.lookClock = clock;
     }
+    // `opening` (daily-variety 2): the slot's opening pinned to this id, when it applies (else none).
+    if (look.opening) card._openingPick = (_s, _slot, options) => (options.includes(look.opening) ? look.opening : null);
     if (look.resumed) {
       Object.assign(s, { lookedFirst: true, greeted: true }); // this page looked before it was hidden
       card._hiddenAt = Date.now() - 3 * 3600e3 - 1000;
@@ -398,17 +404,117 @@
       clock.queue.shift().fn();
       tag();
     }
+    if (probeClock.on) runDue();
     card._tick();
     tag();
     card._slides.forEach((x) => card._stopTyping(x));
     // What the bubble said and the moves made, in order (written beside the shot).
     const s = card._slides[card._index];
     const info = window.bench.info ||= { said: [], moves: [] };
+    info.said ||= []; // a shot's own info (deviceFx's glass) under a look
+    info.moves ||= [];
     const text = s.bubble.textContent;
     if (text && s.sayUntil > Date.now() && info.said.at(-1) !== text) info.said.push(text);
     const move = s.screen.querySelector(".flair") ? "flair" : s.poseUntil > Date.now() ? "pose" : s.movingUntil > Date.now() ? "move" : null;
     if (move && info.moves.at(-1)?.[0] !== move) info.moves.push([move, Date.now()]);
     if (move === "flair" && !info.flairAt) info.flairAt = Date.now();
+    observe(card, s, info);
+  }
+
+  // The fresh probe's finer log (scripts/fresh-probe.js), beside `said` and `moves`: `rest`, the
+  // resting line the tick writes with no hold; `acts`, each move by name (a flair, the pose's sprite,
+  // a class on the pet beyond its resting ones, a speck); `surfaces`, the passive things on show (a
+  // visitor, the season's visitor, the basket, a link, a glass mark, the glass's dir-* cue, the little project by stage).
+  function observe(card, s, info) {
+    const now = Date.now();
+    const text = s.bubble.textContent;
+    if (text && !(s.sayUntil > now) && !info.said.includes(text) && (info.rest ||= []).at(-1) !== text) info.rest.push(text);
+    const parts = [];
+    const flair = s.screen.querySelector(".flair");
+    if (flair) parts.push(flair.classList.contains("costume") ? "costume" : "flair");
+    if (s.poseUntil > now) parts.push(`pose:${(s.pet.getAttribute("src") || "").split("/").pop().replace(/(_\d)?\.png.*$/, "")}`);
+    for (const c of s.pet.classList) if (!petBase.has(c)) parts.push(c);
+    if (s.screen.querySelector(".speck")) parts.push("speck");
+    if (s.screen.dataset.habitatAct) parts.push(`habitat:${s.screen.dataset.habitatAct}`); // a furnishing in use
+    const act = parts.join("+");
+    if (s.opened?.at >= (info.t0 ?? 0) && !info.opening) info.opening = s.opened.id; // this look's slot opening (daily-variety 2)
+    if (act && (info.acts ||= []).at(-1)?.[0] !== act) info.acts.push([act, now]);
+    const glass = s.screen.closest(".slide")?.querySelector(".hw.glass");
+    const on = [
+      s.visitor && `visitor:${s.visitor.v?.id || "?"}`,
+      s.seasonVisit && "season-visitor",
+      card._basketShows?.(s) && "basket",
+      (s.linking || card._link) && "link",
+      s.markUntil > now && "glass-mark",
+      s.projectOn && s.project && getComputedStyle(s.project).opacity !== "0" && `project:${s.projectOn.stage}`, // the little project (7a)
+      ...[...(glass?.classList || [])].filter((c) => c.startsWith("dir-")).map((c) => `glass:${c}`),
+    ].filter(Boolean);
+    for (const x of on) if (!(info.surfaces ||= []).includes(x)) info.surfaces.push(x);
+  }
+
+  // The fresh probe's timers on the pinned clock (`virtual(true)`, after mount, for the page's life): the page's
+  // setTimeout and setInterval queue on Date.now and run at the next step() past their time, so a
+  // class taken off, a visitor's beat or a ledger entry lands inside the look it belongs to, not on
+  // the wall clock after it. An interval more than 10 s behind (a gap between looks) runs once and
+  // starts again from now. Off by default: every other shot runs on real timers.
+  const probeClock = { on: false, queue: [], next: 1 };
+  function virtual(on) {
+    const c = probeClock;
+    if (on && !c.on) {
+      Object.assign(c, { realClear: window.clearTimeout, realStop: window.clearInterval });
+      const add = (fn, ms, args, every) => {
+        const id = `probe-${c.next++}`;
+        c.queue.push({ id, seq: c.next, due: Date.now() + Math.max(0, Number(ms) || 0), every, fn: () => fn(...args) });
+        return id;
+      };
+      window.setTimeout = (fn, ms = 0, ...args) => add(fn, ms, args, 0);
+      window.setInterval = (fn, ms = 0, ...args) => add(fn, Math.max(10, Number(ms) || 0), args, Math.max(10, Number(ms) || 0));
+      const drop = (real) => (id) => {
+        const i = c.queue.findIndex((q) => q.id === id);
+        if (i >= 0) c.queue.splice(i, 1);
+        else real(id);
+      };
+      window.clearTimeout = drop(c.realClear);
+      window.clearInterval = drop(c.realStop);
+    }
+    c.on = c.on || !!on; // once on, for the page's life (the probe reloads or closes the page)
+  }
+  function runDue() {
+    const c = probeClock;
+    const now = Date.now();
+    for (let n = 0; n < 5000; n++) {
+      c.queue.sort((a, b) => a.due - b.due || a.seq - b.seq);
+      const q = c.queue[0];
+      if (!q || q.due > now) return;
+      if (q.every) {
+        q.due += q.every;
+        if (now - q.due > 10000) q.due = now + q.every;
+      } else c.queue.shift();
+      q.fn();
+    }
+  }
+
+  // A fresh log for the next watched look on a kept page (the fresh probe's resumed and tablet runs).
+  function mark() {
+    window.bench.info = { said: [], moves: [], rest: [], acts: [], surfaces: [], t0: Date.now() };
+  }
+
+  // New states on the mounted card (a later day's wish, dream, moments or mood), as HA pushes them.
+  function rehass(shot) {
+    const card = document.querySelector("hatch-pet-card");
+    card.hass = buildHass(shot, WORLDS);
+  }
+
+  // The tab hidden or shown: document.hidden as the browser would say it, and its visibilitychange.
+  let hiddenNow = false;
+  function hide(flag) {
+    if (!hide.patched) {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => hiddenNow });
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (hiddenNow ? "hidden" : "visible") });
+      hide.patched = true;
+    }
+    hiddenNow = !!flag;
+    document.dispatchEvent(new Event("visibilitychange"));
   }
 
   // The end of a `look`: a flair's CSS runs on the real clock, so it is seeked to the
@@ -426,6 +532,10 @@
       window.setTimeout = clock.realSet;
       window.clearTimeout = clock.realClear;
       window.bench.lookClock = null;
+    } else {
+      // The pet's transitions (a look's flip, a wander's slide) to their end: the pinned clock ran the look in
+      // a moment of wall time, so the shot would catch them mid-turn.
+      for (const a of s.pet.getAnimations()) if (typeof CSSTransition !== "undefined" && a instanceof CSSTransition) a.finish();
     }
     for (const el of s.screen.querySelectorAll(".flair, .flair *")) {
       for (const a of el.getAnimations()) {
@@ -673,7 +783,9 @@
     if (vis.guest && !home) throw new Error(`no world ${vis.guest}`);
     const list = visitorList(home);
     // `pet: "<species>"` (birthday plan 7.5): a stranger pet at this pet's stage, in its party hat.
-    const v = vis.pet ? await card._partyPetArt(vis.pet, s.drawn || "adult") : list.find((x) => x.id === vis.id) || list[0];
+    // `rain: true` (daily-variety 7b): the snail after rain, woodland's snail in this pet's world.
+    const v = vis.rain ? card._rainSnail() : vis.pet ? await card._partyPetArt(vis.pet, s.drawn || "adult")
+      : list.find((x) => x.id === vis.id) || list[0];
     if (!v) throw new Error(`no visitor ${vis.id} in ${vis.guest || s.worldKey}`);
     // `friend` (fresh-expand E3): seen here on enough days already, so the greet is a
     // friend line (the coin pinned to the friend side).
@@ -684,7 +796,7 @@
     if (vis.pair) card._rareDay = (sl, kind, odds) => kind === "pair" || rare.call(card, sl, kind, odds);
     let V;
     try {
-      V = card._visitorStart(s, v, vis.guest
+      V = card._visitorStart(s, v, vis.rain ? { ltr: vis.side !== "right", world: "woodland", count: false, rain: true } : vis.guest
         ? { ltr: vis.side !== "right", world: vis.guest, guest: true }
         : { ltr: vis.side !== "right", ...(vis.party ? { count: false, party: true } : {}) }); // `party` (plan 7.3): in a hat
     } finally {
@@ -1009,6 +1121,13 @@
     const moonAt = { full: "2026-11-24T12:00:00Z", new: "2026-11-09T12:00:00Z" }[shot.moon];
     const dirEnv = card._dirEnv.bind(card);
     card._dirEnv = () => ({ ...dirEnv(), now: moonAt ? Date.parse(moonAt) : NaN });
+    // `project` (daily-variety 7a): 1, 2 or 3 pins the pet's little project out at that stage (its slot,
+    // morning, afternoon or evening, through the card's own _daySlot); false pins it off. Unset: off, so
+    // no other shot changes with the pinned day, except a `look` (the fresh probe), where the card's own
+    // day pick stands. `projectSmall: true` (with `time` before 05:00 and a stage) leaves _daySlot alone.
+    const proj = shot.project ?? (shot.look ? "auto" : false);
+    if (proj !== "auto") card._projectDay = () => !!proj;
+    if (proj && proj !== "auto" && !shot.projectSmall) card._daySlot = () => ["morning", "afternoon", "evening"][proj - 1];
     stage.append(card);
     await settled(card);
     await document.fonts.ready;
@@ -1159,7 +1278,9 @@
       slides.forEach((s) => {
         s.house = { ...(s.house || {}), ...(typeof shot.house === "object" ? shot.house : {}) };
         if (shot.basket !== undefined) s.house.basket = shot.basket;
+        if (s.deferred) return; // Store the snapshot, but its furniture needs a mounted screen.
         card._basketSync(s);
+        card._habitatSync?.(s); // house.gameplay.habitat: the Woodland furnishings
       });
     }
     // A seasonal costume put on through the card's own _costume: {season, art, frame}.
@@ -1566,8 +1687,59 @@
     if (shot.view === "board" || shot.view === "games" || shot.view === "crate") (window.bench.info ||= {}).hop = hopInfo(card, cur);
     if (shot.lightsAlign) (window.bench.info ||= {}).lights = lightsInfo(cur);
     if (shot.mode) (window.bench.info ||= {}).mode = await modeInfo(card, cur, shot);
+    if (shot.project !== undefined) {
+      card._projectSync(cur); // the next tick's (the bench's timer is stopped): a furnishing or the party set up after the render
+      void cur.project.offsetWidth;
+      for (const a of cur.project.getAnimations()) a.finish(); // its fade, at rest
+      (window.bench.info ||= {}).project = projectInfo(card, cur);
+    }
     return true;
   }
+
+  // bench.info.project (daily-variety 7a): the little project's art, its stage, whether it shows, its
+  // drawn box (the art's opaque part, from its 32-pixel canvas: projectArt) and every box on the screen it
+  // overlaps (the pet's drawn box, the bubble, the basket, the season's pieces, a visitor, the sitter, the
+  // party, the furnishings), each as [left, top, right, bottom] in screen percent.
+  function projectInfo(card, s) {
+    const img = s.project;
+    const sc = s.screen.getBoundingClientRect();
+    const pct = (b) => [(b.left - sc.left) / sc.width, (b.top - sc.top) / sc.height,
+      (b.right - sc.left) / sc.width, (b.bottom - sc.top) / sc.height].map((v) => Math.round(v * 1000) / 10);
+    const shown = (el) => el && getComputedStyle(el).display !== "none" && getComputedStyle(el).visibility !== "hidden" &&
+      Number(getComputedStyle(el).opacity) > 0 && el.getBoundingClientRect().width > 0;
+    const art = (img.getAttribute("src") || "").replace(/^.*\/ui\/|\.png.*$/g, "");
+    const on = shown(img);
+    const r = img.getBoundingClientRect();
+    const bb = PROJECT_BOXES[art.replace(/^project_/, "")];
+    const drawn = bb && { left: r.left + r.width * bb[0] / 32, top: r.top + r.height * bb[1] / 32,
+      right: r.left + r.width * bb[2] / 32, bottom: r.top + r.height * bb[3] / 32 };
+    const others = {
+      pet: s.pet, bubble: s.bubble.textContent ? s.bubble : null, basket: s.basket, sitter: s.sitterEl,
+      party: s.screen.querySelector(".yparty .yp-cake"), balloons: s.screen.querySelector(".yparty .yp-balloons"),
+    };
+    s.screen.querySelectorAll(".season > *, .habitat-object").forEach((el, i) => { others[`${el.className.split(" ")[0]}-${i}`] = el; });
+    const hits = {};
+    if (on && drawn) {
+      for (const [k, el] of Object.entries(others)) {
+        if (!shown(el)) continue;
+        // The pet's own drawn box: its frame's opaque columns are not known here, so its CSS box (the
+        // pet's box is 64 cells, the art inside it narrower): a hit on it is a near miss, read the shot.
+        const b = el.getBoundingClientRect();
+        if (b.left < drawn.right && b.right > drawn.left && b.top < drawn.bottom && b.bottom > drawn.top) hits[k] = pct(b);
+      }
+    }
+    return { art, stage: s.projectOn?.stage ?? null, on, box: on ? pct(r) : null, drawn: on && drawn ? pct(drawn) : null, hits,
+      screen: [sc.left, sc.top, sc.right, sc.bottom].map(Math.round) };
+  }
+  // The project art's opaque box in its 32 art pixels ([left, top, right, bottom]), measured from the PNGs.
+  const PROJECT_BOXES = {
+    hearth_1: [1, 20, 30, 32], hearth_2: [1, 13, 31, 32], hearth_3: [1, 8, 30, 32],
+    nightsky_1: [5, 11, 26, 32], nightsky_2: [5, 11, 26, 32], nightsky_3: [4, 5, 28, 32],
+    pond_1: [1, 19, 31, 32], pond_2: [1, 23, 31, 32], pond_3: [1, 0, 31, 32],
+    terrarium_1: [2, 19, 29, 32], terrarium_2: [1, 13, 30, 32], terrarium_3: [1, 3, 31, 32],
+    tidepool_1: [3, 21, 29, 32], tidepool_2: [3, 14, 28, 32], tidepool_3: [1, 6, 31, 32],
+    woodland_1: [3, 17, 28, 32], woodland_2: [3, 7, 29, 32], woodland_3: [1, 7, 31, 32],
+  };
 
   // `mode: "probe"` (shell modes slice 1, acceptance 10 and 11): a probe shell mode, an object the bench
   // injects (not a SHELL_MODES entry), entered through the card's own _modeEnter. Its captions are the
@@ -1657,5 +1829,5 @@
   }
 
   const HATCH_HOP_LETTERS = "abcdefghijklmnopqrstuvwx";
-  window.bench = { mount, step, lookEnd };
+  window.bench = { mount, step, lookEnd, mark, rehass, hide, virtual };
 })();

@@ -616,6 +616,10 @@ const PRESETS = {
       extra(`beat-tidepool-gull-${beat}`, `gull ${beat} (right)`, { world: "tidepool", visitor: { id: "gull", beat, side: "right" } });
     }
     extra("night-hearth-mouse", "hearth mouse, night", { world: "hearth", scene: "night", visitor: { id: "mouse" } });
+    // The snail after rain (daily-variety 7b): woodland's snail on the floor of every world.
+    for (const world of Object.keys(VISITORS)) {
+      extra(`rain-${world}`, `${world}: snail after rain`, { world, visitor: { rain: true, frame: 2 } });
+    }
     extra("calm-pond-heron", "pond heron, calm", { world: "pond", motion: "reduce", visitor: { id: "heron" } });
     extra("baby-terrarium-ladybird", "baby, ladybird", { world: "terrarium", stage: "baby", visitor: { id: "ladybird" },
       storage: { "hatch-baby-talk-bench-user": "on" } }); // baby talk is the viewer's own switch
@@ -726,6 +730,30 @@ const PRESETS = {
       out.push({ group: "look-evening", name: `look/evening-${String(at).padStart(2, "0")}s`, label: `evening, ${at} s`,
         world: "woodland", width: 330, scene: "night", time: "2026-11-02T19:30:00Z", pet: evening, storage: spent,
         look: { at, seenAgo: 12 } });
+    }
+    // The openings (daily-variety 2): a slot's first look with the pet already doing one thing, each
+    // pinned (look.opening), at its start (0.75 s, the hello's perk done), 2 and 6 s, the page's timers on the pinned clock
+    // (look.virtual, as the fresh probe's: a class comes off inside the look). The morning's bird (a mellow early bird,
+    // a performer that sings) unless the row says otherwise; `<shot>.json` has `opening` (what played).
+    const habitat = { gameplay: { pet_ref: "bench", habitat: { version: 1, revision: 1, slots: ["hideout", "cup"], cup: true } } };
+    const openings = [
+      ["glass", "the rain on the glass", { deviceFx: { current: { rain: true } } }],
+      ["furnish", "a furnishing in use", { house: habitat }],
+      ["basket", "over to the basket", { basket: 2 }],
+      ["costume", "today's hat", { season: "winter", time: "2026-12-07T07:30:00Z" }],
+      ["flair", "its flair", {}],
+      ["type", "a plucky type's move", { pet: { ...pet, personality: "plucky" } }],
+      ["habit", "its habit's move (performer)", {}],
+      ["pose", "its own pose (sing)", {}],
+      ["stretch", "a morning yawn and stretch", {}],
+      ["dusk", "sit and watch at dusk", { time: "2026-11-02T17:45:00Z", pet: evening, storage: spent }],
+    ];
+    for (const [id, what, more] of openings) {
+      for (const [at, tag] of [[0.75, "00"], [2, "02"], [6, "06"]]) { // 0.75 s: the first tick after the hello's perk
+        out.push({ group: "look-opening", name: `look/opening-${id}-${tag}s`, label: `${what}, ${at} s`,
+          world: "woodland", width: 330, time: "2026-11-02T07:30:00Z", pet, ...more,
+          look: { at, seenAgo: 12, opening: id, virtual: true } });
+      }
     }
     return out;
   },
@@ -1313,6 +1341,62 @@ const PRESETS = {
     }
     return out;
   },
+  // Daily-variety 7a, the pet's little project: every world at its three stages at 330, woodland and
+  // tidepool (the porthole) at 300 and 420, then beside what else stands on the floor (a season's
+  // lantern, the basket, a visitor on the left: the project yields, one on the right: it stays, the sitter,
+  // a furnishing on the right, your party, three messes), at night, asleep (dim), the small hours (the
+  // evening's, finished) and a day off; then a furnishing on the left at 300, 330 and 420: the project on
+  // the right, none with both furnished or with a lantern or the basket on the right, faded for a visitor.
+  // Each writes `<shot>.json` (bench.info.project: its boxes and every box it overlaps).
+  project() {
+    const out = [];
+    const worlds = ["woodland", "terrarium", "hearth", "tidepool", "pond", "nightsky"];
+    const at = (name, group, label, shot) => out.push({ name: `project/${name}`, group, label, say: "", ...shot });
+    for (const world of worlds) {
+      for (const n of [1, 2, 3]) at(`${world}-${n}-330`, "project-330", `${world} ${n}`, { world, width: 330, project: n });
+    }
+    for (const world of ["woodland", "tidepool"]) {
+      for (const width of [300, 420]) {
+        for (const n of [1, 2, 3]) at(`${world}-${n}-${width}`, `project-${width}`, `${world} ${n} ${width}`, { world, width, project: n });
+      }
+    }
+    const near = (name, label, shot) => at(name, "project-near", label, { width: 330, project: 3, ...shot });
+    near("spring", "spring's lantern", { world: "woodland", season: "spring" });
+    near("winter", "winter's lantern", { world: "woodland", season: "winter" });
+    near("winter-tidepool-300", "winter, porthole 300", { world: "tidepool", width: 300, season: "winter" });
+    near("basket", "basket 3", { world: "woodland", basket: 3 });
+    near("basket-porthole", "basket 3, porthole", { world: "tidepool", basket: 3 });
+    near("visitor-left", "a visitor on the left (yields)", { world: "woodland", visitor: { id: "snail", side: "left", frame: 2 } });
+    near("visitor-right", "a visitor on the right", { world: "pond", visitor: { rain: true, side: "right", frame: 2 } });
+    near("sitter", "the sitter (yields)", { world: "woodland", sitter: "day" });
+    near("furnished-right", "a furnishing on the right only", { world: "woodland",
+      house: { gameplay: { pet_ref: "bench", habitat: { version: 1, revision: 1, slots: [null, "cup"], cup: true } } } });
+    // A furnishing on the left: the project on the right, unless the right is taken (the other
+    // furnishing, the season's lantern, the basket): then none.
+    const furnished = (left, right) => ({ gameplay: { pet_ref: "bench", habitat: { version: 1, revision: 1, slots: [left, right], cup: true } } });
+    for (const width of [300, 330, 420]) {
+      const fl = (name, label, shot) => at(`furnished-${name}-${width}`, `project-furnished-${width}`, `${label} ${width}`,
+        { world: "woodland", width, project: 3, ...shot });
+      fl("left", "furnishing left: the right", { house: furnished("hideout", null) });
+      fl("both", "both furnished: none", { house: furnished("hideout", "cup") });
+      fl("left-spring", "left + spring's lantern: none", { house: furnished("hideout", null), season: "spring" });
+      fl("left-winter", "left + winter's lantern: none", { house: furnished("hideout", null), season: "winter" });
+      fl("left-basket", "left + the basket: none", { house: furnished("hideout", null), basket: 2 });
+      fl("left-visitor", "left + a visitor on the right (fades)", { house: furnished("hideout", null), visitor: { id: "snail", side: "right", frame: 2 } });
+    }
+    for (const n of [1, 2]) {
+      at(`furnished-left-${n}-330`, "project-furnished-330", `furnishing left: the right, stage ${n}`,
+        { world: "woodland", width: 330, project: n, house: furnished("hideout", null) });
+    }
+    near("party", "your party (yields to the cake)", { world: "woodland", yourBirthdayIn: 0, partyDay: {} });
+    near("poop", "three messes on the floor", { world: "hearth", pet: { poop: 3 } });
+    near("night", "night", { world: "hearth", scene: "night" });
+    near("night-nightsky", "night, the night sky", { world: "nightsky", scene: "night" });
+    near("dim", "asleep (dim)", { world: "woodland", scene: "dim", pet: { mood: "asleep" } });
+    near("small-hours", "02:00: the evening's", { world: "pond", scene: "dim", pet: { mood: "asleep" }, time: "2026-06-15T02:00:00Z", projectSmall: true });
+    near("off", "a day off", { world: "woodland", project: false });
+    return out;
+  },
   // Your birthday (docs/plan-2026-11-20-your-birthday.md 2 and 3.6): the countdown at 5 and 1 days, the
   // party day by day and by night, and the party day with Thanksgiving pinned and its treat forced to
   // today (no turkey costume: bench.info.party.costumes is empty of season_thanksgiving).
@@ -1743,6 +1827,10 @@ async function runShots(browser, base, shots, outDir, workers) {
       const [shot] = job;
       try {
         const page = await pageFor(shot.dpr);
+        if (page.virtual) { // the last shot put this page's timers on the pinned clock (look.virtual): a fresh load
+          await page.goto(`${base}/`);
+          page.virtual = false;
+        }
         await page.clock.setFixedTime(new Date(shot.time));
         await page.setViewportSize({ width: shot.width + 40, height: 900 });
         await page.evaluate((storage) => { localStorage.clear(); for (const [k, v] of Object.entries(storage || {})) localStorage.setItem(k, v); }, shot.storage);
@@ -1770,6 +1858,10 @@ async function runShots(browser, base, shots, outDir, workers) {
         try { await page.evaluate((s) => window.bench.mount(s), shot); } finally { if (gate) await page.unroute("**/sprites/**", gate); }
         if (shot.look) { // the look played on: the pinned clock moved on in 250 ms steps, a tick each
           const t0 = new Date(shot.time).getTime();
+          if (shot.look.virtual) { // the page's timers on the pinned clock, for this page load
+            await page.evaluate(() => window.bench.virtual(true));
+            page.virtual = true;
+          }
           for (let ms = 250; ms <= (shot.look.at || 0) * 1000; ms += 250) {
             await page.clock.setFixedTime(new Date(t0 + ms));
             await page.evaluate(() => window.bench.step());
@@ -1804,7 +1896,7 @@ async function runShots(browser, base, shots, outDir, workers) {
           }, shot.lines);
           fs.writeFileSync(file.replace(/\.png$/, ".json"), JSON.stringify(n));
         }
-        if (shot.costume || shot.partyDay || shot.deviceFx || shot.glassMark || shot.momentCue || shot.gift || shot.look || shot.care || shot.lightsAlign || shot.mode || shot.view === "crate" || shot.view === "board" || shot.view === "games") {
+        if (shot.costume || shot.partyDay || shot.deviceFx || shot.glassMark || shot.momentCue || shot.gift || shot.look || shot.care || shot.lightsAlign || shot.mode || shot.project !== undefined || shot.view === "crate" || shot.view === "board" || shot.view === "games") {
           const info = await page.evaluate(() => window.bench.info);
           fs.writeFileSync(file.replace(/\.png$/, ".json"), JSON.stringify(info));
         }
@@ -2215,4 +2307,6 @@ async function main() {
   }
 }
 
-main().catch((err) => { console.error(err.message); process.exit(1); });
+// scripts/fresh-probe.js drives the same page with its own loop: it takes the shot's defaults and normalize.
+if (require.main === module) main().catch((err) => { console.error(err.message); process.exit(1); });
+module.exports = { DEFAULTS, normalize };
