@@ -8,7 +8,7 @@ from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from freezegun.api import FrozenDateTimeFactory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_mock_service,
@@ -137,6 +137,12 @@ async def test_an_evening_note_comes_once_and_only_if_asked_for(
     day = pet.state.social["2026-10-26"]  # the day's own visitor and first find
     visitor = next(v["name"] for v in pet.visitors if v["id"] == day["visit"])
     find = next(f["a"] for f in pet.finds if f["id"] == day["find"])
+    hass.set_state(CoreState.starting)
+    pet._evening_note()
+    await hass.async_block_till_done()
+    assert mine == []
+    assert "evening" not in day
+    hass.set_state(CoreState.running)
     pet._evening_note()
     pet._evening_note()  # the next tick: once an evening
     await hass.async_block_till_done()

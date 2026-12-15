@@ -1986,6 +1986,8 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             or model.life_stage(state) == "egg"
         ):
             return
+        if self.hass.state is not CoreState.running:
+            return
         day = model.evening_of(dt_util.now(), self.settings.bedtime, self.pet_id)
         if day is None or not model.evening_mark(state, day):
             return
