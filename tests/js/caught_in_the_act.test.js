@@ -6,6 +6,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const vm = require("vm");
+const { world } = require("./timer_trace");
 
 const src = require("./card-source");
 const grab = (re) => {
@@ -38,7 +39,8 @@ function el(tag) {
   const cls = new Set();
   return {
     tag, style: {}, src: "", alt: "", className: "", removed: false,
-    classList: { add: (c) => cls.add(c), has: (c) => cls.has(c) },
+    classList: { add: (c) => cls.add(c), has: (c) => cls.has(c), contains: (c) => cls.has(c) },
+    get offsetWidth() { return 0; },
     getBoundingClientRect: () => (tag === "screen" ? { left: 0, bottom: 300, width: 400 } : { left: 150, bottom: 280, width: 100 }),
     remove() { this.removed = true; },
     get clientWidth() { return 400; },
@@ -67,6 +69,13 @@ function setup({ character, keepsake = null, seenAgoMin = 60, free = true, egg =
     _animate: (_s, _el, cls, ms) => log.push(["animate", cls, ms]),
     _show: (_s, _el, frame) => log.push(["show", frame]),
     _later: (_s, ms, fn, opts) => timers.push({ at: clock.now + ms, fn, opts }),
+    _owned: (slide) => !!slide.mode,
+    _drain: (_s, sel) => {
+      const drained = timers.filter((t) => t.opts?.group === sel.group);
+      for (const t of drained) timers.splice(timers.indexOf(t), 1);
+      for (const t of drained) t.opts?.undo?.();
+      return drained.length;
+    },
   });
   const run = (ms) => { // the clock on, each due timer in order (a timer may add more)
     const until = clock.now + ms;
@@ -159,4 +168,64 @@ test("the hello and the first look's lines wait for it; a drain puts it back", (
   last.opts.undo();
   assert.strictEqual(s.pet.style.translate, "");
   assert.strictEqual(s.caughtUntil, 0);
+});
+
+test("a scene taking over before notice ends each greeting without its move", () => {
+  for (const greeting of ["eager", "cool", "shy"]) {
+    const { c, s, log, timers, appended, run } = setup({ character: { pastime: "chase", greeting } });
+    c._caught(s);
+    const notice = CAUGHT_NOTICE_MS[greeting];
+    // Model _sceneStart's ownership handoff; its source assertion below pins the real call/order.
+    s.scene = {};
+    s.caughtSnap = s.caughtGen;
+    c._drain(s, { group: "caught" });
+    run(notice + CAUGHT_BACK_MS[greeting] + 100);
+    assert.ok(!log.some((x) => x[0] === "animate" && ["greethop", "perk"].includes(x[1])), greeting);
+    assert.strictEqual(s.pet.style.translate, "", greeting);
+    assert.strictEqual(s.caughtUntil, 0, greeting);
+    assert.strictEqual(timers.length, 0, greeting);
+    assert.ok(appended[0].removed, greeting);
+  }
+  const start = grab(/\n  _sceneStart\(s, kind\) \{[\s\S]*?\n  \}\n/);
+  assert.match(start, /s\.caughtSnap = s\.caught \? s\.caughtGen : 0;\n\s*this\._drain\(s, \{ group: "caught" \}\);\n\s*const held/);
+});
+
+test("sleeping or calling before notice drains the catch and removes its prop", () => {
+  for (const field of ["asleep", "calling"]) {
+    const { c, s, log, appended, run } = setup({ character: { pastime: "chase", greeting: "eager" } });
+    c._caught(s);
+    run(CAUGHT_NOTICE_MS.eager - 1);
+    s[field] = true;
+    run(CAUGHT_NOTICE_MS.eager + CAUGHT_BACK_MS.eager + 100);
+    assert.ok(!log.some((x) => x[0] === "animate" && x[1] === "greethop"), field);
+    assert.strictEqual(s.pet.style.translate, "", field);
+    assert.strictEqual(s.caughtUntil, 0, field);
+    assert.ok(appended[0].removed, field);
+  }
+});
+
+test("shy taken after looking away does not walk over or perk", () => {
+  const { c, s, log, run } = setup({ character: { pastime: "chase", greeting: "shy" } });
+  c._caught(s);
+  run(CAUGHT_NOTICE_MS.shy + 500);
+  assert.ok(log.some((x) => x[0] === "look" && x[1] === 500));
+  s.mode = { busy: true };
+  run(CAUGHT_BACK_MS.shy + 700);
+  assert.ok(!log.some((x) => x[0] === "animate" && x[1] === "perk"));
+  assert.strictEqual(s.caughtUntil, 0);
+  assert.strictEqual(s.pet.style.translate, "");
+});
+
+test("a firing caught timer can drain its group and run the remaining undo", () => {
+  const w = world();
+  const { card, slide: s, director } = w;
+  const events = [];
+  card._later(s, 10, () => {
+    events.push("fired");
+    card._drain(s, { group: "caught" });
+  }, { group: "caught" });
+  card._later(s, 20, () => events.push("late"), { group: "caught", undo: () => events.push("undo") });
+  w.advance(10);
+  assert.deepStrictEqual(events, ["fired", "undo"]);
+  assert.strictEqual(director.pending(s), 0);
 });

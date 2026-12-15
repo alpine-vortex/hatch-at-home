@@ -127,6 +127,8 @@ class HatchPetCardActions extends HatchPetCardMemory {
       entry.calm?.call(this, s); // but the pet visibly reacts: its pose (plan 9)
       return;
     }
+    s.caughtSnap = s.caught ? s.caughtGen : 0;
+    this._drain(s, { group: "caught" });
     const held = {};
     for (const [key, id] of Object.entries(s.ids || {})) {
       if (key !== "sensor.last_care" && key !== "device") held[key] = this._live(s, key);

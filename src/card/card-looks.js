@@ -33,6 +33,9 @@ class HatchPetCardLooks extends HatchPetCardTick {
     const gen = (s.caughtGen || 0) + 1;
     Object.assign(s, { caughtGen: gen, caughtUntil: Date.now() + notice + back, caught: { pastime, greeting: c.greeting } });
     this._moving(s, notice + back);
+    const live = () => s.caughtGen === gen && !s.scene && !s.asleep && !s.calling &&
+      !this._owned(s) && !s.power && !s.linking && !s.screen.classList.contains("show-status");
+    const end = () => this._drain(s, { group: "caught" });
     // Its spot: a persistent place, so `translate` (AGENTS.md, motion), off when it comes over.
     // ms: how long the move takes (0: at once); null: the pet's own transitions back.
     const x = Math.round(c.spot * CAUGHT_SPOT * s.screen.clientWidth);
@@ -48,11 +51,15 @@ class HatchPetCardLooks extends HatchPetCardTick {
     };
     place(x, 0);
     let prop = null;
+    let heldSleepPose = false;
+    let sleepUntil = 0;
     if (pastime === "doze") {
       const frames = s.framesOf?.("sleepy");
       if (frames?.length) {
+        heldSleepPose = true;
         s.poseFrames = frames;
-        s.poseUntil = Date.now() + notice;
+        sleepUntil = Date.now() + notice;
+        s.poseUntil = sleepUntil;
         this._show(s, s.pet, frames[0]);
       }
     } else if (pastime === "watch") {
@@ -61,7 +68,10 @@ class HatchPetCardLooks extends HatchPetCardTick {
       prop = document.createElement("span");
       prop.className = "speck caught";
       s.screen.append(prop);
-      this._later(s, 500, () => this._look(s, Math.max(300, notice - 700)), { group: "caught" });
+      this._later(s, 500, () => {
+        if (!live()) return end();
+        this._look(s, Math.max(300, notice - 700));
+      }, { group: "caught" });
     } else if (pastime === "treasure") {
       prop = document.createElement("img");
       prop.className = "keepsake";
@@ -71,33 +81,59 @@ class HatchPetCardLooks extends HatchPetCardTick {
       prop.style.bottom = `${Math.max(0, Math.round(box.bottom - body.bottom))}px`;
       s.screen.append(prop);
       this._animate(s, s.pet, "rock", 600); // admiring it; a second rock only if it ends before the notice's move
-      if (notice >= 1600) this._later(s, 900, () => this._animate(s, s.pet, "rock", 600), { group: "caught" });
+      if (notice >= 1600) this._later(s, 900, () => {
+        if (!live()) return end();
+        this._animate(s, s.pet, "rock", 600);
+      }, { group: "caught" });
     }
     const done = () => {
       if (s.caughtGen !== gen) return;
-      place(0, null);
+      // Scene start asks for a snap before measuring the pet. Disable transitions through the
+      // translate reset, flush that placement, then return control to the card's CSS.
+      if (s.caughtSnap === gen) {
+        s.pet.style.transition = "none";
+        s.pet.style.translate = "";
+        if (s.perch) {
+          s.perch.style.transition = "none";
+          s.perch.style.translate = "";
+        }
+        void s.pet.offsetWidth;
+        s.pet.style.transition = "";
+        if (s.perch) s.perch.style.transition = "";
+        s.caughtSnap = 0;
+      } else place(0, null);
       prop?.remove();
+      if (heldSleepPose && s.poseUntil === sleepUntil) s.poseUntil = 0;
       s.caughtUntil = 0;
       s.caught = null;
     };
     const over = (ms) => {
-      if (s.caughtGen !== gen || s.scene) return done();
       s.poseUntil = 0; // awake and looking at you
       if (prop) prop.classList.add("gone");
       place(0, ms);
     };
     // It notices you: each its own way over.
     this._later(s, notice, () => {
+      if (!live()) return end();
       if (c.greeting === "eager") {
         over(back);
         this._animate(s, s.pet, "greethop", 1400);
       } else if (c.greeting === "cool") {
         over(back);
-        this._later(s, back - 300, () => this._animate(s, s.pet, "perk", 320), { group: "caught" });
+        this._later(s, back - 300, () => {
+          if (!live()) return end();
+          this._animate(s, s.pet, "perk", 320);
+        }, { group: "caught" });
       } else {
         this._look(s, 500); // a look away, then over
-        this._later(s, 600, () => over(back - 600), { group: "caught" });
-        this._later(s, back - 300, () => this._animate(s, s.pet, "perk", 320), { group: "caught" });
+        this._later(s, 600, () => {
+          if (!live()) return end();
+          over(back - 600);
+        }, { group: "caught" });
+        this._later(s, back - 300, () => {
+          if (!live()) return end();
+          this._animate(s, s.pet, "perk", 320);
+        }, { group: "caught" });
       }
     }, { group: "caught" });
     this._later(s, notice + back + 50, done, { group: "caught", undo: done });
