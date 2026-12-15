@@ -7126,7 +7126,13 @@ async function main() {
   const dayBeats = await card.evaluate((el) => {
     const s = el._slides[el._index];
     const device = s.ids.device;
-    const day = new Date().toDateString();
+    // The synthetic basket belongs to the browser's day. The scratch HA's
+    // Pacific date can differ from the CI browser's date around midnight.
+    const now = new Date();
+    const day = now.toDateString();
+    const localDate = (d) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"),
+      String(d.getDate()).padStart(2, "0")].join("-");
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
     const real = { slot: el._daySlot, heard: el._channelHeard, held: el._resumeHeld, state: el._state, house: s.house };
     const KEYS = /^hatch-(dream|wish|wishmention|today|thought|beat-afternoon|toldbit|opening)-/;
     const clear = () => { for (const k of Object.keys(localStorage)) if (KEYS.test(k) && k.endsWith(day)) localStorage.removeItem(k); };
@@ -7179,7 +7185,9 @@ async function main() {
       out.later = look("afternoon"); // 14:00, the same day
       clear();
       out.findMorning = look("morning");
-      out.find = look("afternoon", { house: { basket: 1, basket_today: 1 } });
+      out.find = look("afternoon", { house: { basket: 1, basket_today: 1, basket_day: localDate(now) } });
+      clear();
+      out.staleFind = look("afternoon", { say: false, house: { basket: 1, basket_today: 1, basket_day: localDate(yesterday) } });
       clear();
       out.oldFind = look("afternoon", { say: false, house: { basket: 1, basket_today: 0 } }); // an older save's or server's
       clear();
@@ -7210,6 +7218,9 @@ async function main() {
   check("daily-variety 3: a find from today waiting in the basket gives the find beat; an entry with no day doesn't",
     dayBeats.find.beat[0] === "afternoon:find" && dayBeats.oldFind.beat[0] !== "afternoon:find",
     JSON.stringify([dayBeats.find, dayBeats.oldFind]));
+  check("daily-variety 3: a basket counted on a different date skips the find beat",
+    dayBeats.staleFind.beat.length === 1 && dayBeats.staleFind.beat[0] !== "afternoon:find",
+    JSON.stringify(dayBeats.staleFind));
   check("daily-variety 3: the day's first look at 13:00 says the dream and wish as now, at most 3 lines, the beat in a free line or as the one extra",
     dayBeats.first.lines.includes("I dreamed about Bluey!") && dayBeats.first.lines.some((t) => /game|play/.test(t)) &&
       dayBeats.first.lines.length <= 3 && dayBeats.first.beat.length === 1 &&

@@ -42,7 +42,8 @@ async function normalPage(browser, reducedMotion = "reduce") {
   }
   page.on("response", res => {
     const name = new URL(res.url()).pathname;
-    if (!res.ok() && !name.endsWith("/beetle/species.json")) errors.push(name + " HTTP " + res.status());
+    if (res.status() === 404 && name === "/virtual_pet/frontend/sprites/beetle/species.json") return;
+    if (!res.ok()) errors.push(name + " HTTP " + res.status());
   });
   const base = "http://bench.invalid";
   await page.route("**/*", route => {

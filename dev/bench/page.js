@@ -1083,6 +1083,9 @@
     HAVE = new Set((await Promise.all(every.map(async (sp) => {
       const res = await realFetch(`${BASE}/sprites/${sp}/species.json`);
       if (res.ok) SPECIES_NAME[sp] = (await res.json()).name || sp;
+      // Unfinished roster entries (beetle) return 404. Drain that response
+      // too, so Chromium doesn't abort an unread body between bench mounts.
+      else await res.text();
       return res.ok ? sp : null;
     }))).filter(Boolean));
     const world = WORLDS[shot.pets[0].world];
