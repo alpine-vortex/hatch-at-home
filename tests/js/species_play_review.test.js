@@ -63,7 +63,7 @@ test("join closes Status and opens the round when the body is free", () => {
   assert.deepEqual(h.log.map(row => row[0]), ["free", "close", "open"]);
 });
 
-test("the Status entry button is disabled whenever the body cannot start a round", () => {
+test("the Status round entry is disabled whenever the body cannot start a round; Body pat is not", () => {
   const source = read("src/card/card-together.js");
   const ctx = { WoodlandRules: { titles: { bird: "Woodland Play" } } };
   vm.runInNewContext(`class Card {${method(source, "_togetherLinks")}}this.render = Card.prototype._togetherLinks;`, ctx);
@@ -74,7 +74,9 @@ test("the Status entry button is disabled whenever the body cannot start a round
     _freeBody: (_s, options) => options.status === false && !slide.busy,
   };
   slide.busy = true;
-  assert.match(ctx.render.call(card, slide, value => value), /together-entry[^>]* disabled/);
+  const busy = ctx.render.call(card, slide, value => value);
+  assert.match(busy, /data-focus="species-play" disabled/);
+  assert.match(busy, /data-focus="body-pat">Body pat/);
   slide.busy = false;
   assert.match(ctx.render.call(card, slide, value => value), /together-entry[^>]*>Woodland Play/);
 });
