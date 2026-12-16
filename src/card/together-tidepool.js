@@ -36,7 +36,7 @@ const TidepoolPlay = (({turn,side,done,miss}) => ({
     },
   },
   hermitcrab: {
-    start:"Which spare shells shall we try?",
+    start:"Which spare shells?",
     open:(route,layout)=>({phase:"tip",sizes:layout^route ? [2,3,1] : [3,1,2],openings:0,placed:0}),
     play:r=>turn(r.phase==="tip" ? "Tip all three to see their sizes." :
       ["Small goes first.","Now find the middle size.","Last home for the big crab."][r.placed],

@@ -25,12 +25,12 @@ function togetherTable(box, r, {part,token,toy,actor,motion,kit,prop,stage},gest
   }
   switch(r.id){
     case "gecko":
-      bar(62,58,60);
-      row(i=>dot(34+i*14,58,r.specks.includes(i)),5);
-      for(const i of r.specks)piece(detail,34+i*14,43,11);
-      if(r.specks.length)piece(alternate,34+r.drop*14,46,r.route?12:17);
-      if(!r.specks.length)find("nightsky_nighthawkfeather",34+r.drop*14,44,15);
-      ring(34+r.drop*14,46,r.route?18:26,true);
+      bar(61,58,56);
+      row(i=>dot(35+i*13,58,r.specks.includes(i)),5);
+      for(const i of r.specks)piece(detail,35+i*13,43,11);
+      if(r.specks.length)piece(alternate,35+r.drop*13,46,r.route?12:17);
+      if(!r.specks.length)find("nightsky_nighthawkfeather",35+r.drop*13,44,15);
+      ring(35+r.drop*13,46,r.route?18:26,true);
       break;
     case "tarantula":
       for(const i of [0,1]){
@@ -105,7 +105,7 @@ function togetherTable(box, r, {part,token,toy,actor,motion,kit,prop,stage},gest
       break;
     case "ferret":
       for(const i of [0,1]){
-        bar(xs[1]+(r.layout?0:i?19:-19),47,r.layout?43:17,r.layout?(i?24:-24):90);
+        bar(r.layout?xs[1]:at(i),47,r.layout?43:17,r.layout?(i?24:-24):90);
         piece(gift,at(i),57,15);
         if(r.hint && (r.cuff^r.layout)===i)piece(detail,at(i),44,14);
       }
@@ -178,7 +178,7 @@ function togetherTable(box, r, {part,token,toy,actor,motion,kit,prop,stage},gest
       ring(r.layout?76:48,47,20,true);
       if(r.trio)for(const d of [-1,1])piece(alternate,34+r.striped*14+d*5,40,9);
       piece(gift,34+r.striped*14,50,13);
-      flag(62,32,r.flow>0?"→":"←");
+      flag(62,36,r.flow>0?"→":"←");
       break;
     case "pondturtle":
       piece(detail,at(r.snag),55,15);

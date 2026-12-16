@@ -6,7 +6,7 @@ const PondPlay = (({turn,side,done,miss}) => ({
       const target=(r.seat^r.anchor)*2;
       if (r.phase==="seat") return turn("Move the singer to the other pad.","Near|Far",
         i=>i===r.seat ? miss("That bud is open already.") : {phase:"bloom",seat:i});
-      return turn("Slide the bud between the rings.","Left|Right",i=>{
+      return turn("Slide the bud to the singer.","Left|Right",i=>{
         const flower=r.flower+(i ? 1 : -1);
         if (flower<0 || flower>2) return miss("Pad edge! Slide back.");
         if (flower!==target) return {flower};
@@ -18,11 +18,11 @@ const PondPlay = (({turn,side,done,miss}) => ({
     start:"Which bubbles should move?",
     open:(route,layout)=>({phase:"pull",trio:route,striped:layout ? 0 : 4,flow:layout ? 1 : -1}),
     play:r=>turn(r.trio && r.striped===2 ? "Split the cluster at the rock." : "Pull the stripe through the arch.",
-      "Pull|Split|Reverse",i=>{
+      "Pull|Split|Flip",i=>{
         if (i===2) return {flow:-r.flow};
         if (i===1) return r.trio && r.striped===2 ? {trio:0} : miss("Split at the middle rock.");
         const striped=r.striped+r.flow;
-        if (striped<0 || striped>4) return miss("Stuck! Reverse the current.");
+        if (striped<0 || striped>4) return miss("Stuck! Flip the current.");
         if (r.trio && r.striped===2) return miss("Too wide. Split at the rock.");
         return striped===(r.layout ? 3 : 1) ? done({striped}) : {striped};
       }),
