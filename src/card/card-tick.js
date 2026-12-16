@@ -737,6 +737,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
     if (this._skyReact(s, isCalm)) return; // its sky is up: a body reaction, once a day (species nature)
     if (!s.vroom && this._togetherIdle?.(s)) return;
     if (!s.vroom && this._habitatIdle?.(s)) return;
+    if (!s.vroom && this._cozyRoomIdle?.(s)) return;
     // While a robot is cleaning (vroom) it is the choice: across the floor, and the pet perks.
     const move = s.vroom && !isCalm && !s.screen.classList.contains("fx-robot")
       ? "robot" : pick(this._idleMoves(s, own.length > 0, isCalm));

@@ -102,8 +102,12 @@ test("the listed sites carry hidden: \"tab\" and the unlisted state-changing one
   assert.match(habitat, /\.\.\.HABITAT_USE, hidden: "tab", undo: cleanup/);
   assert.match(read("src/card/together-controller.js"), /group: "woodland", hidden: "tab"/);
   assert.match(read("src/card/card-care.js"), /group: "wrap", hidden: "tab"/);
+  const cozy = read("src/card/card-cozy-room.js");
+  assert.match(cozy, /\.\.\.COZY_ROOM_NOTE, hidden: "tab", undo: clear/);
+  assert.match(cozy, /\.\.\.COZY_ROOM_FX, hidden: "tab", undo: clear/);
+  assert.match(cozy, /\.\.\.COZY_ROOM_VISIT, hidden: "tab", undo: cleanup/);
   assert.match(read("src/card/card-base.js"), /if \(x\.together\) this\._togetherDrop\(x\)/);
   const all = fs.readdirSync(path.join(ROOT, "src/card")).filter((f) => f.endsWith(".js") && f !== "interaction-director.js")
     .reduce((n, f) => n + (read(`src/card/${f}`).match(/hidden: "tab"/g) || []).length, 0);
-  assert.strictEqual(all, 21, "fetch, crab, habitat, species play, cold requests and opening beats clear their visual beats on a hidden tab");
+  assert.strictEqual(all, 24, "fetch, crab, habitat, cozy room, species play, cold requests and opening beats clear their visual beats on a hidden tab");
 });

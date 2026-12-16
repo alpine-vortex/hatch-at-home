@@ -38,7 +38,7 @@ const ACTIVITY_STYLE = `
 function activityStyle() {
   return ACTIVITY_STYLE + FETCH_STYLE + POND_CHANNEL_STYLE + OUTING_STYLE +
     SHORE_CRAB_STYLE + HABITAT_STYLE + FAMILY_BEDTIME_STYLE + HOUSEHOLD_HOP_STYLE +
-    TASTING_STYLE + WORLD_PUZZLE_STYLE + TOGETHER_STYLE;
+    TASTING_STYLE + WORLD_PUZZLE_STYLE + TOGETHER_STYLE + COZY_ROOM_STYLE;
 }
 
 class HatchPetCardActivity extends HatchPetCardLink {
@@ -208,5 +208,6 @@ class HatchPetCardActivity extends HatchPetCardLink {
     this._habitatSync(s);
     this._familyBedtimeAffordance(s);
     this._householdHopSync(s);
+    this._cozyRoomSync(s);
   }
 }

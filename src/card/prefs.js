@@ -158,6 +158,12 @@ const CHIRPS = { // [frequency Hz, length s, optional voice] notes, played one a
   crateWin: [...CRATE_SEAT_CHIRP, ...WIN_CHIRP],
   newFind: [[660, 0.06, { type: "triangle", end: 500, peak: 0.032 }],
     [990, 0.105, { type: "sine", peak: 0.025 }]],
+  cozyEmber: [[1100, 0.045, { type: "noise", end: 480, peak: 0.032, attack: 0.005 }], [0, 0.03],
+    [1480, 0.035, { type: "noise", end: 620, peak: 0.024, attack: 0.004 }]],
+  cozyCandle: [[920, 0.09, { type: "noise", end: 420, peak: 0.028, attack: 0.018 }]],
+  cozyFluff: [[680, 0.08, { type: "noise", end: 360, peak: 0.024, attack: 0.02 }],
+    [520, 0.06, { type: "sine", end: 580, peak: 0.018 }]],
+  cozyWindow: [[840, 0.05, { type: "sine", end: 1080, peak: 0.022 }]],
 };
 let audio = null; // one AudioContext for every card on the page
 // A running AudioContext keeps an audio thread and session alive (on a phone's WebView, for the

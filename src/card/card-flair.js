@@ -1,4 +1,4 @@
-class HatchPetCard extends HatchPetCardTogether {
+class HatchPetCard extends HatchPetCardCozyRoom {
   // --- Trait flair ----------------------------------------------------------
 
   _flairTick(s) {

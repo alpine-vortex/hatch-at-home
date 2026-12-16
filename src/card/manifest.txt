@@ -58,6 +58,7 @@ card-household-hop.js
 card-tasting.js
 card-world-puzzles.js
 card-together.js
+card-cozy-room.js
 card-flair.js
 editor.js
 boot.js
