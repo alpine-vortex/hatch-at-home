@@ -4826,6 +4826,8 @@ def mood_keyed(
         home = [f for f in home if f != "warm"]
     if not state.asleep:
         flags += [f for f in home if f not in flags]
+        if now < state.cozy_until:
+            flags.append("wrapped")  # distinguish a blanket from a cozy fireplace
     if now - state.last_excite < R.EXCITED_MINUTES * 60 or EXCITED_FLAGS & set(flags):
         flags.append("excited")
     if COZY_FLAGS & set(flags):

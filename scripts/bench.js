@@ -1221,6 +1221,14 @@ const PRESETS = {
         }
       }
     }
+    // Cold requests use different silhouettes from the lights-out sheet.
+    for (const species of ["bird", "squirrel"]) {
+      for (const stage of ["baby", "child", "teen", "adult"]) {
+        out.push({ name: `care/wrap/${species}-${stage}`, group: "care-wrap", label: `${species} ${stage}`,
+          species, stage, world: worldOf(species), width: 300, reactEntry: { action: "blanket", result: "ok" },
+          reactAt: 600, clip: "screen", say: "" });
+      }
+    }
     // Reduced motion: the final frame, the prop still, no move.
     for (const [id, species, stage] of who) {
       for (const [name, entry, , variant] of cases.filter(([n]) => ["praise", "scold", "fan", "feed", "full-shake", "blanket"].includes(n))) {

@@ -980,8 +980,9 @@ class HatchPetCardTick extends HatchPetCardSitter {
       for (let i = 1; i <= (sp.frames || 1); i++) out.push(`${s.drawn}_${name}_${i}`);
       return out;
     };
-    const mood = sp.moods?.includes(r.mood) ? r.mood : "content";
-    const moodFrames = moodOf(r.mood);
+    // Bird's cozy drawings have a shawl painted over the wings. For the cold
+    // request only, keep the wings out above the separate blanket.
+    const moodFrames = kind === "tucked" && s.speciesId === "bird" ? moodOf("content") : moodOf(r.mood);
     const own = this._actPose(sp, s.drawn, s.speciesId, STAGE_POSES[kind], () => {
       if (s.poseFrames !== own) return;
       if (r.poseOnly) { // no mood stand-in: the reaction just ends
@@ -1013,6 +1014,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
     this._show(s, s.pet, s.poseFrames[0]);
     this._reactMove(s, kind, r, { inGame, ms, variant });
     this._poseEnd(s);
+    if (kind === "tucked" && (s.speciesId === "bird" || s.speciesId === "squirrel")) this._wrapBlanket(s);
   }
 
   // The pose ends on a beat, with its prop (plan 6): a timer at poseUntil puts the mood

@@ -13,7 +13,7 @@ const TOGETHER_STYLE = `
   translate:none!important; rotate:none!important; transform:none!important;
 }
 .screen .together-layer { position:absolute; inset:0; z-index:1; pointer-events:none; }
-.screen:has(.together-actor) > :is(.pet,.ghost,.perch,.prop,.hat,.attention),
+.screen:has(.together-actor) > :is(.pet,.ghost,.perch,.prop,.hat,.attention,[data-wrap]),
 .screen:has(.together-game) > :is(.pet,.ghost,.drape,.perch,.prop,.hat,.attention,.poop) { visibility:hidden!important; }
 .screen .together-layer img, .screen .together-game img { transform:translate(-50%,-50%); object-fit:contain; }
 .screen .together-game { background:linear-gradient(var(--ink),var(--rim) 58%); padding:4px 2%; }

@@ -454,6 +454,7 @@ class HatchPetCardLayout extends HatchPetCardBuild {
   }
 
   _show(s, img, sprite) {
+    if (img === s.pet && (s.wrap || s.wrapMood)) this._wrapSync(s, sprite);
     if (!sprite) {
       img.style.display = "none";
       return;
@@ -653,7 +654,12 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     if (!excited) s.excitedSince = 0;
     const eggMinutes = this._eggMinutes(stageState);
     s.framesOf = (m) => this._petFrames(sp, stage, m, calling, eggMinutes, flags);
+    // A fireplace can also make a pet cozy. Only blanket comfort keeps the wrap.
+    s.wrapMood = mood?.state === "cozy" && flags.includes("wrapped")
+      ? { bird: "content", squirrel: "cozy" }[s.speciesId] : null;
     s.frames = this._shownFrames(s, mood?.state);
+    const drawn = sp.stages?.includes(stage) ? stage : sp.stage_fallback?.[stage];
+    s.drawn = drawn;
     const key = s.frames.join(",");
     if (calm() && s.framesKey !== key) s.frame = 0; // a new mood or stage: its first frame
     s.framesKey = key;
@@ -671,8 +677,6 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     s.pet.alt = s.species?.name || "pet";
     // Some stages are drawn smaller in the frame (long adults fit 256 px wide by
     // coming out shorter); species.json "scale" sizes them back up, feet fixed.
-    const drawn = sp.stages?.includes(stage) ? stage : sp.stage_fallback?.[stage];
-    s.drawn = drawn;
     const petScale = String(sp.scale?.[drawn] || 1);
     if (turning) {
       this._swapFlip(s, () => {
@@ -899,6 +903,7 @@ class HatchPetCardLayout extends HatchPetCardBuild {
   // The frames for the mood on show: an excited pet draws its excited frames only for the celebration.
   _shownFrames(s, mood) {
     s.excitedPosed = mood === "excited" && !calm() && excitedPosed(s.excitedSince, Date.now());
+    if (mood === "cozy" && s.wrapMood) return s.framesOf(s.wrapMood);
     return s.framesOf(mood === "excited" && !s.excitedPosed ? "content" : mood);
   }
 

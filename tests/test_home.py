@@ -168,6 +168,10 @@ def test_blanket_request_answered():
     assert not model.action_available(pet, "blanket", now, rainy)
     mood, flags, reason = model.mood(pet, now + MIN, rainy)
     assert mood == "cozy" and reason == "nice and cozy"
+    assert "wrapped" in flags
+    assert "wrapped" not in model.mood(pet, pet.cozy_until, rainy)[1]
+    fire = settings_with(home.HomeEffect(flags=["fireside"]))
+    assert "wrapped" not in model.mood(pet, pet.cozy_until, fire)[1]
 
 
 def test_unneeded_request_does_nothing():

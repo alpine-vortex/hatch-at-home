@@ -14087,6 +14087,7 @@ async function main() {
     return card.evaluate((el) => el._slides[el._index].drawn);
   });
   const MOVES = ["munch", "greethop", "look", "settle", "perk", "pat-soft"];
+  const blanketMood = await card.evaluate(el => el._slides[el._index].speciesId === "bird" ? "content" : "cozy");
   const react = (entry) => card.evaluate((el, entry) => {
     const s = el._slides[el._index];
     Object.assign(s, { poseUntil: 0, movingUntil: 0 });
@@ -14106,7 +14107,7 @@ async function main() {
       ["snack", { action: "snack", result: "ok" }, own("eat"), "munch"],
       ["praised", { action: "praise", result: "ok" }, own("cheer"), "greethop"],
       ["won", { action: "game", result: "won" }, own("cheer"), "greethop"],
-      ["tucked in", { action: "blanket", result: "ok" }, "cozy", "settle"],
+      ["tucked in", { action: "blanket", result: "ok" }, blanketMood, "settle"],
       ["refused (full)", { action: "feed", result: "full" }, refuse, "look"],
     ];
     await card.evaluate((el) => { el._slides[el._index].pinVariant = { praise: "hearts" }; }); // not the adult's spin
@@ -14432,7 +14433,7 @@ async function main() {
     // Under reduced motion: the frame changes, nothing moves, no class sticks.
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.waitForTimeout(150);
-    for (const [entry, mood] of [[{ action: "feed", result: "ok" }, own("eat")], [{ action: "blanket", result: "ok" }, "cozy"],
+    for (const [entry, mood] of [[{ action: "feed", result: "ok" }, own("eat")], [{ action: "blanket", result: "ok" }, blanketMood],
       [{ action: "feed", result: "full" }, refuse]]) {
       const r = await react(entry);
       check(`react: ${stage} reduced motion, ${entry.result}: the frame changes, no move, no wander`,
@@ -14467,7 +14468,7 @@ async function main() {
     s.species = sp0; s.poseUntil = 0;
     return out;
   });
-  check("react: a child with no pose for the blanket wears child_cozy", rung3.live && /\/child_cozy_/.test(rung3.src), JSON.stringify(rung3));
+  check("react: a child with no blanket pose uses its mood frame", rung3.live && rung3.src.includes(`/child_${blanketMood}_`), JSON.stringify(rung3));
   await rs(null);
   await card.evaluate((el) => { if (el.__realState) { el._state = el.__realState; delete el.__realState; } el._redraw(el._slides[el._index]); });
   // Every species: 4 moods x 3 stages load.

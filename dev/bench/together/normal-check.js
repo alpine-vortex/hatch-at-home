@@ -10,6 +10,57 @@ const engine = process.argv[2];
       const {page, mount, start, verifyRequests} = await normalPage(browser, motion);
       const gameplay = {pet_ref:"b".repeat(32),
         together:{version:1, revision:0, tier:0, outcome:null, preference:null}};
+      // The cold request must visibly wrap the awake pet. A cozy pose or
+      // a folded blanket on the floor alone doesn't exercise this.
+      for (const id of ["bird","squirrel"]) for (const stage of ["baby","child","teen","adult"]) {
+        await mount(id, gameplay, stage);
+        const sequence = await page.evaluate(async () => {
+          const s = slide;
+          card._react(s, {action:"blanket", result:"ok"});
+          const wrap = s.screen.querySelector("[data-wrap]");
+          if (!wrap || s.drapeFrame || s.prop.getAttribute("src")) throw Error("wrong blanket");
+          const images = [...wrap.querySelectorAll("img")];
+          await Promise.all([s.pet, ...images].map(img => img.decode()));
+          const mood = s.speciesId === "bird" ? "content" : "cozy";
+          if (!s.pet.src.includes(s.drawn + "_" + mood + "_")) throw Error("wrong pose");
+          const animations = wrap.getAnimations({subtree:true});
+          if (calm() && animations.length) throw Error("moving blanket under reduced motion");
+          const frames = [60,220,600].map(ms => {
+            for (const a of animations) { a.pause(); a.currentTime = ms; }
+            const visible = images.filter(img => {
+              const css = getComputedStyle(img);
+              return css.opacity === "1" && css.visibility === "visible" && img.getBoundingClientRect().width;
+            });
+            return visible.map(img => img.src.match(/_(\d)\.png/)[1]).join("");
+          });
+          if (s.drawn === "baby") {
+            bench.hide(true);
+            bench.hide(false);
+          } else {
+            card._react(s, {action:"fan", result:"ok"});
+            await Promise.all([s.pet, s.prop].map(img => img.decode()));
+          }
+          if (wrap.isConnected) throw Error("stale wrap");
+          const moodId = s.ids["sensor.mood"];
+          const states = card._hass.states;
+          const cozy = async flags => {
+            states[moodId] = {...states[moodId], state:"cozy", attributes:{flags}};
+            s.poseUntil = 0;
+            card._redraw(s);
+            await new Promise(requestAnimationFrame);
+            await s.pet.decode();
+          };
+          await cozy(["cozy","wrapped"]);
+          const held = s.screen.querySelector("[data-wrap] img");
+          if (!held || !s.pet.src.includes(s.drawn + "_" + mood + "_")) throw Error("lost wrap");
+          await held.decode();
+          if (!held.src.includes("_3.png") || held.getAnimations().length) throw Error("replayed wrap");
+          await cozy(["cozy","fireside"]);
+          if (held.isConnected) throw Error("wrap survived comfort");
+          return frames.join(",");
+        });
+        assert.equal(sequence, motion === "reduce" ? "3,3,3" : "1,2,3", id + " " + stage);
+      }
       await mount("bird", gameplay);
       const pose = () => page.evaluate(async () => {
         const actor = slide.screen.querySelector(".together-actor");

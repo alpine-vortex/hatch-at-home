@@ -60,13 +60,13 @@ async function normalPage(browser, reducedMotion = "reduce") {
     return route.abort();
   });
   await page.goto(base + "/dev/bench/index.html");
-  async function mount(species, gameplay) {
+  async function mount(species, gameplay, stage = "adult") {
     const world = worlds.catalog.worldOf[species];
-    await page.evaluate(async ({species, world, gameplay}) => {
+    await page.evaluate(async ({species, world, gameplay, stage}) => {
       localStorage.setItem("hatch-booted", "1");
       await bench.mount({
         width:284, time:"2026-06-15T12:00:00Z", scene:"day", season:false, view:"card",
-        pets:[{world, species, name:"Pip", stage:"adult", age_days:12, energy:12, hunger:50, poop:1}],
+        pets:[{world, species, name:"Pip", stage, age_days:12, energy:12, hunger:50, poop:1}],
         house:{gameplay},
       });
       const card = window.card = document.querySelector("hatch-pet-card");
@@ -76,7 +76,7 @@ async function normalPage(browser, reducedMotion = "reduce") {
       const ws = card._hass.callWS;
       card._hass.callWS = ({type,...data}) => type === "virtual_pet/together"
         ? window.testFinish(data) : ws({type,...data});
-    }, {species,world,gameplay});
+    }, {species,world,gameplay,stage});
   }
   async function start() {
     await page.locator(".statusbtn").tap();

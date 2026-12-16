@@ -1006,7 +1006,7 @@ function lightsCard({ calm = false, energy = "60", asleep = false, lights = fals
   const fn = (name) => src.match(new RegExp(`\\nfunction ${name}\\([\\s\\S]*?\\n\\}\\n`))[0];
   const block = src.slice(src.indexOf("const SCENES = {"), src.indexOf("\n};\n", src.indexOf("const SCENES = {")) + 4);
   const methods = ["_sceneClock", "_sceneOver", "_sceneAnswer", "_sceneFail", "_sceneNow", "_sceneOffer", "_sceneEnd", "_sceneRefusalLine", "_toggleLights", "_lightsLive",
-    "_lightsWatch", "_lightsTuck", "_lightsWake", "_lightsSay", "_moodFrames", "_drapeInfo", "_drapeSrc", "_drapePreload", "_drapeShow", "_drapeHide", "_drapeStop", "_drapeMirror",
+    "_lightsWatch", "_lightsTuck", "_lightsWake", "_lightsSay", "_moodFrames", "_drapeInfo", "_drapeSrc", "_drapePreload", "_drapeShow", "_drapeFit", "_drapeHide", "_drapeStop", "_drapeMirror",
     "_drapeSync", "_sceneKey", "_bgApply"].map(method).join(",\n");
   vm.runInNewContext([...consts, konst("DRAPE"), konst("LIGHTS_LINES"), konst("NATURE_VALUES"), fn("drapeOf"), fn("inSleepWindow"), fn("nature"), block,
     `this.api = {${methods}}; this.SCENES = SCENES; this.drapeOf = drapeOf; this.inSleepWindow = inSleepWindow; this.DRAPE_ART = DRAPE_ART;`].join("\n"), ctx);

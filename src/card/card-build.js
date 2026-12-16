@@ -328,6 +328,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
       s.screen.style.setProperty("--k", s.pet.style.scale || 1); // go-left / go-right stop at the edge
       if (moved) this._ghostTrail(s);
       this._drapeMirror(s);
+      if (s.wrap) this._drapeMirror(s, s.wrap.el);
     }).observe(s.pet, { attributes: true, attributeFilter: ["class", "style"] });
     // What the pet says to someone (a refusal, a game's result, a moment) is read
     // out by screen readers; its idle chatter isn't. Only the pet on show.
@@ -914,6 +915,8 @@ class HatchPetCardBuild extends HatchPetCardBase {
     this._drapeStop(s);
     this._drapeHide(s);
     s.wasDrape = undefined;
+    s.wrapMood = null;
+    if (s.wrap) this._wrapClear(s);
     this._powerEnd(s);
     s.powerPending = null;
     this._stopTyping(s);

@@ -1021,6 +1021,14 @@ class HatchPetCardCare extends HatchPetCardMode {
     }
     const src = this._drapeSrc(info.size, frame);
     if (img.getAttribute("src") !== src) img.setAttribute("src", src);
+    this._drapeFit(img, info, slide);
+    s.drape.hidden = false;
+    s.drapeFrame = frame;
+    this._drapeMirror(s);
+    return true;
+  }
+
+  _drapeFit(img, info, slide = 0) {
     // The art's last frame scaled onto the target box (in sprite px of the 256 frame), the other two
     // frames the same; the origin is the blanket's foot, for the press beat's squash.
     const [bl, bt, br, bb] = info.box;
@@ -1035,10 +1043,63 @@ class HatchPetCardCare extends HatchPetCardMode {
       transformOrigin: `50% ${((bb - top) / (256 * sy)) * 100}%`,
       translate: slide ? `0 ${(slide / (256 * sy)) * 100}%` : "",
     });
-    s.drape.hidden = false;
-    s.drapeFrame = frame;
-    this._drapeMirror(s);
-    return true;
+  }
+
+  // Keep the awake blanket separate from the lights scene. The tap animates
+  // once. On a redraw or reopening the card, the cozy pose wears a still.
+  _wrapSync(s, sprite) {
+    const posing = s.poseUntil > Date.now();
+    const awake = !s.scene && !s.asleep && !s.linking && !s.egg;
+    if (awake && posing && s.wrap?.frames && s.wrap.frames === s.poseFrames && s.poseFrames.includes(sprite)) return;
+    const idle = awake && !posing && s.wrapMood && sprite?.startsWith(`${s.drawn}_${s.wrapMood}_`);
+    if (idle && s.wrap && !s.wrap.frames && s.wrap.stage === s.drawn) return;
+    if (s.wrap) this._wrapClear(s);
+    if (idle) this._wrapBlanket(s, true);
+  }
+
+  _wrapClear(s) {
+    this._stop(s, { group: "wrap" });
+    s.wrap.el.remove();
+    s.wrap = null;
+  }
+
+  _wrapBlanket(s, idle = false) {
+    // Sprite coordinates for the exposed wing and the curled squirrel's chin.
+    const box = (s.speciesId === "bird" ? {
+      baby: [78, 183, 213, 227], child: [75, 181, 224, 227],
+      teen: [86, 178, 245, 227], adult: [95, 175, 254, 227],
+    } : {
+      baby: [40, 181, 201, 227], child: [10, 166, 220, 227],
+      teen: [4, 162, 223, 227], adult: [5, 164, 221, 227],
+    })[s.drawn];
+    const info = this._drapeInfo(s);
+    if (!box || !info) return;
+    if (s.wrap) this._wrapClear(s);
+    const el = document.createElement("div");
+    el.dataset.wrap = "";
+    s.drape.after(el);
+    s.wrap = { el, frames: idle ? null : s.poseFrames, stage: s.drawn };
+    this._drapeMirror(s, el);
+    const opts = { group: "wrap", hidden: "tab" };
+    const clear = () => { el.remove(); s.wrap = null; };
+    // _poseEnd normally hands over to the still. Clean up even if the
+    // slide goes offscreen and stops drawing before the pose ends.
+    if (!idle) this._later(s, REACT_MS + 100, clear, { ...opts, undo: clear });
+    // Load all three together. Step up, then hold the wrap.
+    const still = idle || calm();
+    for (const n of still ? [3] : [1, 2, 3]) {
+      const img = new Image();
+      img.alt = "";
+      img.src = this._drapeSrc(info.size, n);
+      this._drapeFit(img, { ...info, box });
+      el.append(img);
+      if (!still) {
+        const frames = [1, 2, 3, 3].map(frame => ({
+          opacity: Number(n === frame), easing: "steps(1, end)",
+        }));
+        this._waapi(s, img, frames, { duration: DRAPE_FALL_MS, fill: "both" }, opts);
+      }
+    }
   }
 
   _drapeHide(s) {
@@ -1055,8 +1116,7 @@ class HatchPetCardCare extends HatchPetCardMode {
 
   // The pet's classes (all but its own name, and the lie-down squash the scene plays before the blanket
   // is there) and inline motion, copied onto the drape's box, whenever the pet's change.
-  _drapeMirror(s) {
-    const d = s.drape;
+  _drapeMirror(s, d = s.drape) {
     if (!d || d.hidden) return;
     const cls = ["drape", ...[...s.pet.classList].filter((c) => c !== "pet" && c !== "lie")].join(" ");
     if (d.className !== cls) d.className = cls;
