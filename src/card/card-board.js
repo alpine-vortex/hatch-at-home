@@ -177,7 +177,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
     if (s.scene) this._sceneEnd(s, { quiet: true }); // a live care scene leaves no bowl or prop under the grid
     let reply;
     try {
-      reply = await this._hopFetch(id);
+      reply = await this._boardRequest(s, this._hopFetch(id));
     } catch (err) {
       if (s.game === picking) this._endGame(s, HOP_COPY.failed);
       return;
@@ -197,6 +197,21 @@ class HatchPetCardBoard extends HatchPetCardGames {
     }
     if (from) this._hopTeardown(s); // the old board's observers go before the new one is built
     this._hopStart(s, reply);
+  }
+
+  // A lost reply must release the controls (a board's server call: Hop's and Crate's). Each call owns its own
+  // deadline, including when a different board has opened on the same slide; the game's end stops it silently.
+  async _boardRequest(s, request) {
+    const target = {};
+    const deadline = new Promise((_, reject) => {
+      const expire = () => reject(new Error("board request expired"));
+      this._later(s, 10000, expire, { group: "game", target, undo: expire });
+    });
+    try {
+      return await Promise.race([request, deadline]);
+    } finally {
+      this._stop(s, { target });
+    }
   }
 
   // The `hop` service's `board` answer for this pet (the one seam a check stubs).
@@ -587,7 +602,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
     let reply;
     g.settling = true; // the idle exit waits for the answer (D7)
     try {
-      reply = await this._hopSettle(entity, g.id, moves);
+      reply = await this._boardRequest(s, this._hopSettle(entity, g.id, moves));
     } catch (err) {
       reply = { result: "thrown" };
     }

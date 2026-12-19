@@ -153,7 +153,7 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     let reply;
     try {
       // no round: the server gives the next one to pay; a practice board has only the card's counter
-      reply = await this._crateRequest(s, this._crateFetch(id, level, level === "practice" ? this._cratePracticeRound() : null));
+      reply = await this._boardRequest(s, this._crateFetch(id, level, level === "practice" ? this._cratePracticeRound() : null));
     } catch (err) {
       if (s.game === picking) this._endGame(s, CRATE_COPY.failed);
       return;
@@ -212,21 +212,6 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     return res?.response;
   }
 
-  // A lost reply must release the controls. Each call owns its own deadline,
-  // including when a different board has opened on the same slide.
-  async _crateRequest(s, request) {
-    const target = {};
-    const deadline = new Promise((_, reject) => {
-      const expire = () => reject(new Error("board request expired"));
-      this._later(s, 10000, expire, { group: "game", target, undo: expire });
-    });
-    try {
-      return await Promise.race([request, deadline]);
-    } finally {
-      this._stop(s, { target });
-    }
-  }
-
   async _crateHint(s) {
     const g = s.game;
     const id = s.ids?.["sensor.mood"];
@@ -243,7 +228,7 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     this._crateDraw(s, false);
     let reply;
     try {
-      reply = await this._crateRequest(s, this._crateHintSend(id, g, sent));
+      reply = await this._boardRequest(s, this._crateHintSend(id, g, sent));
     } catch (err) {
       reply = null;
     }
@@ -296,7 +281,7 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     this._crateDraw(s, false);
     let reply;
     try {
-      reply = await this._crateRequest(s, this._crateSend(id, g));
+      reply = await this._boardRequest(s, this._crateSend(id, g));
     } catch (err) {
       reply = null;
     }
@@ -517,7 +502,7 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     this._crateDraw(s, false);
     let reply;
     try {
-      reply = await this._crateRequest(s, this._crateFetch(id, g.level, g.practice ? this._cratePracticeRound() : null));
+      reply = await this._boardRequest(s, this._crateFetch(id, g.level, g.practice ? this._cratePracticeRound() : null));
     } catch (err) {
       reply = null;
     }
