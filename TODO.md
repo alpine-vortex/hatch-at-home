@@ -37,10 +37,13 @@ Slice B, card:
 
 Slice C, check before fixing:
 
-- [ ] Check the 5 unverified review leads — photos after reconnect, editor double form, Hop fetch deadline
+- [x] Check the 5 unverified review leads — photos after reconnect, editor double form, Hop fetch deadline (2026-12-19)
   - Photos row empty after reconnect (`card-base.js:289`); `editor.js:21-42` double `ha-form`;
     no deadline on `_hopFetch`/`_hopSend` (`card-board.js:180`, `:590`); "forget my data" with a
     disabled pet replies `erase_pending` (`__init__.py:906`); `card-care.js` only skimmed
+  - All 5 real: photos reload on reconnect; one `ha-form`; Hop shares Crate's 10 s deadline
+    (`_boardRequest`); a pet that isn't running no longer fails "forget my data"; care scenes: a quiet
+    end now marks the slide for redraw, and the reduced-motion fade is on the ledger
 
 ### Hatch performance plan
 
