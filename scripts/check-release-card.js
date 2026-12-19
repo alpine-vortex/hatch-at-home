@@ -9,7 +9,7 @@ const zlib = require("node:zlib");
 const { OUT } = require("./build-card");
 
 const MIN_JS_BYTES = 100_000;
-const MAX_JS_BYTES = 930_000;
+const MAX_JS_BYTES = 935_000; // 930_000 until take turns (main had 170 B left; the row is 1.8 kB)
 const ENCODINGS = [
   { suffix: ".br", maxBytes: 235_000, decompress: zlib.brotliDecompressSync },
   { suffix: ".gz", maxBytes: 285_000, decompress: zlib.gunzipSync },
