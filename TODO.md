@@ -9,6 +9,39 @@
 
 - [ ] Let past pets visit — a retired or departed pet pays a visit to the current one [someday]
 
+### Review fixes (2026-12-19)
+
+From the Opus review in bb thread thr_sf2ymiu6rv (repro steps there). Each fix
+gets a regression test. Slice A is server code, so `scripts/ci-gate` runs every section.
+
+Slice A, server:
+
+- [ ] Stop a Hop or Crate win paying twice across a pet reload — `_current()` check after the awaits
+  - `coordinator.py:4077` (`async_hop_settle`), `:4273` (`async_crate_push_settle`); return `not_ready` like `habitat.py:138`
+  - Test: slow board build, `async_reload`, release; the second settle must not pay
+- [ ] Move timers back when HA boots with the clock behind the save — `catch_up` in `model.py:1281`
+  - When `elapsed < 0`, run `shift_times(state, elapsed)` as `advance` does (`test_clock_going_back_moves_timers_back`)
+- [ ] Mask `calling` and `requests` when away with privacy on — `binary_sensor.py:35`, `sensor.py:129`, `intent.py:294`
+  - Same check as `current_mood_keyed` (`coordinator.py:550`)
+- [ ] Redact the news `topic` in diagnostics — add `"topic"` to `PRIVATE_READINGS` (`const.py:87`)
+
+Slice B, card:
+
+- [ ] Clear per-pet slide state in `_forget` when a slide changes pet — `card-build.js:900`
+  - `hopSeen` (B's Hop opens solved, its parked moves are lost), plus `followEve`, `followRetry`,
+    `trickSaid`, `followTrick`, `stageSeen`, `wasAsleep`, `moodState`, `memoryAllowed`; or key them by `s.ids.device`
+- [ ] End a live game when the tired check refuses a new one — `card-games.js:285`, `:415`
+  - Server lost the game at energy < 15: the screen sticks on "thinking…" and the idle exit is held
+- [ ] Skip the leave-slide teardown when `_go` stays on the same pet — `card-build.js:1175`
+  - One-pet swipe or a tap on the current dot cuts a care scene, the shell picker and a link visit
+
+Slice C, check before fixing:
+
+- [ ] Check the 5 unverified review leads — photos after reconnect, editor double form, Hop fetch deadline
+  - Photos row empty after reconnect (`card-base.js:289`); `editor.js:21-42` double `ha-form`;
+    no deadline on `_hopFetch`/`_hopSend` (`card-board.js:180`, `:590`); "forget my data" with a
+    disabled pet replies `erase_pending` (`__init__.py:906`); `card-care.js` only skimmed
+
 ### Hatch performance plan
 
 Baseline at `1722e74a`. The pinned minified card measured 757,357 B, with 184,984 B Brotli and 224,492 B gzip siblings. The previous release guard rejected anything over 700,000 B. The full zip measured 20.23 MB. On a cold Chromium card bench at 430 px, one pet used 94 kB of PNG bodies and 181 shadow DOM elements. Eight pets used 472 kB and 1,182 elements. The bench has synthetic pets and local assets.
