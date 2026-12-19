@@ -19,7 +19,7 @@ Slice A, server:
 - [x] Stop a Hop or Crate win paying twice across a pet reload — `_current()` check after the awaits (2026-12-19)
   - `coordinator.py:4077` (`async_hop_settle`), `:4273` (`async_crate_push_settle`); return `not_ready` like `habitat.py:138`
   - Test: slow board build, `async_reload`, release; the second settle must not pay
-- [ ] Move timers back when HA boots with the clock behind the save — `catch_up` in `model.py:1281`
+- [x] Move timers back when HA boots with the clock behind the save — `catch_up` in `model.py:1281` (2026-12-19)
   - When `elapsed < 0`, run `shift_times(state, elapsed)` as `advance` does (`test_clock_going_back_moves_timers_back`)
 - [ ] Mask `calling` and `requests` when away with privacy on — `binary_sensor.py:35`, `sensor.py:129`, `intent.py:294`
   - Same check as `current_mood_keyed` (`coordinator.py:550`)

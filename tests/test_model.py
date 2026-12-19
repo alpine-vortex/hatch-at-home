@@ -634,6 +634,25 @@ def test_clock_going_back_moves_timers_back():
     assert pet.call.deadline == start - HOUR + 20 * MIN
 
 
+def test_a_boot_with_the_clock_behind_the_save_moves_timers_back():
+    """Review 2026-12-19 #2: catch_up shifts back as advance does, so a boot
+    with the clock behind (a Pi with no RTC, later fixed by NTP) leaves no
+    deadline ahead by the gap."""
+    start = at(9)
+    pet = hatched(start)
+    pet.call = model.Call("hunger", start, start + 20 * MIN)
+    pet.kept_up_until = start + 15 * MIN
+    pet.cozy_until = start + HOUR
+    pet.poops = [start - MIN]
+    model.catch_up(pet, start - 30 * 24 * HOUR)
+    back = start - 30 * 24 * HOUR
+    assert pet.last_updated == back
+    assert pet.call.deadline == back + 20 * MIN
+    assert pet.kept_up_until == back + 15 * MIN
+    assert pet.cozy_until == back + HOUR
+    assert pet.poops == [back - MIN]
+
+
 def test_lights_out_on_the_egg_puts_the_hatchling_to_bed():
     start = at(22, 40)
     pet = model.PetState.new("Pip", start)

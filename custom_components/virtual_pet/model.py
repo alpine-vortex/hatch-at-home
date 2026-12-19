@@ -1277,11 +1277,10 @@ def catch_up(state: PetState, now: float) -> None:
     make the pet sick or cost a care miss. (A visit by the sitter is lived
     through, in advance; downtime is not.)
     """
-    elapsed = now - state.last_updated
-    if elapsed <= 0:
-        state.last_updated = now
-        return
-    shift_times(state, elapsed)
+    # A clock behind the save (elapsed < 0: a Pi with no RTC, NTP not in yet)
+    # moves the timers back with it, as advance does, or every deadline
+    # would stay ahead by the gap.
+    shift_times(state, now - state.last_updated)
     state.last_updated = now
 
 
