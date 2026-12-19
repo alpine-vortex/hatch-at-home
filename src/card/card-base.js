@@ -179,7 +179,11 @@ class HatchPetCardBase extends HTMLElement {
     // Back on the page: the private channel again (it closed when the card left).
     if (this._hass) {
       this._listenReady(this._hass.connection);
-      for (const s of this._slides || []) this._subscribe(s);
+      for (const s of this._slides || []) {
+        this._subscribe(s);
+        // The disconnect dropped the photos: a journal (or one of its pages) still open asks again.
+        if (s.journal || s.finds || s.everyWorld) this._loadPhotos(s);
+      }
     }
     if (!document.querySelector("[data-hatch-font]")) {
       // Tiny5 (SIL OFL), served by the integration so it works offline. It
