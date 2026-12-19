@@ -376,6 +376,36 @@ def test_8_leaving_moves_the_birthday_by_the_whole_days_rested():
     assert short.hatched_on == "2025-10-03"
 
 
+def test_8_short_rests_carry_their_part_days_to_the_birthday():
+    """Take-turns T1: a nightly turn rests a pet a second short of a day, or
+    23 h on a DST night. The part-days add up, so the birthday keeps pace with
+    the time it spent growing up."""
+    t = at(4)
+    pet = hatched(t)
+    pet.hatched_on = "2025-10-03"
+    when = t
+    for length in (DAY - 1, 23 * HOUR, DAY + 1, DAY - 1):
+        model.set_resting(pet, True, when)
+        when += length
+        model.set_resting(pet, False, when)
+        when += 2 * DAY  # awake: growing up, the birthday stays
+    # 4 days less 1 h 1 s rested: three whole days moved, the rest carried.
+    assert pet.hatched_on == "2025-10-06"
+    assert pet.rest_carry == DAY - HOUR - 1
+    loaded = model.PetState.from_dict(json.loads(json.dumps(pet.to_dict())))
+    assert loaded.rest_carry == DAY - HOUR - 1
+    model.set_resting(loaded, True, when)
+    model.set_resting(loaded, False, when + 2 * HOUR)
+    assert loaded.hatched_on == "2025-10-07" and loaded.rest_carry == HOUR - 1
+
+
+@pytest.mark.parametrize("bad", [-5, "x", None, 1e12])
+def test_8_a_damaged_carry_loads_inside_a_day(bad: Any):
+    saved = hatched(at(9)).to_dict() | {"rest_carry": bad}
+    loaded = model.PetState.from_dict(json.loads(json.dumps(saved)))
+    assert 0.0 <= loaded.rest_carry <= DAY
+
+
 # --- 9. An egg can't rest ---------------------------------------------------
 
 
