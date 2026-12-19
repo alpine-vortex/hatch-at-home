@@ -27,12 +27,12 @@ Slice A, server:
 
 Slice B, card:
 
-- [ ] Clear per-pet slide state in `_forget` when a slide changes pet — `card-build.js:900`
+- [x] Clear per-pet slide state in `_forget` when a slide changes pet — `card-build.js:900` (2026-12-19)
   - `hopSeen` (B's Hop opens solved, its parked moves are lost), plus `followEve`, `followRetry`,
     `trickSaid`, `followTrick`, `stageSeen`, `wasAsleep`, `moodState`, `memoryAllowed`; or key them by `s.ids.device`
-- [ ] End a live game when the tired check refuses a new one — `card-games.js:285`, `:415`
+- [x] End a live game when the tired check refuses a new one — `card-games.js:285`, `:415` (2026-12-19)
   - Server lost the game at energy < 15: the screen sticks on "thinking…" and the idle exit is held
-- [ ] Skip the leave-slide teardown when `_go` stays on the same pet — `card-build.js:1175`
+- [x] Skip the leave-slide teardown when `_go` stays on the same pet — `card-build.js:1175` (2026-12-19)
   - One-pet swipe or a tap on the current dot cuts a care scene, the shell picker and a link visit
 
 Slice C, check before fixing:

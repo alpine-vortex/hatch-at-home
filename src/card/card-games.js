@@ -283,6 +283,11 @@ class HatchPetCardGames extends HatchPetCardCare {
   async _pickGame(s, kind) {
     if (!s.game) return;
     if (this._tooTired(s)) {
+      // The F13 restart of a game the server lost: too tired ends it (busy, it held every guess and the idle exit).
+      if (!s.game.picking) {
+        this._endGame(s, this._lines(s, "REFUSALS.too_tired", REFUSALS.too_tired).text);
+        return;
+      }
       this._pickerAvailability(s);
       this._write(s, "need 15 energy. practice is free!");
       return;

@@ -39,14 +39,15 @@ test("the murk restore after a quiet end still fires at +50 (it is not drained)"
   assert.strictEqual(murk(w), "");
 });
 
-test("a one-pet card: _go to the same slide (a swipe, a tap on the current dot) ends the scene and keeps rock2 to 3100 (D4)", () => {
+test("a one-pet card: _go to the same slide (a swipe, a tap on the current dot) leaves the scene on (D4, review 2026-12-19)", () => {
   const w = played({}, (x) => x.card._go(0));
-  assert.strictEqual(w.slide.scene, null, "the scene ends there as today");
-  w.run(1500);
-  assert.deepStrictEqual(rock(w), [["class+", 1800], ["class-", 3100]]);
+  const sc = w.slide.scene;
+  assert.ok(sc, "the scene is not ended by staying");
   const wrap = played({}, (x) => x.card._go(1)); // one pet: the arrow wraps to the same slide
+  assert.ok(wrap.slide.scene);
+  w.run(1500);
   wrap.run(1500);
-  assert.deepStrictEqual(rock(wrap), [["class+", 1800], ["class-", 3100]]);
+  assert.deepStrictEqual(rock(wrap), rock(w));
 });
 
 test("a scene ended before 1800 never adds rock2", () => {

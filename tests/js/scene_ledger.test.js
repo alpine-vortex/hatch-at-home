@@ -86,12 +86,14 @@ test("D4: a swipe back to the slide with the scene (the other way round) is a le
   assert.deepStrictEqual(gone(w), [1900]);
 });
 
-test("D4: one pet, _go to the same slide (arrow or a tap on the current dot): the scene ends there and keeps rock2 to 3100", () => {
+test("D4: one pet, _go to the same slide (arrow or a tap on the current dot) is not leaving it: the scene goes on (review 2026-12-19)", () => {
+  const control = played({}, () => {});
+  control.run(2000);
   for (const to of [0, 1, -1]) {
     const w = played({}, (x) => x.card._go(to));
-    assert.strictEqual(w.slide.scene, null);
+    assert.ok(w.slide.scene, `_go(${to}): the scene is still on`);
     w.run(2000);
-    assert.deepStrictEqual(rock(w), [["class+", 1800], ["class-", 3100]], `_go(${to})`);
+    assert.deepStrictEqual(rock(w), rock(control), `_go(${to}): as if nothing happened`);
   }
 });
 
