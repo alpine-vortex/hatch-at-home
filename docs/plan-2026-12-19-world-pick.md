@@ -1,6 +1,6 @@
 # Pick a world for a new shell on the card, 2026-12-19 (build plan)
 
-Status: owner chose "card picker, admins" (2026-12-19); building on the take-turns branch.
+Status (2026-12-19): owner chose "card picker, admins"; W1 to W3 built on the take-turns branch. The release card ceilings rose to 945 kB / 290 kB gz / 240 kB br (the two sheets add 5.5 kB).
 
 Today a world is chosen only in Home Assistant (adding a pet, or Reconfigure), and the
 lay sheet's "hatch in a separate shell" copies the parent's world.

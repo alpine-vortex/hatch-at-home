@@ -214,7 +214,7 @@ class HatchPetCardSheets extends HatchPetCardStatus {
       return `<button class="bell addworld" data-world="${escape(w.id)}"${off} aria-label="${escape(C.aria(w.name, sub))}">
         <span class="wname">${escape(w.name)}</span><span class="shellnote">${escape(sub)}</span></button>`;
     }).join("");
-    const message = sheet.done ? C.done(escape(sheet.done)) : sheet.busy ? C.adding : !sheet.worlds ? C.loading : escape(sheet.note || "");
+    const message = sheet.done ? (this._hasPetFilter() ? C.doneFiltered : C.done)(escape(sheet.done)) : sheet.busy ? C.adding : !sheet.worlds ? C.loading : escape(sheet.note || "");
     const html = `
       <div class="shead"><button class="sback aback" aria-label="back to settings">‹ settings</button></div>
       <div class="sec">${C.heading}</div>
@@ -298,11 +298,30 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     return onceEver(`eggcoming-${s.ids?.device}-${generation}`) ? SETUP_COPY.eggComing(choice.name) : null;
   }
 
+  // The separate shell's worlds (plan world-pick W3): an admin's list, as the "add a shell"
+  // sheet asks for it. An older server answers nothing useful: the shell keeps the parent's world.
+  _layWorlds(s, draft) {
+    this._hass.callWS({ type: "virtual_pet/shell_worlds" }).then((reply) => {
+      if (s.layDraft !== draft || !Array.isArray(reply?.worlds)) return;
+      draft.worlds = reply.worlds;
+      if (s.laySheet && !s.layBusy) this._renderLaySheet(s);
+    }).catch(() => {});
+  }
+
+  // The world the parent's next egg hatches in (its own, or the one set in HA), as _eggOffer reads it.
+  _layHome(s) {
+    const stage = this._state(s, "sensor.life_stage")?.attributes;
+    return (stage?.next_world
+      ? Object.keys(this._worlds || {}).find((k) => this._worlds[k]?.name === stage.next_world)
+      : stage?.world) || s.worldKey;
+  }
+
   // Open the lay sheet in the status box (a status already up is redrawn as the sheet).
   _openLay(s) {
     if (s.laySheet || s.layBusy) return;
     s.confirm = null;
     s.layDraft = { generation: this._state(s, "sensor.life_stage")?.attributes.generation, opened: Date.now() };
+    if (this._hass.user?.is_admin === true) this._layWorlds(s, s.layDraft); // the separate shell's world (W3)
     s.statusHtml = null;
     s.screen.classList.remove("show-status");
     this._toggleStatus(s, true);
@@ -346,6 +365,15 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     const selected = draft.pick ?? offer?.choice?.id ?? (offer?.outside ? "#outside" : "");
     const option = (id, label) =>
       `<option value="${escape(id)}"${id === selected ? " selected" : ""}>${escape(label)}</option>`;
+    // The separate shell's world (W3): admins, once the worlds are known, with more than one.
+    const home = this._layHome(s);
+    const worldNow = draft.world || home;
+    const worldPick = admin && !draft.done && draft.worlds?.length > 1
+      ? `<label class="laychoice layworld">${ADD_SHELL_COPY.layWorld}
+        <select class="layworldpick"${s.layBusy ? " disabled" : ""}>
+          ${draft.worlds.map((w) => `<option value="${escape(w.id)}"${w.id === worldNow ? " selected" : ""}>${escape(String(w.name).toLowerCase())}</option>`).join("")}
+        </select></label>${worldNow !== home ? `<div class="shellnote layworldnote">${ADD_SHELL_COPY.laySurprise}</div>` : ""}`
+      : "";
     const html = `
       <div class="shead layhead"><div class="sec">${SETUP_COPY.laySheetHeading}</div>
         <button class="sback layback">${closeLabel}</button></div>
@@ -360,6 +388,7 @@ class HatchPetCardSheets extends HatchPetCardStatus {
           <span class="shellnote${admin ? " layfull" : ""}" id="lay-separate-note">${admin ? SETUP_COPY.laySeparateNote : SETUP_COPY.layAdmin}</span>
           ${admin ? `<span class="shellnote layshort" aria-hidden="true">${SETUP_COPY.laySeparateShort}</span>` : ""}</button>
       </div>
+      ${worldPick}
       ${offer?.offered.length ? `<label class="laychoice">${SETUP_COPY.layPrompt}
         <select class="laypick"${s.layBusy ? " disabled" : ""}>
           ${offer.outside ? option("#outside", SETUP_COPY.layOutside) : ""}
@@ -381,6 +410,15 @@ class HatchPetCardSheets extends HatchPetCardStatus {
         this._closeLay(s);
         this._card.querySelector(".statusbtn")?.focus({ preventScroll: true });
       });
+      s.status.querySelector(".layworldpick")?.addEventListener("change", (e) => {
+        e.stopPropagation();
+        const value = e.currentTarget.value;
+        draft.world = value === this._layHome(s) ? undefined : value;
+        if (!s.layBusy) draft.requestId = undefined; // another world is another shell
+        this._renderLaySheet(s);
+        s.status.querySelector(".layworldpick")?.focus({ preventScroll: true });
+      });
+      s.status.querySelector(".layworldpick")?.addEventListener("click", (e) => e.stopPropagation());
       s.status.querySelector(".laypick")?.addEventListener("change", (e) => {
         draft.pick = e.currentTarget.value;
       });
@@ -422,7 +460,7 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     try {
       const result = await this._hass.callWS({
         type: "virtual_pet/lay_egg", entity_id: entity, generation: draft.generation, ...choice,
-        ...(separate ? { request_id: draft.requestId } : {}),
+        ...(separate ? { request_id: draft.requestId, ...(draft.world ? { world: draft.world } : {}) } : {}),
       });
       if (!isOpen()) return;
       if (separate) {

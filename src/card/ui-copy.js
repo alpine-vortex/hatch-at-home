@@ -728,7 +728,12 @@ const ADD_SHELL_COPY = {
   have: "you have one",
   adding: "adding the new shell…",
   done: (name) => `${name} is on the shelf ♥ swipe to say hi.`,
-  pending: "still adding it. give it a moment.",
+  doneFiltered: (name) => `${name} is in the house ♥ edit this card’s pet list to show it.`,
+  pending: "nearly there. give it a moment.",
+  // The lay sheet's separate shell (W3): its world, the parent's next one first.
+  layWorld: "the separate shell hatches in",
+  laySurprise: "a creature of that world, as a surprise.",
+  filtered: "edit this card’s pet list to show it.",
   aria: (world, creatures) => `${world}: ${creatures}`,
 };
 // Take turns resting (docs/plan-2026-12-19-take-turns.md): the household's, one row under

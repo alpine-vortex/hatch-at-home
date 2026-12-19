@@ -460,6 +460,11 @@ up to four parts, in this order:
     close enough bond); otherwise from the pet you're closest to, as before. An admin
     gets one more row, "shared screens open on <pet>": the household's pick, where
     every shared screen opens. It is no one's, so "forget my data" leaves it.
+    An admin (not on a shared screen) also gets "add a shell ›": a sheet of the
+    ready worlds, the ones no pet here lives in first, each with its creatures. A
+    tap adds a fresh egg in that world, named and set up as Home Assistant's own
+    "add" would, and the sheet says it is on the shelf (or, on a card with a pet
+    list, to add it there).
   - **for the pet** (or **for** its name): "notices", the kinds of thing the house
     shows the pet (weather, lights, tv, music, chores, fireplace, heater, fan, robot, doorbell, machines, moon; the moon always
     shows); an admin also gets "connect more ›", which opens the pet's own page in
@@ -1259,7 +1264,9 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
 - **Generations:** a week into adulthood, a well, active pet offers "lay an egg?".
   **Retire & replace** sends the adult to the journal and puts the egg in its shell.
   **Hatch in a separate shell** keeps the adult active and adds an egg as another
-  Home Assistant device. A Home Assistant admin can add the shell. **Cancel** closes
+  Home Assistant device. A Home Assistant admin can add the shell, and picks its
+  world under it ("the separate shell hatches in", the parent's next world first);
+  in another world the hatchling is a surprise of that world. **Cancel** closes
   the sheet without laying an egg or saving its hatchling pick. Either egg can
   inherit one of the parent's traits. The new shell appears on cards that show all
   pets. If the card has a pet list, add the new companion to it in the card editor.
