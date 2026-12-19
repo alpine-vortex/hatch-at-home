@@ -441,6 +441,12 @@ const HOUSE_MOMENT_LINES = {
   internet: ["the internet's back! ♪", "we're back online! ♪", "the wifi's back! yay ♪"],
   custom: { hop: ["*hop hop* ♪"], cheer: ["yay! hooray! ♪"], cozy: ["mm, cozy ♪"], dance: ["♪ dance time! ♪"], startle: ["eep! oh! ♪"] },
 };
+// A retired parent's keepsake line in the journal (parent summary 9): "kept: weave a nest, grass (its favourite)".
+const JOURNAL_COPY = {
+  kept: "kept:",
+  keptFavourite: "its favourite",
+  keptLast: "its last",
+};
 // Settings and new-pet setup (docs/plan-2026-11-02-settings-setup.md §2, S2; copy
 // APPROVED 2026-11-02).
 const SETUP_COPY = {

@@ -1,6 +1,9 @@
 const TOGETHER_STYLE = `
 .together-links { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; margin:6px 0; }
-.together-links button:disabled { opacity:.65; }
+.status .together-links button:is(:disabled,[aria-disabled="true"]) {
+  border-style:dashed; background:#ded6c7; color:#504538; box-shadow:none; cursor:default;
+}
+.together-links .together-wait { flex-basis:100%; margin:0; text-align:center; }
 /* The same rim carries through from the prompt to the controls. */
 .together-game { --rim:#614122; --soil:#ffdfa3; --light:#ffee7c; --ink:#233e32; }
 .together-game[data-world=terrarium] { --rim:#744121; --soil:#ffe4ae; --ink:#503620; }
@@ -26,6 +29,10 @@ const TOGETHER_STYLE = `
 .screen .together-offer, .status .together-entry { border:2px solid #57371b; background:#ffedbc; color:#392315; box-shadow:0 2px #57371b; border-radius:12px; min-height:44px; min-width:44px; font:700 13px/1 system-ui; cursor:pointer; }
 .screen .together-offer { position:absolute; z-index:3; right:6%; top:9%; padding:2px 5px; display:grid; justify-items:center; }
 .screen .together-offer img { position:static; width:26px; height:26px; }
+.compact .screen .join-offer img { width:22px; height:22px; }
+.bezel > .join-offer { top:-12px; right:4px; bottom:auto; min-width:44px; padding:0 8px; animation:none; }
+.bezel > .join-offer img { width:22px; height:22px; }
+.bezel:has(> .request.show:not(.join-offer)) > .join-offer { display:none; }
 .screen .together-offer:focus-visible { outline:3px solid white; }
 .screen:is(.show-status,.in-scene) .together-offer, .screen:has(.activity-panel) .together-offer { display:none }
 .together-layer .spray { position:absolute; width:5%; aspect-ratio:1; background:#97e8ff; border:1px solid #356a82; border-radius:50% 50% 50% 0; }
@@ -39,6 +46,29 @@ const TOGETHER_STYLE = `
 @container (max-width:200px) {
   .porthole .screen .together-game > header p { font-size:11px; }
 }
+ha-card.bigtext .screen .together-game > header p { font-size:15px; }
+.bigtext .porthole .screen .together-game > header { width:82%; padding-inline:4%; }
+.screen .together-game[data-finish="side-toy"] > header {
+  align-self:flex-start; margin-inline-start:5%; width:62%;
+}
+.porthole .screen .together-game[data-finish="side-toy"] > header {
+  margin-inline-start:7%; width:62%; padding-inline:3px;
+}
+.screen .together-game[data-finish]:not([data-finish=""]) > header strong {
+  display:block; font:700 13px/1.08 system-ui; text-wrap:balance;
+}
+.screen .together-game[data-finish]:not([data-finish=""]) > header p {
+  margin-top:2px; font:600 11px/1.12 system-ui;
+}
+ha-card.bigtext .screen .together-game[data-finish]:not([data-finish=""]) > header strong { font-size:15px; }
+ha-card.bigtext .screen .together-game[data-finish]:not([data-finish=""]) > header p { font-size:15px; }
+/* Keep the arrangement and its gestures together below the result copy.
+   The mat and Toss stay at full LCD scale. */
+.together-game .finish-art {
+  position:absolute; inset:0; scale:.90; translate:0 4px; transform-origin:50% 96%; pointer-events:none;
+}
+.bigtext .together-game .finish-art { scale:.84; }
+.bigtext .porthole .together-game[data-beat=choose] .dock.approach { height:51%; margin-top:2%; }
 .screen .together-game .mat {
   position:absolute; inset:42% -5% -12%; border-radius:50% 50% 0 0 / 22% 22% 0 0;
   border-top:2px solid #fff9de; background:linear-gradient(var(--soil),#fff5d9 65%,var(--soil));
@@ -73,6 +103,13 @@ const TOGETHER_STYLE = `
 .together-game .dock.pick:active, .together-game .dock.single:active {
   translate:0 2px; background:#ffdd8b; box-shadow:inset 0 2px 3px #65320042;
 }
+.together-game .dock.lead-tap { width:30%; height:52%; }
+.together-game .dock.lead-tap.slim { width:26%; }
+.together-game .dock.lead-tap span {
+  position:absolute; left:50%; bottom:-2px; translate:-50% 0; padding:2px 7px; border:1px solid var(--rim);
+  border-radius:9px; background:#fffae6; color:var(--ink); font:700 11px/1.1 system-ui; box-shadow:0 1px var(--rim);
+}
+.together-game .dock.lead-tap:active span { background:#ffdd8b; }
 .together-game .dock.socket { border:2px dashed #65421c99; border-radius:42%; }
 .together-game .dock.single { width:25%; height:29%; min-width:44px; border-radius:50%; }
 .together-game .dock:focus-visible { outline:3px solid #096358; outline-offset:-3px; }
@@ -104,15 +141,10 @@ const TOGETHER_STYLE = `
   width:4%; aspect-ratio:1.55; border-radius:60%; background:#fff1ba; border:1px solid #693912;
   z-index:5; opacity:0;
 }
-.device:has(.together-game) .buttons > .toy.tinted:disabled .cap {
-  background:#92522c; translate:0 3px; clip-path:var(--cap-clip-dn); opacity:.55;
-}
-.device:has(.together-game) .toy:disabled .cap::before,
-.device:has(.together-game) .toy:disabled .cap::after { display:none; }
-.device:has(.together-game) .buttons > .toy.tinted:nth-child(n+6):enabled .cap {
+.device:has(.together-game) .buttons > .toy.tinted:nth-child(n+6):enabled:not([aria-disabled="true"]) .cap {
   background:#ead3b1; filter:saturate(.45);
 }
-.device:has(.together-game) .buttons > .toy.tinted:nth-child(-n+5):enabled .cap {
+.device:has(.together-game) .buttons > .toy.tinted:nth-child(-n+5):enabled:not([aria-disabled="true"]) .cap {
   background:#fff6c2;
 }
 .device:has(.together-game) .toy.tinted .picon { image-rendering:pixelated; max-width:80%; height:auto; }
@@ -120,6 +152,9 @@ const TOGETHER_STYLE = `
 .together-game .piece.front { z-index:4; }
 .together-game .piece.cargo { z-index:4; filter:drop-shadow(0 1px 0 #fff7b6) drop-shadow(0 0 3px #fff7b6); }
 @media (hover:hover) { .together-game .dock:hover { outline:2px solid #15655c; outline-offset:-2px; } }
+.together-game .dock.single[aria-disabled="true"] {
+  border:2px dashed var(--rim); background:#e2d9c5; box-shadow:none; cursor:default;
+}
 .together-layer .crumb {
   position:absolute; width:4%; aspect-ratio:1.35; border-radius:50%; box-sizing:border-box;
   border:1px solid #542912; background:#ffe3a1; box-shadow:inset 0 -2px #cf8643;
@@ -129,14 +164,35 @@ const TOGETHER_STYLE = `
   color:#fff7d8; background:#173125; border-radius:6px; padding:4px; z-index:4;
   font:700 12px/1.2 system-ui; white-space:pre;
 }
-.screen:has(.pat[aria-keyshortcuts]:focus-visible:not([hidden])) .pat-hint { display:block; }
+.bezel:not(:has(.join-offer)) .screen:has(.pat[aria-keyshortcuts]:focus-visible:not([hidden])) .pat-hint { display:block; }
 .together-layer .keepsake { position:absolute; inset:0; isolation:isolate; }
-/* The resting arrangement shares the right corner with the basket and the
-   pet's own find. The arrival animation uses the whole screen. */
-.screen:has(> img.keepsake, > .basket:not([hidden]), > .reveal:not(.gift),
+.screen:has(> img.keepsake) .together-layer .resting-keepsake { visibility:hidden; }
+.outcome-display { position:absolute; inset:49% 14% 7% 31%; isolation:isolate; pointer-events:none; }
+.porthole .together-game .outcome-display { inset-inline:29% 17%; }
+.keepsake .outcome-display { inset:45% 8% 10% 54%; }
+.resting-keepsake .outcome-display { inset:63% 6% 9% 68%; }
+.porthole .resting-keepsake .outcome-display { inset-inline:67% 9%; }
+.keepsake .field-play { --rim:#5c4a36; --light:#ffdc66; }
+.keepsake .field-play .play-mark { border-width:1px; }
+.keepsake .field-play .piece { z-index:2; filter:drop-shadow(0 1px #40301f88); }
+.outcome-display .lead-fish { filter:drop-shadow(0 0 2px #fff8bb) drop-shadow(0 1px #b97029); }
+/* A ledge supports the display when the floor is occupied. */
+.screen:has(> .basket:not([hidden]), > .reveal:not(.gift), > .project[data-side="right"], .season > .vis.walk.rtl,
   > .habitat-home:not([hidden]) > .habitat-spot:nth-child(2) > .habitat-object:not([hidden]))
-  .together-layer .keepsake:not(:has(.together-actor)) { visibility:hidden; }
-.screen:has(.together-layer .keepsake) > .project[data-side="right"] { visibility:hidden; }
+  .resting-keepsake { translate:-4% -40%; --ledge-opacity:1; }
+.resting-keepsake[data-world="woodland"] { transform-origin:79% 77%; }
+.resting-keepsake[data-world="woodland"]::before, .resting-keepsake .outcome-display::before {
+  content:""; position:absolute; z-index:-1; opacity:var(--ledge-opacity, 0);
+  right:4%; bottom:5%; width:92%; height:14%; border-radius:40%;
+  background:#846747; box-shadow:inset 0 1px #e4bd7d, 0 2px #342c2580;
+}
+.resting-keepsake[data-world="woodland"]::before { width:25%; height:4%; bottom:10%; }
+.resting-keepsake:is([data-world="pond"], [data-world="tidepool"]) .outcome-display::before {
+  background:#697a6c; box-shadow:inset 0 1px #c6d0a9, 0 2px #24392780;
+}
+.resting-keepsake[data-world="nightsky"] .outcome-display::before {
+  background:#655c78; box-shadow:inset 0 1px #b7a1bc, 0 2px #28213780;
+}
 .screen.dim .together-layer .keepsake { filter:brightness(.7); }
 
 :is(.together-game,.together-layer) :is(.trail-map,.glint) { position:absolute; pointer-events:none; }
@@ -150,7 +206,8 @@ const TOGETHER_STYLE = `
 .together-game .dock.bend { width:34%; height:27%; }
 .together-layer .bitten { clip-path:polygon(0 0,100% 0,100% 36%,63% 42%,75% 55%,47% 62%,54% 76%,0 100%); }
 .together-game .piece.gap { background:#fff5ce; }
-.together-game .field-play .mat, .together-game[data-beat=choose] .mat { inset:28% -4% -14%; }
+.together-game .field-play .mat, .together-game .activity-body:has(> .finish-art.field-play) > .mat,
+.together-game[data-beat=choose] .mat { inset:28% -4% -14%; }
 .field-play .dock.pick { height:28%; width:28%; min-width:44px; }
 .field-play .dock.binary { width:40%; }
 /* Keep 44px hit boxes while giving clues and rounded corners a clear edge. */
@@ -171,6 +228,10 @@ const TOGETHER_STYLE = `
 .field-play .sand { background:#e6a450; }
 .field-play .hot { background:var(--light); border-color:#873625; }
 .field-play .ring.hot { background:#ffb22745; }
+.field-play .lens-arc { border-color:#357d89; border-bottom-color:transparent; background:#ccf6dc52; }
+.field-play .flock-path { border-color:#ad6855; border-style:dashed; background:none; }
+.field-play .left-flank { border-right-color:transparent; rotate:-18deg; }
+.field-play .right-flank { border-left-color:transparent; rotate:18deg; }
 .field-play .flag { display:grid; place-items:center; z-index:4; font:bold 13px/1 system-ui; color:#312215; border-width:1px; }
 .field-play .cell { background:#68bfec51; border-radius:5px; }
 .field-play .quilt { border-radius:5px; background:repeating-linear-gradient(45deg,#b74f55 0 5px,#fc9a82 5px 10px); }

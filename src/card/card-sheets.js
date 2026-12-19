@@ -1,3 +1,19 @@
+// The first tap of the two erasing controls says what it erases, as the server does it
+// (virtual_pet/memory off drops only the memory; forget_me drops the person's whole record
+// for every pet, and bonds stay). `on` is the armed button, so a note never outlives its page.
+const ERASE_EXPLAIN = {
+  memory_off: {
+    on: ".bell.memory, .mstop",
+    armed: "turn off", // the armed button says what the next tap does
+    text: "all pets forget what you told them. birthday and bonds stay.",
+  },
+  forget_me: {
+    on: ".bell.forgetme",
+    armed: "erase data",
+    text: "erase your birthday, answers and settings on all pets. bonds stay.",
+  },
+};
+let ERASE_SEQ = 0;
 class HatchPetCardSheets extends HatchPetCardStatus {
   // --- The shell picker (in the settings sheet) --------------------------------
 
@@ -261,20 +277,31 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     const selected = draft.pick ?? offer?.choice?.id ?? (offer?.outside ? "#outside" : "");
     const option = (id, label) =>
       `<option value="${escape(id)}"${id === selected ? " selected" : ""}>${escape(label)}</option>`;
+    // What each choice does with the room and the activities: in the page (the buttons' own notes
+    // are hidden on a compact shell), so it is read at every width. The room is only said where
+    // this world has one to furnish; the creation only once a round has been finished.
+    const play = s.house?.gameplay;
+    const room = !!play?.habitat;
+    const made = play?.together?.revision > 0 ? WoodlandRules.titles[s.speciesId] : null;
+    const retireFine = [made && LAY_FINE.kept(made.toLowerCase()),
+      room ? LAY_FINE.startsOver : LAY_FINE.startsOverBare].filter(Boolean).join(" ");
+    const separateFine = room ? LAY_FINE.separateKeeps : LAY_FINE.separateKeepsBare;
     const html = `
       <div class="shead layhead"><div class="sec">${SETUP_COPY.laySheetHeading}</div>
         <button class="sback layback">${closeLabel}</button></div>
       <div class="laymessage" role="status" aria-live="polite"></div>
-      ${draft.done ? "" : `<div class="laylist">
-        <button class="bell laygo"${inactive} aria-labelledby="lay-retire" aria-describedby="lay-retire-note">
+      ${draft.done ? "" : `<div class="shellnote layfine" id="lay-retire-fine">${escape(retireFine)}</div>
+      <div class="laylist">
+        <button class="bell laygo"${inactive} aria-labelledby="lay-retire" aria-describedby="lay-retire-note lay-retire-fine">
           <span id="lay-retire">${SETUP_COPY.layRetire}</span>
           <span class="shellnote layfull" id="lay-retire-note">${SETUP_COPY.layRetireNote} ${SETUP_COPY.layReplaceNote}</span>
           <span class="shellnote layshort" aria-hidden="true">${SETUP_COPY.layReplaceShort}</span></button>
-        <button class="bell layseparate"${admin ? inactive : ' aria-disabled="true"'} aria-labelledby="lay-separate" aria-describedby="lay-separate-note">
+        <button class="bell layseparate"${admin ? inactive : ' aria-disabled="true"'} aria-labelledby="lay-separate" aria-describedby="lay-separate-note lay-separate-fine">
           <span id="lay-separate">${SETUP_COPY.laySeparate}</span>
           <span class="shellnote${admin ? " layfull" : ""}" id="lay-separate-note">${admin ? SETUP_COPY.laySeparateNote : SETUP_COPY.layAdmin}</span>
           ${admin ? `<span class="shellnote layshort" aria-hidden="true">${SETUP_COPY.laySeparateShort}</span>` : ""}</button>
       </div>
+      <div class="shellnote layfine" id="lay-separate-fine">${separateFine}</div>
       ${offer?.offered.length ? `<label class="laychoice">${SETUP_COPY.layPrompt}
         <select class="laypick"${s.layBusy ? " disabled" : ""}>
           ${offer.outside ? option("#outside", SETUP_COPY.layOutside) : ""}
@@ -598,11 +625,53 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     if (confirmTap(s, key)) return true;
     if (was && was !== key) s.confirmRedraw?.(); // the other one disarmed
     s.confirmRedraw = redraw;
-    button.textContent = "sure? tap again"; // in place: a redraw would drop focus
+    // Which control it is, for a page that no longer has it (_eraseLeft).
+    if (ERASE_EXPLAIN[key]) s.confirm.cls = ["mstop", "memory", "forgetme"].find((c) => button.classList?.contains(c));
+    button.textContent = ERASE_EXPLAIN[key]?.armed || "sure? tap again"; // in place: a redraw would drop focus
     button.setAttribute("aria-label", CONFIRM_ARIA[key]);
     s.statusHtml = null; // the screen no longer matches it: the next redraw writes
     this._later(s, s.confirm.at + CONFIRM_MS + 50 - Date.now(), redraw, { key: "confirm" });
+    this._eraseNote(s);
     return false;
+  }
+
+  // An armed erase whose control is not on the page being written (a back to the status page,
+  // from settings to the picker or from the memory page to settings): the person left it, so
+  // it disarms, and coming back needs a fresh first tap.
+  _eraseLeft(s, html) {
+    const cls = s.confirm?.cls;
+    if (cls && !new RegExp(`class="(?:[^"]*\\s)?${cls}[\\s"]`).test(html)) this._cancelErase(s);
+  }
+
+  // What the armed erase would erase, in a line under its row, for as long as it stays armed.
+  // The status box is a few lines high on a small shell, so it is a line in the page (it scrolls,
+  // it covers nothing), not the bubble. A redraw writes the page again and drops it, so
+  // _setStatus calls this too; the window closing redraws and drops it for good. The button keeps
+  // its name and gains the line as its description. Only while that control is on the page and the
+  // screen is the person's own.
+  _eraseNote(s) {
+    const key = s.confirm?.key;
+    const copy = ERASE_EXPLAIN[key];
+    if (!copy || sharedScreen() || !confirmArmed(s, key) || !s.status) return;
+    const button = s.status.querySelector(copy.on);
+    if (!button) return;
+    button.textContent = copy.armed; // a redraw wrote "sure? tap again"; the name (aria-label) is unchanged
+    if (s.status.querySelector(".erasenote")) return;
+    const id = (s.eraseNoteId ||= `erasenote${++ERASE_SEQ}`);
+    const note = document.createElement("div");
+    note.className = "shellnote erasenote";
+    note.id = id;
+    note.setAttribute("role", "status");
+    note.textContent = copy.text;
+    (button.closest(".row") || button.parentElement).after(note);
+    button.setAttribute("aria-describedby", id);
+    // In view, under the band, with the button: the page moves only as far as the note needs.
+    const box = s.status.getBoundingClientRect();
+    const fade = s.status.closest?.(".porthole") ? 11 : 0; // the lens fades its last 10 px
+    const over = note.getBoundingClientRect().bottom - (box.bottom - 4 - fade);
+    const band = s.status.querySelector(".shead")?.getBoundingClientRect().bottom ?? box.top;
+    const room = button.getBoundingClientRect().top - band - 2;
+    if (over > 0 && room > 0) s.status.scrollTop += Math.min(over, room);
   }
 
   // Resting (R1) is the household's, for this pet: a websocket command, so who flipped it

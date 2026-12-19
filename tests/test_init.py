@@ -201,6 +201,42 @@ async def test_feed_button_and_log(
     assert log[0]["by"] == hass_admin_user.name
 
 
+@pytest.mark.parametrize(
+    ("hunger", "rounded", "full"),
+    [
+        (20, "20", False),
+        (80, "80", False),
+        (94, "94", False),
+        (94.6, "95", False),
+        (95, "95", True),
+    ],
+)
+async def test_fullness_sensor_agrees_with_feeding(
+    hass: HomeAssistant,
+    now: float,
+    hass_storage: dict[str, Any],
+    hass_admin_user,
+    hunger: float,
+    rounded: str,
+    full: bool,
+) -> None:
+    hass_storage[STORE_KEY] = hatched_pet(now, hunger=hunger)
+    await setup(hass)
+    sensor = hass.states.get("sensor.pip_hunger")
+    assert sensor.state == rounded
+    assert sensor.attributes["full"] is full
+
+    await hass.services.async_call(
+        "button",
+        "press",
+        {"entity_id": "button.pip_feed"},
+        blocking=True,
+        context=Context(user_id=hass_admin_user.id),
+    )
+    log = hass.states.get("sensor.pip_last_care").attributes["log"]
+    assert log[0]["result"] == ("full" if full else "ok")
+
+
 async def test_lights_out_switch(
     hass: HomeAssistant, now: float, hass_storage: dict[str, Any]
 ) -> None:
@@ -725,7 +761,7 @@ async def test_whine_can_wait_for_the_owner(
     await away_and_back(hass, freezer)
     mood = hass.states.get("sensor.pip_mood")
     assert mood.state == "calling"
-    assert mood.attributes["reason"] == "play with me?"
+    assert mood.attributes["reason"] == "play with me? *grin*"
 
 
 async def test_on_off_rain_entity(
@@ -3836,7 +3872,7 @@ async def test_a_poop_call_taking_over_clears_the_call_on_the_phone(
     hass_storage: dict[str, Any],
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    # A plea to play is on the phone (with Scold); a poop call, more urgent,
+    # A plea for company is on the phone; a poop call, more urgent,
     # replaces it with no event of its own and sends no push.
     hass_storage[STORE_KEY] = hatched_pet(
         now, happiness=20.0, poops=[now - (model.R.POOP_CALL_MINUTES - 6) * 60]
@@ -3851,6 +3887,25 @@ async def test_a_poop_call_taking_over_clears_the_call_on_the_phone(
     assert phone[-1].data["message"] == "clear_notification"
     assert phone[-1].data["data"]["tag"] == "virtual_pet_test_pet_call"
     assert len(phone) == 2
+
+
+async def test_a_low_energy_company_call_can_be_answered_from_the_phone(
+    hass: HomeAssistant, now: float, hass_storage: dict[str, Any]
+) -> None:
+    hass_storage[STORE_KEY] = hatched_pet(now, happiness=10.0, energy=14.0)
+    pet = (await setup(hass)).runtime_data
+    phone = await _notified(hass)
+    pet.state.call = model.Call("happiness", now, now + 60)
+    pet.state.wish = {"day": pet._today(now)[0], "kind": "play", "granted": False}
+    pet._fire([{"type": "call_started", "reason": "happiness"}])
+    await hass.async_block_till_done()
+    (action,) = phone[-1].data["data"]["actions"]
+    assert action["title"] == "Keep company"
+    hass.bus.async_fire("mobile_app_notification_action", {"action": action["action"]})
+    await hass.async_block_till_done()
+    assert pet.state.happiness == 40 and pet.state.energy == 14
+    assert not pet.state.wish["granted"] and pet.state.call is None
+    assert phone[-1].data["message"] == "clear_notification"
 
 
 async def test_a_sickness_woken_by_hand_sends_one_push(

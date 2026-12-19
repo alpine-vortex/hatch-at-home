@@ -104,7 +104,8 @@ const TogetherScenes = (() => {
       state.painted = null;
       card._drain(s, group);
       layer.replaceChildren();
-      s.screen.querySelector(".together-offer")?.remove();
+      state.offerButton?.remove();
+      state.offerButton = null;
     }
     function actor(box, key, x = 50, y = 65, width = 46.5) {
       const src = key ? pose(key) : idle();
@@ -133,11 +134,14 @@ const TogetherScenes = (() => {
     }
     function offer(label, src, fn) {
       const b = button(label, fn, "together-offer");
+      const joinOffer = label === "Join";
+      if (joinOffer && !options.warm) b.classList.add("join-offer");
       const img = guard(new Image(), src);
       img.src = src;
       img.alt = "";
       b.prepend(img);
       s.screen.append(b);
+      state.offerButton = b;
       state.painted=state.view?.revision;
       // The live screen may also have a Fetch ball or a furnishing. Keep
       // the Status entry available when no free corner fits this offer.
@@ -145,13 +149,34 @@ const TogetherScenes = (() => {
         const obstacles=[s.pat,...s.screen.querySelectorAll("button:not(.together-offer),.bubble,.basket,.attention")];
         const occupied=obstacles.filter(el=>el && !el.hidden && getComputedStyle(el).visibility==="visible")
           .map(el=>el.getBoundingClientRect()).filter(a=>a.width && a.height);
-        const placed=["right","left"].some(x=>["top","bottom"].some(y=>{
-          for(const k of ["left","right","top","bottom"])b.style[k]=k===x || k===y ? "5%" : "auto";
-          const a=b.getBoundingClientRect();
-          return !occupied.some(o=>a.left<o.right && a.right>o.left && a.top<o.bottom && a.bottom>o.top);
-        }));
-        if(!placed)b.remove();
-        if(label==="Join")later(1600,()=>{layer.replaceChildren();keepsake(false);});
+        const margins = joinOffer ? ["5%", "2%", "0%"] : ["5%"];
+        const placed = margins.some(margin => ["right", "left"].some(x => ["top", "bottom"].some(y => {
+          for (const k of ["left", "right", "top", "bottom"]) b.style[k] = k === x || k === y ? margin : "auto";
+          const rect = b.getBoundingClientRect();
+          if (occupied.some(o => rect.left < o.right && rect.right > o.left &&
+              rect.top < o.bottom && rect.bottom > o.top)) return false;
+          if (!joinOffer || !card.shadowRoot?.elementFromPoint) return true;
+          // The round lens can clip a corner even when its rectangular bounds fit.
+          return [rect.left + 7, rect.right - 7].every(left =>
+            [rect.top + 7, rect.bottom - 7].every(top =>
+              b.contains(card.shadowRoot.elementFromPoint(left, top))));
+        })));
+        if (!placed && joinOffer && s.request && !s.request.classList.contains("show")) {
+          // The pat remains a stable target on very small screens. Use the
+          // request-chip styling above the LCD while no care request is shown.
+          s.screen.after(b);
+          b.style.cssText = "";
+          b.classList.add("request", "show");
+          b.addEventListener("click", event => {
+            if (!event.detail || !card._swiped) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          }, {capture:true});
+          const rect = b.getBoundingClientRect();
+          const hit = card.shadowRoot?.elementFromPoint?.(rect.x + rect.width / 2, rect.y + rect.height / 2);
+          if (!hit || !b.contains(hit)) b.remove();
+        } else if (!placed) b.remove();
+        if(joinOffer)later(1600,()=>{layer.replaceChildren();keepsake(false);});
       }
       return b;
     }
@@ -213,20 +238,22 @@ const TogetherScenes = (() => {
     }
     // On a frozen bench a short-lived overlay must explicitly give the
     // screen back. Leave the pet free for the card's next reaction.
-    function rest() {
+    function rest({ visiting = false } = {}) {
       clear();
-      if (ready() && card._patOn(s)) keepsake(false);
+      if (visiting || ready() && card._patOn(s)) keepsake(false);
     }
     // The return gesture uses the full floor. Between interactions and at
     // bedtime the same objects sit beside the pet, clear of the hideout.
     function keepsake(arrival) {
       state.painted = state.view?.revision;
       const last = E.route(state.view?.outcome);
-      if (last == null || (!arrival && s.habitatHome?.spots?.[1]?.id)) return;
+      if (last == null) return;
       const stage = state.view.tier;
       const shelf = part(layer, "keepsake");
       shelf.dataset.stage = stage;
       shelf.dataset.route = last;
+      shelf.dataset.world = PlayCatalog.worldOf[id];
+      shelf.classList.toggle("resting-keepsake", !arrival);
       if (wild) return scene.keepsake(shelf, last, stage, arrival, state.layout);
       const put = (src, x, y, size, angle) => picture(shelf, src, x, y, size, angle);
       if (bird) {
@@ -239,7 +266,10 @@ const TogetherScenes = (() => {
         if (last) {
           const rim = put(prop(kit.detail), x, 79, size);
           if (arrival) motion(rim, [{}, {top:"82%", offset:.72}, {}], 840);
-          if (stage >= 2) put(prop(kit.alternate), x, 82, size * .56);
+          if (stage >= 2) {
+            put(prop(kit.alternate), x-7, 82, size * .48, -13);
+            put(prop(kit.alternate), x+7, 81, size * .48, 13);
+          }
         } else {
           const branch = put(prop(kit.gift), x + 3, 77, size, 52);
           branch.style.zIndex = "-1";
@@ -256,11 +286,11 @@ const TogetherScenes = (() => {
           put(prop(kit.alternate), x, 76, 27);
           const cap = put(mushroom, x - (stage >= 2 ? 5 : 0), 64, 16);
           if (arrival) motion(cap, [{rotate:"-20deg"}, {rotate:"28deg"}, {}], 1060);
-          if (stage >= 2) put(mushroom, x + 7, 62, 14, 16);
+          if (stage >= 2) put(prop(kit.gift), x + 7, 81, 17, -29);
           if (stage === 3) put(prop(kit.detail), x, 84, 22);
         } else {
-          if (stage >= 2) put(prop(kit.gift), x - 5, 80, 20, 51);
-          if (stage === 3) put(prop(kit.detail), x - 8, 86, 18);
+          if (stage >= 2) put(basket, x - 5, 81, 25);
+          if (stage === 3) put(prop(kit.detail), x - 11, 79, 14);
           const cone = put(prop(kit.gift), x + (stage === 1 ? 0 : 5), stage === 1 ? 77 : 72, 22, -26);
           if (arrival) motion(cone, [{left:"58%", rotate:"-184deg"}, {top:"68%"}, {}], 900);
         }
@@ -269,6 +299,18 @@ const TogetherScenes = (() => {
     let storage;
     try { storage = localStorage; } catch { /* unavailable */ }
     let invite = E.invitations(storage, ref);
+    // A pet nobody has played with yet gets its first invitation at the first
+    // calm opening. Once the player has opened the activity (even without
+    // finishing it) the ordinary cadence takes over.
+    const seenKey = "together-seen-" + ref;
+    state.early = () => state.view?.revision === 0 && !s.sick &&
+      !(() => { try { return !!storage?.getItem(seenKey); } catch { return false; } })();
+    const visitLine = route => R.prompt({
+      id, phase: "done", route, ending: route ? "curl" : "catch",
+    });
+    // true: an offer is on the screen and today's invitation is spent. "spent":
+    // today's invitation is already used, only the keepsake is drawn. Anything
+    // else (not ready, no free corner for Join): nothing was spent.
     function visit(newDay = false) {
       if (!ready() || s.statusOpen || state.extraAction) return;
       clear();
@@ -276,16 +318,16 @@ const TogetherScenes = (() => {
 
       if (newDay) invite = E.invitations(storage, ref);
       const invitation = invite(
-        options.date(), 2, E.route(state.view?.preference));
+        options.date(), 2, E.route(state.view?.preference), true);
       if (!invitation) {
         keepsake(false);
-        message(last == null ? "" : R.prompt({id, phase: "done", route: last}));
-        return;
+        message(last == null ? "" : visitLine(last));
+        return "spent";
       }
       const {suggestion} = invitation;
       if (last != null) {
         keepsake(true);
-        message(R.prompt({ id, phase: "done", route: last }).replace(" for next time.", " from last visit."));
+        message(visitLine(last).replace(" for next time.", " from last visit."));
       } else {
         show("invite");
         message(wild ? kit.invite : bird ? "A spare twig! Join Bird at the nest." : "A cone for you. Help stock the pantry.");
@@ -293,6 +335,13 @@ const TogetherScenes = (() => {
       const item = suggestion ?? last ?? 0;
       const src = wild ? prop(item ? kit.alternate : kit.gift) : item ? (bird ? prop(kit.alternate) : mushroom) : prop(kit.gift);
       const b = offer("Join", src, join);
+      if (!b.isConnected) {
+        // No free corner: the player cannot use it, so it is not spent.
+        clear();
+        message("");
+        return;
+      }
+      invitation.spend();
       b.setAttribute("aria-label", title);
       b.setAttribute("aria-description", R.routes[id][item] + " offered. Both choices available.");
       return true;
@@ -363,13 +412,19 @@ const TogetherScenes = (() => {
         return;
       }
       if (!ready()) return clear();
-      clear();
       const eat = key === "feed", label = eat ? kit.eat : kit.rinse;
+      const action = {label, act: () => extra(key)};
+      if (!options.warm && eat && card._togetherIdle(s, "meal")) {
+        // Leave the meal's extra play in Status while Join is on the LCD.
+        state.extraAction = action;
+        return;
+      }
+      clear();
       const src = prop(eat ? kit.meal : kit.wash);
       message(label + " for a little extra play.");
       // At the smallest size a scaled pet can leave less than 44px on
       // either side. Status keeps the same voluntary action reachable.
-      state.extraAction = {label, act: () => extra(key)};
+      state.extraAction = action;
       offer(label, src, state.extraAction.act);
     }
     function toss() {
@@ -391,46 +446,46 @@ const TogetherScenes = (() => {
     }
     function line() {
       if (state.round.phase === "done") {
-        const notice = {
-          saving: "Saving…", retry: "Save unconfirmed. Choose Retry.",
-          conflict: "Another turn saved. Yours wasn’t added.",
-          unsaved: "Finished here. Couldn’t save.",
-          local: "Finished here. Saving unavailable.",
-        }[state.status];
-        if (notice) return notice;
+        return {
+          saving: "Saving…", retry: "Tap Save",
+          conflict: "Another turn saved.",
+          unsaved: "Couldn’t save.",
+          local: "Saving unavailable.",
+          saved: "Saved",
+        }[state.status] || "";
       }
       return R.prompt(state.round);
     }
-    function begin(layout) {
+    function refreshFinish() {
+      const panel = s.activity.panel;
+      panel.dataset.beat = finishBeat();
+      panel.querySelector(".dock").setAttribute("aria-disabled", String(state.status === "saving"));
+      card._activityUpdate(s, {keepBoard: true});
+    }
+    const finishBeat = () => ["retry", "unsaved", "conflict", "local"].includes(state.status) ? "retry" : "done";
+    function begin(layout, lead) {
       session?.close();
       session = E.open({
         species: id, entity_id: s.ids["sensor.life_stage"], pet_ref: ref, stage,
-        view: state.view, layout, active: () => available() && s.activity?.id === "species-play",
-        send: data => state.send(data),
-        update(status, saved) {
+        view: state.view, layout, lead, active: () => available() && s.activity?.id === "species-play",
+        send: async data => state.send(data),
+        update(_status, saved) {
           card._stop(s, {key: "woodland.save"});
           if (saved && state.view && saved.revision >= state.view.revision) s.house.gameplay.together = saved;
-          if (status === "saved") {
-            // Do not restart the celebration when the receipt arrives.
-            s.activity.panel.querySelector('[role="status"]').textContent = line();
-            s.activity.panel.querySelector(".dock").disabled = false;
-            card._modeSync(s);
-          } else {
-            clear();
-            card._activityUpdate(s);
-          }
+          refreshFinish();
         },
       });
     }
-    function join() {
-      if (!ready()) return;
-      if (!card._freeBody(s, { status: false })) return;
+    function join(picker = false) {
+      if (!(picker ? available() : ready())) return;
+      if (!card._freeBody(s, { status: false, picker })) return;
       if (s.screen.classList.contains("show-status")) card._toggleStatus(s);
       clear();
       begin(state.layout);
       const ok = card._activityOpen(s, {
         id: "species-play", from: start, title, scene: true,
-        text: line, buttons, render: board,
+        heading: () => state.round.phase === "done" ? R.prompt(state.round) : title,
+        text: line, buttons, render: board, holdCapFocus: true,
         close: reason => {
           session?.close();
           session = null;
@@ -440,6 +495,7 @@ const TogetherScenes = (() => {
         },
       });
       if (!ok) { session?.close(); session = null; return; }
+      try { storage?.setItem(seenKey, "1"); } catch { /* mounted visit only */ }
       options.playing?.(true);
       message("");
       card._habitatSync(s);
@@ -450,17 +506,20 @@ const TogetherScenes = (() => {
         return;
       }
       if (action === "restart") {
-        if (state.status === "saving") return;
-        begin(R.replay(state.round).layout);
+        if (state.status === "saving" || state.status === "retry") return;
+        const again = R.replay(state.round);
+        begin(again.layout, again.lead);
       } else if (!session.play(action)) return;
-      clear();
+      const retry = action === "retry";
+      if (!retry) clear();
       const next = state.round;
       if (next.phase === "done") state.layout = R.replay(next).layout;
       if (state.status === "saving") {
         const current = session;
         card._later(s, 8000, () => current.timeout(), {...group, key: "woodland.save"});
       }
-      card._activityUpdate(s);
+      if (retry) refreshFinish();
+      else card._activityUpdate(s);
       if (next.phase === "toss") later(1300, () => {
         if (state.round === next) {
           session.endToss();
@@ -470,6 +529,7 @@ const TogetherScenes = (() => {
     }
     const basket = BASE + "/ui/deco_item_basket.png";
     const icons = { Toss: maple };
+    const shellIcons = { a: "icon_mode_left", b: "icon_mode_right", toss: "icon_play" };
     if (bird) Object.assign(icons, { Twig:prop(kit.gift), Grass:prop(kit.alternate), Tuck:feather });
     if (id === "squirrel") Object.assign(icons, { Cone:prop(kit.gift), Cap:mushroom, Rack:prop(kit.alternate), Basket:basket });
     function buttons() {
@@ -477,7 +537,8 @@ const TogetherScenes = (() => {
       const slots = [];
       const slot = (action, cap, icon, keys, label = cap) =>
         ({ label, cap, icon: !options.warm && Object.hasOwn(icons,icon) ?
-          (action==="a"?"icon_mode_left":action==="b"?"icon_mode_right":"icon_mode_keep") : icon, keys, get disabled() { return state.status === "saving"; },
+          shellIcons[action] || "icon_mode_keep" : icon, keys,
+          get disabled() { return state.status === "saving" || action === "restart" && state.status === "retry"; },
           act: () => move(action) });
       if (r.phase === "feather") slots[4] = slot("tuck", "Tuck", "Tuck", ["x"], "Tuck in the feather");
       else if (r.phase === "done") slots[4] = slot("toss", "Toss", "Toss", ["t"], world.toy === "woodland_mapleseed" ? "Toss maple seed" : "Toss toy");
@@ -494,10 +555,15 @@ const TogetherScenes = (() => {
             [key, "Arrow" + side], label);
         }
       }
-      if (state.status === "retry" && r.phase === "done")
-        slots[5] = slot("retry", "Retry", "icon_mode_undo", ["y"], "Retry saving");
+      // A mastered pet may lead. The shell keeps the same eight buttons.
+      if (r.lead === 0 && r.phase === (id === "fox" ? "hide" : "choose"))
+        slots[id === "fox" ? 0 : 2] = slot("x", "Lead", "icon_mode_special", ["x"], "Let the pet lead");
+      if (["retry", "saving"].includes(state.status) && r.phase === "done")
+        slots[5] = slot("retry", "Save", "icon_mode_keep", ["y"], "Retry saving");
       else if (session.undo) slots[5] = slot("undo", "Undo", "icon_mode_undo", ["z"]);
-      if (r.phase !== "toss") slots[6] = slot("restart", r.phase === "done" ? "Again" : "Reset", "icon_mode_restart", ["r"]);
+      if (r.phase !== "toss") slots[6] = r.phase === "done"
+        ? slot("restart", "Replay", "icon_mode_restart", ["r"], "Play again")
+        : slot("restart", "Reset", "icon_mode_restart", ["r"]);
       return slots;
     }
 
@@ -509,7 +575,7 @@ const TogetherScenes = (() => {
       const tap = button("", () => card._modeClick(s, slot), "dock " + cls);
       tap.setAttribute("aria-label", control.label);
       tap.dataset.slot = slot;
-      tap.disabled = control.disabled;
+      tap.setAttribute("aria-disabled", String(control.disabled));
       Object.assign(tap.style, { left: x + "%", top: y + "%" });
       box.append(tap);
       return tap;
@@ -521,8 +587,15 @@ const TogetherScenes = (() => {
     }
     // Give the opening pair one baseline in every world. The art and
     // caption belong to the button so they move together on a press.
+    function leadTap(box, slot, x, y, cls = "") {
+      const tap = dock(box, slot, x, y, "lead-tap " + cls);
+      const label = document.createElement("span");
+      label.textContent = "Lead";
+      tap.append(label);
+    }
     function choice(box) {
       actor(box, "invite", 18, 59, 34);
+      if (state.round.lead === 0) leadTap(box, 2, 18, 60);
       const preferred = E.route(state.view?.preference);
       R.routes[id].forEach((name, i) => {
         const selected = preferred === i;
@@ -668,27 +741,35 @@ const TogetherScenes = (() => {
       if (bird) {
         const pet = actor(box, null, 46, 55, 48);
         pet.style.zIndex = "2";
-        const twig = !r.route && token(box, icons.Twig, 59, 75, 43, 52);
+        const twig = !r.route && token(box, icons.Twig, 54, 75, 46, r.anchor ? 61 : 39);
         if (twig) twig.style.zIndex = "1";
         const rim = token(box, prop(kit.detail), 46, 76, 51);
-        if (r.route) token(box, icons.Grass, 46, 78, 28);
+        if (r.route) {
+          part(box, "strand across", 31, 70);
+          token(box, icons.Grass, 36, 76, 21, -18);
+          token(box, icons.Grass, 56, 76, 21, 18);
+        }
         const plume = token(box, feather, 67, 68, 18, -12);
         motion(plume, [{ left: "80%", top: "47%" }, { left: "67%", top: "68%", offset: .35 }, {}], 1100);
-        motion(pet, [{ top: "48%" }, { top: "60%" }, { top: "39%" }, { top: "56%" }, {}], 1340);
+      motion(pet, [{ top: "54%" }, { top: "60%" }, { top: "51%" }, { top: "56%" }, {}], 1340);
         for (const el of [rim, twig].filter(Boolean)) {
           motion(el, [{}, { top: "80%" }, {}, { top: "79%" }, {}], 1340);
         }
       } else {
         const x = station(r.nook);
         const rack = station(1 - r.nook);
-        token(box, icons.Rack, rack, 71, 25);
-        token(box, mushroom, rack, 59, 18);
+        // The tall drying rack and its caps sit below the Toss hit area,
+        // even when the selected nook puts them at the right station.
+        token(box, icons.Rack, rack, r.route ? 81 : 75, r.route ? 25 : 21);
+        token(box, mushroom, rack, r.route ? 71 : 67, r.route ? 18 : 14);
+        if (r.route) token(box, mushroom, rack-9, 76, 13, -15);
         part(box, "nook", x, 77);
-        token(box, prop(kit.detail), x, 72, 23);
+        if (!r.route) token(box, basket, x, 80, 30);
+        token(box, prop(kit.detail), x, 76, r.route ? 20 : 25);
         fall(box, x, 74);
-        const lid = token(box, prop(kit.meal), x, 66, 18, 31);
-        motion(lid, [{ left: "35%", top: "55%" }, { top: "41%", offset: .36 },
-          { top: "70%", offset: .61 }, { top: "62%" }, {}], 1320);
+        const lid = token(box, prop(kit.meal), x, 73, 16, 31);
+        motion(lid, [{ left: "35%", top: "55%" }, { left: "46%", top: "41%", offset: .36 },
+          { left: "59%", top: "71%", offset: .61 }, {}], 1320);
         const pet = actor(box, "head", 24, 63, 44);
         motion(pet, [{ opacity: 0 }, { opacity: 0, offset: .73 },
           { opacity: 1, top: "64%", offset: .74 }, { top: "51%" }, {}], 1600);
@@ -703,23 +784,34 @@ const TogetherScenes = (() => {
             { opacity: 1, left: "24%", offset: .99 }, { opacity: 0 }], 1190);
         }
       }
-      const heart = token(box, BASE + "/ui/stat_heart_full.png", bird ? 25 : 11, 37, 9);
-      motion(heart, [{ opacity: 0 }, { top: "54%", opacity: 0, offset: .7 }, { top: "35%", opacity: 1 }, {}], 1750);
-      token(box, maple, 86, 39, 16);
-      dock(box, 4, 86, 39, "single");
+      const heart = token(box, BASE + "/ui/stat_heart_full.png", bird ? 25 : 11, 48, 9);
+      motion(heart, [{ opacity: 0 }, { top: "58%", opacity: 0, offset: .7 }, { top: "46%", opacity: 1 }, {}], 1750);
+    }
+    function finishBoard(box, r) {
+      const art = part(box, "finish-art");
+      if (wild) scene.board(art, r, E.route(state.view?.preference));
+      else finish(art, r);
+      // Toss stays on the full LCD. The result scene can make room for
+      // the heading without changing the target or the in-flight toy.
+      const [x, y] = id === "bananaslug" ? [17, 81] : WorldScenes.kits[id] ? [84, 40] : [86, 39];
+      token(box, maple, x, y, 16).classList.add("front");
+      dock(box, 4, x, y, "single");
     }
     function board(box) {
       const r = state.round;
       const panel = box.parentElement;
       panel.classList.add("together-game");
       panel.dataset.world = PlayCatalog.worldOf[id];
-      panel.dataset.beat = r.miss ? "retry" : r.phase;
+      panel.dataset.beat = r.phase === "done" ? finishBeat() : r.miss ? "retry" : r.phase;
+      panel.dataset.finish = r.phase === "done" ? (id === "bananaslug" ? "low-toy" : "side-toy") : "";
       box.classList.remove("field-play");
       part(box, "mat");
       if (r.phase === "choose") choice(box);
-      else if (wild && r.phase !== "toss") scene.board(box, r, E.route(state.view?.preference));
-      else if (r.phase === "done") finish(box, r);
-      else if (r.phase === "toss") flight(box);
+      else if (r.phase === "done") finishBoard(box, r);
+      else if (wild && r.phase !== "toss") {
+        scene.board(box, r, E.route(state.view?.preference));
+        if (r.lead === 0 && r.phase === "hide") leadTap(box, 0, 50, 60, "slim");
+      } else if (r.phase === "toss") flight(box);
       else if (r.phase === "feather") {
         const pet = actor(box, "work", 38, 60, 57);
         motion(pet, [{ top: "54%" }, { top: "63%" }, {}], 650);

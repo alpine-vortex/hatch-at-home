@@ -1065,13 +1065,21 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
   attribute; its keepsake find is the `keepsake` attribute (neither kept in history).
 - **Calls:** when hunger or happiness drops below 25, energy below 20, a poop
   sits for 8 hours, or it gets sick, the pet calls. You have 20 minutes to
-  answer (feed, play, lights out, clean, medicine). A missed call is a
+  answer (feed, play, lights out, clean, medicine). The first call about a poop
+  is the one exception: it stays open for 4 hours, so a miss comes 12 hours after
+  the poop (awake time; sleep does not count). The mess itself starts to cost
+  health and risk sickness at 11 hours, an hour before that call can be missed,
+  so cleaning inside the 4 hours still matters. A missed call is a
   **care miss**. After a miss, it won't count another miss for it until the stat
   recovers above 40, but if the need lasts it asks again every 4 hours.
 - **Fake calls:** now and then it whines when nothing is really wrong. *Scold*
   raises discipline. *Praise* during a fake call spoils it. Scolding for
-  nothing makes it sad. Ignoring a fake call is not a care miss.
-  A whine and a real plea to play often look alike: the hearts are the best clue.
+  nothing makes it sad. Ignoring a fake call is not a care miss. A fake call and
+  every call but that first one about a poop keep the 20 minutes.
+  Look for the grin on the card. The pet only tries it at 60 happiness or more.
+  When it asks for company, tap **Play** or choose **Keep company** on the
+  phone. This raises happiness by 20 points, to at least 40, even when the
+  pet is too tired for a game. Its daily play wish stays open for a game.
 - **Discipline:** the more of it, the less the pet whines: at 100 it whines a
   quarter as often (never not at all). It fades slowly while the pet is awake,
   about 4 points a day, so the habit needs a reminder now and then. Scolding a
@@ -1082,8 +1090,10 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
   2, then nothing), and after the day's first three, only a touch. It can't
   stand in for play. The first praise of the day from each person can earn
   bond even at full happiness. Later praise needs to help or reinforce care.
-- **Poop:** a meal comes out about 2 hours later. Poop older than 10 hours slowly
-  costs health and may make it sick. *Clean* flushes it.
+- **Poop:** a meal comes out about 2 hours later. The pet asks to be cleaned once
+  a poop has waited 8 hours awake, and that first call stays open for 4 hours. A
+  poop older than 11 hours slowly costs health and may make it sick. A poop does
+  not get older while the pet sleeps. *Clean* flushes it.
 - **Sleep:** bedtime 23:00, wake 07:00 (change both in the options). Lights-out puts it
   to bed; outside sleep hours that's a nap that ends when it's rested. Left up
   past bedtime, it dozes off on its own after an hour with no penalty. Turning
@@ -1529,7 +1539,7 @@ button, or under Settings → Automations & scenes → Blueprints → Import, fr
 - Quiet hours (22:00–07:00 by default) mute the sound, not the lamps.
 - After a response, further calls are ignored for the cooldown (30 minutes by
   default). Fast-forward calls are ignored.
-- A fake call (see "How the pet works") looks the same as a real one, here too.
+- The lamps respond the same way to a whine and a real call. Check the card for a grin.
 
 ### Let the pet notice things (house moment blueprint)
 

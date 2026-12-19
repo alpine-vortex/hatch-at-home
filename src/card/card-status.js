@@ -1,4 +1,35 @@
 class HatchPetCardStatus extends HatchPetCardMoment {
+  // A small down mark in the right margin of the status box while more of the page lies below
+  // (the meters can fill the box, with the rest out of sight). It follows the real overflow: the
+  // box's scroll, its size and each block's size, and gone at the end. Made with the first page
+  // drawn; `_statusCueWatch` (from `_setStatus`) moves the observer to the page just written.
+  _statusCue(s) {
+    const box = s.status;
+    if (!box) return;
+    if (!s.cue) {
+      const cue = document.createElement("i");
+      cue.className = "scrollcue";
+      cue.hidden = true;
+      cue.setAttribute("aria-hidden", "true");
+      box.after(cue);
+      s.cue = cue;
+      const check = () => this._statusCue(s);
+      box.addEventListener("scroll", check, { passive: true });
+      box.addEventListener("load", check, true); // a picture settling moves the end
+      s.cueSize = new ResizeObserver(check);
+      s.cueMade = new MutationObserver(() => this._statusCueWatch(s)); // a block added or taken away
+    }
+    s.cue.hidden = box.scrollHeight - box.clientHeight - box.scrollTop <= 3;
+  }
+
+  _statusCueWatch(s) {
+    this._statusCue(s);
+    s.cueMade.observe(s.status, { childList: true });
+    s.cueSize.disconnect();
+    s.cueSize.observe(s.status);
+    for (const block of s.status.children) s.cueSize.observe(block);
+  }
+
   _renderStatus(s, log) {
     if (s.laySheet) {
       this._renderLaySheet(s);
@@ -34,17 +65,19 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       const v = Number.parseFloat(this._state(s, `sensor.${key}`)?.state);
       return Number.isFinite(v) ? v : null;
     };
-    const hearts = (v, full = Infinity) => {
+    const hearts = (v, full = null) => {
       if (v === null) return "–";
-      // 4 hearts, in halves, to the nearest; a pet the server calls full is full.
-      const halves = v >= full ? 8 : Math.round(v / 12.5);
+      // Reserve the last half of the fullness meter for the server's feeding decision.
+      const rounded = Math.round(v / 12.5);
+      const halves = full === null ? rounded : full ? 8 : Math.min(7, rounded);
       const img = (n) => `<img src="${BASE}/ui/stat_heart_${n}.png?v=${VERSION}" alt="">`;
       let out = "";
       for (let i = 0; i < 4; i++) {
         const left = halves - i * 2;
         out += img(left >= 2 ? "full" : left === 1 ? "half" : "empty");
       }
-      return `<span class="hearts" role="img" aria-label="${Math.round(v)} of 100">${out}</span>`;
+      const meaning = full === null ? "" : full ? ", full" : ", can eat";
+      return `<span class="hearts" role="img" aria-label="${Math.round(v)} of 100${meaning}">${out}</span>`;
     };
     const stageAttrs = this._state(s, "sensor.life_stage")?.attributes || {};
     const traits = (stageAttrs.traits || []).map((t) => traitLabel(t, stageAttrs.trait_levels?.[t],
@@ -111,7 +144,8 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       : (moodNow?.attributes.requests || []).find((r) => r !== "lay_egg" && WANT_WORDS[r]
         && this._state(s, `button.${r}`));
     const want = s.asleep || isEgg ? null
-      : (String(wantKey).startsWith("call_") && WANT_WORDS[wantKey]) || WANT_WORDS[wantsNow]
+      : (s.calling && this._canComfortPlay(s) && "company · tap Play")
+        || (String(wantKey).startsWith("call_") && WANT_WORDS[wantKey]) || WANT_WORDS[wantsNow]
         || (isHeavy(value("weight")) ? "a game, to run it off" : null);
     // How care is going, beside the upbringing it shapes (top10 4a; was in settings).
     const careMisses = this._state(s, "sensor.care_misses");
@@ -140,29 +174,40 @@ class HatchPetCardStatus extends HatchPetCardMoment {
     // How that kind of creature is built (species.json `field_note`): a species fact, so every
     // hatched stage, never the egg (its `s.species` is the world's first, not the egg's own).
     const fieldNote = !isEgg && typeof s.species?.field_note === "string" ? s.species.field_note : "";
+    const furnish = !s.asleep && !s.calling && !s.sick && s.house?.gameplay?.habitat;
+    const journalLink = `<button class="jlink">Journal${isEgg ? " ›" : ""}</button>`;
+    const homeLinks = `<div class="status-home-links">${furnish
+      ? '<button class="furnishlink">Furnish</button>' : ""}${journalLink}</div>`;
+    const need = want ? row(null, "would like", `<span>${escape(want)}</span>`)
+      .replace('class="row"', 'class="row needrow"') : "";
+    const urgent = s.sick || s.calling || wantsNow === "sick" || String(wantKey).startsWith("call_");
     const html = isEgg ? `
       ${band}
       ${bond ? row(null, "you two", bondHearts(bond.level)) : ""}
       ${eggRow}
       ${nameRow}
       ${this._memoryLinkHtml(s)}
-      <button class="jlink">journal ›</button>
+      ${journalLink}
       <div class="status-feedback" role="status" aria-live="polite" hidden></div>` : `
       ${band}
+      ${urgent ? need : ""}
+      <div class="status-care">
+        ${row("icon_feed", "fullness", hearts(value("hunger"), foodFull(this._state(s, "sensor.hunger"))))}
+        ${row("icon_play", "happiness", hearts(value("happiness")))}
+        ${row("stat_energy", "energy", bar(value("energy")))}
+      </div>
+      ${homeLinks}
       ${restNow ? `<div class="stoday restnow">${REST_LABEL}</div>` : ""}
       ${today ? `<div class="stoday">${escape(today)}</div>` : ""}
-      ${want ? row(null, "would like", `<span>${escape(want)}</span>`) : ""}
+      ${urgent ? "" : need}
       ${stageAttrs.wish && WISHES[stageAttrs.wish.kind] ? row(null, "wish", stageAttrs.wish.granted
         ? `<span>♥ came true!</span>` : `<span>♡ ${escape(this._wishLine(stageAttrs.wish, s)[1])}</span>`) : ""}
       ${bond ? row(null, "you two", bondHearts(bond.level)) : ""}
-      ${row("icon_feed", "hunger", hearts(value("hunger"), FEED_FULL_AT))}
-      ${row("icon_play", "happy", hearts(value("happiness")))}
-      ${row("stat_energy", "energy", bar(value("energy")))}
       ${row("stat_health", "health", bar(value("health")))}
       ${row("stat_discipline", "discipline", bar(value("discipline")))}
       ${social > 0 && !isEgg ? row("stat_heart_full", "friends", socialHearts(social)).replace('class="row"', 'class="row friendsrow" role="button" tabindex="0"') : ""}
       ${row(null, "weight", `<span>${weightLabel(value("weight"))}</span>`)}
-      ${row(null, traits.length > cap ? "traits" : `traits ${traits.length}/${cap}`, `<span>${traits.length ? traits.join(" · ") : "none yet"}</span>`)}
+      ${row(null, traits.length > cap ? "traits" : `traits ${traits.length}/${cap}`, `<span class="status-detail">${traits.length ? traits.join(" · ") : "none yet"}</span>`)}
       ${nextTrait ? row(null, "learning", `<span class="tnext">${traitIcon(nextTrait[0])}` +
         `<span class="tname">${escape(nextTrait[0].replaceAll("_", " "))}</span>${bar(Math.round(nextTrait[1] * 100))}</span>`) : ""}
       ${stageAttrs.upbringing ? row(null, adult ? "raised" : "growing up", `<span>${escape(stageAttrs.upbringing)}</span>`) : ""}
@@ -172,14 +217,11 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       ${fieldNote ? row(null, "nature", `<span>${escape(fieldNote)}</span>`).replace('class="row"', 'class="row naturerow"') : ""}
       ${this._togetherLinks?.(s,escape) || ""}
       ${nextStage ? row(null, nextStage[0], `<span>${nextStage[1]}</span>`) : ""}
-      ${nextEgg ? row(null, "next egg", `<span>${escape(nextEgg)}</span>`) : ""}
+      ${nextEgg ? row(null, "next egg", `<span class="status-detail">${escape(nextEgg)}</span>`) : ""}
       ${layLink ? `<button class="laylink">${SETUP_COPY.layLink}</button>` : ""}
       ${nameRow}
       <div class="log">${lines.join("") || "<div>all new here ♪</div>"}</div>
       ${this._memoryLinkHtml(s)}
-      <button class="jlink">journal ›</button>
-      ${!s.asleep && !s.calling && !s.sick && s.house?.gameplay?.habitat
-        ? '<button class="furnishlink">Furnish ›</button>' : ""}
       <div class="status-feedback" role="status" aria-live="polite" hidden></div>`;
     if (!this._setStatus(s, html)) return;
     // The friends row says what it counts (UX8 F9); the tap is not a tap on the screen behind.

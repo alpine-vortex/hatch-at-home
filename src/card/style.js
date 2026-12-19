@@ -599,6 +599,9 @@ const STYLE = `
   .game .hc.sunk::after { content: none; }
   .game .hc.legal { box-shadow: inset 0 0 0 2px #3a2a1a; }
   .game .hc.lit { box-shadow: inset 0 0 0 3px #fffdf5, inset 0 0 0 5px #3a2a1a; background: rgba(255, 253, 245, 1); }
+  .game .hopb[data-armed] .hc.legal { outline: 2px dashed #3a2a1a; outline-offset: -3px; }
+  .game .hopb[data-picking] .hc.lit { box-shadow: inset 0 0 0 3px #fffdf5, inset 0 0 0 6px #3a2a1a; outline: none; }
+  .game .hopb[data-armed] .hgrid:focus-visible { outline: 2px dashed #fffdf5; outline-offset: 2px; }
   /* Ship 4a's twist cells (CSS, no art): a stump's rings (the second pair mossy, so two pairs tell apart) and a
      striped rug. They never sink, and keep their look when lit (the ring of .lit is drawn over it). */
   .game .hc.stump, .game .hc.stump.lit { border-radius: 50%; border-color: rgba(58, 42, 26, .6);
@@ -743,9 +746,15 @@ const STYLE = `
     --from: -25%; --stop: calc(5% + var(--edge, 0%)); --to: 112%; }
   .season .vis.rtl { --from: 112%; --stop: calc(95% - var(--edge, 0%) - var(--px, 2px) * 18); --to: -25%; }
   .season .vis img { position: static; display: block; width: 100%; }
-  .season .vis.flap img + img { position: absolute; inset: 0; }
-  .season .vis.flap img { animation: fl-frame-a .5s steps(1) infinite; }
-  .season .vis.flap img + img { animation-name: fl-frame-b; }
+  /* Woodland's room is full of browns and greens, and a visitor is 36px of it: a cream rim and a thin dark
+     halo (filters, so no animation and the same still under reduced motion) lift it off any backdrop. */
+  .season .vis[data-visitor^="woodland/"] img {
+    filter: drop-shadow(1px 0 0 #fff4cf) drop-shadow(-1px 0 0 #fff4cf) drop-shadow(0 1px 0 #fff4cf)
+      drop-shadow(0 -1px 0 #fff4cf) drop-shadow(0 0 2px #1d140c);
+  }
+  .season .vis.flap > :nth-child(2) { position: absolute; inset: 0; }
+  .season .vis.flap > * { animation: fl-frame-a .5s steps(1) infinite; }
+  .season .vis.flap > :nth-child(2) { animation-name: fl-frame-b; }
   .season .vis.in { animation: v-in var(--in-ms, 1.4s) ease-out both; }
   .season .vis.out { animation: v-out var(--in-ms, 1.4s) ease-in both; }
   .season .vis.cross { animation: v-cross var(--in-ms, 1.4s) linear both; }
@@ -756,13 +765,20 @@ const STYLE = `
   /* A party guest (plan 7.3): the hat's 6 cells on top; over the party's props (the cake, the balloons). */
   .season .vis.party.fly { margin-top: calc(var(--px, 2px) * -6); }
   .season .vis.party, .season .sfly.party { z-index: 2; }
+  .season .vis.party.hatted { margin-top: 0; }
+  /* The porthole gives the gull a lower flight path and keeps its cake greeting to two lines. */
+  .compact .porthole .season .vis.party.vis-gull { top: 56%; }
+  .compact .porthole .screen:has(> .season > .vis.party.vis-gull) > .bubble { max-width: 72%; }
+  .compact .pad .season .vis.party.vis-dragonfly { top: 46%; }
+  .season .vis .hatframe { position: relative; display: block; }
+  .season .vis img.visit-hat { position: absolute; width: 44.444%; translate: -50% -100%; }
   /* A stranger pet (plan 7.5): about 60% of the pet's size, the hat's pad on top (64 of 320 px). */
   .season .vis.petguest { width: 27%; }
   .season .vis.petguest.rtl { --stop: calc(97% - var(--edge, 0%) - 27%); }
   .season .vis.vis-shootingstar { top: 28%; } /* under the bubble, over the pet's head */
   /* The art faces right; leaving, it turns back the way it came. */
-  .season .vis.rtl img, .season .vis.ltr.out img { transform: scaleX(-1); }
-  .season .vis.rtl.out img { transform: none; }
+  .season .vis.rtl > *, .season .vis.ltr.out > * { transform: scaleX(-1); }
+  .season .vis.rtl.out > * { transform: none; }
   /* The basket (visitors v2 §3): 12 world cells wide on the floor line, bottom right
      (inside the porthole's corners), over the pet's tap box; its own tap box is 44 px at
      least. Not live (asleep, a call, a neighbour's): taps go through to the screen. The
@@ -783,12 +799,15 @@ const STYLE = `
   .screen .project[data-side="right"] { left: auto; right: 2.5%; }
   .porthole .screen .project { left: calc(3% + var(--edge, 0%) * .6); width: 16%; } /* in from the round corner */
   .porthole .screen .project[data-side="right"] { left: auto; right: calc(3% + var(--edge, 0%) * .6); }
+  .screen .project[data-side="ledge"], .porthole .screen .project[data-side="ledge"] {
+    left: 10%; bottom: 37%; width: 16%;
+  }
   .screen.night .project { filter: brightness(.85); }
   .screen.dim .project { filter: brightness(.5) saturate(.75); }
   .screen.faded .project { filter: brightness(.55) saturate(.8); }
   .screen:has(> .sitter:not([hidden]), .yparty) > .project,
   .screen:has(.season .vis.walk.ltr,
-    > .habitat-home:not([hidden]) > .habitat-spot:first-child > .habitat-object:not([hidden])) > .project:not([data-side="right"]),
+    > .habitat-home:not([hidden]) > .habitat-spot:first-child > .habitat-object:not([hidden])) > .project[data-side="left"],
   .screen:has(.season .vis.walk.rtl, > .basket:not([hidden]), > .reveal:not(.gift),
     > .habitat-home:not([hidden]) > .habitat-spot:nth-child(2) > .habitat-object:not([hidden])) > .project[data-side="right"] { opacity: 0; }
   .screen:is(.show-status, .fetching, .in-scene) > .project { visibility: hidden; }
@@ -857,6 +876,8 @@ const STYLE = `
   .yparty .yp-cake img { left: 0; bottom: 0; width: 100%; height: 100%; }
   @keyframes yp-bob { from { rotate: -2deg; } to { rotate: 2deg; } }
   .confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+  /* Birthday words sit above falling confetti without covering any tap targets. */
+  .screen:has(> .yparty):has(> .confetti) > .bubble { z-index: 3; pointer-events: none; }
   /* A bit is a full-height lane that slides down (translate) with the chip turning inside it. */
   .confetti i { position: absolute; top: 0; bottom: 0; left: var(--x); width: 5px;
     animation: confetti 2.6s linear var(--d) both; }
@@ -1525,6 +1546,38 @@ const STYLE = `
   .screen.lit.night .status, .screen.lit.dim .status, .screen.lit.faded .status { --sheet-bg: color-mix(in srgb, #e9e2c6 15%, #dffbf2); }
   .screen.lit .status, .screen.lit .shead { transition: none; }
   .screen.show-status .bubble { display: none; }
+  /* More status page below the box: a small mark in the right margin, beside the text and clear of
+     the buttons, gone at the end (card-status _statusCue). The lens's round corners cut the foot, so
+     there it sits higher and in the margin's middle. */
+  .scrollcue { position: absolute; z-index: 3; right: 2px; bottom: 6px; width: 9px; height: 6px;
+    background: #2f3a24; opacity: .85; clip-path: polygon(0 0, 100% 0, 50% 100%); pointer-events: none; }
+  .scrollcue[hidden], .screen:not(.show-status) .scrollcue { display: none; }
+  .porthole .scrollcue { right: calc(5.5cqw - 4px); bottom: 31%; }
+  .status-care { display: grid; grid-template-columns: 18px max-content minmax(0, 70px); gap: 2px 6px; flex: none; }
+  .status .status-care > .row.row { grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: inherit; }
+  .compact .status-care { grid-template-columns: 16px max-content minmax(0, 62px); gap: 2px 5px; }
+  .porthole .status-care {
+    grid-template-columns: 16px max-content minmax(0, 58px); gap: 2px 4px;
+    /* The middle of the lens is wide enough to show the full labels. */
+    margin-inline: calc(var(--sx, 12px) * -.35);
+  }
+  .porthole .status-care .hearts { gap: 1px; }
+  .status .status-home-links > button { min-width: 44px; padding-inline: 2px; }
+  .status-exit {
+    box-sizing: border-box; width: min(280px, calc(100% - 20px)); padding: 12px;
+    border: 3px solid #424631; border-radius: 9px; background: #e9e2c6; color: #2f3a24;
+    font: 400 15px/1.2 'Tiny5', monospace; box-shadow: 4px 4px 0 #2f3a2460;
+  }
+  .status-exit::backdrop { background: #17231880; }
+  .status-exit p { margin: 6px 0 10px; }
+  .status-exit div { display: flex; gap: 6px; }
+  .status-exit button {
+    flex: 1; min-width: 44px; min-height: 44px; padding: 3px 4px;
+    border: 1px solid currentColor; border-radius: 6px; background: #fff5df; color: inherit;
+    font: inherit; cursor: pointer;
+  }
+  .status-exit button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+  ha-card.bigtext .status-exit { font-size: 17px; }
   /* Power-on: a plain pale-green LCD with the logo, over everything on the screen. */
   .boot { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 14px; margin: 0; padding: 0; border: 0;
@@ -1569,6 +1622,8 @@ const STYLE = `
      viewport under 420 is, and big text) the label sits on its own line and the note runs full width below it. The wide card keeps the row. */
   .compact .row.naturerow, ha-card.bigtext .row.naturerow { grid-template-columns: 18px minmax(0, 1fr); row-gap: 2px; }
   .compact .row.naturerow > :last-child, ha-card.bigtext .row.naturerow > :last-child { grid-column: 1 / -1; }
+  /* In the narrow lens even “surprise” can run under the rim in Big Text. */
+  ha-card.bigtext.compact .porthole .row > .status-detail { grid-column: 1 / -1; overflow-wrap: anywhere; }
   .bar { height: 9px; border: 2px solid #2f3a24; padding: 1px; }
   .bar div { height: 100%; background: #2f3a24; }
   .hearts { letter-spacing: 2px; }
@@ -1581,12 +1636,19 @@ const STYLE = `
   /* A sheet row (UX fix 1, F5): the label takes the room, the switch sits at the right edge,
      so the switches line up in one column; no empty icon slot. */
   /* The friends row is a button (UX8 F9): a 44 px target, like every other control. */
+  /* What it would like, in full: no empty icon column, and a long word wraps rather than meeting the rim. */
+  .screen .status .row.needrow { grid-template-columns: auto minmax(0, 1fr); }
+  .screen .status .row.needrow > span:first-child:empty { display: none; }
+  .screen .status .row.needrow > span:last-child { overflow-wrap: anywhere; }
+  .porthole .screen .status .row.needrow, ha-card.bigtext.compact .screen .status .row.needrow { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .row.friendsrow { box-sizing: border-box; min-height: 44px; cursor: pointer; }
   .row.srow, .compact .row.srow { grid-template-columns: minmax(0, 1fr) fit-content(60%); }
   .srow > :last-child { justify-self: end; text-align: right; }
   /* The status view's gear and the settings sheet's back row and headings. */
   .shead { position: sticky; top: calc(var(--sy, 9px) * -1); z-index: 1; display: flex; align-items: center;
     margin-top: calc(var(--sy, 9px) * -1); padding-top: calc(var(--sy, 9px) - 6px); background: var(--sheet-bg); }
+  /* Let the focused confirmation and its explanation share the full LCD on narrow shells. */
+  .status:has(.erasenote) .shead { position: relative; top: auto; }
   /* The pet's head and name at the status band's left (UX fix 2, F10). */
   .who { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; }
   .whohead { flex: none; width: 28px; height: 28px; image-rendering: pixelated;
@@ -1748,6 +1810,11 @@ const STYLE = `
   .photo-dialog a { display: block; margin: 4px 0 8px; color: inherit; word-break: break-all; }
   .photo-dialog a[hidden], .photo-dialog p[hidden] { display: none; }
   .jlist .gt { padding-left: 10px; }
+  /* A retired parent's keepsake (its journal line): the activity's own pieces, then the line. */
+  .jlist .gk { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; padding-left: 10px; }
+  .jlist .gk .kart { display: inline-flex; flex: none; gap: 1px; }
+  .jlist .gk .kart img { height: 18px; width: auto; max-width: 28px; object-fit: contain; image-rendering: pixelated; }
+  .jlist .gk .kart:empty { display: none; }
   .ticon { width: 14px; height: 14px; object-fit: contain; vertical-align: -3px; margin-right: 2px;
     image-rendering: pixelated; }
   .tnext { display: flex; align-items: center; gap: 4px; min-width: 0; }
@@ -1758,7 +1825,7 @@ const STYLE = `
   .log { margin-top: 3px; font-size: 12px; opacity: .85; }
   .buttons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 6px; width: 100%; }
   .toy { display: flex; flex-direction: column; align-items: center; gap: 5px; border: none;
-    background: none; padding: 0; cursor: pointer; font: 400 13px 'Tiny5', monospace;
+    background: none; padding: 0; cursor: pointer; font: 400 13px/15px 'Tiny5', monospace;
     letter-spacing: .02em; border-radius: 12px;
     color: var(--d-ink); -webkit-tap-highlight-color: transparent; }
   .picon { image-rendering: pixelated; display: block; pointer-events: none; }
@@ -1887,12 +1954,39 @@ const STYLE = `
   .screen:has(> .askday.nopet) .pet, .screen:has(> .askday.nopet) .perch, .screen:has(> .askday.nopet) .ghost { visibility: hidden; }
   /* Big text reaches the pet's words too (F9). */
   ha-card.bigtext .bubble { font-size: 16px; }
+  /* Comfort and birthday lines on a compact shell (item 7). A party guest's line takes tighter rows, so its
+     foot stops above the guest's hat and the pet's head; a Big Text line (16px, three rows at the usual
+     width) gets a wider bubble, two rows, left 7%. The start stays put (higher, it runs under the bunting),
+     and a question or a game keeps its own width. tests/js/shell_slots.test.js. */
+  .compact .screen:has(> .season > .vis.party) > .bubble { padding-block: 3px; line-height: 1.12; }
+  .compact .season .vis.party.fly { top: 44%; } /* a flying guest hangs under the line, not behind it */
+  ha-card.bigtext.compact .screen:not(:has(> .askday, > .game:not([hidden]))) > .bubble {
+    left: 7%; max-width: 86%; padding-block: 3px; line-height: 1.12; }
   /* Big text reaches the game (UX fix 6, F10): the score, the guess labels and the picker. */
   ha-card.bigtext .game .gscore { font-size: 14px; }
   ha-card.bigtext.compact .game .gscore.two { font-size: 12px; }
   ha-card.bigtext .game .gpick.wrap button { font-size: 14px; }
   ha-card.bigtext .game .gpick.wrap.tight button { font-size: 13px; }
   ha-card.bigtext .game .gpick.wrap.snug button { font-size: 12px; }
+  .game .picker-note.energy { display: none; }
+  .game.activity-picker-paged[data-picker-page="games"][data-low-energy] {
+    grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: auto; gap: 3px;
+    padding-inline: 5%;
+  }
+  .game.activity-picker-paged[data-picker-page="games"] .picker-note.energy {
+    display: block; position: static; grid-row: 1; grid-column: 1 / -1; text-align: center;
+    padding: 2px 4px; font-size: 12px;
+  }
+  ha-card.bigtext .game.activity-picker-paged[data-picker-page="games"] .picker-note.energy { font-size: 13px; }
+  .porthole .game.activity-picker-paged[data-picker-page="games"][data-low-energy] { padding-inline: 3%; }
+  ha-card.bigtext .porthole .game.activity-picker-paged[data-picker-page="games"] .picker-note.energy { font-size: 12px; }
+  .game.activity-picker-paged[data-picker-page="games"][data-low-energy] .gpick [data-game] {
+    grid-row: 2; grid-column: span 2; min-height: 23px; padding: 2px 1px; font-size: 12px; line-height: 1.05;
+  }
+  .game.activity-picker-paged[data-picker-page="games"][data-low-energy] :is(.ghop, [data-picker-nav="games"]) { min-height: 44px; }
+  .game.activity-picker-paged[data-picker-page="games"][data-low-energy] .ghop { grid-row: 3; grid-column: 1 / 4; }
+  .game.activity-picker-paged[data-picker-page="games"][data-low-energy] [data-picker-nav="games"] { grid-row: 3; grid-column: 4 / 7; }
+  .game .gpick [data-picker-back] { background: #f5ead5; box-shadow: 0 2px #3a2a1a; min-height: 44px; }
   ha-card.bigtext .screen .askday button { font-size: 15px; }
   .screen .bondhearts img, .screen .linkhearts img, .screen .carehearts img { position: absolute; left: calc(50% + var(--x)); top: 52%; width: 18px; height: auto;
     opacity: 0; image-rendering: pixelated; pointer-events: none; z-index: 2; animation: bondheart 1.6s ease-out forwards; }
@@ -1925,14 +2019,57 @@ const STYLE = `
   .toy.armed .cap { translate: 0 calc(var(--px, 2px) * 2); clip-path: var(--cap-clip-dn); }
   .toy.armed .cap::before { clip-path: var(--cap-side-dn); }
   .toy.armed .cap::after { background-image: var(--cap-tones-dn); height: calc(var(--px, 2px) * (var(--cap-n, 23) + 1)); }
-  /* Blocked (aria-disabled, still focusable) reads dimmer than live; off is native [disabled] above. */
-  .toy[aria-disabled="true"] { opacity: .6; cursor: default; }
+  /* The shared shell states (shell polish 1 and 5), one look for every mode and every world.
+     LIVE: a raised cap. BLOCKED ([aria-disabled="true"], still focusable, a press does nothing): the
+     same raised cap, dimmer and greyer, its caption kept, and no sink on a press. ABSENT ([disabled]
+     [aria-hidden="true"], no label, out of the tab order): the cap is not there at all, a recess in
+     the shell, so the eight slots stay in place and the row keeps its height. A blocked cap is never
+     a recess and a recess is never faint-but-raised (tests/js/shell_slots.test.js). */
+  .toy[aria-disabled="true"] { opacity: .62; cursor: default; }
+  .toy[aria-disabled="true"] .cap { filter: saturate(.45) brightness(.94); }
+  .toy[aria-disabled="true"]:active .cap { translate: none; clip-path: var(--cap-clip); }
+  .toy[aria-disabled="true"]:active .cap::before { clip-path: var(--cap-side); }
+  .toy[aria-disabled="true"]:active .cap::after { background-image: var(--cap-tones); height: calc(var(--px, 2px) * (var(--cap-n, 23) + 3)); }
+  .toy[aria-disabled="true"]:focus-visible { opacity: .85; }
+  .toy.toy[disabled][aria-hidden="true"] { opacity: 1; cursor: default; pointer-events: none; }
+  .device .buttons > .toy.toy[disabled][aria-hidden="true"] .cap {
+    /* The raised cap's clip (--cap-clip) is the face plus its three rows of side, cut off at the box's foot,
+       so on it a recess would show a flat bottom. A recess paints its whole silhouette instead: the cap's
+       own box, rounded as the cap is (round, tank, house below), in the shell's colour, a shade darker
+       with a soft inner rim. Image layers only, opaque over the shell colour (the tint and the finishes'
+       colour rules stay under it). */
+    clip-path: none; border-radius: 50%;
+    background-image: linear-gradient(145deg, rgb(0 0 0 / .2), rgb(0 0 0 / .06) 55%, rgb(255 255 255 / .1)),
+      linear-gradient(var(--d-shell, #888), var(--d-shell, #888));
+    box-shadow: inset 0 2px 0 rgb(0 0 0 / .22), inset 0 -1px 0 rgb(255 255 255 / .18);
+    translate: 0 0; filter: none; animation: none;
+  }
+  .tank .buttons > .toy.toy[disabled][aria-hidden="true"] .cap { border-radius: 30%; }
+  .house .buttons > .toy.toy[disabled][aria-hidden="true"] .cap { border-radius: 22% 22% 9% 9%; }
+  .toy.toy[disabled][aria-hidden="true"] .cap::before,
+  .toy.toy[disabled][aria-hidden="true"] .cap::after,
+  .toy.toy[disabled][aria-hidden="true"]::before { display: none; }
+  .toy[disabled][aria-hidden="true"] > :not(.cap):empty::before { content: "\\00a0"; }
   .toy .cap .glyph { font: 400 20px 'Tiny5', monospace; line-height: 1; }
-  /* A swapped caption stays one line of the cap font: a wrap, or a glyph from a fallback font ("✦2") with a
-     taller line, would make the row taller and move the shell (_mould reads the .toy rects). A caption
-     too long for its column shows as a clip on the bench (--mode probe). */
-  .toy.tinted > :nth-child(2) { white-space: nowrap; height: 1lh; }
-  .compact .toy { font-size: 12px; }
+  /* The outer line keeps the shell's original height in every mode. The inner
+     line can grow in Big Text and fit horizontally inside the same slot. */
+  .toy > :nth-child(2) { height: 1lh; }
+  .toy .caption { width: 100%; container-type: inline-size; display: flex; align-items: center; justify-content: center; }
+  .toy .caption > span {
+    flex: none; white-space: nowrap; line-height: 1; letter-spacing: 0; padding-inline: 1px;
+    /* Tiny5 has a half-em advance. Allow 2px for the two sides of the backing.
+       atan2 and tan give a unitless ratio for browsers without typed division. */
+    --caption-width: calc(var(--caption-chars, 0) * .5em + 2px);
+    scale: min(1, tan(atan2(calc(100cqi - 2px), var(--caption-width)))) 1;
+  }
+  ha-card.bigtext .toy .caption > span { font-size: 16px; }
+  ha-card.bigtext.compact .toy .caption > span { font-size: 15px; }
+  .device:is(.finish-clear, .finish-glitter, .finish-speckle, .finish-stripes, .finish-hearts,
+    .finish-stars, .finish-gingham, .finish-dots, .finish-camo, .finish-waves, .finish-scales,
+    .finish-leaves, .finish-paws, .finish-constellation, .finish-smoke) .caption > span:not(:empty) {
+    background: #fff2d8; color: #34281d; text-shadow: none; border-radius: 2px;
+  }
+  .compact .toy { font-size: 12px; line-height: 14px; }
   .compact .egg .body { padding: 28px 14px 32px; }
   .warn { padding: 16px; color: var(--error-color, #c00); background: var(--card-background-color); }
 `;

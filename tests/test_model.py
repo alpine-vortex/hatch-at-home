@@ -182,6 +182,82 @@ def test_old_poop_makes_a_dirty_call():
     assert {"type": "call_started", "reason": "dirty"} in events
 
 
+def test_poop_does_not_age_while_the_pet_sleeps():
+    # A poop from a late meal no longer calls, misses and hurts before the
+    # first visit of the morning (scripts/care_rhythm_sim.py, twice a day).
+    pet = hatched(at(22, 55), energy=40.0)
+    model.set_lights_out(pet, True, at(22, 55), SETTINGS)
+    pet.poops = [at(22, 0)]
+    run(pet, at(6, 55, day=2))
+    assert pet.asleep
+    assert model._old_poops(pet, pet.last_updated) == 0
+    events = run(pet, at(7, 30, day=2))
+    assert "woke_up" in types(events)
+    assert not any(e.get("reason") == "dirty" for e in events)
+    assert pet.call is None and pet.care_misses == 0
+    # Awake, the clock runs as it did: the call comes POOP_CALL_MINUTES in.
+    events = run(pet, at(7, 30, day=2) + R.POOP_CALL_MINUTES * MIN)
+    assert {"type": "call_started", "reason": "dirty"} in events
+
+
+def test_poop_still_ages_awake_and_hurts_the_neglected():
+    start = at(9)
+    pet = hatched(start)
+    pet.poops = [start]
+    run(pet, start + R.POOP_OLD_MINUTES * MIN + HOUR)
+    assert model._old_poops(pet, pet.last_updated) == 1
+
+
+def test_a_first_cleaning_call_stays_open_longer_than_other_calls():
+    start = at(9)
+    pet = hatched(start)
+    pet.poops = [start - R.POOP_CALL_MINUTES * MIN]
+    events = run(pet, start + 5 * MIN)
+    assert {"type": "call_started", "reason": "dirty"} in events
+    assert pet.call.deadline - pet.call.started == R.POOP_REPLY_MINUTES * MIN
+    assert R.POOP_REPLY_MINUTES > R.CALL_WINDOW_MINUTES
+    # Open for the whole window: a visit three hours on cleans it, no miss.
+    run(pet, start + 3 * HOUR)
+    assert pet.call is not None and pet.care_misses == 0
+    model.apply_action(pet, "clean", pet.last_updated, NoLuck())
+    run(pet, pet.last_updated + 5 * MIN)
+    assert pet.call is None and pet.care_misses == 0
+    # Past the window it is a miss, as any call is.
+    pet2 = hatched(start)
+    pet2.poops = [start - R.POOP_CALL_MINUTES * MIN]
+    run(pet2, start + 5 * MIN)
+    run(pet2, start + (R.POOP_REPLY_MINUTES + 10) * MIN)
+    assert pet2.care_misses == 1
+
+
+def test_a_re_call_about_a_poop_keeps_the_short_window():
+    start = at(9)
+    pet = hatched(start)
+    events: list = []
+    model._start_call(pet, "dirty", start, events, recall=True)
+    assert pet.call.deadline - start == R.CALL_WINDOW_MINUTES * MIN
+    assert R.POOP_CALL_MINUTES < R.POOP_OLD_MINUTES
+
+
+def test_the_mess_hurts_at_11_hours_before_its_call_can_be_missed_at_12():
+    # The first cleaning call is open for POOP_REPLY_MINUTES from 8 h, so the miss
+    # lands at 12 h; the health cost starts at 11 h, inside that grace.
+    start = at(9)
+    pet = hatched(start, hunger=90.0, happiness=90.0, energy=90.0)
+    pet.poops = [start]
+    pet.sick = False
+    run(pet, start + (R.POOP_OLD_MINUTES - 5) * MIN)
+    assert model._old_poops(pet, pet.last_updated) == 0
+    assert pet.call is not None and pet.call.reason == "dirty" and pet.care_misses == 0
+    health = pet.health
+    run(pet, start + (R.POOP_OLD_MINUTES + 30) * MIN)
+    assert model._old_poops(pet, pet.last_updated) == 1
+    assert pet.care_misses == 0, "still inside the reply window"
+    assert pet.health < health or pet.sick  # the old mess has begun to cost
+    run(pet, start + (R.POOP_CALL_MINUTES + R.POOP_REPLY_MINUTES + 10) * MIN)
+    assert pet.care_misses == 1
+
+
 def test_poop_caps_at_three():
     start = at(9)
     pet = hatched(start)
@@ -443,13 +519,13 @@ def test_scold_fake_call_raises_discipline():
 
 def test_playing_answers_a_fake_call_like_praise():
     start = at(9)
-    pet = hatched(start, happiness=50.0, discipline=50.0)
+    pet = hatched(start, happiness=70.0, discipline=50.0)
     pet.call = model.Call("fake", start, start + 20 * MIN)
     result, events = model.apply_action(pet, "play", start + MIN, NoLuck())
     assert result == "spoiled"
     assert pet.call is None
     assert pet.discipline == 50.0 + R.PRAISE_WHINING_DISCIPLINE
-    assert pet.happiness > 50.0
+    assert pet.happiness > 70.0
     assert {"type": "call_answered", "reason": "fake", "answer": "spoiled"} in events
     later = run(pet, start + 30 * MIN)
     assert "discipline_miss" not in types(later) and pet.discipline_misses == 0
@@ -708,7 +784,7 @@ def test_unknown_saved_reasons_are_dropped():
     run(pet, at(10))  # must not raise
 
 
-def test_fake_call_looks_like_a_plea_to_play():
+def test_fake_call_has_a_visible_grin():
     start = at(9)
     pet = hatched(start)
 
@@ -719,7 +795,7 @@ def test_fake_call_looks_like_a_plea_to_play():
     events = model.advance(pet, start + 5 * MIN, SETTINGS, Lucky())
     assert pet.call and pet.call.reason == "fake"
     assert {"type": "call_started", "reason": "happiness"} in events
-    assert model.mood(pet, start + 5 * MIN, SETTINGS)[2] == "play with me?"
+    assert model.mood(pet, start + 5 * MIN, SETTINGS)[2] == "play with me? *grin*"
 
 
 def calls(pet: model.PetState, t: float, rng: random.Random = None) -> list:
@@ -728,25 +804,54 @@ def calls(pet: model.PetState, t: float, rng: random.Random = None) -> list:
     return events
 
 
-def test_a_whine_publishes_the_key_of_a_happiness_call():
+def test_a_whine_has_a_distinct_key():
     now = at(14)
     pet = hatched(now)
     pet.call = model.Call("fake", now, now + 20 * MIN)
     _, _, sentence, key = keyed(pet, now)
-    assert key == "call_happiness" and sentence == "play with me?"
+    assert key == "call_fake" and sentence == "play with me? *grin*"
 
 
-@pytest.mark.parametrize(
-    "stats", [{"happiness": 30}, {"hunger": 30}, {"energy": 25}, {"health": 40}]
-)
+@pytest.mark.parametrize("stats", [{"hunger": 30}, {"energy": 25}, {"health": 40}])
 def test_a_whine_starts_at_any_stats_no_real_call_holds_for(stats):
     now = at(14)
     pet = hatched(now, **stats)
-    pet.happiness = stats.get("happiness", 90)
-    # Lucky rolls start the lonely call first at 25-40; take it out of the way.
-    pet.latched = ["happiness"]
     calls(pet, now)
     assert pet.call and pet.call.reason == "fake"
+
+
+@pytest.mark.parametrize("happiness", [10, 20, 30, 40, 59.9])
+def test_a_whine_needs_comfortable_happiness_even_if_loneliness_is_latched(happiness):
+    now = at(14)
+    pet = hatched(now, happiness=happiness)
+    pet.latched = ["happiness"]
+    calls(pet, now)
+    assert pet.call is None
+
+
+@pytest.mark.parametrize("action", ["praise", "play", "snack", "game"])
+def test_affection_is_safe_with_a_low_happiness_whine_from_an_old_save(action):
+    now = at(14)
+    pet = hatched(now, happiness=30, discipline=50, hunger=50)
+    pet.call = model.Call("fake", now - 15 * MIN, now + 5 * MIN)
+    pet = model.PetState.from_dict(pet.to_dict())
+    assert keyed(pet, now)[3] == "call_happiness"
+    if action == "game":
+        model.start_game(pet, "left_right", now, NoLuck())
+        assert pet.call and pet.call.reason == "happiness"
+        assert pet.call.deadline > now + 5 * MIN
+    else:
+        result, _ = model.apply_action(pet, action, now, NoLuck())
+        assert result == model.OK and pet.call is None
+    assert pet.discipline == 50
+
+
+def test_a_whine_below_its_new_threshold_can_end_without_a_miss():
+    now = at(14)
+    pet = hatched(now, happiness=59)
+    pet.call = model.Call("fake", now - 21 * MIN, now - MIN)
+    assert calls(pet, now) == [{"type": "call_settled"}]
+    assert pet.call is None and pet.discipline_misses == pet.care_misses == 0
 
 
 def test_a_whine_can_start_with_a_fresh_poop():
@@ -766,12 +871,12 @@ def test_no_whine_while_a_real_need_holds():
 
 
 @pytest.mark.parametrize(
-    ("happiness", "starts"), [(24, False), (30, True), (39, True), (41, False)]
+    ("happiness", "starts"), [(24, False), (30, True), (39, True), (60, False)]
 )
 def test_the_lonely_call_starts_only_at_25_to_40(happiness, starts):
     now = at(14)
     pet = hatched(now, happiness=happiness)
-    # Below 25 it's the ordinary call; above 40 only a whine can start.
+    # Below 25 it's the ordinary call; at 60 a whine can start.
     events = calls(pet, now)
     assert pet.call is not None
     assert (pet.call.reason == "happiness") == (starts or happiness < 25)
@@ -807,6 +912,18 @@ def test_play_answers_the_lonely_call():
     _, events = model.apply_action(pet, "play", now, NoLuck())
     assert pet.call is None
     assert {"type": "call_answered", "reason": "happiness"} in events
+
+
+@pytest.mark.parametrize("happiness", [0, 10, 20, 30])
+def test_company_does_not_trigger_another_low_meter_call_next_tick(happiness):
+    now = at(14)
+    pet = hatched(now, happiness=happiness)
+    pet.call = model.Call("happiness", now, now + 20 * MIN)
+    helped, _ = model.comfort_call(pet, now, pet.call)
+    assert helped and pet.call is None
+    assert pet.happiness == max(40, happiness + 20)
+    run(pet, now + 5 * MIN)
+    assert pet.call is None
 
 
 def test_an_action_that_leaves_happiness_under_25_does_not_answer():
@@ -2158,7 +2275,8 @@ def test_call_notifications_offer_the_answer_as_a_button():
 
     assert notify.actions(
         {"type": "call_started", "reason": "happiness"}, "p1", "id"
-    ) == [
+    ) == [{"action": "VIRTUAL_PET:p1:id:comfort", "title": "Keep company"}]
+    assert notify.actions({"type": "call_started", "reason": "fake"}, "p1", "id") == [
         {"action": "VIRTUAL_PET:p1:id:play", "title": "Play"},
         {"action": "VIRTUAL_PET:p1:id:scold", "title": "Scold"},
     ]

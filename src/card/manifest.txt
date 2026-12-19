@@ -12,6 +12,7 @@ together-hearth.js
 together-tidepool.js
 together-pond.js
 together-nightsky.js
+together-lead.js
 together-round.js
 together-rules.js
 together-engine.js

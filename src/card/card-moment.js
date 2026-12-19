@@ -696,7 +696,7 @@ class HatchPetCardMoment extends HatchPetCardVisit {
       }
       if (spoiled) said = [this._lines(s, "REFUSALS.spoiled", REFUSALS.spoiled).text, 3500]; // "hehe, whining works"
       const prop = (key === "snack" && this._snackArt(s, season)) || s.species?.props?.[key] || FALLBACK_PROPS[key];
-      if (prop && !busy && entry.action !== "play" && !(kind === "tucked" && s.wrap)) {
+      if (prop && !busy && entry.action !== "play" && !(kind === "tucked" && (s.wrap || poseFrames))) {
         // The star rises above the head, the finger wags above it, the fan slides in; else it drops.
         const cls = entry.action === "praise" ? "above rise" : entry.action === "scold" ? "above wag"
           : entry.action === "fan" ? "slide" : "";

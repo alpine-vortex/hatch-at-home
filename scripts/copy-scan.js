@@ -79,6 +79,7 @@ const COPY_TABLES = {
   STATUS_COPY: { fill: "creature" }, // status UX fix 2 (F12, F14)
   TALK_COPY: {}, // talking UX fix 3 (F11, F12, F14)
   GAME_COPY: {}, // games UX fix 6 (F8, F12, Q8)
+  JOURNAL_COPY: {}, // the journal's keepsake line (parent summary 9)
   SETUP_COPY: { fill: "creature" }, // settings S2: the lay sheet (the longest name is C15')
   RESTING_IDLE: {}, // resting R1 (plan favourite-resting §4.6)
   REST_LINES: {},

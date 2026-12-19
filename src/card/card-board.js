@@ -11,6 +11,21 @@ const HOP_COPY = {
   blocked: "blocked",
   sunk: "sunk",
   special: (n) => `Special move, ${n} left`,
+  // What an armed special is, by family (hop-engine's movesFrom): its name, and the line while it is armed.
+  specialName: { hop: "Jump", glide: "Glide", swim: "Swim", dig: "Dig", climb: "Climb", squeeze: "Squeeze" },
+  armedHow: { hop: "two cells over anything", glide: "one cell diagonally", swim: "into water",
+    dig: "two cells over a wall", climb: "onto a wall", squeeze: "back onto a sunk pad" },
+  armedKey: (name, n) => `${name} armed, special move, ${n} left`,
+  armedLine: (name, how, glide) => `${name}: ${how}. Tap a lit pad, or ${glide ? "arrows or N/P" : "N or P"}, then Enter.`,
+  armedNone: (name) => `${name}: no landing from here.`,
+  armedGrid: (name) => `${name} armed. N and P step through the landings, Enter goes.`,
+  // The board's own line (the bubble is hidden while a board is open): short, one or two lines.
+  // What the move is, in a few words (the note's first line), then how to pick (its second).
+  armedMove: { hop: "Jump two cells", glide: "Glide diagonally", swim: "Swim into water", dig: "Dig over a wall",
+    climb: "Climb onto a wall", squeeze: "Squeeze onto a sunk pad" },
+  armedNote: (move, glide, left) => `${move}, ${left} left\n${glide ? "Tap a pad, or arrows/N/P, Enter" : "Tap a ringed pad, or N/P, Enter"}`,
+  selectedNote: "Tap again or press Enter to go",
+  selected: (name, r, c) => `${name ? `${name}: ` : ""}row ${r}, column ${c}. Tap again or press Enter to go.`,
   restart: "Start the board again",
   undo: "Take back the last move",
   tryTidy: "try for tidy",
@@ -160,6 +175,9 @@ class HatchPetCardBoard extends HatchPetCardGames {
     const changed = row && this._hopRowSet(s, row);
     const tired = this._pickerAvailability(s);
     if (changed || s.game.tired !== tired) this._fitPicker(s);
+    if (s.game.tired !== undefined && s.game.tired !== tired && (s.game.boards || s.game.levels)) {
+      this._pickerSay?.(s, s.game, this._boardsPrompt(s)); // the line follows energy across 15
+    }
     s.game.tired = tired;
   }
 
@@ -332,9 +350,15 @@ class HatchPetCardBoard extends HatchPetCardGames {
       el.dataset.i = String(i);
       return el;
     }));
+    const note = document.createElement("p");
+    note.className = "hnote";
+    note.hidden = true;
+    note.setAttribute("aria-hidden", "true"); // the same words are in the live region
+    grid.append(note);
     g.el = { wrap, grid, piece: grid.querySelector(".hpiece"), path: grid.querySelector(".hpath path"),
-      cells: [...grid.querySelectorAll(".hc")] };
+      cells: [...grid.querySelectorAll(".hc")], note };
     grid.addEventListener("click", (e) => this._hopTap(s, e));
+    grid.addEventListener("keydown", (e) => this._hopGridKey(s, e));
     // The piece is the pet: the real sprite stays where it is and only swaps frames (the care
     // reactions' own); the piece wears whichever frame is on show.
     const mirror = () => { g.el.piece.src = s.pet.getAttribute("src") || ""; };
@@ -373,6 +397,50 @@ class HatchPetCardBoard extends HatchPetCardGames {
       `width:${c * w}px;height:${c * h}px;--c:${c}px;grid-template-columns:repeat(${w},${c}px)`;
     g.el.wrap.dataset.cell = String(c);
     this._hopPlace(s);
+    this._hopNote(s);
+  }
+
+  // The visible how-to (armed, or one landing selected). It sits where it covers no valid cell, the piece or the
+  // selection: in the free margin above or below the board if that is tall enough, else over the rows that
+  // hold none of them (the bottom-most first). If no such place exists it stays off and the live region speaks.
+  _hopNote(s) {
+    const g = s.game;
+    const note = g?.el?.note;
+    if (!note) return;
+    const text = g.done ? "" : g.lit != null ? HOP_COPY.selectedNote
+      : g.special ? (this._hopLandings(g).length ? HOP_COPY.armedNote(HOP_COPY.armedMove[g.board.family] || this._hopSpecialName(g), g.board.family === "glide", g.st.uses)
+        : HOP_COPY.armedNone(this._hopSpecialName(g))) : "";
+    note.hidden = !text;
+    if (!text) return;
+    const { w, h } = g.board;
+    const c = g.cell;
+    const rect = s.gameBox.getBoundingClientRect();
+    const gridTop = Math.round((rect.height - c * h) / 2);
+    const gridLeft = Math.round((rect.width - c * w) / 2);
+    const width = Math.max(c * w, Math.min(rect.width - 8, 220));
+    note.textContent = text;
+    note.style.cssText = `position:absolute;z-index:3;margin:0;pointer-events:none;box-sizing:border-box;` +
+      `left:${Math.round((c * w - width) / 2)}px;width:${width}px;padding:2px 4px;border-radius:4px;` +
+      "background:#352820;color:#ffefd0;font:600 11px/1.15 system-ui;text-align:center;white-space:pre-line;top:0;";
+    const need = note.offsetHeight + 2;
+    const rows = Array.from({ length: h }, () => true);
+    g.el.cells.forEach((el, i) => {
+      if (el.classList.contains("legal") || el.classList.contains("lit") || i === g.st.pos) rows[Math.floor(i / w)] = false;
+    });
+    let top = null;
+    if (rect.height - gridTop - c * h >= need) top = c * h + 1; // below the board
+    else if (gridTop >= need) top = -need; // above it
+    else {
+      for (let r = h - 1; r >= 0 && top === null; r--) {
+        if (rows[r] && c >= need) top = r * c + Math.round((c - need) / 2);
+        else if (r > 0 && rows[r] && rows[r - 1] && 2 * c >= need) top = (r - 1) * c + Math.round((2 * c - need) / 2);
+      }
+    }
+    if (top === null || gridLeft + Math.round((c * w - width) / 2) < 0) {
+      note.hidden = true;
+      return;
+    }
+    note.style.top = `${top}px`;
   }
 
   _hopXY(g, i) {
@@ -429,6 +497,94 @@ class HatchPetCardBoard extends HatchPetCardGames {
     return null;
   }
 
+  // The armed special's name (its family's).
+  _hopSpecialName(g) {
+    return HOP_COPY.specialName[g.board.family] || "Special";
+  }
+
+  // A diagonal landing "leans" toward a key: up-left is up and left. The straight landings are the keys' own.
+  _hopLeans(g, t, name) {
+    if (this._hopSpecialDir(g, t)) return false;
+    const { w } = g.board;
+    const dr = Math.floor(t / w) - Math.floor(g.st.pos / w);
+    const dc = (t % w) - (g.st.pos % w);
+    return name === "up" ? dr < 0 : name === "down" ? dr > 0 : name === "left" ? dc < 0 : dc > 0;
+  }
+
+  // The landings a keyboard can step through while a special is armed (reading order, valid ones only).
+  _hopLandings(g) {
+    return this._hopTargets(g).special.slice().sort((a, b) => a - b);
+  }
+
+  // Arm or disarm the special. Arming moves the focus to the grid (Enter goes there, N and P step) and
+  // remembers where it was; a disarm, a move, undo and restart put it back.
+  _hopArm(s, on) {
+    const g = s.game;
+    if (on && g.special) return;
+    g.special = on;
+    g.lit = null;
+    if (on) {
+      g.back = this.shadowRoot?.activeElement || null;
+      const name = this._hopSpecialName(g);
+      const line = this._hopLandings(g).length
+        ? HOP_COPY.armedLine(name, HOP_COPY.armedHow[g.board.family] || "", g.board.family === "glide") : HOP_COPY.armedNone(name);
+      g.say = line;
+      this._write(s, line, 60000);
+      s.sayUntil = Date.now() + 60000;
+      if (s.modeLive) s.modeLive.textContent = line;
+      g.el.grid.focus({ preventScroll: true });
+      return;
+    }
+    if (g.say && s.bubble.textContent === g.say) s.sayUntil = 0;
+    g.say = null;
+    const back = g.back;
+    g.back = null;
+    if (this.shadowRoot?.activeElement === g.el.grid) {
+      if (back?.isConnected && back.getAttribute("aria-disabled") !== "true" && !back.disabled) back.focus({ preventScroll: true });
+      else this._hopFocus(s);
+    }
+  }
+
+  // Step the selection to a landing (not a move: nothing is spent until _hopMove).
+  _hopSelect(s, cell) {
+    const g = s.game;
+    g.lit = cell;
+    g.lastAt = Date.now();
+    const { w } = g.board;
+    const line = HOP_COPY.selected(g.special ? this._hopSpecialName(g) : "", Math.floor(cell / w) + 1, (cell % w) + 1);
+    g.say = line;
+    this._write(s, line, 60000);
+    s.sayUntil = Date.now() + 60000;
+    if (s.modeLive) s.modeLive.textContent = line;
+    this._hopDraw(s, false);
+  }
+
+  // N / P: the next or previous landing; Enter: go to the selected one, or select the first.
+  _hopGridKey(s, e) {
+    const g = s.game;
+    if (g?.kind !== "hop" || g.done || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    const key = e.key;
+    const lands = g.special ? this._hopLandings(g) : g.lit != null ? [g.lit] : [];
+    if (key === "n" || key === "p") {
+      if (!g.special || !lands.length) return;
+      const at = lands.indexOf(g.lit);
+      const next = at < 0 ? (key === "n" ? 0 : lands.length - 1) : (at + (key === "n" ? 1 : lands.length - 1)) % lands.length;
+      this._hopSelect(s, lands[next]);
+    } else if (key === "Enter" || key === " ") {
+      const acts = g.lit != null || (g.special && lands.length > 0);
+      if (!acts) return;
+      // A held key repeats: consume it without acting, so the press that selected a landing cannot commit it.
+      if (!e.repeat) {
+        if (g.lit != null) this._hopMove(s, g.lit);
+        else this._hopSelect(s, lands[0]);
+      }
+    } else {
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
   // The cells' look from the board's, and the keys' state: written on `g.keys` (enabled, label) for the
   // `hop` entry's slot functions, then _modeSync paints the shell's buttons from them (blocked ones are
   // aria-disabled, as the dig's keep is). The one place that sets the keys' state.
@@ -471,7 +627,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
       let enabled = false;
       if (!g.done) {
         enabled = g.special
-          ? targets.special.some((t) => this._hopSpecialDir(g, t) === name)
+          ? targets.special.some((t) => this._hopSpecialDir(g, t) === name || this._hopLeans(g, t, name))
           : targets.plain.includes(adj);
       }
       const cell = adj >= 0 ? grid[adj] : "";
@@ -482,7 +638,17 @@ class HatchPetCardBoard extends HatchPetCardGames {
       keys[name] = { enabled, label: enabled || g.done ? base : `${base}, ${sunk ? HOP_COPY.sunk : HOP_COPY.blocked}` };
     }
     const left = g.st.uses;
-    keys.special = { enabled: !g.done && left > 0 && g.moves.length < HATCH_HOP.MAX_MOVES, label: HOP_COPY.special(left), count: left };
+    const sname = this._hopSpecialName(g);
+    keys.special = { enabled: !g.done && left > 0 && g.moves.length < HATCH_HOP.MAX_MOVES,
+      label: g.special && !g.done ? HOP_COPY.armedKey(sname, left) : HOP_COPY.special(left), count: left,
+      name: g.special && !g.done ? sname : null };
+    const armed = g.special && !g.done;
+    g.el.wrap.toggleAttribute("data-armed", armed);
+    if (armed) g.el.wrap.setAttribute("data-armed", sname);
+    g.el.wrap.toggleAttribute("data-picking", g.lit != null);
+    if (armed) g.el.grid.setAttribute("aria-label", HOP_COPY.armedGrid(sname));
+    else g.el.grid.removeAttribute("aria-label");
+    g.el.grid.setAttribute("role", "group");
     keys.undo = { enabled: !g.done && g.moves.length > 0, label: HOP_COPY.undo };
     // A won board the server has not answered keeps its list: no restart until it has (Q2, Decided 23).
     keys.restart = { enabled: g.done ? !g.tidy && g.settled : g.moves.length > 0,
@@ -491,6 +657,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
     this._modeSync(s);
     s.gameBox.classList.toggle("end", g.done);
     this._hopPlace(s, move);
+    this._hopNote(s);
     if (!g.done && g.moves.length === HATCH_HOP.MAX_MOVES) this._write(s, BOARD_LIMIT, 60000);
   }
 
@@ -509,8 +676,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
     if (g?.kind !== "hop" || !g.keys?.[k]?.enabled) return;
     g.lastAt = Date.now();
     if (k === "special") {
-      g.special = !g.special;
-      g.lit = null;
+      this._hopArm(s, !g.special);
     } else if (k === "undo") {
       this._hopReplay(s, g.moves.slice(0, -1));
       return;
@@ -523,9 +689,21 @@ class HatchPetCardBoard extends HatchPetCardGames {
         ? this._hopTargets(g).special.find((c) => this._hopSpecialDir(g, c) === k)
         : this._hopAdjacent(g, dir);
       if (t !== undefined && t >= 0) this._hopMove(s, t);
+      else if (g.special) this._hopLean(s, k); // a diagonal: the arrow picks, Enter goes
       return;
     }
     this._hopDraw(s, false);
+  }
+
+  // An arrow with no straight landing, while a special is armed: step through the landings that lean that way.
+  _hopLean(s, k) {
+    const g = s.game;
+    const near = this._hopLandings(g).filter((t) => this._hopLeans(g, t, k));
+    if (!near.length) return;
+    // Enter must confirm after a click on a direction key as it does after an arrow: the grid takes the focus.
+    if (this.shadowRoot?.activeElement !== g.el.grid) g.el.grid.focus({ preventScroll: true });
+    const at = near.indexOf(g.lit);
+    this._hopSelect(s, near[(at + 1) % near.length]);
   }
 
   // A tap on the grid: the legal cell nearest the tap, if within 22 px of its centre (a legal
@@ -548,10 +726,8 @@ class HatchPetCardBoard extends HatchPetCardGames {
       this._hopMove(s, best);
       return;
     }
-    g.lit = best;
-    g.lastAt = Date.now();
     this._touchChirp(e, s);
-    this._hopDraw(s, false);
+    this._hopSelect(s, best);
   }
 
   _hopMove(s, cell) {
@@ -564,7 +740,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
     g.moves.push(cell);
     g.st = next;
     g.lit = null;
-    g.special = false;
+    this._hopArm(s, false);
     if (next.done) {
       g.done = true;
       g.tidy = g.tidy || HATCH_HOP.isTidy(g.board, next); // never lowered (P1)
@@ -656,7 +832,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
     g.st = HATCH_HOP.start(g.board);
     for (const m of moves) g.st = HATCH_HOP.apply(g.board, g.st, m);
     g.lit = null;
-    g.special = false;
+    this._hopArm(s, false);
     this._hopStore(g.key, moves.length ? HATCH_HOP.encode(moves) : null);
     this._hopDraw(s, true);
     this._hopRefocus(s);

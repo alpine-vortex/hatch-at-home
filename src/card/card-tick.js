@@ -1,3 +1,6 @@
+const EGG_HINT_LINE = "Tap the egg ♪"; // the egg's one hint: neutral, no name, said once per egg on this device
+const EGG_HINT_MS = 6000; // then _tick writes the countdown back by itself
+
 class HatchPetCardTick extends HatchPetCardSitter {
   // The excited celebration ended (EXCITED_POSE_MS): the mood stays, the frames go to content. _update only
   // runs on a hass push, so the tick does the redraw.
@@ -43,6 +46,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
       this._modeGuard(s); // a shell mode's idle exit, which must not wait for a hass push
       if (seen) this._sitterTick(s); // the sitter's frame, step and idle: the one timer (sitter plan S3a)
       this._patSync(s);
+      this._togetherAvailability(s);
       this._basketSync(s);
       this._projectSync(s); // the slot may have turned (a wall tablet): the next stage, no timer of its own
       if (s === this._slides[this._index] && !s.reloading && !s.empty) { // a reloading pet greets and asks nothing
@@ -69,6 +73,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
         this._seen(s);
         if (!holdBirthday) this._idle(s);
         this._eggWobble(s);
+        this._eggHint(s);
         if (!holdBirthday) {
           this._flairTick(s);
           this._birthdaySoonTick(s);
@@ -148,9 +153,10 @@ class HatchPetCardTick extends HatchPetCardSitter {
   }
 
   // Free but for a line being said: a move with no words may play over it (fresh-moment 7).
-  _freeBody(s, { status = true } = {}) {
+  _freeBody(s, { status = true, picker = false } = {}) {
     const now = Date.now();
-    return s.species && !s.asleep && !s.calling && !this._owned(s) && !s.scene && !s.linking && !s.power && !s.visitor &&
+    const owned = picker ? !this._speciesPickerActive(s) || !!s.mode : this._owned(s);
+    return s.species && !s.asleep && !s.calling && !owned && !s.scene && !s.linking && !s.power && !s.visitor &&
       IDLE_MOODS.has(s.moodState) && (!status || !s.screen.classList.contains("show-status")) &&
       !(s.poseUntil > now) && !(s.propUntil > now) && !(s.flairUntil > now) && !(s.movingUntil > now);
   }
@@ -221,6 +227,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
     s.firstMoveAt = 0;
     s.openingUntil = now + ms; // a line's perk waits it out (_sayLine): one move at a time
     this._moving(s, ms); // no idle, hat or flair over it
+    this._togetherOpening?.(s, "opening", ms + 500); // a new pet's first invitation (together)
     if (id === "flair") {
       const [lo, hi] = FLAIR_EVERY_MS;
       s.nextFlair = now + lo + Math.random() * (hi - lo);
@@ -707,6 +714,33 @@ class HatchPetCardTick extends HatchPetCardSitter {
     this._moving(s, cracking ? 1200 : 600);
   }
 
+  // The spent mark of this egg's hint: per device and generation, like the egg's first look.
+  _eggHintName(s) {
+    const generation = this._state(s, "sensor.life_stage")?.attributes?.generation ?? 1;
+    return `egghint-${s.ids?.device}-${generation}`;
+  }
+
+  _eggHintRetire(s) {
+    onceEver(this._eggHintName(s));
+  }
+
+  // A new egg's one hint: "Tap the egg ♪" for EGG_HINT_MS in the bubble, once, and only where the pat
+  // box is up and the line is free (a held line, a queued one, the "a ... is coming" first look still
+  // owed, a sleeping or calling pet, the cracking stage's own words all go first). A pat spends it
+  // too (_patEgg). The tick writes the countdown back when the hold ends. Text only: no motion.
+  _eggHint(s) {
+    if (!s.egg || s.sayUntil || s.queue?.length || s.asleep || s.calling || !this._patOn(s)) return;
+    const stage = this._state(s, "sensor.life_stage");
+    const minutes = this._eggMinutes(stage);
+    if (minutes !== null && minutes <= 6) return;
+    const name = this._eggHintName(s);
+    if (onceSeen(name)) return;
+    const generation = stage?.attributes?.generation ?? 1;
+    if (this._eggOffer(s)?.choice && !onceSeen(`eggcoming-${s.ids?.device}-${generation}`)) return;
+    onceEver(name);
+    this._write(s, EGG_HINT_LINE, EGG_HINT_MS);
+  }
+
   // The simple idle body moves (also a species line's move): look and wander are the persistent
   // classes with their own _moving, the rest one-shot animations. The habit moves (settle, munch,
   // rock) are CSS that was already there.
@@ -971,6 +1005,8 @@ class HatchPetCardTick extends HatchPetCardSitter {
     if (frames) { // rung 1: the species pose is already on show (_react), only the move is left
       this._reactMove(s, kind, r, { inGame, ms });
       this._poseEnd(s);
+      // These two child poses already wrap the pet in kelp or its wings.
+      if (kind === "tucked" && s.speciesId !== "otter" && s.speciesId !== "bat") this._wrapBlanket(s);
       return;
     }
     const sp = s.species;
@@ -981,9 +1017,9 @@ class HatchPetCardTick extends HatchPetCardSitter {
       for (let i = 1; i <= (sp.frames || 1); i++) out.push(`${s.drawn}_${name}_${i}`);
       return out;
     };
-    // Bird's cozy drawings have a shawl painted over the wings. For the cold
-    // request only, keep the wings out above the separate blanket.
-    const moodFrames = kind === "tucked" && s.speciesId === "bird" ? moodOf("content") : moodOf(r.mood);
+    // Use the upright sprite with the fitted blanket. Squirrel's blanket
+    // is fitted to its curled cozy pose.
+    const moodFrames = kind === "tucked" && s.speciesId !== "squirrel" ? moodOf("content") : moodOf(r.mood);
     const own = this._actPose(sp, s.drawn, s.speciesId, STAGE_POSES[kind], () => {
       if (s.poseFrames !== own) return;
       if (r.poseOnly) { // no mood stand-in: the reaction just ends
@@ -1015,7 +1051,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
     this._show(s, s.pet, s.poseFrames[0]);
     this._reactMove(s, kind, r, { inGame, ms, variant });
     this._poseEnd(s);
-    if (kind === "tucked" && (s.speciesId === "bird" || s.speciesId === "squirrel")) this._wrapBlanket(s);
+    if (kind === "tucked") this._wrapBlanket(s);
   }
 
   // The pose ends on a beat, with its prop (plan 6): a timer at poseUntil puts the mood
@@ -1029,6 +1065,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
       s.frame = 0;
       const frames = this._frames(s);
       if (frames.length && !s.scene) this._show(s, s.pet, frames[0]);
+      this._togetherAvailability?.(s);
     });
   }
 
@@ -1335,6 +1372,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
   // `rock2`), and the egg's wiggle frames where the species has them. No bond, no server call.
   _patEgg(s, step, still, now) {
     this._tapped(s.pat);
+    this._eggHintRetire?.(s); // a pat retires the hint
     const third = step.n === 3 && !step.quiet;
     const wiggle = third && s.species?.egg?.wiggle;
     if (wiggle?.length) {

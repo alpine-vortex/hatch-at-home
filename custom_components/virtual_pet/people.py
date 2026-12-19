@@ -151,6 +151,8 @@ FOLLOW_QUESTIONS = ("weekend", "big_day", "trick", "game")
 FOLLOW_DATED = ("weekend", "big_day")
 FOLLOW_TEXT_KINDS = {"big_day", "weekend"}
 FOLLOW_PET_KINDS = {"game", "trick"}
+# Kinds a card may read without marking them said (follow_due's hold).
+FOLLOW_HELD = ("game",)
 # Where a beat is fetched: a first look (or a tab's return), or the game picker (F6).
 FOLLOW_AT = {"look": ("soft", "big_day", "weekend", "trick"), "picker": ("game",)}
 TRICK_DUE_DAYS = 3  # F7: shown from the 3rd day after the yes
@@ -677,11 +679,16 @@ class People:
         hour: int,
         pet: str | None = None,
         at: str = "look",
+        hold: bool = False,
     ) -> dict[str, Any]:
         """The beat due for this person now, marked said (the caller holds their
         lock, with no await before this returns): {kind, beat, text?, choice?}, {} or
         {"deferred": True} (a big day's evening waiting on an open question). At a look an event's beat comes before a mood's (the next look gets the
-        other); at the picker only a game's."""
+        other); at the picker only a game's.
+
+        hold: a game's beat is read but not marked, so a card that cannot show it
+        (the picker closed, the tab hidden) leaves it for the next look. The card
+        marks it with a second call, without hold, once it is on the screen."""
         if self.prune(today):
             self.save()
         person = self.data["people"].get(user, {})
@@ -703,6 +710,12 @@ class People:
                 # unsaid, and say so ({"deferred": True}, no kind): the card tries again on
                 # a later tick, once it is answered, not marking its day as tried.
                 return {"deferred": True}
+            if hold and event["kind"] in FOLLOW_HELD:
+                return {
+                    "kind": event["kind"],
+                    "beat": beat,
+                    "choice": event.get("choice"),
+                }
             event["said"].append(beat)
             out = {"kind": event["kind"], "beat": beat}
             if event["kind"] == "big_day" and beat == "evening":

@@ -75,17 +75,17 @@ test("the count is kept per device, person and year; a reload goes on from it; n
   assert.strictEqual(tick(w2), false, "remembered in memory");
 });
 
-test("no hatted art for the world and no season guest: nobody comes", () => {
+test("a roster without hatted guests and no season guest brings nobody", () => {
   const w = world(spec({ season: null }));
   w.slide.worldKey = "pond";
+  w.slide.world = { visitors: [{ id: "heron", name: "heron" }] };
   assert.strictEqual(tick(w), false);
   assert.strictEqual(visits(w).length, 0);
 });
 
-test("the art, the CSS lift and the greet are wired", () => {
-  assert.match(src, /visitor_\$\{world\}_\$\{v\.id\}\$\{party \? "_party" : ""\}_\$\{n\}\.png/);
+test("the baked art and its CSS lift are wired", () => {
+  assert.match(src, /visitor_\$\{world\}_\$\{v\.id\}\$\{party && !hatted \? "_party" : ""\}_\$\{n\}\.png/);
   assert.match(src, /\.season \.vis\.party\.fly \{ margin-top: calc\(var\(--px, 2px\) \* -6\); \}/);
-  assert.match(src, /V\?\.party \? pick\(v\.lines \|\| PARTY_GUEST_LINES\)/);
   const fs = require("fs");
   const path = require("path");
   const ui = path.join(__dirname, "../../custom_components/virtual_pet/frontend/ui");

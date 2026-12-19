@@ -145,3 +145,24 @@ test("two ordinary idles, one offer per local day and incarnation, two favorites
   assert.equal(unavailable("2026-12-14",2,0).suggestion,0);
   assert.equal(unavailable("2026-12-14",3,0),null);
 });
+
+test("a held invitation is spent only when the caller spends it", () => {
+  const saved = new Map();
+  const storage = {getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)};
+  const invite = E.invitations(storage,ref);
+  const held = invite("2026-12-14",2,1,true);
+  assert.equal(held.suggestion,1);
+  assert.equal(saved.size,0, "holding writes nothing");
+  assert.equal(invite("2026-12-14",2,1,true).suggestion,1, "a crowded screen may ask again");
+  held.spend();
+  held.spend();
+  assert.equal(saved.size,1);
+  assert.equal(invite("2026-12-14",2,1,true),null, "spent for the day");
+  assert.equal(E.invitations(storage,ref)("2026-12-14",2,1),null, "a later mount sees it spent");
+  // The same rotation as an unheld offer: favorite twice, then the other (indexes 1, 2 on later days).
+  const later = d => { const h = E.invitations(storage,ref)("2026-12-"+d,2,1,true); h.spend(); return h.suggestion; };
+  assert.deepEqual([15,16,17].map(later),[1,0,1], "next days rotate as before");
+  const unavailable = E.invitations(null,ref)("2026-12-14",2,0,true);
+  assert.equal(unavailable.suggestion,0);
+  unavailable.spend();
+});

@@ -170,6 +170,7 @@ class HatchPetCardBase extends HTMLElement {
     window.addEventListener("storage", this._onMonoStorage);
     this._card?.classList.toggle("mono", monoOn());
     this._card?.classList.toggle("bigtext", bigOn());
+    for (const s of this._slides || []) if (s.cue) this._statusCueWatch(s);
     // Shared screen turned on or off while the card was away (its listeners
     // were off): catch up now, before a queued personal line is said.
     if (this._slides?.length && sharedScreen() !== this._sharedSeen) {
@@ -294,6 +295,8 @@ class HatchPetCardBase extends HTMLElement {
       this._giftPopEnd(s); // a take on its way, or its line, is still said on return
       this._dropFinds(s);
       this._memoryPageClose(s, false); // the memory page's text goes with the card
+      s.cueMade?.disconnect();
+      s.cueSize?.disconnect();
       this._unsubscribe(s);
     }
   }

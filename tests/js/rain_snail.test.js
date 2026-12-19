@@ -23,7 +23,7 @@ const make = ({ ls = store(), window = [0, 2 * HOUR], dark = false, due = null, 
   let w;
   const once = vm.runInNewContext(`${ONCE}; oncePerDay`, { localStorage: ls, Set });
   w = world({
-    methods: ["_visitorTick", "_rainSnailDue", "_rainSnail", "_rainDay"],
+    methods: ["_visitorTick", "_rainSnailDue", "_rainSnail", "_rainDay", "_playScheduledVisit", "_visitHandled"],
     consts: ["VISIT_CHECK_MS"],
     watch: ["_visitorStart"],
     returns: { _visitorFree: true, _screenDark: dark, _visitorDue: due, _visitorLate: null, _visitorGuest: null,

@@ -190,8 +190,7 @@ const SCENES = {
     playOwed: true,
     refuseMs: 900,
     due(s) {
-      const hunger = Number.parseFloat(this._state(s, "sensor.hunger")?.state);
-      return Number.isFinite(hunger) && hunger < FEED_FULL_AT; // the server's ">=": 95 is full
+      return foodFull(this._state(s, "sensor.hunger")) === false;
     },
     setup(s, sc, { add, box, pet }) {
       const sw = box.width;
@@ -433,8 +432,7 @@ const SCENES = {
     playOwed: true,
     refuseMs: 900,
     due(s) {
-      const hunger = Number.parseFloat(this._state(s, "sensor.hunger")?.state);
-      return Number.isFinite(hunger) && hunger < FEED_FULL_AT;
+      return foodFull(this._state(s, "sensor.hunger")) === false;
     },
     setup(s, sc, { add, box, pet }) {
       const sw = box.width;
@@ -1052,7 +1050,10 @@ class HatchPetCardCare extends HatchPetCardMode {
     const awake = !s.scene && !s.asleep && !s.linking && !s.egg;
     if (awake && posing && s.wrap?.frames && s.wrap.frames === s.poseFrames && s.poseFrames.includes(sprite)) return;
     const idle = awake && !posing && s.wrapMood && sprite?.startsWith(`${s.drawn}_${s.wrapMood}_`);
-    if (idle && s.wrap && !s.wrap.frames && s.wrap.stage === s.drawn) return;
+    if (idle && s.wrap && !s.wrap.frames && s.wrap.stage === s.drawn) {
+      this._drapeMirror(s, s.wrap.el);
+      return;
+    }
     if (s.wrap) this._wrapClear(s);
     if (idle) this._wrapBlanket(s, true);
   }
@@ -1064,16 +1065,8 @@ class HatchPetCardCare extends HatchPetCardMode {
   }
 
   _wrapBlanket(s, idle = false) {
-    // Sprite coordinates for the exposed wing and the curled squirrel's chin.
-    const box = (s.speciesId === "bird" ? {
-      baby: [78, 183, 213, 227], child: [75, 181, 224, 227],
-      teen: [86, 178, 245, 227], adult: [95, 175, 254, 227],
-    } : {
-      baby: [40, 181, 201, 227], child: [10, 166, 220, 227],
-      teen: [4, 162, 223, 227], adult: [5, 164, 221, 227],
-    })[s.drawn];
-    const info = this._drapeInfo(s);
-    if (!box || !info) return;
+    const info = awakeWrapOf(s.speciesId, s.drawn);
+    if (!info) return;
     if (s.wrap) this._wrapClear(s);
     const el = document.createElement("div");
     el.dataset.wrap = "";
@@ -1091,7 +1084,7 @@ class HatchPetCardCare extends HatchPetCardMode {
       const img = new Image();
       img.alt = "";
       img.src = this._drapeSrc(info.size, n);
-      this._drapeFit(img, { ...info, box });
+      this._drapeFit(img, info);
       el.append(img);
       if (!still) {
         const frames = [1, 2, 3, 3].map(frame => ({

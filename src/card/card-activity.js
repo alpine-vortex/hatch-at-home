@@ -17,6 +17,16 @@ const ACTIVITY_STYLE = `
   .activity-body button:focus-visible, .activity-panel:focus-visible {
     outline: 2px solid #fff3a5; outline-offset: 2px;
   }
+  .device:has(.activity-panel) .buttons > .toy:focus-visible {
+    outline: 2px solid #fff; outline-offset: 0; box-shadow: 0 0 0 3px #1d2a22;
+  }
+  .device:has(.activity-panel) .buttons > .toy > :nth-child(2) {
+    position: relative; z-index: 1;
+  }
+  .compact .device:has(.activity-panel) .buttons > .toy:not([aria-hidden="true"]) > :nth-child(2) {
+    color: #2b291e; background: #fff4d7; border-radius: 2px;
+    box-shadow: 0 0 0 1px #fff4d7;
+  }
   .compact .activity-panel > header strong { font-size: 13px; }
   .compact .activity-panel > header p { font-size: 11px; }
   ha-card.bigtext .activity-panel > header p { font-size: 15px; }
@@ -29,11 +39,49 @@ const ACTIVITY_STYLE = `
     position: static; gap: 5px 3px; grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .game.activity-picker-crowded .ghop { position: static; width: 100%; }
-  .game .gpick button:disabled, .game .gpick button[aria-disabled="true"] {
-    color: #685e50; background: #ded6c7;
+  .game.activity-picker-paged:not([hidden]) {
+    display: grid; align-content: center; justify-content: center;
+    grid-template-columns: repeat(2, minmax(0, 88px)); grid-auto-rows: minmax(44px, auto);
+    padding: 4px 8%; gap: 6px;
   }
-  .screen:has(> .game.activity-picker-crowded:not([hidden])) .bubble { visibility: hidden; }
+  .game.activity-picker-paged .gpick:not([hidden]) { display: contents; }
+  .game.activity-picker-paged :is(.gpick button, .ghop) {
+    position: static; display: grid; place-content: center; width: 100%; min-width: 0; min-height: 0;
+    box-sizing: border-box; padding: 4px 3px; border-radius: 8px; text-align: center; text-wrap: balance;
+    white-space: normal; font-size: 12px; line-height: 1.08;
+  }
+  .game.activity-picker-paged .ghop[hidden] { display: none; }
+  .game.activity-picker-paged [data-species-game] {
+    background: linear-gradient(#fff8cb, #ffda8e); border-color: #805035;
+  }
+  .game.activity-picker-paged :is([data-picker-nav], .ghop) {
+    background: #f5ead5; box-shadow: 0 2px #3a2a1a;
+  }
+  .game.activity-picker-paged:not(:has([data-gameplay])) [data-species-game] { grid-column: 1 / -1; }
+  .game.activity-picker-paged[data-picker-page="home"] [data-game][data-followed] { display: grid; }
+  .game [data-game][data-followed]::before { content: "♥ " / ""; }
+  .game [data-game][data-followed] { overflow-wrap: anywhere; }
+  .game.activity-picker-paged[data-follow-chip][data-picker-page="home"] .ghop { display: none; }
+  .game.activity-picker-paged[data-follow-chip][data-picker-page="games"]:not([data-low-energy]) .ghop { display: grid; }
+  .game.activity-picker-paged[data-picker-page="games"] [data-game][data-followed] { display: none; }
+  .game.activity-picker-paged[data-picker-page="home"] :is([data-game], [data-picker-nav="games"]),
+  .game.activity-picker-paged[data-picker-page="games"] :is([data-species-game], [data-gameplay], [data-picker-nav="home"]),
+  .game.activity-picker-paged[data-picker-page="games"]:not([data-low-energy]) .ghop {
+    display: none;
+  }
+  .game .picker-note { position: absolute; z-index: 2; inset: auto 8% 4%; margin: 0; padding: 4px;
+    border-radius: 6px; background: #352820; color: #ffefd0; font: 600 13px/1.16 system-ui;
+    pointer-events: none; }
+  ha-card.bigtext .game .picker-note { font-size: 15px; }
+  ha-card.bigtext .game.activity-picker-paged :is(.gpick button, .ghop) {
+    font-size: 14px;
+  }
+  .game .gpick button:is(:disabled,[aria-disabled="true"]) {
+    color: #504538; background: #ded6c7; border-style: dashed; box-shadow: none; opacity: 1;
+  }
+  .screen:has(> .game:is(.activity-picker-crowded, .activity-picker-paged):not([hidden])) .bubble { visibility: hidden; }
 `;
+const ACTIVITY_MARK_SAVE = { key: "activity.mark" };
 
 function activityStyle() {
   return ACTIVITY_STYLE + FETCH_STYLE + POND_CHANNEL_STYLE + OUTING_STYLE +
@@ -56,12 +104,71 @@ class HatchPetCardActivity extends HatchPetCardLink {
     }
   }
 
+  async _finishActivityMark(s, activity, round, { replace = false } = {}) {
+    const panel = s.activity;
+    const gameplay = s.house?.gameplay;
+    const entityId = s.ids?.["sensor.life_stage"];
+    const day = round.day ?? gameplay?.activity_day;
+    if (!panel || !day || !entityId || !gameplay?.pet_ref || round.save === "saving" || round.save === "saved") return;
+    if (replace !== (round.save === "changed")) return;
+    if (!Object.hasOwn(round, "previous")) round.previous = gameplay.activity_marks?.[activity] ?? null;
+    if (replace) round.previous = round.conflictingMark;
+    const attempt = round.attempt = {};
+    round.save = "saving";
+    this._activityUpdate(s, { keepBoard: true });
+    const finish = reply => {
+      if (round.attempt !== attempt || s.activity !== panel ||
+          s.house?.gameplay?.pet_ref !== gameplay.pet_ref) return;
+      round.attempt = null;
+      this._stop(s, ACTIVITY_MARK_SAVE);
+      if (reply?.result === "changed") {
+        round.save = "changed";
+        round.conflictingMark = reply.marks?.[activity] ?? null;
+      } else {
+        round.save = reply?.result === "ok" ? "saved" : "retry";
+      }
+      this._activityUpdate(s, { keepBoard: true });
+    };
+    this._later(s, 8000, finish, ACTIVITY_MARK_SAVE);
+    try {
+      finish(await this._hass.callWS({
+        type: "virtual_pet/activity_wish", entity_id: entityId, pet_ref: gameplay.pet_ref,
+        activity, day, mark: round.mark, previous: round.previous,
+      }));
+    } catch (err) {
+      finish();
+    }
+  }
+
+  _activityMarkLine(round, saved) {
+    if (round.save === "saving") return "Saving…";
+    if (round.save === "changed") return "Newer result saved. Replay or replace.";
+    if (round.save === "retry") return "Save unconfirmed. Tap Save to retry.";
+    return saved;
+  }
+
+  _activityMarkControls(s, activity, round, again) {
+    if (round.save === "changed") return [
+      { ...again, label: "Play again", cap: "Replay", act: () => again.act(round.conflictingMark) },
+      null,
+      { label: "Replace saved result", cap: "Replace", icon: "icon_mode_keep",
+        act: () => this._finishActivityMark(s, activity, round, { replace: true }) },
+    ];
+    if (round.save === "retry") return [{
+      label: "Save again", cap: "Save", icon: "icon_mode_keep", keys: ["s"],
+      act: () => this._finishActivityMark(s, activity, round),
+    }];
+    return [{ ...again, label: "Play again", cap: "Replay", disabled: round.save === "saving", act: () => again.act() }];
+  }
+
   _activityPicker(s) {
     const gameplay = s.house?.gameplay;
     const entry = [
       [gameplay?.pond_channel, "Channel", () => this._pondChannel(s, s.buttons.play)],
       [gameplay?.outing, "Outing", () => this._outingOpen(s, s.buttons.play)],
       [gameplay?.tasting, "Make a snack", () => this._tastingOpen(s, s.buttons.play)],
+      [s.worldKey === "hearth" && HEARTH_NESTS[s.speciesId] && !!gameplay?.pet_ref,
+        HEARTH_NESTS[s.speciesId]?.title, () => this._hearthNest(s)],
       [s.worldKey === "nightsky", "Star trail", () => this._worldPuzzle(s)],
       [s.worldKey === "terrarium", "Sun shelter", () => this._worldPuzzle(s)],
     ].find(([enabled]) => enabled);
@@ -102,8 +209,9 @@ class HatchPetCardActivity extends HatchPetCardLink {
     panel.className = options.scene ? "activity-panel full-scene" : "activity-panel";
     panel.tabIndex = -1;
     panel.innerHTML = '<header><strong></strong><p role="status"></p></header><div class="activity-body"></div>';
+    if (options.heading) panel.querySelector("strong").setAttribute("aria-live", "polite");
     panel.addEventListener("click", (event) => event.stopPropagation());
-    const activity = s.activity = { ...options, panel, ref: s.house?.gameplay?.pet_ref };
+    const activity = s.activity = { ...options, panel, ref: s.house?.gameplay?.pet_ref, world: s.worldKey };
     s.screen.append(panel);
     if (!this._activityUpdate(s)) {
       this._activityClear(s, activity, "invalid");
@@ -120,7 +228,7 @@ class HatchPetCardActivity extends HatchPetCardLink {
     if (this._link?.host === s || this._link?.guest === s) this._linkEnd();
   }
 
-  _activityUpdate(s) {
+  _activityUpdate(s, { keepBoard = false } = {}) {
     const activity = s.activity;
     if (!activity) return false;
     const active = this.shadowRoot?.activeElement;
@@ -128,14 +236,18 @@ class HatchPetCardActivity extends HatchPetCardLink {
     const { panel } = activity;
     const title = shellText(activity.title, s);
     panel.setAttribute("aria-label", title);
-    panel.querySelector("strong").textContent = title;
+    const heading = panel.querySelector("strong");
+    const headingText = activity.heading ? shellText(activity.heading, s) : title;
+    if (heading.textContent !== headingText) heading.textContent = headingText;
     const text = panel.querySelector("p");
     const line = shellText(activity.text, s);
     if (text.textContent !== line) text.textContent = line;
     text.hidden = !line;
     const box = panel.querySelector(".activity-body");
-    box.replaceChildren();
-    activity.render?.(box, s);
+    if (!keepBoard) {
+      box.replaceChildren();
+      activity.render?.(box, s);
+    }
 
     const controls = activity.buttons?.(s) || [];
     const exitSlot = activity.exitSlot ?? SHELL_SLOTS;
@@ -159,6 +271,7 @@ class HatchPetCardActivity extends HatchPetCardLink {
     const entered = this._modeEnter(s, mode, { from: activity.from });
     if (entered && focused && (!active?.isConnected || active.disabled ||
         !activity.holdCapFocus && active.getAttribute("aria-disabled") === "true")) this._activityFocus(s);
+    this._syncStatusExit(s);
     return entered;
   }
 
@@ -178,7 +291,9 @@ class HatchPetCardActivity extends HatchPetCardLink {
   _activityClear(s, activity, reason) {
     if (s.activity !== activity) return;
     const focused = activity.panel.contains(this.shadowRoot?.activeElement);
+    this._closeStatusExit(s);
     s.activity = null;
+    this._stop(s, ACTIVITY_MARK_SAVE);
     activity.panel.remove();
     activity.close?.(reason, s);
     this._activityAffordances(s);
@@ -193,7 +308,7 @@ class HatchPetCardActivity extends HatchPetCardLink {
     const activity = s.activity;
     const ref = s.house?.gameplay?.pet_ref;
     if (activity && (s.calling || s.egg || s.asleep && !activity.keepOnSleep?.() ||
-        s.sick || activity.ref && ref && ref !== activity.ref)) {
+        s.sick || activity.ref && ref && ref !== activity.ref || activity.world && s.worldKey !== activity.world)) {
       this._activityClose(s, "unavailable");
       if (s.sick || s.calling) this._write(s, s.sick ? "medicine first, please" : "answer my call first");
     }

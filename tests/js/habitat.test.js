@@ -8,7 +8,7 @@ const source = fs.readFileSync(path.join(__dirname, "../../src/card/card-habitat
 
 function fixture(reduced = false) {
   const api = vm.runInNewContext(
-    `${source}\n({ Card: HatchPetCardHabitat, habitatAssign, habitatView })`,
+    `${source}\n({ Card: HatchPetCardHabitat, habitatAssign, habitatView, habitatMark })`,
     { HatchPetCardShoreCrab: class {}, calm: () => reduced },
   );
   const card = new api.Card();
@@ -101,4 +101,100 @@ test("the maple seed unlock adds a toss to the hideout and interruption clears i
   assert.equal(spot.seed.hidden, false);
   card._habitatStop(s);
   assert.equal(spot.seed.hidden, true);
+});
+
+const worlds = {
+  pond: ["reedbed", "podplant"],
+  tidepool: ["shellrest", "glasslight"],
+  nightsky: ["moonperch", "starframe"],
+  terrarium: ["warmstone", "shadescreen"],
+  hearth: ["braidedrug", "snackmat"],
+};
+
+for (const [world, [starter, earned]] of Object.entries(worlds)) {
+  test(`${world} shows only its unlocked furnishings and independently uses both`, () => {
+    const { habitatView, card, s, notes } = fixture(true);
+    const raw = { version: 1, revision: 2, world, unlocked: [starter, earned, "hideout"] };
+    assert.equal(habitatView({ ...raw, slots: [starter, earned] }, "woodland"), null);
+    assert.deepEqual(Array.from(habitatView({ ...raw, slots: ["hideout", earned] }, world).slots),
+      [null, earned]);
+    assert.deepEqual(Array.from(habitatView({
+      ...raw, slots: [starter, earned], unlocked: [starter],
+    }, world).slots), [starter, null]);
+    s.habitatHome.spots[0].id = starter;
+    s.habitatHome.spots[1].id = earned;
+    for (const id of [starter, earned]) {
+      assert.equal(card._habitatIdle(s), false);
+      assert.equal(card._habitatIdle(s), false);
+      assert.equal(card._habitatIdle(s), true);
+      assert.equal(s.habitatUse.prop, id);
+      assert.equal(s.screen.dataset.habitatPhase, "use");
+      card._habitatStop(s);
+    }
+    assert.notEqual(notes[0], notes[1]);
+  });
+}
+
+test("an edit conflict shows the confirmed layout and scopes its receipt to the world and pet", async () => {
+  const { card, s } = fixture();
+  const pond = { version: 1, revision: 2, world: "pond", unlocked: ["reedbed", "podplant"],
+    slots: [null, "reedbed"] };
+  const game = { pet_ref: "pet", habitat: pond };
+  Object.assign(s, { activity: {}, house: { gameplay: game }, worldKey: "pond" });
+  Object.assign(card, { isConnected: true, _activityUpdate() {}, _habitatSync() {}, _stop() {} });
+  const edit = { activity: s.activity, ref: game.pet_ref, base: card._habitatRead(s), draft: ["podplant", null] };
+  card._hass = { async callWS(msg) {
+    assert.equal(msg.world, "pond");
+    assert.equal(msg.revision, 2);
+    return { ...pond, revision: 3, slots: ["reedbed", "podplant"], result: "changed" };
+  } };
+  await card._habitatConfirm(s, edit);
+  assert.match(edit.note, /Another screen saved first/);
+  assert.deepEqual(Array.from(edit.draft), ["reedbed", "podplant"]);
+  assert.deepEqual(card._habitatRead(s).slots, edit.draft);
+  s.worldKey = "hearth";
+  game.habitat = { ...pond, world: "hearth", unlocked: ["braidedrug"], slots: [null, null] };
+  assert.equal(card._habitatRead(s).revision, 2);
+  s.worldKey = "pond";
+  game.habitat = pond;
+  game.pet_ref = "new pet";
+  assert.equal(card._habitatRead(s).revision, 2);
+});
+
+test("activity art reads only confirmed, bounded results and accepts bank zero", () => {
+  const { habitatMark } = fixture();
+  assert.equal(habitatMark("podplant", { channel: 0 }), 0);
+  assert.equal(habitatMark("podplant", { channel: "0" }), null);
+  assert.equal(habitatMark("snackmat", { hearth: 0 }), 0);
+  assert.equal(habitatMark("snackmat", { hearth: 4 }), null);
+  assert.equal(habitatMark("shadescreen", { shelter: 6 }), 6);
+  assert.equal(habitatMark("shadescreen", { shelter: 8 }), null);
+  const trail = [6, 3, 0, 1, 2, 5, 8];
+  assert.equal(habitatMark("starframe", { stars: trail }), trail);
+  assert.equal(habitatMark("starframe", { stars: [0, 3, 9] }), null);
+  assert.equal(habitatMark("starframe", {}), null);
+});
+
+test("Furnish keeps an unconfirmed edit for retry and recovers from a rejected placement", async () => {
+  const { card, s } = fixture();
+  const pond = { version: 1, revision: 2, world: "pond", unlocked: ["reedbed", "podplant"],
+    slots: [null, "reedbed"] };
+  Object.assign(s, { activity: {}, house: { gameplay: { pet_ref: "pet", habitat: pond } }, worldKey: "pond" });
+  Object.assign(card, { isConnected: true, _activityUpdate() {}, _habitatSync() {}, _stop() {} });
+  const edit = { activity: s.activity, ref: "pet", base: card._habitatRead(s),
+    draft: ["podplant", null], spot: 0 };
+  const requests = [];
+  card._hass = { async callWS(msg) {
+    requests.push(msg);
+    return requests.length === 1 ? {result: "not_now"} : {...pond, result: "illegal"};
+  } };
+  await card._habitatConfirm(s, edit);
+  assert.match(edit.note, /Tap Save to retry/);
+  assert.deepEqual(edit.draft, ["podplant", null]);
+  assert.equal(card._habitatButtons(s, edit)[6].disabled, false);
+  await card._habitatConfirm(s, edit);
+  assert.deepEqual(requests[1], requests[0]);
+  assert.match(edit.note, /Choose a spot and item/);
+  assert.deepEqual(Array.from(edit.draft), [null, "reedbed"]);
+  assert.equal(card._habitatButtons(s, edit)[6].disabled, true);
 });

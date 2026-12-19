@@ -47,9 +47,7 @@ Policy = Callable[[M.PetState, float, random.Random], None]
 
 
 def shown_call(s: M.PetState) -> str | None:
-    """The call as the sensors show it: the binary sensor says a call is on,
-    and the reason_key it would publish (minus "call_") says what for. A
-    whine shows the same key as a real happiness call."""
+    """The published reason key, including the grin that identifies a whine."""
     if s.call is None:
         return None
     return M._reason(s, "calling", False)[1].removeprefix("call_")
@@ -60,20 +58,21 @@ def act(s: M.PetState, action: str, t: float, rng: random.Random) -> str:
 
 
 def answer(s: M.PetState, t: float, rng: random.Random, suspicious: bool) -> bool:
-    """Answer the call on show. suspicious: a happiness call while the hearts
-    look fine is taken for a whine and scolded. True if it answered a real need."""
+    """Use the card's care response. Only a suspicious visitor scolds a grin."""
     reason = shown_call(s)
-    if reason is None:
+    if reason in (None, "content"):
         return False
-    if reason == "happiness" and suspicious and s.happiness >= 50:
-        act(s, "scold", t, rng)
+    if reason == "fake":
+        if suspicious:
+            act(s, "scold", t, rng)
         return False
+    if reason == "happiness":
+        return M.comfort_call(s, t, s.call)[0]
     if reason == "energy":
         M.set_lights_out(s, True, t, SETTINGS)
         return True
     action = {
         "hunger": "feed",
-        "happiness": "play",
         "dirty": "clean",
         "sick": "medicine",
     }[reason]
@@ -207,7 +206,7 @@ def responder_praise(s: M.PetState, t: float, rng: random.Random) -> None:
 def responder_miss1(s: M.PetState, t: float, rng: random.Random) -> None:
     """A responder who lets the first real call of each day go."""
     day = int((t - T0) // 86400)
-    if s.call is not None and not (shown_call(s) == "happiness" and s.happiness >= 50):
+    if s.call is not None and shown_call(s) not in ("fake", "content"):
         responder_miss1.missed.setdefault(day, s.call.started)
         if responder_miss1.missed[day] == s.call.started:
             return

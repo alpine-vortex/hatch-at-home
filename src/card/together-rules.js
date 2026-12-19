@@ -12,10 +12,29 @@ const WoodlandRules = (worlds => {
     deer: ["Meadow prints", "Grove prints"], fox: ["A straight furrow", "A hooked furrow"],
     bananaslug: ["A silver loop", "A glinting zigzag"],
   };
-  const starts = (id, layout = 0) => ({ id, layout, phase: id === "fox" ? "hide" : "choose", route: null, miss: false });
-  const replay = r => starts(r.id, r.exit ?? 1 - r.layout);
+  // The porthole fits one line above the finished board in Big Text.
+  const tidepoolFinish = {
+    otter: ["Stone bed.", "Pebble pair."],
+    octopus: ["Lid propped.", "Stopper set."],
+    seal: ["Wake traced.", "Splash found."],
+    hermitcrab: ["Spiral spare.", "Ridged spare."],
+    puffin: ["Long catch.", "Short catch."],
+  };
+  // `lead` is absent until a mastered pet may lead: 0 offers it on the first
+  // turn, 1 is a round the pet leads. A restart keeps a led round led.
+  const starts = (id, layout = 0, lead) => {
+    const r = { id, layout, phase: id === "fox" ? "hide" : "choose", route: null, miss: false };
+    return lead === undefined ? r : { ...r, lead };
+  };
+  const replay = r => starts(r.id, r.exit ?? 1 - r.layout,
+    r.lead === undefined ? undefined : r.phase === "done" ? 0 : r.lead);
   const side = index => index ? "right" : "left";
+  const said = { bird: "I shove the first piece over.", squirrel: "I stash in two nooks.",
+    deer: "I slip away if you wait.", fox: "I pounce twice. Hide a leaf.",
+    bananaslug: "I turn on my own midway." };
+  const opening = r => r.lead === 1 && r.phase === (r.id === "fox" ? "hide" : "choose");
   function prompt(r) {
+    if (opening(r) && !games[r.id]) return said[r.id];
     if (games[r.id] && r.phase !== "done") {
       return r.phase === "toss" ? games[r.id].toss : worlds.view(r).prompt;
     }
@@ -46,23 +65,28 @@ const WoodlandRules = (worlds => {
       case "sort":
         if (r.route) return r.miss ? "Too damp! Hang it on the rack." : "Where can the cap dry?";
         return r.miss ? "Seeds slip through! Try the basket." : "Where will the seeds keep?";
-      case "nook": return r.route ? "I opened the cone! Pick a nook." : "Pick a nook. I’ll cover the seeds.";
+      case "nook": if (r.first != null) return r.miss ? "Same nook! Pick the other." : "One more nook. Pick the other.";
+        return r.route ? "I opened the cone! Pick a nook." : "Pick a nook. I’ll cover the seeds.";
       case "toss": return {bird: "Caught it! Down it falls.", squirrel: "Back to you!",
         deer: "One ear follows the seed.", fox: "A feint, then a pounce!", bananaslug: "A silver ring around it!"}[r.id];
       case "done":
         if(r.id==="kitten")return r.ending==="curl" ? "Curled up on the quilt." : "Caught the mouse!";
-        return outcomes[r.id][r.route] + " for next time.";
+        return tidepoolFinish[r.id]?.[r.route] ?? outcomes[r.id][r.route];
     }
   }
   function weave(r, i) {
-    if (r.phase === "anchor") return { ...r, anchor: i, phase: r.route ? "cross" : "brace" };
+    // A led bird shoves the first piece onto the other peg.
+    if (r.phase === "anchor") return { ...r, anchor: r.lead ? 1 - i : i, phase: r.route ? "cross" : "brace" };
     // The rigid bridge spans both pegs at once. Grass has to go out AND back.
     const threading = r.phase === "thread";
     if ((r.anchor === i) !== threading) return { ...r, miss: true };
     return { ...r, miss: false, phase: r.phase === "cross" ? "thread" : "feather" };
   }
   function store(r, i) {
-    if (r.phase === "nook") return { ...r, nook: i, phase: "done" };
+    if (r.phase === "nook") {
+      if (r.lead && r.first == null) return { ...r, first: i };
+      return r.first === i ? { ...r, miss: true } : { ...r, nook: i, phase: "done" };
+    }
     // The squirrel does the complementary job. The rack and basket swap on replay.
     const target = r.phase === "sort" && r.route ? 1 - r.layout : r.layout;
     if (i !== target) return { ...r, miss: true };
@@ -73,7 +97,8 @@ const WoodlandRules = (worlds => {
       case "choose": return { ...r, route: i, phase: "prints", prints: r.layout ^ i };
       case "prints": return i !== r.prints ? { ...r, miss: true } :
         { ...r, phase: "listen", miss: false, rustle: r.layout };
-      case "listen": return { ...r, phase: "crossing", wait: i === 0 };
+      // A led deer slips to the far side while you wait.
+      case "listen": return { ...r, phase: "crossing", wait: i === 0, ...(r.lead && !i && { rustle: 1 - r.rustle }) };
       case "crossing":
         // Waiting reveals the animal. Walking leaves just its trail to follow.
         return (i === r.rustle) === r.wait ? { ...r, miss: true } :
@@ -91,8 +116,11 @@ const WoodlandRules = (worlds => {
         const caught = leaf === r.layout;
         return { ...r, phase: "escape", route: i, leaf, caught, guard: caught || i ? leaf : r.layout };
       }
-      case "escape": return i === r.guard ? { ...r, miss: true } :
-        { ...r, phase: "done", miss: false, exit: i };
+      case "escape":
+        if (i === r.guard) return { ...r, miss: true };
+        // A led fox pounces again from the other side.
+        if (r.lead && !r.second) return { ...r, miss: false, guard: 1 - r.guard, second: 1, exit: i };
+        return { ...r, phase: "done", miss: false, exit: i };
       default: return r;
     }
   }
@@ -108,10 +136,13 @@ const WoodlandRules = (worlds => {
     const target = bend(r);
     if (i !== "rotate" && target != null && i !== target) return { ...r, miss: true };
     const steps = [...r.steps, i === "rotate" ? target : i];
+    // A led slug takes the third bend itself; Rotate sends it on.
+    if (r.lead && steps.length === 2) return { ...r, steps, miss: true, why: "I turn on my own. Rotate me." };
     return { ...r, steps, miss: false, phase: steps.length === 4 ? "done" : "trail" };
   }
   function step(r, action) {
     if (action === "restart") return replay(r);
+    if (action === "x" && r.lead === 0 && !games[r.id] && r.phase === (r.id === "fox" ? "hide" : "choose")) return { ...r, lead: 1 };
     if (r.phase === "done" && action === "toss") return { ...r, phase: "toss" };
     if (games[r.id]) return worlds.step(r,action);
     if (r.phase === "feather" && action === "tuck") return { ...r, phase: "done" };

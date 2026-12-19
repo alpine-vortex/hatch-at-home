@@ -5,7 +5,7 @@ const FETCH_STYLE = `
     font: inherit; line-height: 1; -webkit-tap-highlight-color: transparent;
   }
   .screen .fetch-home {
-    top: min(74%, calc(100% - 24px)); right: max(2px, calc(17% - 22px));
+    top: min(74%, calc(100% - 24px)); left: max(2px, calc(17% - 22px));
     width: 44px; height: 44px; translate: 0 -50%; z-index: 3;
     border: 0; border-radius: 50%; background: transparent;
   }
@@ -15,6 +15,12 @@ const FETCH_STYLE = `
   .screen .fetch-home:hover { background: rgb(255 253 245 / .24); }
   .screen:has(> .fetch-home:not([hidden])), .screen.fetching {
     -webkit-tap-highlight-color: transparent;
+  }
+  /* The ball is a 44px tap target at the screen's lower left. A hearth note (the basket, the embers,
+     the candle) starts to its right, so the ball never sits on its first letters and stays tappable. */
+  .screen:has(> .fetch-home:not([hidden])) .cozy-note {
+    left: calc(max(2px, 17% - 22px) + 48px); translate: 0 0; text-align: left; text-wrap: balance;
+    max-width: calc(100% - max(2px, 17% - 22px) - 52px);
   }
   .screen.fetching > .activity-panel { background: transparent; }
   .screen.fetching > :is(.pet, .ghost, .perch, .drape, .sitter, .bubble, .awaylabel, .basket, .pat) {
@@ -48,7 +54,7 @@ const FETCH_STYLE = `
 // Coordinates are LCD percentages. The dog's point is between its front and
 // back paws, not the centre of its frame. Direction changes at a waypoint.
 const FETCH_HOME = {
-  ball: [83, 74],
+  ball: [17, 74],
   dog: [51, 86, 1],
 };
 const FETCH_FAR_EDGE = 93;

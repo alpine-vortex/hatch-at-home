@@ -138,3 +138,17 @@ async def test_play_wish_needs_the_current_companion_day_world_and_control(
     assert not (await finish(first))["result"]["granted"]
     assert pet.state.happiness == after and not pet.state.games
     assert pet.state.bonds[hass_admin_user.id]["points"] == 3
+
+    invalid = await finish(first, mark=4, previous=None)
+    assert invalid["result"]["result"] == "invalid"
+    assert pet._house_view()["gameplay"]["activity_marks"] == {}
+    assert pet._house_view()["gameplay"]["activity_day"] == day
+    result = (await finish(first, mark=0, previous=None))["result"]
+    assert result == {"granted": False, "result": "ok", "marks": {"channel": 0}}
+    assert hass_storage[STORE_KEY]["data"]["activity_marks"] == {"channel": 0}
+    assert (await finish(reader, mark=1, previous=0))["success"] is False
+    assert (await finish(first, mark=1, previous=None))["result"]["result"] == "changed"
+    assert (await finish(first, mark=0, previous=None))["result"] == result
+    assert (await finish(first, mark=1, previous=0))["result"]["marks"] == {
+        "channel": 1
+    }

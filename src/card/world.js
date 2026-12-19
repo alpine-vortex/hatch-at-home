@@ -3,7 +3,13 @@
 // or on the ground at its feet. One trait per place per moment; traits sharing a
 // place take turns. "frames": a 2-frame animation (_1, _2); "pair": two
 // variants (_1 big, _2 small); otherwise one image.
-const FEED_FULL_AT = 95; // rates.py FEED_FULL_AT: a meal is refused above this
+const FEED_FULL_AT = 95; // fallback for older servers that only publish the rounded hunger
+function foodFull(sensor) {
+  const value = Number.parseFloat(sensor?.state);
+  if (!Number.isFinite(value)) return null;
+  const full = sensor.attributes?.full;
+  return typeof full === "boolean" ? full : value >= FEED_FULL_AT;
+}
 const TRAIT_CAP = 4; // rates.py TRAIT_CAP, until the server says (life_stage trait_cap)
 const STAGE_DAYS = { teen: 5, adult: 14 }; // rates.py STAGE_STARTS (120 h, 336 h), from the egg
 // The excited frames are the celebration, a few flaps beside the greethop's bounce (owner: 10 s was much
@@ -682,10 +688,10 @@ const VISITOR_PLAY = {
   nighthawk: { lines: ["hi, nighthawk ♪", "my night flyer friend! ♪"] },
   raccoon: { walk: true, lines: ["hello, masked friend!", "a raccoon! say hi ♪"] },
 };
-// A world's visitors: worlds.json's roster ({id, name, hours, leaves?}, the server's
-// too), in its order, each with its play data here; one with none is skipped.
-const visitorList = (world) => (Array.isArray(world?.visitors) ? world.visitors : [])
-  .filter((v) => VISITOR_PLAY[v?.id]).map((v) => ({ ...VISITOR_PLAY[v.id], ...v }));
+// The regular roster by default. Include rain-only visitors for the collection
+// and the after-rain window.
+const visitorList = (world, { rain = false } = {}) => (Array.isArray(world?.visitors) ? world.visitors : [])
+  .filter((v) => VISITOR_PLAY[v?.id] && (rain || !v.rain_only)).map((v) => ({ ...VISITOR_PLAY[v.id], ...v }));
 // Finds (plan visitors v2 §3, §7): the reveal's lines, over a find's `a` from worlds.json
 // ("a pine cone"). find (V1): one per find, by dailyPick salted with world|id; fresh (V2):
 // a first-ever find; left (V3): a find a visitor left, by its roster name as is (a new one
@@ -733,7 +739,9 @@ const collectionTiles = (world, reply, own) => {
   const seen = new Set(Array.isArray(reply?.visitors) ? reply.visitors : []);
   const found = reply?.finds && typeof reply.finds === "object" ? reply.finds : {};
   const gifts = new Set(own && Array.isArray(reply?.gifts) ? reply.gifts : []);
-  const out = visitorList(world).map((v) => ({ kind: "visitor", id: v.id, name: v.name, met: seen.has(v.id), heart: false }));
+  const out = visitorList(world, { rain: true }).filter((v) => !v.rain_only || seen.has(v.id)).map((v) => ({
+    kind: "visitor", id: v.id, name: v.name, met: seen.has(v.id), heart: false, artWorld: v.art_world,
+  }));
   for (const f of Array.isArray(world?.finds) ? world.finds : []) {
     if (!f?.id) continue;
     const heart = gifts.has(f.id);

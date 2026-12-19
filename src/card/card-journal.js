@@ -59,6 +59,7 @@ class HatchPetCardJournal extends HatchPetCardSheets {
   // its scroll position and focus survive the update).
   _setStatus(s, html) {
     if (s.statusHtml === html) return false;
+    this._eraseLeft(s, html);
     // Keep focus on the same control (a toggle, the journal link) across the redraw.
     const active = this.shadowRoot?.activeElement;
     const key = s.status.contains(active) && active?.dataset?.focus;
@@ -71,12 +72,14 @@ class HatchPetCardJournal extends HatchPetCardSheets {
           ? `.${active.className.trim().split(/\s+/).filter((c) => !PASSING_CLASSES.has(c)).join(".")}${active.dataset?.gen ? `[data-gen="${active.dataset.gen}"]` : ""}` : null;
     s.statusHtml = html;
     s.status.innerHTML = html;
+    this._statusCueWatch(s);
     if (key) {
       const buttons = controls();
       const target = buttons.find((b) => b.dataset.focus === key) ||
         buttons[Math.min(index, buttons.length - 1)] || s.status.querySelector(".sback");
       target?.focus({ preventScroll: true });
     } else if (keep) s.status.querySelector(keep)?.focus({ preventScroll: true });
+    this._eraseNote(s); // an armed erase keeps saying what it erases through a redraw
     return true;
   }
 
@@ -90,6 +93,7 @@ class HatchPetCardJournal extends HatchPetCardSheets {
       s.olderOpen = false; // older generations fold up with the journal
       s.tileSaid = null;
       s.refocus = null;
+      s.journalAt = null; // a new open starts at the top, with no place to go back to
       if (open) this._loadPhotos(s); // a best friend's photos, theirs only
       this._renderStatus(s, this._state(s, "sensor.last_care")?.attributes.log || []);
       s.status.scrollTop = 0; // a new view starts at its top
@@ -116,6 +120,26 @@ class HatchPetCardJournal extends HatchPetCardSheets {
     if (!s.refocus) return;
     s.status.querySelector(s.refocus)?.focus({ preventScroll: true });
     s.refocus = null;
+  }
+
+  // Where the journal was being read, kept while a page opened from it is on show: the scroll,
+  // for this pet and this kind of screen. _renderJournal uses it once, on the way back.
+  _journalPlace(s) {
+    return { top: s.status.scrollTop, id: s.ids?.["sensor.life_stage"], shared: sharedScreen() };
+  }
+
+  // Scroll to `top`, and again as a picture above it settles, until the reader scrolls.
+  _holdScroll(s, top) {
+    s.status.scrollTop = top;
+    let last = s.status.scrollTop;
+    s.status.querySelectorAll("img").forEach((img) => {
+      if (img.complete) return;
+      img.addEventListener("load", () => {
+        if (s.status.scrollTop !== last || !s.journal) return;
+        s.status.scrollTop = top;
+        last = s.status.scrollTop;
+      }, { once: true });
+    });
   }
 
   // The world's creatures (unraised ones as silhouettes) and this device's past pets.
@@ -150,8 +174,9 @@ class HatchPetCardJournal extends HatchPetCardSheets {
     const older = every.slice(0, -4); // behind "older generations (N)"
     const ids = [...new Set([...roster, ...every.map((p) => p.species).filter(Boolean)])];
     const names = {};
+    const pieces = {}; // each species' own activity pieces, for a retired parent's keepsake
     await Promise.all(ids.map((id) => loadJson(`sprites/${id}/species.json`)
-      .then((d) => { names[id] = d.name; }).catch(() => { names[id] = id; })));
+      .then((d) => { names[id] = d.name; pieces[id] = d.together?.pieces; }).catch(() => { names[id] = id; })));
     if (!s.journal || s.finds) return; // closed (or on to the finds) while the names loaded
     const tiles = roster.map((id) => {
       const known = raised.has(id);
@@ -168,7 +193,8 @@ class HatchPetCardJournal extends HatchPetCardSheets {
       `${p.personality ? ` · ${escape(String(p.personality).replaceAll("_", " "))}` : ""}` +
       `${gamesPlayed(p.games) ? ` · ${gamesPlayed(p.games)} games` : ""}` +
       `${p.traits?.length ? `<br><span class="gt">${p.traits.map((t) =>
-        traitLabel(t, p.levels?.[t], t === p.inherited)).join(" ")}</span>` : ""}</div>`;
+        traitLabel(t, p.levels?.[t], t === p.inherited)).join(" ")}</span>` : ""}` +
+      `${this._keepsakeHtml(p, pieces[p.species])}</div>`;
     const attempts = this._bond(s)?.attempts;
     const record = attempts
       ? `<div class="gen">you two · ${attempts.finished + attempts.left} started · ${attempts.finished} finished · ${attempts.left} left early</div>`
@@ -181,22 +207,29 @@ class HatchPetCardJournal extends HatchPetCardSheets {
       ${this._pageBand("‹ status", `${heading} · gen ${stage.generation || 1}`, "journal", SAY_NOTE)}
       ${this._dreamSaid(s) ? `<div class="jdream">${escape(this._dreamSaid(s))}</div>` : ""}
       ${this._weekStrip(s)}
+      <button class="flink">${findsShown() ? "finds" : "visitors"} ›</button>
       <div class="jgrid">${tiles.join("")}</div>
       <button class="wlink">every world ›</button>
       ${this._photoRow(s)}
       ${this._partyRow(s)}
-      <div class="jlist">${record}${olderLink}<div class="jmore"></div>${lines.join("")}${past.length < 2 ? "<div class=\"gt\">a week into adulthood, a pet can lay an egg</div>" : ""}${this._memories(stage.memories, now.name)}</div>
-      <div class="jfoot"><button class="flink">${findsShown() ? "finds" : "visitors"} ›</button></div>`;
+      <div class="jlist">${record}${olderLink}<div class="jmore"></div>${lines.join("")}${past.length < 2 ? "<div class=\"gt\">a week into adulthood, a pet can lay an egg</div>" : ""}${this._memories(stage.memories, now.name)}</div>`;
     const top = s.status.scrollTop;
-    if (!this._setStatus(s, html)) return;
+    if (!this._setStatus(s, html)) {
+      s.journalAt = null; // the page is already drawn: nothing to go back to
+      return;
+    }
     s.status.scrollTop = top; // the place a redraw found it at
     this._journalLink(s, false);
     this._findsLink(s, true);
     this._everyWorldLink(s, true);
     this._tileLines(s);
     this._refocus(s);
+    const keepArt = () => s.status.querySelectorAll(".kart img").forEach((img) =>
+      img.addEventListener("error", () => img.remove(), { once: true })); // a missing piece is left out
+    keepArt();
     const showOlder = () => {
       s.status.querySelector(".jmore").innerHTML = older.map(line).join("");
+      keepArt();
       s.status.querySelector(".jolder")?.remove();
       s.olderOpen = true;
     };
@@ -213,11 +246,34 @@ class HatchPetCardJournal extends HatchPetCardSheets {
       focusOlder();
     });
     if (older.length && s.olderOpen) showOlder();
+    // Back from the finds or every world: the place the reading was left at, once, after the
+    // older generations are open (the page has its full height). Only for the same pet and screen.
+    const at = s.journalAt;
+    s.journalAt = null;
+    if (at && at.id === s.ids?.["sensor.life_stage"] && at.shared === sharedScreen()) this._holdScroll(s, at.top);
     s.status.querySelectorAll(".psave").forEach((button) => button.addEventListener("click", (e) => {
       e.stopPropagation(); // the screen behind would close the status
       this._tapped(e.currentTarget);
       this._savePhoto(s, Number(e.currentTarget.dataset.gen));
     }));
+  }
+
+  // A retired parent's signature creation (its journal record's `keepsake`: {route "A"|"B", tier 1-3,
+  // preferred}), as its own activity's pieces and a line naming the activity and the route. The
+  // record is checked again here: a species or shape this card doesn't know draws nothing, and
+  // the line stands without the pictures. Read-only; the new pet's own activity starts fresh.
+  _keepsakeHtml(p, pieces) {
+    const k = p?.keepsake;
+    const route = k?.route === "A" ? 0 : k?.route === "B" ? 1 : -1;
+    const title = WoodlandRules.titles[p?.species];
+    const name = WoodlandRules.routes[p?.species]?.[route];
+    if (route < 0 || !Number.isInteger(k.tier) || k.tier < 1 || k.tier > 3 || !title || !name) return "";
+    const slots = route ? ["alternate", "detail", "gift"] : ["gift", "detail", "alternate"];
+    const art = slots.slice(0, k.tier).map((slot) => pieces?.[slot]).filter((n) => typeof n === "string"
+      && /^[a-z0-9_]+$/.test(n)).map((n) => `<img src="${BASE}/ui/${escape(p.species)}_${n}.png?v=${VERSION}" alt="">`);
+    const way = k.preferred === true ? JOURNAL_COPY.keptFavourite : JOURNAL_COPY.keptLast;
+    return `<br><span class="gk"><span class="kart">${art.join("")}</span>` +
+      `<span>${JOURNAL_COPY.kept} ${escape(title.toLowerCase())}, ${escape(String(name).toLowerCase())} (${way})</span></span>`;
   }
 
   // --- A best friend's photo ---------------------------------------------------
@@ -573,6 +629,7 @@ class HatchPetCardJournal extends HatchPetCardSheets {
     s.status.querySelector(open ? ".wlink" : ".sback")?.addEventListener("click", (e) => {
       e.stopPropagation(); // the screen behind would close the status
       this._tapped(e.currentTarget);
+      if (open) s.journalAt = this._journalPlace(s); // back to the same place in the journal
       s.everyWorld = open;
       s.journal = !open;
       s.tileSaid = null;
@@ -649,6 +706,7 @@ class HatchPetCardJournal extends HatchPetCardSheets {
       s.refocus = open ? null : ".flink"; // back lands on "finds ›" once the journal is drawn
       if (open) {
         this._dropFinds(s); // read again on each open: the page only grows
+        s.journalAt = this._journalPlace(s); // back to the same place in the journal
         this._loadFinds(s);
       }
       this._renderStatus(s, this._state(s, "sensor.last_care")?.attributes.log || []);
@@ -658,11 +716,12 @@ class HatchPetCardJournal extends HatchPetCardSheets {
   }
 
   // Read the page once per open (one read in flight a slide); a reply for another pet,
-  // or from before a shared-screen flip, is dropped. An error (an older server) goes
-  // back to the journal, with nothing said.
+  // or from before a shared-screen flip, is dropped. An error keeps the page on show with a
+  // "retry" (s.findsError): only that tap reads again, never a redraw.
   _loadFinds(s) {
     if (!s.findsLoad) {
-      const load = this._fetchFinds(s).finally(() => { if (s.findsLoad === load) s.findsLoad = null; });
+      // After the assignment, so an instant failure finds its own read already in place.
+      const load = Promise.resolve().then(() => this._fetchFinds(s)).finally(() => { if (s.findsLoad === load) s.findsLoad = null; });
       s.findsLoad = load;
     }
     return s.findsLoad;
@@ -680,30 +739,39 @@ class HatchPetCardJournal extends HatchPetCardSheets {
       if (!reply || typeof reply !== "object") throw new Error("no page");
     } catch (err) {
       if (stale() || !s.finds) return;
-      s.finds = false;
-      s.journal = true;
+      s.findsError = true;
+      s.findsLoad = null; // it is over: the retry may start the next
       this._renderStatus(s, this._state(s, "sensor.last_care")?.attributes.log || []);
       return;
     }
     if (stale()) return;
-    s.findsData = { reply, own: !shared };
+    s.findsError = false;
+    s.findsData = { reply, own: !shared, id };
     if (s.finds) this._renderStatus(s, this._state(s, "sensor.last_care")?.attributes.log || []);
   }
 
   _renderFinds(s) {
-    const data = s.findsData;
-    if (!data && !s.findsLoad) this._loadFinds(s); // dropped meanwhile (a shared-screen flip)
+    // Data for another pet, or read on the other kind of screen (its ♥ are the viewer's), is not shown.
+    const data = s.findsData && s.findsData.id === s.ids?.["sensor.life_stage"] && s.findsData.own === !sharedScreen()
+      ? s.findsData : null;
+    if (!data && !s.findsLoad && !s.findsError) this._loadFinds(s); // dropped meanwhile (a shared-screen flip)
     const key = data?.reply?.world || s.worldKey;
     const world = this._worlds?.[key];
     // Named by what it shows: visitors only when FINDS_SHOWN is off (top10 7a).
     const head = `${findsShown() ? "finds" : "visitors"} · ${escape((world?.name || this._worldName(s)).toLowerCase())}`;
     let html;
-    if (!data) {
+    if (!data && s.findsError) {
+      const busy = !!s.findsLoad;
+      html = `
+      ${this._pageBand("‹ journal", head, "finds", SAY_NOTE)}
+      <div class="log ferror" role="status">couldn't load the ${findsShown() ? "finds" : "visitors"}.</div>
+      <button class="bell fretry" data-focus="fretry" aria-disabled="${busy}">${busy ? "trying…" : "retry"}</button>`;
+    } else if (!data) {
       html = this._pageBand("‹ journal", `${head} · opening…`, "loading");
     } else {
       const own = data.own && !sharedScreen();
       const tile = (t) => {
-        const src = t.kind === "visitor" ? `${BASE}/ui/visitor_${key}_${t.id}_1.png?v=${VERSION}`
+        const src = t.kind === "visitor" ? `${BASE}/ui/visitor_${t.artWorld || key}_${t.id}_1.png?v=${VERSION}`
           : `${BASE}/ui/find_${key}_${t.id}.png?v=${VERSION}`;
         const cls = `ftile${t.kind === "visitor" ? " vis" : ""}${t.met ? "" : " locked"}`;
         // An unmet one: the art's silhouette, with no name, no alt and no label.
@@ -719,6 +787,19 @@ class HatchPetCardJournal extends HatchPetCardSheets {
     }
     if (!this._setStatus(s, html)) return;
     this._findsLink(s, false);
+    const retry = s.status.querySelector(".fretry");
+    if (retry) {
+      retry.addEventListener("click", (e) => {
+        e.stopPropagation(); // the screen behind would close the status
+        if (!s.finds || !s.findsError || s.findsLoad) return; // a read is already running, or the page is gone
+        this._tapped(e.currentTarget);
+        this._loadFinds(s);
+        this._renderStatus(s, this._state(s, "sensor.last_care")?.attributes.log || []);
+      });
+      // The failure just drawn: focus moves from the back link to "retry". Never from elsewhere.
+      const active = this.shadowRoot?.activeElement;
+      if (!s.findsLoad && active?.classList.contains("sback") && s.status.contains(active)) retry.focus({ preventScroll: true });
+    }
   }
 
   // Forget a slide's finds page (another pet, a shared-screen flip, the sheet closed).
@@ -726,6 +807,8 @@ class HatchPetCardJournal extends HatchPetCardSheets {
     s.findsEpoch = (s.findsEpoch || 0) + 1;
     s.findsLoad = null; // a read still running will find its epoch stale
     s.findsData = null;
+    s.findsError = false;
+    s.journalAt = null; // the place goes with the page it was kept for
   }
 
   // Forget a slide's photos (another pet on it, or a shared screen now).

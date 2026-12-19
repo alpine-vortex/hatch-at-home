@@ -2,6 +2,8 @@
 // The browser has no server address or credentials and can only submit a turn.
 const assert = require("node:assert/strict");
 const {normalPage, winningSlots} = require("./normal");
+const {worlds} = require("./rules");
+const solve = require("./solve");
 const {createInterface} = require("node:readline");
 const [engine, species] = process.argv.slice(2);
 const input = createInterface({input:process.stdin});
@@ -25,7 +27,11 @@ async function receive() {
     });
     await mount(species, initial);
     await start();
-    for (const slot of winningSlots(species)) {
+    const led = initial.together.tier === 3;
+    const slots = led ? solve(species, 1, 0, 1).map((action, i) =>
+      worlds.choices.indexOf(action) + (i ? 2 : 0)) : winningSlots(species);
+    if (led) await page.locator(".dock.lead-tap").tap();
+    for (const slot of slots) {
       await page.locator('.dock[data-slot="' + slot + '"]').tap();
     }
     await page.getByRole("button",{name:"Retry saving"}).tap();
@@ -33,7 +39,7 @@ async function receive() {
     await page.getByRole("button",{name:"Leave activity"}).tap();
     assert.deepEqual(await page.evaluate(() => [
       slide.together.view.revision, slide.screen.querySelector(".keepsake")?.dataset.route
-    ]), [1,"1"]);
+    ]), [initial.together.revision + 1,"1"]);
     assert.deepEqual(await verifyRequests(), []);
   } finally {
     await browser.close();

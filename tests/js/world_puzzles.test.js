@@ -23,16 +23,18 @@ for (const [worldKey, solutions] of Object.entries({
   terrarium: [[1,2], [0,1], [2], [0,2]],
 })) test(worldKey + " has four solvable rounds and credits the original play day once per finish", () => {
   const card = new Card();
-  const s = { worldKey, house: { gameplay: { play_day: "day1" } }, buttons: {} };
+  const s = { worldKey, house: { gameplay: { activity_day: "day1" } }, buttons: {} };
   const earned = [];
   card._activityOpen = (_, activity) => {
     s.activity = { ...activity, panel: { classList: { add() {} } } };
     return true;
   };
-  card._activityWon = (_, id, day) => earned.push([id, day]);
+  card._finishActivityMark = (_, id, round) => earned.push([id, round.day]);
+  card._activityMarkLine = (_, line) => line;
+  card._activityMarkControls = (_, id, round, again) => [again];
   card._activityUpdate = () => {};
   assert.ok(card._worldPuzzle(s));
-  s.house.gameplay.play_day = "day2";
+  s.house.gameplay.activity_day = "day2";
   const stars = worldKey === "nightsky";
   for (const [index, solution] of solutions.entries()) {
     if (!stars) {
@@ -44,6 +46,7 @@ for (const [worldKey, solutions] of Object.entries({
     assert.equal(earned.length, index + 1);
     assert.deepEqual(earned.at(-1), [stars ? "stars" : "shelter", index ? "day2" : "day1"]);
     assert.equal(s.activity.buttons()[0].cap, "Again");
-    s.activity.buttons()[0].act();
+    if (index === 1) assert.ok(card._worldPuzzle(s), "reopening after a finish moves to the next puzzle");
+    else s.activity.buttons()[0].act();
   }
 });

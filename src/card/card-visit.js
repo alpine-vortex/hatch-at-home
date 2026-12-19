@@ -143,9 +143,9 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     todayBitTold(s.ids?.device, s.todayBit ?? null);
   }
 
-  // The evening, for the today line: from TODAY_FROM_HOUR on this device's clock.
+  // The evening, for the today line: from TODAY_FROM_HOUR in the house.
   _evening() {
-    return new Date().getHours() >= TODAY_FROM_HOUR;
+    return this._houseHour() >= TODAY_FROM_HOUR;
   }
 
   // The name of today's world visitor if it came by live on this device (for the today

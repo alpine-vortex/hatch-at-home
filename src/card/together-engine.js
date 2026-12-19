@@ -19,31 +19,42 @@ const TogetherEngine = ((rules) => {
 
   // The caller supplies the local household date. A storage outage must not
   // prevent a visit or repeatedly offer play on every idle of that visit.
+  // With `hold`, nothing is spent: the answer carries `spend()`, which the
+  // caller runs once the offer is on the screen where the player can use it.
   function invitations(storage, ref) {
     const key = "together-offer-" + ref;
     let shown = false;
-    return (day, idles, favorite) => {
+    return (day, idles, favorite, hold = false) => {
       if (shown || !Number.isInteger(idles) || idles < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
-      let index = 0;
+      let index = 0, written = false;
       try {
         let last;
         try { last = JSON.parse(storage.getItem(key) ?? "null"); }
         catch { /* overwrite an unreadable entry if storage is writable */ }
         if (last?.day === day) return null;
         if ([0,1,2].includes(last?.index)) index = last.index;
-        storage.setItem(key, JSON.stringify({day, index: favorite == null ? 0 : (index + 1) % 3}));
+        written = true;
       } catch { /* mounted visit only */ }
-      shown = true;
+      const spend = () => {
+        if (shown) return;
+        shown = true;
+        if (written) try {
+          storage.setItem(key, JSON.stringify({day, index: favorite == null ? 0 : (index + 1) % 3}));
+        } catch { /* mounted visit only */ }
+      };
+      if (hold) return {suggestion: rules.suggest(favorite, index), spend};
+      spend();
       return {suggestion: rules.suggest(favorite, index)};
     };
   }
 
-  function open({ species, entity_id, pet_ref, stage, view, layout, active, send, update, nonce = requestId }) {
+  function open({ species, entity_id, pet_ref, stage, view, layout, lead, active, send, update, nonce = requestId }) {
     if (!Object.hasOwn(activities, species)) throw new Error("Unknown activity");
-    let board = rules.starts(species, layout);
+    const initial = read(view);
+    // After six finishes the pet may lead. The saved finish is the same.
+    let board = rules.starts(species, layout, initial?.tier === 3 ? lead ?? 0 : undefined);
     let past = [], pending, attempt, closed = false;
     let status = "playing";
-    const initial = read(view);
     const live = () => !closed && active();
     const close = () => { closed = true; attempt = pending = null; past = []; };
     function settled(token, answer) {

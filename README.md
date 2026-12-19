@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/alpine-vortex/hatch-at-home/main/docs/readme/pack/box-front.png" alt="Colorful Hatch at Home toy-box cover with six starter pets, real in-game shell designs, and a bold feature panel" width="100%">
+  <img src="https://raw.githubusercontent.com/alpine-vortex/hatch-at-home/main/docs/readme/pack/box-front.png" alt="Colorful Hatch at Home toy-box cover with six example pets, real in-game shell designs, and a bold feature panel" width="100%">
 </p>
 
 <p align="center"><strong>★ A tiny pixel pal for your big smart home! ★</strong></p>
@@ -36,17 +36,17 @@ home is doing. It never dies, and your house can never hurt it.
 
 ## ★ SIX SHELLS. SIX BOXES. ★
 
-Pick a world and its little device. Each starts with its own first pet.
+Pick a world and its little device. The pets on the boxes are examples. Your first egg can hatch into any of the world's five pets.
 
 <table>
 <tr>
-<td width="33%" align="center"><img src="https://raw.githubusercontent.com/alpine-vortex/hatch-at-home/main/docs/readme/pack/retail-woodland-bird.jpg" alt="Retail peg-card package with the orange Woodland shell and bird starter"><br><strong>WOODLAND • BIRD</strong><br><sub>Color LCD</sub></td>
-<td width="33%" align="center"><img src="https://raw.githubusercontent.com/alpine-vortex/hatch-at-home/main/docs/readme/pack/retail-hangtab.jpg" alt="Retail peg-card package with the pink Hearth shell and kitten starter"><br><strong>HEARTH • KITTEN</strong><br><sub>Color LCD</sub></td>
+<td width="33%" align="center"><img src="https://raw.githubusercontent.com/alpine-vortex/hatch-at-home/main/docs/readme/pack/retail-woodland-bird.jpg" alt="Retail peg-card package with the orange Woodland shell and bird"><br><strong>WOODLAND • BIRD</strong><br><sub>Color LCD</sub></td>
+<td width="33%" align="center"><img src="https://raw.githubusercontent.com/alpine-vortex/hatch-at-home/main/docs/readme/pack/retail-hangtab.jpg" alt="Retail peg-card package with the pink Hearth shell and kitten"><br><strong>HEARTH • KITTEN</strong><br><sub>Color LCD</sub></td>
 <td width="33%" align="center"><img src="https://raw.githubusercontent.com/alpine-vortex/hatch-at-home/main/docs/readme/pack/retail-terrarium-gecko-mono.jpg" alt="Retail peg-card package with the Terrarium shell and gecko on a four-shade green mono display"><br><strong>TERRARIUM • GECKO</strong><br><sub>Four-green mono</sub></td>
 </tr>
 <tr>
-<td width="33%" align="center"><img src="https://raw.githubusercontent.com/alpine-vortex/hatch-at-home/main/docs/readme/pack/retail-tidepool-otter.jpg" alt="Retail peg-card package with the Tidepool shell and sea otter starter"><br><strong>TIDEPOOL • SEA OTTER</strong><br><sub>Color LCD</sub></td>
-<td width="33%" align="center"><img src="https://raw.githubusercontent.com/alpine-vortex/hatch-at-home/main/docs/readme/pack/open-front-display.jpg" alt="Retail shelf carton with the Pond shell and tree frog starter"><br><strong>POND • TREE FROG</strong><br><sub>Color LCD</sub></td>
+<td width="33%" align="center"><img src="https://raw.githubusercontent.com/alpine-vortex/hatch-at-home/main/docs/readme/pack/retail-tidepool-otter.jpg" alt="Retail peg-card package with the Tidepool shell and sea otter"><br><strong>TIDEPOOL • SEA OTTER</strong><br><sub>Color LCD</sub></td>
+<td width="33%" align="center"><img src="https://raw.githubusercontent.com/alpine-vortex/hatch-at-home/main/docs/readme/pack/open-front-display.jpg" alt="Retail shelf carton with the Pond shell and tree frog"><br><strong>POND • TREE FROG</strong><br><sub>Color LCD</sub></td>
 <td width="33%" align="center"><img src="https://raw.githubusercontent.com/alpine-vortex/hatch-at-home/main/docs/readme/pack/retail-nightsky-bat-green.jpg" alt="Retail peg-card package with the Night Sky shell and bat on a green-backlit mono display"><br><strong>NIGHT SKY • BAT</strong><br><sub>Mono + green backlight</sub></td>
 </tr>
 </table>
@@ -54,10 +54,8 @@ Pick a world and its little device. Each starts with its own first pet.
 <p align="center"><sub>Toy-store-style pack shots. The pet itself lives in Home Assistant.</sub></p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/alpine-vortex/hatch-at-home/main/docs/readme/pack/shell-lineup.png" alt="Six real in-game shells showing lively pixel scenes with each world's first pet: birdwatching, kitten kneading, gecko shedding, sea otter balancing on a rock, tree frog on a lily pad, and bat hanging upside down" width="100%">
+  <img src="https://raw.githubusercontent.com/alpine-vortex/hatch-at-home/main/docs/readme/pack/shell-lineup.png" alt="Six in-game shells showing a bird, kitten, gecko, sea otter, tree frog and bat" width="100%">
 </p>
-
-<sub>Real in-game shells! Four more pets wait in every world.</sub>
 
 ## ★ WHAT'S IN THE BOX? ★
 
@@ -66,7 +64,7 @@ Pick a world and its little device. Each starts with its own first pet.
 </p>
 
 - 🍙 **Care!** Feed, play, clean, tuck in, give a pat
-- 📣 **It calls for YOU!** You get 20 minutes to answer
+- 📣 **It calls for YOU!** You get 20 minutes to answer (4 hours for the first call about a poop)
 - 🎮 **3 mini-games!** *Left or right?*, *Higher or lower?*, *Berry dig*
 - 🌱 **Grows up!** Egg, baby, child, teen, adult
 - 🧬 **Own personality!** Traits, tricks, a family that goes on

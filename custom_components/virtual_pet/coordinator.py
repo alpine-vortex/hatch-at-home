@@ -2754,7 +2754,9 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             return
         if question == "fav_visitor":
             # This pet's world's visitors only (F4); asked again in a new world.
-            if answer not in {v.get("id") for v in self.visitors}:
+            if answer not in {
+                v.get("id") for v in self.visitors if not v.get("rain_only")
+            }:
                 raise ValueError("Not a visitor of this world")
             self.people.person(user).setdefault("likes", {})[
                 P.fav_visitor_key(self.world)
@@ -2849,14 +2851,18 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             self.people.save()
         self._push_everywhere()  # their mine.memory_on
 
-    async def async_follow(self, user: str, at: str = "look") -> dict[str, Any]:
+    async def async_follow(
+        self, user: str, at: str = "look", hold: bool = False
+    ) -> dict[str, Any]:
         """The follow-up beat due for this person now (virtual_pet/follow), marked
         said under their lock with no await in between: their other screens and
-        pets get {}. at: "look" (a first look, a tab's return) or "picker" (F6)."""
+        pets get {}. at: "look" (a first look, a tab's return) or "picker" (F6).
+        hold: read a game's beat without marking it; the card asks again without
+        hold once the player can see it."""
         today, hour = self._today(self._now())
         async with self.people.lock(user):
-            beat = self.people.follow_due(user, today, hour, self.pet_id, at)
-        if beat and not beat.get("deferred"):
+            beat = self.people.follow_due(user, today, hour, self.pet_id, at, hold)
+        if beat and not beat.get("deferred") and not hold:
             self._push_everywhere()  # their follow_at
         return beat
 
@@ -3263,6 +3269,15 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             # The call is over: take its notification off the phones.
             self._call_notified = False
             self._send(users, "clear_notification", notify.call_tag(self.pet_id))
+        if (
+            event["type"] == "call_started"
+            and event.get("reason") == "happiness"
+            and (call := self.state.call) is not None
+            and call.reason == "fake"
+            and self.state.happiness >= R.FAKE_CALL_MIN_HAPPINESS
+        ):
+            # Keep call_started's public reason for existing automations.
+            event = event | {"reason": "fake"}
         text = notify.message(
             event,
             self.state.name,
@@ -3444,7 +3459,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                 not call
                 or state.call is not call
                 or call.deadline <= now
-                or reason != ("happiness" if call.reason == "fake" else call.reason)
+                or reason != call.reason
             ):
                 return False
             self._phone_call = None
@@ -3455,6 +3470,14 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         if key == "lights_out":
             async with self.gameplay_lock:
                 await self._set_lights_out(True, context, can_tuck=accept)
+        elif key == "comfort":
+            async with self.gameplay_lock:
+                call = self.state.call if self.state else None
+                if call is not None and accept(self._now()):
+                    self.comfort_call(call.started)
+        elif key == "play":
+            async with self.gameplay_lock:
+                await self._async_care_action(key, context, allowed=accept)
         elif key in model.ACTIONS:
             await self._async_care_action(key, context, allowed=accept)
 
@@ -3645,6 +3668,16 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         # Always present (None on a day with no visit), so a card can tell a
         # no-visit day from an older server that sends none (v1's fallback).
         view["visit"] = self._visit_view()
+        replay = (
+            model.night_visit_replay(self.state, self._now(), self.world)
+            if self.state is not None
+            else None
+        )
+        view["visit_replay"] = (
+            {k: replay[k] for k in ("day", "id", "hours", "from", "until")}
+            if replay and replay["id"] in self.known_visitors.get(self.world, ())
+            else None
+        )
         # Only while open: a card with none plays no snail after rain (7b).
         if (after_rain := self._after_rain_view()) is not None:
             view["after_rain"] = after_rain
@@ -3871,9 +3904,24 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         assert self.state is not None
         self.async_set_updated_data(self.state)
 
+    def comfort_call(self, started: float) -> str:
+        """Answer the published happiness call under the gameplay lock."""
+        state = self.state
+        assert state is not None
+        call = model.happiness_call(state)
+        if call is None or call.started != started or (state.away and self.privacy):
+            return "not_now"
+        now = self._now()
+        self._advance(now)
+        helped, events = model.comfort_call(state, now, call)
+        self._fire(events)
+        self._save()
+        self._publish()
+        return model.OK if helped else "not_now"
+
     async def async_action(self, action: str, context: Context | None) -> str:
         """Apply a care action from a button."""
-        if action == "snack":
+        if action in ("play", "snack"):
             async with self.gameplay_lock:
                 return await self._async_care_action(action, context)
         return await self._async_care_action(action, context)
@@ -4003,49 +4051,52 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         assert self.state is not None
         by = await self._who(context)
         person = await self._person(context)
-        now = self._now()
-        self._advance(now)
-        # Whose dig it is: a shared screen's is the household's. The bond,
-        # best and record still go to the person who finishes it.
-        player = None if shared else person
-        if guess is None:
-            info, events = model.start_game(
-                self.state, kind, now, self.rng, by, player=player
-            )
-        else:
-            info, events = model.play_game(
-                self.state,
-                guess,
-                now,
-                self.rng,
-                by,
-                kind=kind,
-                player=player,
-                expected=expected,
-            )
-            if not events and info["result"] != model.OK:
-                return info
-        for event in list(events):
-            if (
-                event["type"] == "game_finished"
-                and person is not None
-                and not event.get("dropped")
-            ):
-                events += self._bond(person, "game", event["game"])
-                events += model.favourite_game(
-                    self.state, person, event["game"], self._today(now)[0]
+        async with self.gameplay_lock:
+            if not self._current():
+                return {"result": "pet_changed"}
+            now = self._now()
+            self._advance(now)
+            # Whose dig it is: a shared screen's is the household's. The bond,
+            # best and record still go to the person who finishes it.
+            player = None if shared else person
+            if guess is None:
+                info, events = model.start_game(
+                    self.state, kind, now, self.rng, by, player=player
                 )
-                events += model.game_record(
-                    self.state, person, event["game"], event["wins"]
+            else:
+                info, events = model.play_game(
+                    self.state,
+                    guess,
+                    now,
+                    self.rng,
+                    by,
+                    kind=kind,
+                    player=player,
+                    expected=expected,
                 )
-        self._actor = person
-        try:
-            self._fire(events)
-        finally:
-            self._actor = None
-        self._save()
-        self._publish()
-        return info
+                if not events and info["result"] != model.OK:
+                    return info
+            for event in list(events):
+                if (
+                    event["type"] == "game_finished"
+                    and person is not None
+                    and not event.get("dropped")
+                ):
+                    events += self._bond(person, "game", event["game"])
+                    events += model.favourite_game(
+                        self.state, person, event["game"], self._today(now)[0]
+                    )
+                    events += model.game_record(
+                        self.state, person, event["game"], event["wins"]
+                    )
+            self._actor = person
+            try:
+                self._fire(events)
+            finally:
+                self._actor = None
+            self._save()
+            self._publish()
+            return info
 
     async def async_hop_board(self) -> dict[str, Any]:
         """Today's Hop board for this pet, or why there is none. No care log
@@ -4125,51 +4176,52 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             return {"result": "illegal", "bad_index": replay["bad_index"]}
         if not replay["won"]:
             return {"result": "not_won"}
-        # No await from here: what the awaits could have changed is checked
-        # again (the build can take most of a second: the pet may have
-        # fallen asleep, or the day turned and a `board` rolled it).
-        if not self._current():
-            # A reload replaced this coordinator: pay nothing, save nothing
-            # (its store would write over the new one's). The card keeps the
-            # moves and settles them on the new pet.
-            return {"result": "pet_changed"}
-        state = self.state
-        assert state is not None
-        now = self._now()
-        self._advance(now)
-        refusal = model.refuse_hop_settle(state)
-        if refusal is not None:
-            return {"result": refusal}
-        current = state.hop_day
-        if (
-            current.get("day") != day
-            or current.get("stage") != stage
-            or self._today(now)[0] > day
-        ):
-            return {"result": "board_changed"}
-        info, events = model.settle_hop(
-            state,
-            now,
-            replay["tidy"],
-            by,
-            self.world,
-            self.finds,
-            self._find_flags,
-            self.known_finds,
-            self.rng,
-        )
-        if info["paid"]:
-            events += self._bond(person, "game", "hop")
-            if person:
-                events += model.favourite_game(state, person, "hop", day)
-        self._actor = person
-        try:
-            self._fire(events)
-        finally:
-            self._actor = None
-        self._save()
-        self._publish()
-        return info
+        async with self.gameplay_lock:
+            # No await from here: what the awaits could have changed is checked
+            # again (the build can take most of a second: the pet may have
+            # fallen asleep, or the day turned and a `board` rolled it).
+            if not self._current():
+                # A reload replaced this coordinator: pay nothing, save nothing
+                # (its store would write over the new one's). The card keeps the
+                # moves and settles them on the new pet.
+                return {"result": "pet_changed"}
+            state = self.state
+            assert state is not None
+            now = self._now()
+            self._advance(now)
+            refusal = model.refuse_hop_settle(state)
+            if refusal is not None:
+                return {"result": refusal}
+            current = state.hop_day
+            if (
+                current.get("day") != day
+                or current.get("stage") != stage
+                or self._today(now)[0] > day
+            ):
+                return {"result": "board_changed"}
+            info, events = model.settle_hop(
+                state,
+                now,
+                replay["tidy"],
+                by,
+                self.world,
+                self.finds,
+                self._find_flags,
+                self.known_finds,
+                self.rng,
+            )
+            if info["paid"]:
+                events += self._bond(person, "game", "hop")
+                if person:
+                    events += model.favourite_game(state, person, "hop", day)
+            self._actor = person
+            try:
+                self._fire(events)
+            finally:
+                self._actor = None
+            self._save()
+            self._publish()
+            return info
 
     async def async_crate_push_board(
         self, level: str, rnd: int | None = None
@@ -4321,45 +4373,46 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             return {"result": "illegal", "bad_index": replay["bad_index"]}
         if not replay["solved"]:
             return {"result": "not_won"}
-        # No await from here: what the awaits could have changed is checked
-        # again (the build can take most of a second).
-        if not self._current():
-            return {"result": "pet_changed"}  # a reload: as async_hop_settle
-        state = self.state
-        assert state is not None
-        now = self._now()
-        self._advance(now)
-        refusal = model.refuse_hop_settle(state)
-        if refusal is not None:
-            return {"result": refusal}
-        today = self._today(now)[0]
-        if today != day or model.crate_rounds(state, today)[level] + 1 != rnd:
-            return {"result": "board_changed"}
-        info, events = model.settle_crate_push(
-            state,
-            now,
-            day,
-            level,
-            replay["neat"],
-            by,
-            self.world,
-            self.finds,
-            self._find_flags,
-            self.known_finds,
-            self.rng,
-            (day, self.world, level, rnd) in self._crate_hinted,
-        )
-        events += self._bond(person, "game", "crate-push")
-        if person:
-            events += model.favourite_game(state, person, "crate-push", day)
-        self._actor = person
-        try:
-            self._fire(events)
-        finally:
-            self._actor = None
-        self._save()
-        self._publish()
-        return info
+        async with self.gameplay_lock:
+            # No await from here: what the awaits could have changed is checked
+            # again (the build can take most of a second).
+            if not self._current():
+                return {"result": "pet_changed"}  # a reload: as async_hop_settle
+            state = self.state
+            assert state is not None
+            now = self._now()
+            self._advance(now)
+            refusal = model.refuse_hop_settle(state)
+            if refusal is not None:
+                return {"result": refusal}
+            today = self._today(now)[0]
+            if today != day or model.crate_rounds(state, today)[level] + 1 != rnd:
+                return {"result": "board_changed"}
+            info, events = model.settle_crate_push(
+                state,
+                now,
+                day,
+                level,
+                replay["neat"],
+                by,
+                self.world,
+                self.finds,
+                self._find_flags,
+                self.known_finds,
+                self.rng,
+                (day, self.world, level, rnd) in self._crate_hinted,
+            )
+            events += self._bond(person, "game", "crate-push")
+            if person:
+                events += model.favourite_game(state, person, "crate-push", day)
+            self._actor = person
+            try:
+                self._fire(events)
+            finally:
+                self._actor = None
+            self._save()
+            self._publish()
+            return info
 
     async def async_crate_push_hint(
         self, level: str, rnd: int | None, board_id: str, moves: str
@@ -4557,7 +4610,9 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             return False
         if use_choice:
             self.state.egg_choice = choice
-        self.state, events = model.lay_egg(self.state, now, self.rng)
+        self.state, events = model.lay_egg(
+            self.state, now, self.rng, activity_support.incarnation(self)
+        )
         self._fire(events)
         self._save()
         self._publish()

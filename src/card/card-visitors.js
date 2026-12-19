@@ -3,11 +3,12 @@
 // server's window, sent only while it is open). Its play is VISITOR_PLAY.snail's, its art
 // visitor_woodland_snail_<n>; its greet: its own two lines and VISIT_LINES.
 const RAIN_SNAIL_LINES = ["a snail! the rain brought it ♪", "hello, rainy-day snail~"];
+const NIGHT_VISIT_SLOTS = 3; // the live night and up to two prior calendar days
+const NIGHT_VISIT_MEMORY = new Map(); // page-local receipts when storage is blocked
 class HatchPetCardVisitors extends HatchPetCardSeason {
   // --- World visitors (docs/plan-2026-10-31-visitors.md, v2) ----------------
-  // Flavour only: nothing is sent or counted (the server credits the visit at its
-  // window's end, seen or not). The card keeps only the day's localStorage flag
-  // (hatch-visit-<device>-<day>), used up when a visit starts or is told missed.
+  // The server credits the collection at the window's end. The card reports live
+  // sightings for the social meter and uses one local flag for a visit or its replay.
 
   // The server's plan for today (house.visit: {day, id, hours, from, until}, epoch
   // seconds), null on a day with none. Undefined only for a true old server (the
@@ -22,9 +23,9 @@ class HatchPetCardVisitors extends HatchPetCardSeason {
 
   // The day the visit flag is keyed by: the server's day (finding #22: a browser in
   // another time zone crosses its own midnight inside one HA day), else the browser's.
-  _visitDay(s) {
-    const plan = this._visitPlan(s);
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(plan?.day || "");
+  _visitDay(s, plan = this._visitPlan(s)) {
+    const day = plan?.day || (plan === null && hopToday(this._hass?.config?.time_zone, new Date(serverNow())));
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day || "");
     return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date();
   }
 
@@ -71,9 +72,7 @@ class HatchPetCardVisitors extends HatchPetCardSeason {
     }
     s.lateVisit = null;
     const v = this._visitorLate(s);
-    if (!v || !oncePerDay(`visit-${s.ids?.device}`, this._visitDay(s))) return false;
-    this._visitorStart(s, v);
-    return true;
+    return this._playScheduledVisit(s, v);
   }
 
   // A night (or dim) screen: night visitors only.
@@ -81,12 +80,56 @@ class HatchPetCardVisitors extends HatchPetCardSeason {
     return s.screen.classList.contains("night") || s.screen.classList.contains("dim");
   }
 
-  // A day visitor whose window is over with nobody here to see it (the day's flag, used
-  // by the caller, unset on this device): it comes by live at a daytime look instead of
-  // the catch-up line (fresh-moment 3, owner Q3). Never on a dark screen (Q7).
+  // A missed visitor can appear on the next matching look. The server keeps the
+  // last night window across midnight so an early bedtime can lead to a replay.
   _visitorLate(s) {
-    const v = this._visitorMissed(s);
-    return v && v.hours !== "night" && !this._screenDark(s) ? v : null;
+    if (!this._screenDark(s)) {
+      const v = this._visitorMissed(s);
+      return v?.hours === "day" ? v : null;
+    }
+    const plan = this._visitPlan(s);
+    const replay = s.house && "visit_replay" in s.house
+      ? s.house.visit_replay : plan?.hours === "night" ? plan : null;
+    if (!replay || serverNow() / 1000 < replay.until) return null;
+    if (this._visitHandled(s, replay) ||
+      (this._visitorDue(s) && !this._visitHandled(s, plan))) return null;
+    const v = visitorList(s.world).find((x) => x.id === replay.id && x.hours === "night");
+    return v ? { ...v, replay } : null;
+  }
+
+  _playScheduledVisit(s, v) {
+    if (!v || this._visitHandled(s, v.replay || this._visitPlan(s), true)) return false;
+    this._visitorStart(s, v, v.replay ? { count: false } : {});
+    return true;
+  }
+
+  // A night replay and the current live window can overlap. Key each receipt
+  // by its HA calendar day so one can't spend or erase the other's chance.
+  _visitHandled(s, plan, record = false) {
+    const key = `visit-${s.ids?.device}`;
+    const day = this._visitDay(s, plan);
+    const ordinal = plan?.hours === "night" ? Date.parse(plan.day) / 86400000 : NaN;
+    if (!Number.isInteger(ordinal)) return record ? !oncePerDay(key, day) : usedToday(key, day);
+    if (usedToday(key, day)) return true; // the date-suffixed receipt from older cards
+
+    const bucket = (ordinal % NIGHT_VISIT_SLOTS + NIGHT_VISIT_SLOTS) % NIGHT_VISIT_SLOTS;
+    const slot = `hatch-${key}-night-${bucket}`;
+    let latest = NIGHT_VISIT_MEMORY.get(slot) ?? -Infinity;
+    try {
+      const stored = Number(localStorage.getItem(slot) ?? NaN);
+      if (Number.isInteger(stored)) latest = Math.max(latest, stored);
+    } catch (err) {
+      // Use the page's receipt if localStorage can't be read.
+    }
+    if (ordinal <= latest) return true; // an older window can't overwrite a reused slot
+    if (record) {
+      try {
+        localStorage.setItem(slot, String(ordinal));
+      } catch (err) {
+        NIGHT_VISIT_MEMORY.set(slot, ordinal);
+      }
+    }
+    return false;
   }
 
   // Today's visitor if its window is over (the first look's catch-up line).
@@ -135,21 +178,19 @@ class HatchPetCardVisitors extends HatchPetCardSeason {
     s.nextVisitCheck = now + VISIT_CHECK_MS;
     if (!this._visitorFree(s, now)) return;
     if (s.lookVisit === "rain") return; // the snail after rain came on this look: no visitor too (7b)
-    const v = this._visitorDue(s) || this._visitorLate(s);
-    const visitorStarted = !!v && oncePerDay(`visit-${s.ids?.device}`, this._visitDay(s));
-    if (visitorStarted) {
-      this._visitorStart(s, v);
-      return;
-    }
+    const due = this._visitorDue(s);
+    if (this._playScheduledVisit(s, due)) return;
+    const late = this._visitorLate(s);
+    if (this._playScheduledVisit(s, late)) return;
     // The snail after rain (7b): once a day on this screen, in the server's window, on a look
     // no visitor started on this look (none due, or the day's visit was already spent).
-    const r = !visitorStarted && !s.lookVisit && !s.seasonVisit && this._rainSnailDue(s);
+    const r = !s.lookVisit && !s.seasonVisit && this._rainSnailDue(s);
     if (r && oncePerDay(`visit-rain-${s.ids?.device}`, this._rainDay(s))) {
-      this._visitorStart(s, r, { world: "woodland", count: false, rain: true });
+      this._visitorStart(s, r, { world: r.art_world || "woodland", count: false, rain: true });
       return;
     }
     // A no-visit day's rare guest from another world (E10 V-c): once a day, in its window.
-    const g = !v && this._visitorGuest(s);
+    const g = !due && !late && this._visitorGuest(s);
     if (g && oncePerDay(`guest-${s.ids?.device}`, this._visitDay(s))) this._visitorStart(s, g.v, { world: g.world, guest: true });
   }
 
@@ -159,12 +200,13 @@ class HatchPetCardVisitors extends HatchPetCardSeason {
     const w = s.house?.after_rain;
     if (!w || !Number.isFinite(w.from) || !Number.isFinite(w.until) || this._screenDark(s)) return null;
     const t = (date ? date.getTime() : serverNow()) / 1000;
-    return t >= w.from && t < w.until ? this._rainSnail() : null;
+    return t >= w.from && t < w.until ? this._rainSnail(s) : null;
   }
 
-  // The rain snail: woodland's roster entry with its play data, wherever the pet lives.
-  _rainSnail() {
-    return visitorList(this._worlds?.woodland).find((v) => v.id === "snail") ||
+  // The local rain visitor uses the shared garden snail sprite.
+  _rainSnail(s) {
+    return visitorList(s.world, { rain: true }).find((v) => v.id === "snail") ||
+      visitorList(this._worlds?.woodland).find((v) => v.id === "snail") ||
       { ...VISITOR_PLAY.snail, id: "snail", name: "snail", hours: "day" };
   }
 
@@ -222,7 +264,7 @@ class HatchPetCardVisitors extends HatchPetCardSeason {
     const roll = turnHash(`${s.ids?.device}|${this._birthdayPrefs(s).year}|partyguest|${n}`);
     if (kind === "world") {
       const ids = PARTY_GUEST_ART[s.worldKey] || [];
-      const list = visitorList(s.world).filter((v) => ids.includes(v.id) && !v.cross);
+      const list = visitorList(s.world).filter((v) => !v.cross && (ids.includes(v.id) || v.party_hat));
       const v = list[roll % list.length];
       return list.length ? () => this._visitorStart(s, v, { ltr: PARTY_GUEST_LTR(v), count: false, party: true }) : null;
     }
@@ -291,20 +333,26 @@ class HatchPetCardVisitors extends HatchPetCardSeason {
     return turnHash(`${s.ids?.device}|${this._visitDay(s).toDateString()}|${kind}`) % odds === 0;
   }
 
-  // V-b: on a pair day, a friend of the planned visitor: its world's, the same hours, not
-  // a crosser. Null otherwise. Not counted, not written anywhere.
+  // V-b: a same-hours friend joins on pair days. A visitor alone at those hours
+  // can have a companion from another world. Only the planned visitor earns credit.
   _visitorPair(s, v) {
     if (v.cross || !this._rareDay(s, "pair", PAIR_ODDS)) return null;
-    return visitorList(s.world).find((x) => x.id !== v.id && x.hours === v.hours && !x.cross) || null;
+    const matches = (x) => x.id !== v.id && x.hours === v.hours && !x.cross;
+    const local = visitorList(s.world).find(matches);
+    if (local || !v.companion) return local || null;
+    const [world, id] = v.companion;
+    const pal = visitorList(this._worlds?.[world]).find((x) => x.id === id && matches(x));
+    return pal ? { ...pal, world } : null;
   }
 
   // V-c: on a day the server plans no visit, a guest day: in the day or night window of
   // this screen's kind, a visitor from another world with those hours. {v, world} or null.
-  _visitorGuest(s, date = new Date()) {
+  _visitorGuest(s, date = new Date(serverNow())) {
     if (!s.house || !("visit" in s.house) || s.house.visit !== null || !this._rareDay(s, "guest", GUEST_ODDS)) return null;
     const hours = this._screenDark(s) ? "night" : "day";
     const from = GUEST_HOURS[hours];
-    if (date.getHours() < from || date.getHours() >= from + 3) return null;
+    const hour = this._houseHour(date);
+    if (hour < from || hour >= from + 3) return null;
     const all = Object.entries(this._worlds || {}).filter(([w]) => w !== s.worldKey)
       .flatMap(([w, world]) => visitorList(world).filter((x) => x.hours === hours).map((x) => ({ v: x, world: w })));
     if (!all.length) return null;
@@ -319,26 +367,38 @@ class HatchPetCardVisitors extends HatchPetCardSeason {
   _visitorStart(s, v, { ltr = Math.random() < 0.5, count = true, world = s.worldKey, guest = false, party = false, rain = false } = {}) {
     this._visitorEnd(s);
     if (!party) s.lookVisit = rain ? "rain" : "visit"; // one a look with the snail after rain (7b)
-    if (count && !guest && !party) this._visitFriendCount(s, v);
-    if (count && !guest && !party && !v.cross) this._visitorReport(s);
+    const regular = count && !guest && !party && !rain && !v.replay;
+    if (regular) {
+      this._visitFriendCount(s, v);
+      this._visitorReport(s, v);
+    }
     const isCalm = calm();
     const inMs = v.in || (v.cross ? 1800 : VISIT_IN_MS);
     const stay = (v.stay || VISIT_STAY_MS) * (sharedScreen() ? 2 : 1); // a shared screen: longer (E8 Sh-a)
     const greetAt = isCalm ? 600 : v.cross ? Math.round(inMs * 0.6) : inMs + 1000;
     const total = isCalm ? VISIT_CALM_MS : v.cross ? greetAt + 3000 : greetAt + stay + inMs;
     const frames = isCalm ? [1] : [1, 2];
+    const hatted = party && v.party_hat;
     const el = document.createElement("div");
     el.className = `vis vis-${v.id} ${v.walk ? "walk" : "fly"} ${ltr ? "ltr" : "rtl"}` +
-      `${frames.length > 1 ? " flap" : ""}${isCalm ? "" : v.cross ? " cross" : " in"}${party ? " party" : ""}`;
+      `${frames.length > 1 ? " flap" : ""}${isCalm ? "" : v.cross ? " cross" : " in"}${party ? " party" : ""}${hatted ? " hatted" : ""}`;
     el.dataset.visitor = `${world}/${v.id}`;
     el.style.setProperty("--in-ms", `${inMs}ms`);
-    el.innerHTML = frames.map((n) => `<img src="${v.srcs ? v.srcs[n - 1]
-      : `${BASE}/ui/visitor_${world}_${v.id}${party ? "_party" : ""}_${n}.png?v=${VERSION}`}" alt="">`).join("");
+    el.innerHTML = frames.map((n) => {
+      const src = v.srcs?.[n - 1] ||
+        `${BASE}/ui/visitor_${world}_${v.id}${party && !hatted ? "_party" : ""}_${n}.png?v=${VERSION}`;
+      const frame = `<img src="${src}" alt="">`;
+      if (!hatted) return frame;
+      const [x, y] = hatted[n - 1];
+      const hat = `${BASE}/ui/season_party_hat.png?v=${VERSION}`;
+      return `<span class="hatframe">${frame}<img class="visit-hat" src="${hat}" alt="" ` +
+        `style="left:${x / 72 * 100}%;top:${y / 72 * 100}%"></span>`;
+    }).join("");
     if (v.srcs) el.classList.add("petguest"); // a stranger pet (plan 7.5): its art drawn on the card
     s.seasonBox.append(el);
     const now = Date.now();
     const V = s.visitor = { el, els: [el], v, until: now + total, greetAt, guest: guest ? world : null, party, rain };
-    if (!v.cross && !guest && !party && !rain) { // seen here today, for the evening's today line (fresh-moment 4)
+    if (regular) { // seen here today, for the evening's today line (fresh-moment 4)
       try {
         localStorage.setItem(`hatch-visitseen-${s.ids?.device}`, JSON.stringify({ day: this._visitDay(s).toDateString(), name: v.name }));
       } catch (err) {
@@ -356,16 +416,17 @@ class HatchPetCardVisitors extends HatchPetCardSeason {
     // the greet and the stay, never turned away from one coming in on the right.
     if (!isCalm && !v.cross && ltr) at(inMs, () => this._look(s, greetAt + stay - inMs));
     // A friend of its world along, now and then (E10 V-b): the other side, a little behind.
-    const pal = !guest && !party && !rain && this._visitorPair(s, v);
+    const pal = !guest && !party && !rain && !v.replay && this._visitorPair(s, v);
     if (pal) {
       V.pair = pal;
       at(isCalm ? 0 : PAIR_BEHIND_MS, () => {
         const el2 = el.cloneNode(false);
         el2.className = el.className.replace(/\bvis-\S+/, `vis-${pal.id}`).replace(/\b(ltr|rtl)\b/, ltr ? "rtl" : "ltr")
           .replace(/\b(walk|fly)\b/, pal.walk ? "walk" : "fly");
-        el2.dataset.visitor = `${world}/${pal.id}`;
+        const palWorld = pal.world || world;
+        el2.dataset.visitor = `${palWorld}/${pal.id}`;
         el2.innerHTML = frames.map((n) =>
-          `<img src="${BASE}/ui/visitor_${world}_${pal.id}_${n}.png?v=${VERSION}" alt="">`).join("");
+          `<img src="${BASE}/ui/visitor_${palWorld}_${pal.id}_${n}.png?v=${VERSION}" alt="">`).join("");
         s.seasonBox.append(el2);
         V.els.push(el2);
       });
@@ -402,8 +463,9 @@ class HatchPetCardVisitors extends HatchPetCardSeason {
     const baby = this._babySet(s, "visit");
     // A guest says where it's from; a pair, that there are two (E10); else the viewer's
     // favourite (F4); else a friend's line (E3), else the usual. Baby talk stays.
-    const rare = !baby && (V?.party ? pick(v.lines || PARTY_GUEST_LINES).replace("{v}", () => v.name).replace("{a}", () => v.a)
-      : V?.guest ? VISIT_GUEST[V.guest] : V?.pair ? turnPick(PAIR_LINES, `${s.ids?.device}|pair`) : null);
+    const rare = V?.party ? (baby ? "cake! ♪"
+      : pick(v.srcs ? v.lines : PARTY_GUEST_LINES).replace("{v}", () => v.name).replace("{a}", () => v.a))
+      : !baby && (V?.guest ? VISIT_GUEST[V.guest] : V?.pair ? turnPick(PAIR_LINES, `${s.ids?.device}|pair`) : null);
     // The favourite: on the viewer's own screen, 1 visit in 2, with a hop and hearts.
     if (!baby && !rare && !sharedScreen() && s.mine?.fav_visitor === v.id && Math.random() < 0.5) {
       this._line(s, FLAVOUR, turnPick(FAVV_LINES.greet, `${s.ids?.device}|favv`)(v.name), 3000);
@@ -439,9 +501,11 @@ class HatchPetCardVisitors extends HatchPetCardSeason {
   // Tell the server the day's visitor was played here (UX8 F4, the social meter): on any
   // screen, a shared one too, which the hourly visit call never credits. The server counts
   // it once a day, inside the visit's window. Nobody's name goes.
-  _visitorReport(s) {
+  _visitorReport(s, v) {
     const id = s.ids?.["sensor.life_stage"];
-    if (!id || !this._visitPlan(s)?.id) return;
+    const plan = this._visitPlan(s);
+    const now = serverNow() / 1000;
+    if (!id || plan?.id !== v.id || now < plan.from || now >= plan.until) return;
     this._hass.callWS({ type: "virtual_pet/greeted", entity_id: id }).catch(() => {
       // an older integration has no such command: the visit's own credit stands
     });

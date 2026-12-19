@@ -16,11 +16,18 @@ package = ModuleType("_woodland_bench")
 package.__path__ = [str(HERE.parents[2] / "custom_components" / "virtual_pet")]
 
 
-def resolve(pet, allowed, entity, *, control):
-    if allowed and entity == "sensor.bench_0_life_stage" and control == "button.play":
+def resolve(pet, connection, entity, *, control):
+    if (
+        connection.allowed
+        and entity == "sensor.bench_0_life_stage"
+        and control == "button.play"
+    ):
         return pet
     return None
 
+
+WRITER = SimpleNamespace(allowed=True, user=SimpleNamespace(system_generated=True))
+READER = SimpleNamespace(allowed=False)
 
 package.activity_support = SimpleNamespace(
     pet_for=resolve,
@@ -49,6 +56,9 @@ class Companion:
 
     def _current(self):
         return self.valid
+
+    def _open_wish(self):
+        return None
 
     async def async_save_now(self, *, snapshot):
         candidate = copy.deepcopy(snapshot())
@@ -82,11 +92,11 @@ class Finish(unittest.IsolatedAsyncioTestCase):
         )
 
     async def send(self, **changes):
-        return await together.finish(self.pet, True, self.request | changes)
+        return await together.finish(self.pet, WRITER, self.request | changes)
 
     async def test_only_known_fields_activities_and_control(self):
         self.assertEqual(
-            await together.finish(self.pet, False, self.request),
+            await together.finish(self.pet, READER, self.request),
             {"result": "forbidden"},
         )
         for changes in [
@@ -220,7 +230,7 @@ class Finish(unittest.IsolatedAsyncioTestCase):
         self.pet.state.age_hours = 360
         self.assertEqual(together.view(self.pet)["outcome"], "A")
         other = Companion()
-        await together.finish(other, True, self.request | {"approach": "B"})
+        await together.finish(other, WRITER, self.request | {"approach": "B"})
         self.assertEqual(together.view(other)["outcome"], "B")
         self.assertEqual(together.view(self.pet)["outcome"], "A")
 
@@ -263,7 +273,7 @@ class Finish(unittest.IsolatedAsyncioTestCase):
             pet.state.species = species
             pet.world = together.WORLDS[species]
             for data, expected in turns:
-                self.assertEqual(await together.finish(pet, True, data), expected)
+                self.assertEqual(await together.finish(pet, WRITER, data), expected)
                 self.assertLessEqual(len(pet.disk["together"]["history"]), 5)
             self.assertEqual(
                 together.view(pet),

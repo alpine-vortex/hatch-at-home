@@ -381,7 +381,10 @@ class HatchPetCardActions extends HatchPetCardMemory {
       if (ok) {
         // on the ledger: a pet change (_forget) or the card leaving cuts it, as any scene straggler
         for (const el of [s.pet, s.prop]) if (el?.animate) this._waapi(s, el, [{ opacity: 0.2 }, { opacity: 1 }], { duration: 350 }, { group: "scene" });
-        if (claimed && !s.scene) this._togetherCalm?.(s, kind);
+        if (claimed && !s.scene) {
+          this._togetherCalm?.(s, kind);
+          if (kind === "feed") this._togetherOpening?.(s, "meal", 3200);
+        }
         if (claimed && sound && !s.scene) this._chirp(s, sound);
       }
     }

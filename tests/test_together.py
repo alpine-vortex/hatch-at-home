@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from copy import deepcopy
+from datetime import timedelta
 
 from homeassistant.const import CONF_NAME
 from homeassistant.helpers import entity_registry as er
@@ -24,6 +25,11 @@ DISK_WRITE = PetStore._async_write_data
 DISK_LOAD = PetStore._async_load
 EMPTY = {"version": 1, "revision": 0, "tier": 0, "outcome": None, "preference": None}
 FIRST = EMPTY | {"revision": 1, "tier": 1, "outcome": "A"}
+
+
+def open_play_wish(pet):
+    day, _ = pet._today(pet._now())
+    pet.state.wish = {"day": day, "kind": "play", "granted": False}
 
 
 @pytest.fixture
@@ -161,11 +167,22 @@ async def test_queue_rechecks_play_control(hass, enabled, hass_ws_client, monkey
 
 
 async def test_writer_lock_keeps_proposal_private_and_serializes_screens(
-    hass, enabled, hass_ws_client, monkeypatch, hass_storage
+    hass,
+    enabled,
+    hass_ws_client,
+    monkeypatch,
+    hass_storage,
+    hass_admin_user,
+    hass_owner_user,
 ):
-    first, other = await hass_ws_client(hass), await hass_ws_client(hass)
+    owner_token = await hass.auth.async_create_refresh_token(
+        hass_owner_user, "http://localhost/"
+    )
+    other = await hass_ws_client(hass, hass.auth.async_create_access_token(owner_token))
+    first = await hass_ws_client(hass)
     viewer = await hass_ws_client(hass)
     assert summary(await subscribe(viewer, shared=True)) == EMPTY
+    open_play_wish(enabled)
     started, resume = asyncio.Event(), asyncio.Event()
     write = enabled.store._async_write_data
     writes = 0
@@ -185,6 +202,8 @@ async def test_writer_lock_keeps_proposal_private_and_serializes_screens(
         assert enabled.store._write_lock.locked()
         assert enabled.gameplay_lock.locked()
         assert together.view(enabled) == EMPTY
+        assert not enabled.state.wish["granted"]
+        assert not enabled.state.bonds
         assert "together" not in hass_storage[STORE_KEY]["data"]
         rival = asyncio.create_task(
             command(
@@ -202,6 +221,8 @@ async def test_writer_lock_keeps_proposal_private_and_serializes_screens(
         **FIRST,
     }
     assert writes == 1
+    assert enabled.state.bonds[hass_admin_user.id]["points"] == model.R.BOND_WISH_POINTS
+    assert hass_owner_user.id not in enabled.state.bonds
     assert [summary(e) for e in await pushed(viewer)] == [FIRST]
 
 
@@ -212,6 +233,9 @@ async def test_failed_write_preserves_queued_care(
     await command(client, "together", **request(enabled))
     assert summary(await subscribe(client)) == FIRST
     enabled.state.hunger = 33
+    open_play_wish(enabled)
+    before_happy = enabled.state.happiness
+    before_bonds = deepcopy(enabled.state.bonds)
     enabled._save()
     data = request(enabled, revision=1, request_id="b" * 32, approach="B")
 
@@ -224,16 +248,122 @@ async def test_failed_write_preserves_queued_care(
         assert response["error"]["code"] == "save_failed"
     assert await pushed(client) == []
     assert together.view(enabled) == FIRST
+    assert not enabled.state.wish["granted"]
+    assert enabled.state.happiness == before_happy
+    assert enabled.state.bonds == before_bonds
     await flush_store(enabled.store)
     stored = hass_storage[STORE_KEY]["data"]
     assert stored["hunger"] == 33
     assert stored["together"]["revision"] == 1
+    assert not stored["wish"]["granted"]
     second = FIRST | {"outcome": "B", "revision": 2}
     assert (await command(client, "together", **data))["result"] == {
         "result": "ok",
         **second,
     }
     assert [summary(e) for e in await pushed(client)] == [second]
+    assert enabled.state.wish["granted"]
+    assert hass_storage[STORE_KEY]["data"]["wish"]["granted"]
+
+
+@pytest.mark.parametrize("species", ["bird", "kitten", "bat"])
+@pytest.mark.parametrize("shared", [False, True])
+async def test_species_finish_grants_the_play_wish_once(
+    hass, enabled, hass_ws_client, hass_storage, species, shared
+):
+    client = await hass_ws_client(hass)
+    await subscribe(client, shared=shared)
+    state = enabled.state
+    state.species = species
+    enabled.world = together.WORLDS[species]
+    state.happiness = 70
+    open_play_wish(enabled)
+    points = sum(b["points"] for b in state.bonds.values())
+    energy, weight, games = state.energy, state.weight, deepcopy(state.games)
+    data = request(enabled, activity_id=together.ACTIVITIES[species])
+    assert (await command(client, "together", **data))["result"]["result"] == "ok"
+    stored = hass_storage[STORE_KEY]["data"]
+    assert stored["wish"]["granted"]
+    assert stored["together"]["revision"] == 1
+    assert (
+        sum(b["points"] for b in stored["bonds"].values())
+        == points + model.R.BOND_WISH_POINTS
+    )
+    assert (await command(client, "together", **data))["result"]["result"] == "ok"
+    conflict = data | {"request_id": "b" * 32}
+    assert (await command(client, "together", **conflict))["result"][
+        "result"
+    ] == "changed"
+    replay = conflict | {"revision": 1, "approach": "B"}
+    assert (await command(client, "together", **replay))["result"]["result"] == "ok"
+    assert state.happiness == 70 + model.R.WISH_HAPPINESS
+    assert (
+        sum(b["points"] for b in state.bonds.values())
+        == points + model.R.BOND_WISH_POINTS
+    )
+    assert (state.energy, state.weight, state.games) == (energy, weight, games)
+
+
+@pytest.mark.parametrize("happiness", [10, 20, 30])
+@pytest.mark.parametrize("energy", [14, 15])
+async def test_play_can_answer_a_real_call_without_granting_the_wish(
+    hass, enabled, hass_ws_client, happiness, energy
+):
+    client = await hass_ws_client(hass)
+    state = enabled.state
+    now = enabled._now()
+    state.happiness = happiness
+    state.energy = energy
+    state.call = model.Call("happiness", now - 1, now + 60)
+    open_play_wish(enabled)
+    play = request(enabled)
+    care = {key: play[key] for key in ("entity_id", "pet_ref")} | {"started": now - 1}
+    assert (await command(client, "together", **play))["result"] == {
+        "result": "not_now"
+    }
+    assert (await command(client, "comfort_call", **care))["result"] == {"result": "ok"}
+    assert state.call is None and state.happiness >= 40
+    assert state.energy == energy and not state.wish["granted"]
+    assert (await command(client, "comfort_call", **care))["result"] == {
+        "result": "not_now"
+    }
+
+
+async def test_a_stale_comfort_press_cannot_answer_a_whine_or_another_pet(
+    hass, enabled, hass_ws_client
+):
+    client = await hass_ws_client(hass)
+    state = enabled.state
+    now = enabled._now()
+    state.happiness = 70
+    state.call = model.Call("fake", now, now + 60)
+    before = state.to_dict()
+    play = request(enabled)
+    care = {key: play[key] for key in ("entity_id", "pet_ref")} | {"started": now}
+    assert (await command(client, "comfort_call", **care))["result"] == {
+        "result": "not_now"
+    }
+    stale = care | {"pet_ref": "stale"}
+    assert (await command(client, "comfort_call", **stale))["result"] == {
+        "result": "pet_changed"
+    }
+    assert state.to_dict() == before
+
+
+async def test_comfort_leaves_a_new_rest_call_open(
+    hass, enabled, hass_ws_client, freezer
+):
+    client = await hass_ws_client(hass)
+    state = enabled.state
+    now = enabled._now()
+    state.energy, state.happiness = 14, 10
+    state.call = model.Call("happiness", now, now + 60)
+    play = request(enabled)
+    care = {key: play[key] for key in ("entity_id", "pet_ref")} | {"started": now}
+    freezer.tick(timedelta(seconds=1))
+    assert (await command(client, "comfort_call", **care))["result"] == {"result": "ok"}
+    assert state.happiness == 40
+    assert state.call is not None and state.call.reason == "energy"
 
 
 async def test_disk_receipt_survives_reconnect_and_reload(

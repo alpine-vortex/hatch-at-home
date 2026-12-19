@@ -389,10 +389,32 @@ class HatchPetCardLayout extends HatchPetCardBuild {
 
   // Which background the pet's day is in: the day's, the rain's, the night's, or the dim (asleep or
   // the lights out). `states` is the hass states (the scene reads the live ones, not the held).
-  _sceneKey(states, flags, sleeping) {
+  _sceneKey(states, flags, sleeping, date) {
     if (sleeping) return "dim";
-    if (states["sun.sun"]?.state === "below_horizon") return "night";
+    const sun = states["sun.sun"]?.state;
+    if (sun === "below_horizon") return "night";
+    if (sun !== "above_horizon") {
+      const hour = this._houseHour(date);
+      if (hour >= 20 || hour < 6) return "night"; // rates.FIND_NIGHT_HOURS
+    }
     return flags.includes("rainy") ? "rain" : "day";
+  }
+
+  _houseHour(date = new Date(serverNow())) {
+    const timeZone = this._hass?.config?.time_zone;
+    if (!timeZone) return date.getHours();
+    this._houseHours ??= new Map();
+    if (!this._houseHours.has(timeZone)) {
+      let formatter;
+      try {
+        formatter = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "numeric", hourCycle: "h23" });
+      } catch (err) {
+        // An invalid zone falls back to the device's hours.
+      }
+      this._houseHours.set(timeZone, formatter);
+    }
+    const formatter = this._houseHours.get(timeZone);
+    return formatter ? Number(formatter.format(date)) : date.getHours();
   }
 
   // The background for a scene key, and the classes that go with it (the dim's art, a darkened day
@@ -423,21 +445,18 @@ class HatchPetCardLayout extends HatchPetCardBuild {
   // The project on the floor (style.js), at its stage. From _renderSlide and every _tick, so a slot that
   // turns while the card stays open (a wall tablet) grows it with no timer of its own. Not on an empty,
   // reloading or egg slide, a scene, a game or a mode (as the basket). Its side (data-side, the CSS
-  // places it): left of the pet; right when a furnishing stands in the left habitat spot. Off while
-  // something holds its spot for a while (so the afternoon line never names a project that isn't there):
-  // the sitter or your party on either side; on the right, a furnishing in the right spot, the season's
-  // lantern or sweet, or the basket (or its reveal). The CSS also hides it under the status page, fades
-  // it for a visitor standing on its side (a short stay), and for the basket and the furnishings at once,
-  // before the next tick. Static: nothing to calm. `s.projectOn` is what shows (the beat, the bench).
+  // places it): left of the pet, right if the left spot is occupied, or on
+  // the back ledge when both floor spots are in use. A party or sitter
+  // keeps the project packed away. `s.projectOn` is what shows.
   _projectSync(s) {
     const img = s.project;
     if (!img) return;
     const home = s.habitatHome;
     const furnished = (i) => !!home && !home.layer.hidden && !!home.spots[i]?.id;
-    const right = furnished(0);
+    const leftHeld = furnished(0) || !!s.screen?.querySelector(".fetch-home:not([hidden]), .vis.walk.ltr");
     const rightHeld = furnished(1) || !!s.seasonBox?.querySelector(".lantern, .sweet") ||
-      !!this._basketShows?.(s) || (right && s.together?.view?.tier > 0);
-    const held = !!s.sitter || !!s.screen?.querySelector(".yparty") || (right && rightHeld);
+      !!this._basketShows?.(s) || s.together?.view?.tier > 0 || !!s.screen?.querySelector(".vis.walk.rtl");
+    const held = !!s.sitter || !!s.screen?.querySelector(".yparty");
     const show = !s.empty && !s.reloading && !s.pendingArt && !s.egg && !!s.species && !s.scene &&
       !this._owned(s) && !s.linking && !held;
     const p = show ? this._project(s) : null;
@@ -449,7 +468,7 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     const src = `${BASE}/ui/${p.art}.png?v=${VERSION}`;
     if (img.getAttribute("src") !== src) img.setAttribute("src", src);
     img.dataset.stage = String(p.stage);
-    img.dataset.side = right ? "right" : "left";
+    img.dataset.side = !leftHeld ? "left" : rightHeld ? "ledge" : "right";
     if (img.style.display) img.style.display = "";
   }
 
@@ -656,7 +675,8 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     s.framesOf = (m) => this._petFrames(sp, stage, m, calling, eggMinutes, flags);
     // A fireplace can also make a pet cozy. Only blanket comfort keeps the wrap.
     s.wrapMood = mood?.state === "cozy" && flags.includes("wrapped")
-      ? { bird: "content", squirrel: "cozy" }[s.speciesId] : null;
+      ? s.speciesId === "squirrel" ? "cozy" : "content" : null;
+    s.cheeky = calling && mood?.attributes.reason_key === "call_fake";
     s.frames = this._shownFrames(s, mood?.state);
     const drawn = sp.stages?.includes(stage) ? stage : sp.stage_fallback?.[stage];
     s.drawn = drawn;
@@ -775,8 +795,10 @@ class HatchPetCardLayout extends HatchPetCardBuild {
       const c = care[action.key];
       const ent = this._state(s, `button.${action.key}`);
       c.disabled = !ent || ent.state === "unavailable" || egg;
-      c.wanted = !c.disabled && !asleep && !!action.wants && flags.includes(action.wants);
+      const lonely = action.key === "play" && mood?.attributes.reason_key === "call_happiness";
+      c.wanted = !c.disabled && !asleep && (lonely || (!!action.wants && flags.includes(action.wants)));
       c.desc = c.wanted ? "wanted now" : null;
+      if (lonely && this._canComfortPlay(s)) c.aria = "Play, keep me company";
     }
     // A lay put off with "not now" stays on the status page, not the chip (_layLater).
     const wanted = (mood?.attributes.requests || []).find((r) => this._state(s, `button.${r}`)
@@ -824,6 +846,9 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     const reason = mood?.attributes.reason || "";
     const key = mood?.attributes.reason_key;
     if (!key) return reason;
+    if (key === "call_happiness" && Number.isFinite(s.house?.gameplay?.comfort_call)) {
+      return "company? Tap Play.";
+    }
     const mine = this._moodOwn(s, key);
     // In turns by day (turnPick), salted with the pet's birth (hatched_on) and the key: the
     // server's sentence takes one turn in the cycle, the type's lines the rest (daily-variety 1).
@@ -852,8 +877,78 @@ class HatchPetCardLayout extends HatchPetCardBuild {
       { key: "wipe", restart: true, remove: ["wipe-side", "wipe-down", "wipe-up"] });
   }
 
-  _toggleStatus(s, lay = false, name = false) {
+  _statusExitMessage(s) {
+    const edit = s.habitatEdit;
+    if (edit && edit.activity === s.activity) {
+      if (edit.request) return "A furniture save is in progress. Leaving may lose your draft.";
+      if (!habitatSame(edit.draft, edit.base.slots)) return "Leaving will discard your furniture changes.";
+    }
+    if (s.activity?.id === "species-play") {
+      if (s.together?.status === "saving") return "A play result is saving. Leaving may lose your result.";
+      if (s.together?.status === "retry") return "Leaving will discard the result you can still save.";
+    }
+    return "";
+  }
+
+  _closeStatusExit(s) {
+    const dialog = s.statusExit;
+    if (!dialog) return;
+    s.statusExit = null;
+    dialog.close();
+    dialog.remove();
+  }
+
+  _syncStatusExit(s) {
+    if (!s.statusExit) return;
+    const message = this._statusExitMessage(s);
+    if (message) s.statusExit.querySelector("p").textContent = message;
+    else this._closeStatusExit(s);
+  }
+
+  _confirmStatusExit(s, message, lay, name) {
+    if (s.statusExit) return;
+    const activity = s.activity;
+    const dialog = document.createElement("dialog");
+    dialog.className = "status-exit";
+    dialog.setAttribute("role", "alertdialog");
+    dialog.setAttribute("aria-modal", "true");
+    dialog.setAttribute("aria-labelledby", "status-exit-title");
+    dialog.setAttribute("aria-describedby", "status-exit-message");
+    dialog.innerHTML = `<strong id="status-exit-title">Open Status?</strong>
+      <p id="status-exit-message"></p>
+      <div><button type="button" autofocus>Keep working</button><button type="button">Open Status</button></div>`;
+    dialog.querySelector("p").textContent = message;
+    const [keep, leave] = dialog.querySelectorAll("button");
+    dialog.addEventListener("keydown", (event) => event.stopPropagation());
+    dialog.addEventListener("click", (event) => event.stopPropagation());
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      this._closeStatusExit(s);
+    });
+    keep.onclick = () => this._closeStatusExit(s);
+    leave.onclick = () => {
+      this._closeStatusExit(s);
+      if (s === this._slides[this._index] && activity === s.activity) this._toggleStatus(s, lay, name, true);
+    };
+    s.statusExit = dialog;
+    s.screen.append(dialog);
+    dialog.showModal();
+  }
+
+  _cancelErase(s) {
+    if (!["forget_me", "memory_off"].includes(s.confirm?.key)) return;
+    s.confirm = null;
+    s.confirmRedraw = null;
+    this._stop(s, { key: "confirm" });
+  }
+
+  _toggleStatus(s, lay = false, name = false, confirmed = false) {
     const open = !s.screen.classList.contains("show-status");
+    const warning = open && !confirmed && this._statusExitMessage(s);
+    if (warning) {
+      this._confirmStatusExit(s, warning, lay, name);
+      return;
+    }
     const wasSettings = !open && s.settings && !s.laySheet;
     if (open && this._link?.host === s) this._linkEnd(); // the guest never stands over the page (UX8 F1)
     if (open) this._stopTyping(s); // the bubble hides: the line is said whole
@@ -865,6 +960,7 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     if (!open) this._restOffer = null; // the sheet closed without a button: not an answer (§6.3)
     s.journal = false;
     s.finds = false;
+    if (!open) this._dropFinds(s);
     s.everyWorld = false;
     this._memoryPageClose(s, false); // memory plan M3a, path 3: and its text with it
     s.refocus = null;
@@ -873,6 +969,7 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     s.laySheet = open && lay; // the lay sheet closes with the status (S2)
     s.nameSheet = open && name; // and the name sheet (S3)
     if (!open) {
+      this._cancelErase(s);
       s.nameFrom = null;
       s.nameBusy = false; // like every other exit of the name sheet (_closeName)
       this._clearNameTimers(s);
@@ -880,6 +977,7 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     this._closePicker(s);
     if (open) {
       this._renderStatus(s, this._state(s, "sensor.last_care")?.attributes.log || []);
+      s.status.scrollTop = 0;
       this._wipe(s, "down");
     }
     if (!open && !calm() && s === this._slides[this._index]) this._wipe(s, "up");
@@ -903,6 +1001,7 @@ class HatchPetCardLayout extends HatchPetCardBuild {
   // The frames for the mood on show: an excited pet draws its excited frames only for the celebration.
   _shownFrames(s, mood) {
     s.excitedPosed = mood === "excited" && !calm() && excitedPosed(s.excitedSince, Date.now());
+    if (s.cheeky) return s.framesOf("excited").slice(0, 1);
     if (mood === "cozy" && s.wrapMood) return s.framesOf(s.wrapMood);
     return s.framesOf(mood === "excited" && !s.excitedPosed ? "content" : mood);
   }

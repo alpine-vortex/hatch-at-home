@@ -576,20 +576,43 @@ def leave(
     )
 
 
-def test_a_visitor_leaves_its_own_find() -> None:
+@pytest.mark.parametrize(
+    ("world", "guest", "find_id"),
+    [
+        ("woodland", "stellersjay", "jayfeather"),
+        ("terrarium", "moth", "dewdrop"),
+        ("hearth", "mouse", "thimble"),
+        ("tidepool", "gull", "gullfeather"),
+        ("pond", "heron", "heronfeather"),
+        ("nightsky", "nighthawk", "nighthawkfeather"),
+    ],
+)
+def test_a_visitor_leaves_its_own_find(world: str, guest: str, find_id: str) -> None:
     pet = awake_pet()
-    assert leave(pet, "woodland", "stellersjay")
-    assert pet.collection["woodland"]["visitors"] == {"stellersjay": "2026-10-26"}
+    assert leave(pet, world, guest)
+    assert not model.daily_visit(
+        pet,
+        60,
+        "2026-10-26",
+        world,
+        CATALOG.visitors[world],
+        "p",
+        Dice(),
+        UTC,
+        finds=FINDS[world],
+        known=KNOWN,
+    )
+    assert pet.collection[world]["visitors"] == {guest: "2026-10-26"}
     assert pet.basket == [
         {
-            "id": "jayfeather",
-            "world": "woodland",
+            "id": find_id,
+            "world": world,
             "new": True,
-            "from": "stellersjay",
+            "from": guest,
             "day": "2026-10-26",
         }
     ]
-    assert pet.collection["woodland"]["finds"] == {"jayfeather": "2026-10-26"}
+    assert pet.collection[world]["finds"] == {find_id: "2026-10-26"}
 
 
 def test_any_other_visitor_leaves_a_plain_common(

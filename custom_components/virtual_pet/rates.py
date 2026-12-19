@@ -185,8 +185,15 @@ CHORE_TREATS_WAITING = CHORE_TREATS_PER_DAY  # all kept while it sleeps or rests
 DIGEST_MINUTES = 120  # a meal comes out about this long after eating
 DIGEST_JITTER_MINUTES = 30
 MAX_POOPS = 3
+# A poop's clock stops while the pet sleeps (model._poops_sleep). The pet still
+# asks at 8 h, but a cleaning call stays open for POOP_REPLY_MINUTES, so a person
+# who looks in twice a day (08:00 and 20:00, 07:00 and 20:00) finds it open and
+# is not scored a miss (scripts/care_rhythm_sim.py).
 POOP_CALL_MINUTES = 480  # the pet complains once a poop has sat this long
-POOP_OLD_MINUTES = 600  # older poop hurts health and risks sickness
+POOP_REPLY_MINUTES = (
+    240  # the first cleaning call stays open this long (others: CALL_WINDOW_MINUTES)
+)
+POOP_OLD_MINUTES = 660  # older poop hurts health and risks sickness
 POOP_SICK_HAZARD = 0.08  # chance per hour, per old poop, of getting sick
 
 # --- Calls ------------------------------------------------------------------
@@ -209,6 +216,7 @@ REST_FLOOR = 55.0
 # many hours (owner 2026-11-02, R1-1); a rest inside it only pauses.
 REST_REFILL_HOURS = 12
 FAKE_CALL_RATE = 0.12  # fake calls per awake hour while everything is fine
+FAKE_CALL_MIN_HAPPINESS = 60.0
 LONELY_CALL_RATE = 0.1  # "a bit lonely" calls per awake hour at happiness 25-40
 # Discipline makes whining rarer: at 100 it whines this much less often.
 FAKE_CALL_DISCIPLINE_DAMPING = 0.75
@@ -463,6 +471,7 @@ SOCIAL_VISITOR_SOLO = 3
 SOCIAL_LINK = 1
 VISIT_DAY_STARTS = (9, 15)  # a day visitor's window starts in this hour range (local)
 VISIT_NIGHT_STARTS = (19, 20)  # a night visitor's
+VISIT_REPLAY_HOURS = 36  # allow the rest of this night and the following night
 VISIT_LEAVES_FIND = 0.33  # a visitor leaves a find when its window ends
 # The snail after rain (daily-variety 7b): when the house's rain stops in the day
 # visitors' hours (VISIT_DAY_STARTS' first hour to its last start + VISIT_HOURS), a
@@ -473,7 +482,7 @@ FIND_EVERY_HOURS = (3.0, 5.0)  # between rolls: about 4 h, jittered ±1 h
 FIND_CHANCE = 0.6  # a roll finds something (about 2.4 finds on a normal day)
 FIND_MET_WEIGHT = 0.5  # a find already in the collection: less likely, never 0
 FIND_MISSING_WEIGHT = 1  # a condition true only for want of a signal (R5)
-FIND_NIGHT_HOURS = (20, 6)  # "night" with no sun entity: 20:00-06:00 local
+FIND_NIGHT_HOURS = (20, 6)  # finds and the card scene: 20:00-06:00 local without sun
 FIND_FULL_MOON_DAYS = 1.5  # finds: full within 1.5 days of mid-cycle (3 nights)
 BASKET_SIZE = 3  # finds waiting; more go straight to the collection
 # Gifts (plan visitors v2 §5): per person, private, for a friend at

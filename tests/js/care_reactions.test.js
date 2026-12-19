@@ -13,7 +13,7 @@ const konst = (name) => src.match(new RegExp(`\\nconst ${name} = [\\s\\S]*?;\\n`
 
 // A card with the real reaction methods and constants, and a pet that records what it is shown.
 function card({ calm = false, species, drawn = "child" } = {}) {
-  const log = { shown: [], animated: [], timers: [] };
+  const log = { shown: [], animated: [], timers: [], wraps: [] };
   const ctx = {
     calm: () => calm,
     pick: (list) => list[0],
@@ -38,6 +38,7 @@ function card({ calm = false, species, drawn = "child" } = {}) {
   const self = Object.assign(Object.create(ctx.api), ledger, {
     _actPose: (sp0, stage, id, act) => (!act || stage === "child" ? null : [`${stage}_${act}_1`, `${stage}_${act}_2`]),
     _show: (_s, _el, f) => log.shown.push(f),
+    _wrapBlanket: slide => log.wraps.push(slide.speciesId),
     _animate: (_s, _el, c, ms) => log.animated.push([c, ms]),
     _look: (_s, ms) => log.animated.push(["look", ms]),
     _moving() {},
@@ -49,11 +50,12 @@ function card({ calm = false, species, drawn = "child" } = {}) {
 }
 
 test("a child reacts to care with its mood frame (rung 3) and the stage's move", () => {
-  for (const [kind, mood, move] of [["fed", "excited", "munch"], ["tucked", "cozy", "settle"], ["praised", "excited", "greethop"], ["refused", "bored", "look"]]) {
+  for (const [kind, mood, move] of [["fed", "excited", "munch"], ["tucked", "content", "settle"], ["praised", "excited", "greethop"], ["refused", "bored", "look"]]) {
     const { self, s, log } = card();
     self._reactFrames(s, kind);
     assert.deepStrictEqual([...s.poseFrames], [`child_${mood}_1`, `child_${mood}_2`], kind);
     assert.ok(s.poseUntil > Date.now(), kind);
+    assert.deepStrictEqual(log.wraps, kind === "tucked" ? ["fox"] : []);
     assert.strictEqual(log.animated[0][0], move, kind);
   }
 });
@@ -430,7 +432,7 @@ function feedEntry() {
   const line = (name) => src.match(new RegExp(`\\nconst ${name} = [^\\n]*`))[0];
   const fn = (name) => src.match(new RegExp(`\\nfunction ${name}\\([\\s\\S]*?\\n\\}\\n`))[0];
   const ctx = { Math, Number, Array, Set, spriteSrc: (id, sp) => `${id}/${sp}`, Date, bowlColour: () => "#8a5a2b" };
-  vm.runInNewContext([line("FEED_FULL_AT"), line("FEED_GOBBLE"), line("FEED_MAX_MS"), line("FEED_EXTRA_ODDS"), line("PACE_SCALE"),
+  vm.runInNewContext([line("FEED_FULL_AT"), fn("foodFull"), line("FEED_GOBBLE"), line("FEED_MAX_MS"), line("FEED_EXTRA_ODDS"), line("PACE_SCALE"),
     line("mealPart"), line("isHeavy"), konst("NATURE_VALUES"), fn("nature"), fn("paceOf"),
     konst("GAITS"), line("GAIT_OF"), fn("gaitAt"), block,
     "this.SCENES = SCENES;"].join("\n"), ctx);
@@ -715,7 +717,7 @@ function snackEntry(over = {}) {
   const fn = (name) => src.match(new RegExp(`\\nfunction ${name}\\([\\s\\S]*?\\n\\}\\n`))[0];
   const ctx = { Math, Number, Array, Set, spriteSrc: (id, sp) => `${id}/${sp}`, Date, bowlColour: () => "#000", pick: (l) => l[0],
     seasonNow: () => over.season || null, MINE: 4, MINE_MS: 3000, REFUSALS: { spoiled: "hehe, whining works" }, ...over.ctx };
-  vm.runInNewContext([line("FEED_FULL_AT"), line("FEED_GOBBLE"), line("FEED_MAX_MS"), line("FEED_EXTRA_ODDS"), line("SNACK_LINE_ODDS"),
+  vm.runInNewContext([line("FEED_FULL_AT"), fn("foodFull"), line("FEED_GOBBLE"), line("FEED_MAX_MS"), line("FEED_EXTRA_ODDS"), line("SNACK_LINE_ODDS"),
     line("SNACK_NIBBLES"), line("PACE_SCALE"), line("mealPart"), line("isHeavy"), konst("NATURE_VALUES"), konst("HEAVY_SNACK"), konst("SNACK_LINES"),
     fn("nature"), fn("paceOf"), fn("catchPoint"), konst("GAITS"), line("GAIT_OF"), fn("gaitAt"), block,
     "this.SCENES = SCENES; this.catchPoint = catchPoint;"].join("\n"), ctx);
@@ -998,7 +1000,7 @@ function lightsCard({ calm = false, energy = "60", asleep = false, lights = fals
       contains: (c) => cls.has(c), [Symbol.iterator]: () => cls[Symbol.iterator]() }, setAttribute(k, v) { this[k] = v; }, getAttribute(k) { return this[k] ?? null; }, removeAttribute(k) { delete this[k]; } };
   };
   const FakeDate = class extends Date { static now() { return 1e12 + clock.now; } };
-  const ctx = { calm: () => calm, performance: { now: () => clock.now }, Date: FakeDate, Math, Number, Array, Set, Promise, document: { createElement: () => el() },
+  const ctx = { calm: () => calm, serverNow: () => FakeDate.now(), performance: { now: () => clock.now }, Date: FakeDate, Math, Number, Array, Set, Promise, document: { createElement: () => el() },
     setTimeout: (fn, ms) => log.timers.push([fn, ms]), clearTimeout() {}, requestAnimationFrame: () => 1, cancelAnimationFrame() {},
     BASE: "/f", VERSION: "t", MINE: 4, MINE_MS: 3000, MINE_MATCH_MS: 10000, pick: (l) => l[0], REFUSALS: { not_sleepy: "not sleepy yet" }, Image: class { set src(v) { this.s = v; } } };
   const consts = ["SCENE_KIND_OF", "sceneKind", "SCENE_HOLD_MS", "SCENE_EXIT_MS", "SCENE_OWE_MS", "SPOILED_BY", "isYes", "LIGHTS_TIRED_AT", "LIGHTS_QUIET_MS",
@@ -1007,7 +1009,7 @@ function lightsCard({ calm = false, energy = "60", asleep = false, lights = fals
   const block = src.slice(src.indexOf("const SCENES = {"), src.indexOf("\n};\n", src.indexOf("const SCENES = {")) + 4);
   const methods = ["_sceneClock", "_sceneOver", "_sceneAnswer", "_sceneFail", "_sceneNow", "_sceneOffer", "_sceneEnd", "_sceneRefusalLine", "_toggleLights", "_lightsLive",
     "_lightsWatch", "_lightsTuck", "_lightsWake", "_lightsSay", "_moodFrames", "_drapeInfo", "_drapeSrc", "_drapePreload", "_drapeShow", "_drapeFit", "_drapeHide", "_drapeStop", "_drapeMirror",
-    "_drapeSync", "_sceneKey", "_bgApply"].map(method).join(",\n");
+    "_drapeSync", "_sceneKey", "_houseHour", "_bgApply"].map(method).join(",\n");
   vm.runInNewContext([...consts, konst("DRAPE"), konst("LIGHTS_LINES"), konst("NATURE_VALUES"), fn("drapeOf"), fn("inSleepWindow"), fn("nature"), block,
     `this.api = {${methods}}; this.SCENES = SCENES; this.drapeOf = drapeOf; this.inSleepWindow = inSleepWindow; this.DRAPE_ART = DRAPE_ART;`].join("\n"), ctx);
   const s = {

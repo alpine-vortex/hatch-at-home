@@ -243,7 +243,8 @@ const CONFIRM = {
   methods: ["_confirmed", ..."_memoryForget _memoryItemKey _forget".split(" ")],
   consts: ["CONFIRM_MS", "CONFIRM_GAP_MS"],
   watch: ["_memoryRedraw"],
-  globals: { CONFIRM_ARIA: { a: "a", b: "b" }, MEMORY_PAGE: { forget_sure: "sure?", forget_pattern_sure: "sure?" } },
+  globals: { CONFIRM_ARIA: { a: "a", b: "b" }, ERASE_EXPLAIN: {},
+    MEMORY_PAGE: { forget_sure: "sure?", forget_pattern_sure: "sure?" } },
 };
 function confirm() {
   const w = world({ ...CONFIRM, slide: () => ({ memoryPage: "open", ids: { "sensor.life_stage": "sensor.p" } }) });

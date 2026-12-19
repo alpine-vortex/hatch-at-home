@@ -9,7 +9,7 @@ from homeassistant.util.file import WriteError
 from homeassistant.util.json import SerializationError
 import voluptuous as vol
 
-from . import together
+from . import activity_support, together
 from .const import DOMAIN
 
 
@@ -41,3 +41,40 @@ async def websocket_together(
         connection.send_error(msg["id"], "forbidden", "Play is unavailable")
         return
     connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/comfort_call",
+        vol.Required("entity_id"): cv.entity_id,
+        vol.Required("pet_ref"): str,
+        vol.Required("started"): vol.Any(float, int),
+    }
+)
+@websocket_api.async_response
+async def websocket_comfort_call(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
+) -> None:
+    """Answer the specific call that the card showed when Play was pressed."""
+
+    def resolve():
+        return activity_support.pet_for(
+            hass, connection, msg["entity_id"], control="button.play"
+        )
+
+    pet = resolve()
+    if pet is None:
+        connection.send_error(msg["id"], "forbidden", "Play is unavailable")
+        return
+    async with activity_support.gameplay_lock(pet):
+        if (
+            not pet._current()
+            or pet.state is None
+            or activity_support.incarnation(pet) != msg["pet_ref"]
+        ):
+            result = "pet_changed"
+        elif resolve() is not pet:
+            result = "not_now"
+        else:
+            result = pet.comfort_call(msg["started"])
+    connection.send_result(msg["id"], {"result": result})

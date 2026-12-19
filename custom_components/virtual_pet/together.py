@@ -1,10 +1,12 @@
-"""Cosmetic species play. Only a bounded summary enters the shared view."""
+"""Species play. Only a bounded progress summary enters the shared view."""
 
 from __future__ import annotations
 
+from copy import copy, deepcopy
 from dataclasses import dataclass
 import hashlib
 import json
+import random
 import re
 from typing import TYPE_CHECKING, Any
 
@@ -237,15 +239,18 @@ async def finish(hass: Any, connection: Any, data: dict) -> dict:
             return {"result": "ok", **progress.view()}
         if data["revision"] != progress.revision or progress.revision == MAX_REVISION:
             return {"result": "changed", **progress.view()}
-        if (
-            model.life_stage(state) != data["stage"]
-            or state.resting
-            or state.asleep
-            or state.lights_out
-            or state.sick
-            or state.call is not None
-            or (state.away and pet.privacy)
-        ):
+
+        def available() -> bool:
+            return (
+                model.life_stage(state) == data["stage"]
+                and not (
+                    state.resting or state.asleep or state.lights_out or state.sick
+                )
+                and state.call is None
+                and not (state.away and pet.privacy)
+            )
+
+        if not available():
             return {"result": "not_now"}
         updated = Progress(
             progress.revision + 1,
@@ -254,20 +259,100 @@ async def finish(hass: Any, connection: Any, data: dict) -> dict:
             digest,
         )
         saved = updated.store(ref)
+        user = connection.user
+        person = None if user.system_generated else user.id
+        finish_wish = None
+
+        def snapshot() -> dict:
+            nonlocal finish_wish
+            if not current():
+                raise _FinishRefused("pet_changed")
+            if resolve() is not pet:
+                raise _FinishRefused("forbidden")
+            if not available():
+                raise _FinishRefused("not_now")
+            finish_wish = _PlayWish.prepare(pet, state, person)
+            return (
+                state.to_dict()
+                | {"together": saved}
+                | (finish_wish.fields() if finish_wish else {})
+            )
+
         # RequiredStore cancels the ordinary delayed write before it tries
         # the snapshot. Restore that write on failure, with committed state
         # only. This also covers cancellation during an unload.
         committed = False
         try:
-            await pet.async_save_now(
-                snapshot=lambda: state.to_dict() | {"together": saved}
-            )
+            await pet.async_save_now(snapshot=snapshot)
             committed = True
+        except _FinishRefused as err:
+            return {"result": str(err)}
         finally:
             if not committed and current():
                 pet._save()
         if not current():
             return {"result": "pet_changed"}
         vars(state).setdefault("unknown", {})["together"] = saved
+        if finish_wish:
+            pet._fire(finish_wish.commit(state))
+            pet._save()
         pet._publish()
         return {"result": "ok", **updated.view()}
+
+
+class _FinishRefused(Exception):
+    """The queued write lost access to an available companion."""
+
+
+@dataclass
+class _PlayWish:
+    """The ordinary play wish and bond credit included in a round's save."""
+
+    proposed: model.PetState
+    prior_wish: dict
+    person: str | None
+    day: str
+    rng: random.Random
+    granted: list[model.Event]
+
+    @classmethod
+    def prepare(
+        cls, pet: PetCoordinator, state: model.PetState, person: str | None
+    ) -> _PlayWish | None:
+        wish = pet._open_wish()
+        if not wish or wish.get("kind") != "play":
+            return None
+        now = pet._now()
+        today, hour = pet._today(now)
+        proposal = copy(state)
+        proposal.wish = wish.copy()
+        granted = model.grant_wish(proposal, "play", now, today, hour, None)
+        if not granted:
+            return None
+        rng = copy(pet.rng)
+        if person is not None:
+            proposal.bonds = state.bonds.copy()
+            if person in proposal.bonds:
+                proposal.bonds[person] = deepcopy(proposal.bonds[person])
+            model.add_bond(proposal, person, "wish", today, copy(rng))
+        return cls(proposal, wish, person, today, rng, granted)
+
+    def fields(self) -> dict:
+        return {
+            "wish": self.proposed.wish,
+            "happiness": self.proposed.happiness,
+            "bonds": deepcopy(self.proposed.bonds),
+        }
+
+    def commit(self, state: model.PetState) -> list[model.Event]:
+        # Time and household inputs can move while the disk writer yields.
+        # Apply the same credit to current meters and keep any newer wish.
+        if state.wish is self.prior_wish:
+            state.wish = self.proposed.wish
+        state.happiness = min(100.0, state.happiness + model.R.WISH_HAPPINESS)
+        if self.person is None:
+            return self.granted
+        now_day = state.bonds.get(self.person, {}).get("day") or self.day
+        return self.granted + model.add_bond(
+            state, self.person, "wish", max(now_day, self.day), self.rng
+        )

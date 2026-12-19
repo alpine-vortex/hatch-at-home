@@ -3,8 +3,8 @@
 Each folder here is one species a pet can hatch into. Species belong to worlds
 through the rosters in `../worlds.json`. A species only counts once it has a
 `species.json` with `"ready": true`, and a world shows up in the setup screen once
-at least one species on its roster is ready. The beetle has no `species.json` yet,
-while its adult sprites are being redrawn.
+at least one species on its roster is ready. Beetle's unfinished art is outside
+the Terrarium roster.
 
 `species.json`:
 

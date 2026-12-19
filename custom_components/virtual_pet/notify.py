@@ -217,12 +217,12 @@ def holiday_morning(day: date) -> str | None:
     return holiday(day) or PHONE_MORNINGS.get((day.month, day.day))
 
 
-# Buttons on a call's notification: what would answer it. A plea to play may be
-# a fake call, so it offers scolding too (both always, so they give nothing away).
+# Buttons on a call's notification: what would answer it.
 ACTION_PREFIX = "VIRTUAL_PET:"
 ANSWERS: dict[str, list[tuple[str, str]]] = {
     "hunger": [("feed", "Feed")],
-    "happiness": [("play", "Play"), ("scold", "Scold")],
+    "happiness": [("comfort", "Keep company")],
+    "fake": [("play", "Play"), ("scold", "Scold")],
     "dirty": [("clean", "Clean")],
     "energy": [("lights_out", "Lights out")],
     "sick": [("medicine", "Medicine")],
@@ -392,6 +392,7 @@ def own_trait(trait: str) -> str:
 ICON_MOODS = {
     "hunger": "hungry",
     "happiness": "bored",
+    "fake": "excited",
     "energy": "sleepy",
     "dirty": "dirty",
     "sick": "sick",
@@ -491,7 +492,10 @@ def _message(
 ) -> str | None:
     kind = event["type"]
     if kind == "call_started":
-        return call_line(event.get("reason", ""), name, day, voice)
+        reason = event.get("reason", "")
+        if reason == "fake":
+            return "play with me? *grin*"
+        return call_line(reason, name, day, voice)
     if kind == "became_sick":
         return call_line("sick", name, day, voice)  # the same as that day's sick call
     if kind == "hatched":

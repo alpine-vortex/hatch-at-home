@@ -66,8 +66,7 @@ GEN_VERSION = 4
 FAMILIES = ("hop", "glide", "swim", "dig", "climb", "squeeze")
 DEFAULT_FAMILY = "hop"
 
-# Species to move family (plan section 3; decided as drafted). The beetle waits
-# for its species.json; a species with no line gets DEFAULT_FAMILY.
+# Species to move family. A species with no line gets DEFAULT_FAMILY.
 FAMILY_OF = {
     # woodland
     "bird": "glide",
@@ -78,7 +77,6 @@ FAMILY_OF = {
     # terrarium
     "gecko": "climb",
     "tarantula": "dig",
-    "beetle": "climb",
     "tortoise": "squeeze",
     "beardeddragon": "hop",
     "ballpython": "squeeze",

@@ -360,6 +360,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     outing.register(hass)
     habitat.register(hass)
     websocket_api.async_register_command(hass, together_ws.websocket_together)
+    websocket_api.async_register_command(hass, together_ws.websocket_comfort_call)
     family_bedtime.register(hass)
     household_hop.register(hass)
     tasting.register(hass)
@@ -823,6 +824,8 @@ async def websocket_answer(
         vol.Required("entity_id"): cv.entity_id,
         # A first look or a tab's return, or the game picker (F6).
         vol.Optional("at", default="look"): vol.In(["look", "picker"]),
+        # Read a game's beat without marking it said (see PetCoordinator.async_follow).
+        vol.Optional("hold", default=False): bool,
     }
 )
 @websocket_api.async_response
@@ -840,7 +843,7 @@ async def websocket_follow(
         connection.send_error(msg["id"], "no_pet", "No pet owns that entity")
         return
     connection.send_result(
-        msg["id"], await pet.async_follow(connection.user.id, msg["at"])
+        msg["id"], await pet.async_follow(connection.user.id, msg["at"], msg["hold"])
     )
 
 

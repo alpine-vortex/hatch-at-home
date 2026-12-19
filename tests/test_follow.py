@@ -783,6 +783,43 @@ async def test_a_game_and_a_trick_are_this_pets_own(
     assert people.open_event(ada.id) is None
 
 
+async def test_a_games_beat_is_held_until_the_card_has_shown_it(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    hass_ws_client: Any,
+    freezer: FrozenDateTimeFactory,
+    now: float,
+):
+    ada, token = await a_user(hass)
+    hass_storage[STORE_KEY] = hatched_pet(now)
+    pet = (await setup(hass)).runtime_data
+    people = pet.people
+    today = pet._today(pet._now())[0]
+    P.mark_asked(people.person(ada.id), today, 19, "game")
+    await pet.async_answer(ada.id, "game", "dig")
+    client = await hass_ws_client(hass, token)
+    freezer.tick(timedelta(days=1))
+    held = {"kind": "game", "beat": "day", "choice": "dig"}
+    for _ in range(2):  # a picker closed before it was shown reads it again
+        await client.send_json_auto_id(
+            {
+                "type": f"{DOMAIN}/follow",
+                "entity_id": "sensor.pip_life_stage",
+                "at": "picker",
+                "hold": True,
+            }
+        )
+        assert (await client.receive_json())["result"] == held
+        assert people.open_event(ada.id)["said"] == []
+        assert pet._mine(ada.id)["follow_at"] == ["picker"]
+    assert await pet.async_follow("someone-else", "picker", True) == {}  # theirs only
+    # Shown: the second call, without hold, marks it and closes the event.
+    assert await pet.async_follow(ada.id, "picker") == held
+    assert people.open_event(ada.id) is None
+    assert await pet.async_follow(ada.id, "picker", True) == {}
+    assert await pet.async_follow(ada.id, "picker") == {}
+
+
 async def test_another_pets_trick_stays_with_it(
     hass: HomeAssistant, hass_storage: dict[str, Any], now: float
 ):

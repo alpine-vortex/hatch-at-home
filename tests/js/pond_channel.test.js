@@ -18,6 +18,9 @@ const harness = () => {
   const card = new Card();
   card._activityOpen = (s, args) => { s.activity = args; return true; };
   card._activityUpdate = () => {};
+  card._activityMarkLine = (_, line) => line;
+  card._activityMarkControls = (_, id, round, again) => [again];
+  card._finishActivityMark = (_, id, round) => { slide.house.gameplay.activity_marks = { [id]: round.mark }; };
   card._activityFocus = () => {};
   card._activityClose = (s, reason) => { s.activity.close(reason); s.activity = null; };
   card._later = (s, delay, fn, { key }) => timers.set(key, { at: time + delay, fn });
@@ -57,7 +60,7 @@ test("Pond Channel pins the wet layout and lets the player recover from the eddy
   h.requests[0].resolve({ layout: "wet" });
   await replyDelivered();
   assert.equal(h.layout(), "wet");
-  assert.deepEqual(h.controls().map(({ id }) => id), ["left", "right", "release"]);
+  assert.deepEqual(h.controls().map(({ id }) => id), ["left", "right", "release", "hint", "bank"]);
   assert.equal(h.controls().find(({ id }) => id === "release").disabled, true);
   h.press("right");
   assert.equal(h.controls().find(({ id }) => id === "right").selected, true);
@@ -85,9 +88,12 @@ test("Pond Channel handles an out-of-order dry step and still finishes when disc
   h.requests[0].reject(new Error("disconnected"));
   await replyDelivered();
   assert.equal(h.layout(), "dry");
-  assert.deepEqual(h.controls().map(({ id }) => id), ["near", "far"]);
+  assert.deepEqual(h.controls().map(({ id }) => id), ["near", "far", "hint", "bank"]);
   h.press("far");
-  assert.match(h.slide.activity.text(), /too far/i);
+  assert.match(h.slide.activity.text(), /not that stone.*hint/i);
+  assert.equal(h.slide.pondChannel.round.stone, 0);
+  h.press("hint"); // the Hint button names the stone to take next, and where it is
+  assert.match(h.slide.activity.text(), /next: the near stone, the lower one/i);
   assert.equal(h.slide.pondChannel.round.stone, 0);
   h.press("near");
   assert.equal(h.slide.pondChannel.round.stone, 1);
@@ -146,6 +152,8 @@ for (const layout of ["wet", "dry"]) {
     h.requests[1].resolve({ layout });
     await replyDelivered();
     if (layout === "wet") {
+      assert.doesNotMatch(h.slide.activity.text(), /right/);
+      h.press("hint");
       assert.match(h.slide.activity.text(), /right/);
       h.press("left");
       h.press("release");
@@ -153,14 +161,38 @@ for (const layout of ["wet", "dry"]) {
       h.press("reset");
       h.press("right");
       h.press("release");
+      assert.match(h.slide.activity.text(), /second bend/);
+      h.press("right");
+      h.press("release");
+      assert.equal(h.phase(), "eddy");
+      h.press("reset");
+      h.press("left");
+      h.press("release");
     } else {
-      assert.match(h.slide.activity.text(), /Far/);
+      assert.doesNotMatch(h.slide.activity.text(), /far/i);
+      h.press("hint");
+      assert.match(h.slide.activity.text(), /far/i);
       h.press("near");
       assert.equal(h.slide.pondChannel.round.stone, 0);
       h.press("far");
+      h.press("middle");
       h.press("near");
     }
     h.press("bring");
     assert.equal(h.phase(), "done");
   });
 }
+
+test("a returned pod remembers the chosen bank on reopening", async () => {
+  const h = harness();
+  h.open();
+  h.requests[0].resolve({ layout: "wet" });
+  await replyDelivered();
+  for (const move of ["bank", "right", "release", "bring"]) h.press(move);
+  assert.equal(h.slide.house.gameplay.activity_marks.channel, 1);
+  h.card._activityClose(h.slide, "leave");
+  h.open();
+  h.requests[1].resolve({ layout: "dry" });
+  await replyDelivered();
+  assert.equal(h.slide.pondChannel.round.reverse, true);
+});

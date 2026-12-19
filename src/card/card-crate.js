@@ -30,6 +30,7 @@ const CRATE_COPY = {
   notNeat: "No neat find for anyone this round. Hint again?",
   hintUnknown: "Hmm, I can't see a way from here. Try taking back a few moves.",
   hintNo: "No hint right now.",
+  back: "Back",
   practice: "Free practice",
   practiceAria: "practice board, no pay",
   practiceDone: "nice! one more?",
@@ -97,12 +98,18 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     const picking = s.game;
     if (!picking?.picking || picking.crateLoading) return;
     picking.boards = true;
+    picking.levels = false;
     const state = s.gameBox.querySelector(".ghop")?.dataset.state || "open";
     const pick = s.gameBox.querySelector(".gpick");
     s.gameBox.querySelector(".ghop").hidden = true;
     pick.innerHTML = `<button data-board="hop" aria-label="${HOP_COPY.rowStateAria[state]}">${HOP_COPY.rowState[state]}</button>` +
       `<button data-board="crate" aria-label="${CRATE_COPY.boardsAria}">${CRATE_COPY.boards}</button>` +
-      (s.house?.gameplay?.household_hop_enabled ? '<button data-board="household">Household Hop</button>' : "");
+      (s.house?.gameplay?.household_hop_enabled ? '<button data-board="household">Household Hop</button>' : "") +
+      `<button data-picker-back="home">${CRATE_COPY.back}</button>`;
+    pick.querySelector("[data-picker-back]").addEventListener("click", () => {
+      this._tapped(pick.querySelector("[data-picker-back]"), s);
+      this._pickerHome(s);
+    });
     for (const b of pick.querySelectorAll("[data-board]")) {
       if (b.dataset.board === "household") this._householdHopEntry?.(s, b);
       b.addEventListener("click", () => {
@@ -112,9 +119,16 @@ class HatchPetCardCrate extends HatchPetCardBoard {
         else this._crateLevels(s);
       });
     }
-    picking.prompt = this._pickerAvailability(s) ? "try free crate practice" : CRATE_COPY.pickBoard;
+    picking.prompt = this._boardsPrompt(s);
     this._pickerSay?.(s, picking, picking.prompt);
     pick.querySelector("[data-board]:not(:disabled)")?.focus({ preventScroll: true });
+  }
+
+  // The line over Today's boards or the levels, which follows energy (called again when it crosses 15).
+  _boardsPrompt(s) {
+    const tired = this._pickerAvailability(s);
+    return s.game?.levels ? (tired ? "15 energy or practice" : CRATE_COPY.pick)
+      : tired ? "try free crate practice" : CRATE_COPY.pickBoard;
   }
 
   // The level choice: the picker's own area shows the levels instead of the games; any way out of the
@@ -126,7 +140,13 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     const pick = s.gameBox.querySelector(".gpick");
     pick.innerHTML = CRATE_LEVELS.map(([key]) =>
       `<button data-crate="${key}" aria-label="${CRATE_COPY.levelAria[key]}">${CRATE_COPY.level[key]}</button>`).join("") +
-      `<button data-crate="practice" aria-label="${CRATE_COPY.practiceAria}">${CRATE_COPY.practice}</button>`;
+      `<button data-crate="practice" aria-label="${CRATE_COPY.practiceAria}">${CRATE_COPY.practice}</button>` +
+      `<button data-picker-back="boards">${CRATE_COPY.back}</button>`;
+    pick.querySelector("[data-picker-back]").addEventListener("click", () => {
+      this._tapped(pick.querySelector("[data-picker-back]"), s);
+      this._boardsChoose(s);
+      pick.querySelector('[data-board="crate"]')?.focus({ preventScroll: true });
+    });
     for (const b of pick.querySelectorAll("[data-crate]")) {
       b.addEventListener("click", () => {
         this._tapped(b, s);
@@ -134,7 +154,7 @@ class HatchPetCardCrate extends HatchPetCardBoard {
       });
     }
     picking.levels = true;
-    picking.prompt = this._pickerAvailability(s) ? "15 energy or practice" : CRATE_COPY.pick;
+    picking.prompt = this._boardsPrompt(s);
     this._pickerSay?.(s, picking, picking.prompt);
     pick.querySelector("[data-crate]:not(:disabled)")?.focus({ preventScroll: true });
   }

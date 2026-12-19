@@ -14,9 +14,9 @@ function winningSlots(id) {
   return paths[id] ?? solve(id, 1, 0).map((a,i) => worlds.choices.indexOf(a) + (i ? 2 : 0));
 }
 
-async function normalPage(browser, reducedMotion = "reduce") {
+async function normalPage(browser, reducedMotion = "reduce", { width = 284, bigText = false } = {}) {
   const page = await browser.newPage({
-    viewport: {width: 300, height: 800}, hasTouch: true, reducedMotion,
+    viewport: {width: Math.max(300, width), height: 800}, hasTouch: true, reducedMotion,
   });
   page.setDefaultTimeout(5000);
   const errors = [];
@@ -24,9 +24,9 @@ async function normalPage(browser, reducedMotion = "reduce") {
   const cancelled = new Set();
   page.on("requestfailed", req => {
     const reason = req.failure()?.errorText;
-    // Firefox cancels an image when a remount or frame change supersedes
-    // its request. Verify that exact URL separately before accepting it.
-    if (req.resourceType() === "image" && reason === "NS_BINDING_ABORTED")
+    // Browsers cancel superseded image frames during a remount or redraw.
+    // Decode the exact URL separately before accepting the cancellation.
+    if (req.resourceType() === "image" && ["NS_BINDING_ABORTED", "net::ERR_ABORTED"].includes(reason))
       cancelled.add(req.url());
     else errors.push(new URL(req.url()).pathname + " " + reason);
   });
@@ -42,7 +42,6 @@ async function normalPage(browser, reducedMotion = "reduce") {
   }
   page.on("response", res => {
     const name = new URL(res.url()).pathname;
-    if (res.status() === 404 && name === "/virtual_pet/frontend/sprites/beetle/species.json") return;
     if (!res.ok()) errors.push(name + " HTTP " + res.status());
   });
   const base = "http://bench.invalid";
@@ -62,10 +61,10 @@ async function normalPage(browser, reducedMotion = "reduce") {
   await page.goto(base + "/dev/bench/index.html");
   async function mount(species, gameplay, stage = "adult") {
     const world = worlds.catalog.worldOf[species];
-    await page.evaluate(async ({species, world, gameplay, stage}) => {
+    await page.evaluate(async ({species, world, gameplay, stage, width, bigText}) => {
       localStorage.setItem("hatch-booted", "1");
       await bench.mount({
-        width:284, time:"2026-06-15T12:00:00Z", scene:"day", season:false, view:"card",
+        width, bigText, time:"2026-06-15T12:00:00Z", scene:"day", season:false, view:"card",
         pets:[{world, species, name:"Pip", stage, age_days:12, energy:12, hunger:50, poop:1}],
         house:{gameplay},
       });
@@ -76,7 +75,7 @@ async function normalPage(browser, reducedMotion = "reduce") {
       const ws = card._hass.callWS;
       card._hass.callWS = ({type,...data}) => type === "virtual_pet/together"
         ? window.testFinish(data) : ws({type,...data});
-    }, {species,world,gameplay,stage});
+    }, {species,world,gameplay,stage,width,bigText});
   }
   async function start() {
     await page.locator(".statusbtn").tap();

@@ -292,9 +292,11 @@ class HatchPetCardLooks extends HatchPetCardTick {
     // Very last, flavour: today's visitor came and went with nobody here to see it
     // (its window over, the day's visit flag unset). Said once, and the flag used up,
     // so the visit can't also play; only with room, so it never pushes a line out.
-    // A day visitor on a day screen isn't told: it comes by live instead (_visitorLate).
+    // A day visitor on a day screen comes by live. Server-planned night visitors
+    // save their flag for a replay on a dark screen.
     const missed = !this._visitorLate(s) && this._visitorMissed(s);
-    if (missed && lines.length < room && oncePerDay(`visit-${device}`, this._visitDay(s))) {
+    if (missed && (missed.hours !== "night" || this._visitPlan(s) === undefined) &&
+      lines.length < room && oncePerDay(`visit-${device}`, this._visitDay(s))) {
       const baby = this._babyStage(s) === "baby";
       // Their favourite, on their own screen, in its own line (opp #4).
       const fav = !baby && !sharedScreen() && s.mine?.fav_visitor === missed.id && FAVV_LINES.missed(missed.name);
@@ -310,7 +312,7 @@ class HatchPetCardLooks extends HatchPetCardTick {
     s.lookExtra = extra ? { text: extra.text, ms: extra.ms, opts: this._beatOpts(s, extra), made: Date.now() } : null;
     s.lookOwn = { inline: inline.map((w) => w.id), extra: extra?.id || null }; // what was allotted (card-check, the probe)
     for (const [text, ms, opts] of lines.slice(0, FIRST_LOOK_LINES)) this._queue(s, text, ms, opts);
-    // A missed day visitor comes by right after this look's first line, not after them
+    // A missed visitor comes by right after this look's first line, not after them
     // all (fresh-moment 3, review s2622 #7): _visitorTick starts it once the queue is down
     // to the rest and the line on show is done.
     s.lateVisit = this._visitorLate(s) ? { left: Math.max(Math.min(lines.length, FIRST_LOOK_LINES) - 1, 0), made: Date.now() } : null;
@@ -443,7 +445,7 @@ class HatchPetCardLooks extends HatchPetCardTick {
   // One virtual_pet/follow: the server marks the beat said for this person (their other
   // screens get {}). An older server has no command: nothing is said.
   async _followFetch(s, at = "look") {
-    const entity = s.ids?.["sensor.life_stage"];
+    const entity = s.ids?.["sensor.life_stage"], viewer = this._hass?.user?.id;
     if (!this._followWanted(s, at)) return null;
     const clock = this._followClock(s);
     // Audit 0.43.0 F-01: an evening's "how did it go?" would take the open question's
@@ -452,7 +454,8 @@ class HatchPetCardLooks extends HatchPetCardTick {
     s.following = true;
     let reply = null;
     try {
-      reply = await this._hass.callWS({ type: "virtual_pet/follow", entity_id: entity, at });
+      // The picker only reads a game's beat; _followShown marks it once the player can see it.
+      reply = await this._hass.callWS({ type: "virtual_pet/follow", entity_id: entity, at, ...(at === "picker" && { hold: true }) });
       // F-02: the evening is tried once a day, but only once the server has answered.
       // A deferred evening (the server's open question first) isn't tried yet.
       if (at === "look" && clock.eve && !reply?.deferred) s.followEve = clock.day;
@@ -462,7 +465,8 @@ class HatchPetCardLooks extends HatchPetCardTick {
       if (at === "look" && clock.eve) s.followRetry = Date.now() + FOLLOW_RETRY_MS;
     }
     s.following = false;
-    if (!reply?.kind || sharedScreen() || s.ids?.["sensor.life_stage"] !== entity) return null;
+    if (!reply?.kind || sharedScreen() || s.ids?.["sensor.life_stage"] !== entity ||
+        this._hass?.user?.id !== viewer) return null; // a reply for someone who has since switched away is dropped
     if (at === "picker") return reply; // F6: the picker says it
     // Audit s2635 H1: a big day's evening is its "how did it go?" (opp #1), asked in this
     // slot with how_day's buttons; the plain evening line only when an ask can't show.

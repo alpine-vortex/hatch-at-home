@@ -55,3 +55,18 @@ The offline copy uses the joined card, bench page and fake household. Only asset
 [Home Assistant tests](../../../tests/test_together.py) exercise the [WebSocket adapter](../../../custom_components/virtual_pet/together_ws.py) and gameplay summary registered by normal setup, using only synthetic pets. The storage test uses Home Assistant’s file writer in a temporary directory. Another test forces a write error after ordinary care was queued and verifies the queued change survives.
 
 [Browser integration](../../../tests/bench_together.py) needs Playwright and the Home Assistant test environment. Run it explicitly. [ha-check.js](ha-check.js) uses [normal.js](normal.js) to serve the normal card and finished assets from this checkout via browser request interception. It starts each game through Status. No private export is needed. The test process forwards only the finish fields to a Home Assistant test client. It drops the first reply after another screen receives the update and reconnects for Retry. The browser receives no credentials. No bridge is included in the export.
+
+## Pet-led rounds
+
+After six finishes, the approach turn offers **Lead**. The pet's move changes a decision in the same activity. Either approach can still finish. Reset keeps the pet in the lead for the current round. Replay offers the choice again. The finished arrangement uses the usual A/B save and can fulfil the day's play wish.
+
+Run the joined-card check in one engine at a time. Set `HATCH_LEAD_INPUT` to `touch` or `keyboard` to use the controls directly. A capture directory is optional.
+
+```sh
+HATCH_LEAD_WIDTH=284 HATCH_LEAD_BIG_TEXT=1 HATCH_LEAD_INPUT=touch \
+  flock /tmp/hatch-parity-browser.lock node dev/bench/together/lead-check.js chromium "$OUT"
+HATCH_LEAD_WIDTH=284 HATCH_LEAD_BIG_TEXT=1 HATCH_LEAD_INPUT=keyboard \
+  flock /tmp/hatch-parity-browser.lock node dev/bench/together/lead-check.js firefox "$OUT"
+```
+
+To check the Firefly, Hamster, Beaver and Treefrog led finishes through test Home Assistant, run the bridge with `HATCH_TEST_PET_LEAD=1` and `-k 'firefly or hamster or beaver or treefrog'`.

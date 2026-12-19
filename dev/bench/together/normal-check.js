@@ -75,8 +75,22 @@ const engine = process.argv[2];
         slide.moodState = "content";
         return results;
       }), [false,false,false]);
-      assert.deepEqual(await page.evaluate(() => [1,2,3,4].map(() => card._togetherIdle(slide))),
-        [false,false,true,false]);
+      // A pet nobody has played with is invited at its first idle (an experienced one at its third).
+      // A covered LCD and an occupied request position leave no place for Join.
+      // The next free visit offers it, and the rest of the day does not.
+      assert.deepEqual(await page.evaluate(() => {
+        const obstacle = document.createElement("button");
+        obstacle.style.cssText = "position:absolute; inset:0";
+        slide.screen.append(obstacle);
+        slide.request.classList.add("show");
+        const first = card._togetherIdle(slide);
+        const waits = slide.together.retryAt > Date.now();
+        obstacle.remove();
+        slide.request.classList.remove("show");
+        slide.together.retryAt = 0;
+        const rest = [1,2,3,4].map(() => card._togetherIdle(slide));
+        return [first, waits, ...rest];
+      }), [false,true,true,false,false,false]);
       assert.equal(await pose(), "invite");
       await page.locator(".pat").press("Enter");
       assert.equal(await pose(), "head");
@@ -209,13 +223,19 @@ const engine = process.argv[2];
         const nest = page.locator(".together-layer .keepsake");
         assert.equal(await nest.count(),1);
         assert.equal(await nest.isVisible(),false);
-        assert.equal(await page.locator("img.keepsake").isVisible(),true);
+        await page.locator("img.keepsake").waitFor({state:"visible"});
         assert.equal(await page.evaluate(() => !!slide.opened),false);
         for (let ms=500; ms<=5000; ms+=250) await advance(ms);
         await page.evaluate(() => bench.lookEnd());
         assert.equal(await page.evaluate(() => slide.opened?.id),"dusk");
         assert.equal(await nest.isVisible(),true);
-        assert.equal(await page.locator(".project").first().isVisible(),false);
+        // The hideout and the nest occupy the floor. The little project
+        // stays on the back ledge, clear of the nest on the right.
+        const project = page.locator(".project").first();
+        assert.equal(await project.getAttribute("data-side"),"ledge");
+        assert.equal(await project.isVisible(),true);
+        const ledge = await project.boundingBox(), shelf = await nest.boundingBox();
+        assert.ok(ledge.x + ledge.width < shelf.x + shelf.width / 2);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),false);
       }
       // Simulate a stale asset cache. Retrying the action must use an

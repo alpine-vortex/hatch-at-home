@@ -58,7 +58,7 @@ function togetherTable(box, r, {part,token,toy,actor,motion,kit,prop,stage},gest
     case "ballpython":
     case "bat": {
       const bat=r.id==="bat";
-      const both=bat ? r.phase==="pocket":r.phase==="hollows";
+      const both=bat ? r.phase==="pocket":r.phase==="hollows"||r.phase==="coax";
       row(i=>{
         const x=xs[i],target=bat ? r.distance+r.direction : r.target;
         const wide=bat ? r.distance : (target+1)%3;
@@ -152,8 +152,9 @@ function togetherTable(box, r, {part,token,toy,actor,motion,kit,prop,stage},gest
       break;
     case "hermitcrab":
       r.sizes.forEach((size,i)=>{
-        piece(size<=r.placed?detail:r.route?alternate:gift,xs[i],46,17);
-        if(r.openings & (1<<i))flag(xs[i],55,size<=r.placed?"✓":String(size));
+        const filled=r.lead?size>3-r.placed:size<=r.placed;
+        piece(filled?detail:r.route?alternate:gift,xs[i],46,17);
+        if(r.openings & (1<<i))flag(xs[i],55,filled?"✓":String(size));
       });
       break;
     case "puffin": {
@@ -217,11 +218,12 @@ function togetherTable(box, r, {part,token,toy,actor,motion,kit,prop,stage},gest
       piece(detail,29,35,10);
       r.pattern.forEach((v,i)=>piece(v?alternate:gift,xs[i],38,v?19:10));
       r.lit.forEach((v,i)=>mark("signal hot",xs[i],56,v?17:7,9));
+      for(const i of [0,2])if(r.fixed&(1<<i))flag(xs[i],70,"✓");
       break;
     case "opossum":
       if (r.phase==="carry")piece(detail,62,48,20).classList.add("front");
       if (r.home)mark("quilt",62,52,58,18);
-      row(i=>flag(xs[i],37,(r.first^(i%2))?"→":"←"),2+r.route);
+      row(i=>flag(xs[i],37,(r.first^(i%2))?"→":"←"),r.lead?3-r.route:2+r.route);
       r.stems.forEach((v,i)=>piece(r.route?alternate:gift,xs[i],53,16,v?45:-135));
       break;
   }

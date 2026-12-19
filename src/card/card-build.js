@@ -487,7 +487,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
       const b = document.createElement("button");
       b.className = "toy";
       b.dataset.action = action.key; // the cap's rebound curve (style.js)
-      b.innerHTML = `<span class="cap"></span><span></span>`;
+      b.innerHTML = `<span class="cap"></span><span class="caption"><span></span></span>`;
       s.careTaps.push(() => (action.key === "play" ? this._startGame(s, b) : this._press(s, action.key)));
       box.append(b);
       s.buttons[action.key] = b;
@@ -495,7 +495,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
     const lights = document.createElement("button");
     lights.className = "toy";
     lights.dataset.action = "lights";
-    lights.innerHTML = `<span class="cap"></span><span class="lbl"></span>`;
+    lights.innerHTML = `<span class="cap"></span><span class="caption lbl"><span></span></span>`;
     s.careTaps.push(() => this._toggleLights(s));
     box.append(lights);
     s.buttons.lights = lights;
@@ -892,6 +892,8 @@ class HatchPetCardBuild extends HatchPetCardBase {
     s.unsub?.();
     s.unsub = null;
     s.lcdSize?.disconnect();
+    s.cueMade?.disconnect();
+    s.cueSize?.disconnect(); // the status box's scroll mark (card-status)
     s.el.remove();
   }
 
@@ -1044,6 +1046,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
       slide.everyWorld = false;
       this._memoryPageClose(slide, false); // the memory page is personal (M3a, path 2)
       this._closePicker(slide); // and without the picker (read-only here)
+      this._cancelErase(slide);
       slide.confirm = null; // an armed "forget" is a personal row
       slide.status.innerHTML = ""; // drawn again, without its personal rows
       slide.statusHtml = null;
@@ -1192,7 +1195,10 @@ class HatchPetCardBuild extends HatchPetCardBase {
       if (x.deferred) return;
       // A game stops on the slide being left: nobody plays it unseen.
       if (x.game && i !== to) this._quitGame(x, null);
-      if (i !== to) this._modeExit(x, "slide"); // and a shell mode (a no-op once the game's end has left it)
+      if (i !== to) {
+        this._modeExit(x, "slide");
+        this._cancelErase(x);
+      }
       if (i !== to) this._stop(x, { group: "opening" }); // an opening's later beat never plays on a pet left (daily-variety 2)
       this._stopTyping(x);
       if (x.laySheet && i !== to) this._closeLay(x); // the lay sheet stays with its pet

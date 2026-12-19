@@ -12,10 +12,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 import voluptuous as vol
 
+from . import model
 from .const import DOMAIN
 
 if TYPE_CHECKING:
     from .coordinator import PetCoordinator
+    from .model import PetState
 
 
 def pet_for(
@@ -64,10 +66,18 @@ def view(pet: PetCoordinator) -> dict:
     """Public capability flags, keyed to the current companion."""
     state = pet.state
     assert state is not None
+    call = model.happiness_call(state)
     return {
         "pet_ref": incarnation(pet),
         "pond_channel": pet.world == "pond",
         "outing": pet.world == "tidepool",
+        "activity_marks": activity_marks(state),
+        "activity_day": pet._today(pet._now())[0],
+        "comfort_call": call.started
+        if call is not None
+        and not (state.asleep or state.resting or state.lights_out or state.sick)
+        and not (state.away and pet.privacy)
+        else None,
         "seed_toss": pet.world == "woodland"
         and "mapleseed" in state.collection.get("woodland", {}).get("finds", {}),
     }
@@ -88,7 +98,65 @@ LOCAL_PLAY = {
     "channel": "pond",
     "stars": "nightsky",
     "shelter": "terrarium",
+    "hearth": "hearth",
 }
+
+MARKS_KEY = "activity_marks"
+STAR_ROUTES = ((6, 2, 8), (2, 4, 0), (8, 0, 6), (0, 4, 2))
+HEARTH_NEST_PETS = frozenset(("kitten", "bunny", "hamster", "ferret"))
+
+
+def _valid_mark(activity: str, value: object) -> bool:
+    if activity == "channel":
+        return type(value) is int and value in (0, 1)
+    if activity == "hearth":
+        return type(value) is int and 0 <= value < 4
+    if activity == "shelter":
+        # Heat targets 5, 4, 6 and 7 from shades that contribute 2, 3 and 4.
+        return type(value) is int and value in (3, 4, 5, 6)
+    if activity != "stars" or not isinstance(value, list) or not 3 <= len(value) <= 9:
+        return False
+    if any(type(cell) is not int or not 0 <= cell <= 8 for cell in value):
+        return False
+    if len(set(value)) != len(value):
+        return False
+    if any(
+        abs(a // 3 - b // 3) + abs(a % 3 - b % 3) != 1
+        for a, b in zip(value, value[1:], strict=False)
+    ):
+        return False
+    return any(
+        value[0] == route[0] and value[-1] == route[-1] and route[1] in value
+        for route in STAR_ROUTES
+    )
+
+
+def activity_marks(state: PetState) -> dict:
+    """The bounded home rewards earned by this companion."""
+    record = getattr(state, "unknown", {}).get(MARKS_KEY)
+    if not isinstance(record, dict):
+        return {}
+    return {key: mark for key, mark in record.items() if _valid_mark(key, mark)}
+
+
+async def _save_mark(
+    pet: PetCoordinator, state: PetState, msg: dict
+) -> tuple[str, dict]:
+    marks = activity_marks(state)
+    activity, mark = msg["activity"], msg["mark"]
+    if not _valid_mark(activity, mark):
+        return "invalid", marks
+    if marks.get(activity) == mark:
+        return "ok", marks
+    if marks.get(activity) != msg.get("previous"):
+        return "changed", marks
+    saved = marks | {activity: mark}
+    await pet.async_save_now(snapshot=lambda: state.to_dict() | {MARKS_KEY: saved})
+    if not pet._current() or pet.state is not state:
+        return "pet_changed", {}
+    vars(state).setdefault("unknown", {})[MARKS_KEY] = saved
+    pet._publish()
+    return "ok", saved
 
 
 @websocket_api.websocket_command(
@@ -98,6 +166,10 @@ LOCAL_PLAY = {
         vol.Required("pet_ref"): vol.Match(r"^[0-9a-f]{32}$"),
         vol.Required("day"): vol.Match(r"^\d{4}-\d{2}-\d{2}$"),
         vol.Required("activity"): vol.In(LOCAL_PLAY),
+        vol.Optional("mark"): vol.Any(int, vol.All(list, vol.Length(max=9), [int])),
+        vol.Optional("previous"): vol.Any(
+            None, int, vol.All(list, vol.Length(max=9), [int])
+        ),
     }
 )
 @websocket_api.async_response
@@ -111,12 +183,15 @@ async def websocket_activity_wish(
     async with gameplay_lock(pet):
         state = pet.state
         granted = False
+        reply = {}
         if (
             state
             and pet._current()
             and incarnation(pet) == msg["pet_ref"]
             and pet.world == LOCAL_PLAY[msg["activity"]]
             and (msg["activity"] != "fetch" or state.species == "corgi")
+            and (msg["activity"] != "hearth" or state.species in HEARTH_NEST_PETS)
+            and ("mark" not in msg or model.life_stage(state) != "egg")
             and not (
                 state.resting
                 or state.asleep
@@ -125,8 +200,14 @@ async def websocket_activity_wish(
                 or (state.away and pet.privacy)
             )
         ):
-            granted = credit_play(pet, connection, msg["day"])
-        connection.send_result(msg["id"], {"granted": granted})
+            if "mark" in msg:
+                result, marks = await _save_mark(pet, state, msg)
+                reply = {"result": result, "marks": marks}
+            if not reply or reply["result"] == "ok":
+                granted = credit_play(pet, connection, msg["day"])
+        if "mark" in msg and not reply:
+            reply["result"] = "not_now"
+        connection.send_result(msg["id"], {"granted": granted, **reply})
 
 
 def register(hass: HomeAssistant) -> None:

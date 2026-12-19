@@ -56,7 +56,7 @@ if (!process.env.HA_URL && !process.env.HA_CONFIG && !process.env.HA_START) {
 }
 const CLIENT = `${HA}/`;
 const USER = { username: "dev", password: "devdevdev", name: "Dev" };
-const OUT = path.join(__dirname, "..", "dev", "card-check");
+const OUT = process.env.HATCH_CARD_CHECK_OUT || path.join(__dirname, "..", "dev", "card-check");
 const results = [];
 
 // The gated sections of main(), in file order.
@@ -465,7 +465,7 @@ async function shellChecks({ page, context, check, cur, evaluate, inject, inject
       if (x > 1 && y > 1) overlap.push(`${ctl[i].name}/${ctl[j].name}`);
     }
     const seen = view === "status" ? [...s.status.querySelectorAll(".row")]
-      .filter((r) => /^(would like|wish|hunger|happy|energy)/.test(r.children[1]?.textContent || ""))
+      .filter((r) => /^(would like|wish|fullness|happiness|energy)/.test(r.children[1]?.textContent || ""))
       .map((r) => ({ k: `${r.children[1].textContent} ${Math.round(r.getBoundingClientRect().bottom)}>${Math.round(sr.bottom)}`,
         ok: r.getBoundingClientRect().bottom <= sr.bottom + 1 })) : [];
     return { n: ctl.length, small, overlap, hidden: seen.filter((x) => !x.ok).map((x) => x.k), rows: seen.length,
@@ -1318,6 +1318,11 @@ async function main() {
   });
   await hush();
   const cur = () => page.locator("hatch-pet-card .slide:not(.away-slide)");
+  const chooseStandardGame = async (kind, slide = cur()) => {
+    const more = slide.locator('.game:not([hidden]) [data-picker-nav="home"]:visible');
+    if (await more.count()) await more.click();
+    await slide.locator(`.gpick [data-game="${kind}"]`).click();
+  };
   const shot = (name) => cur().locator(".device").screenshot({ path: path.join(OUT, `${name}.png`) });
   // The bubble's words once typed out (a typed line is laid out whole first).
   const bubble = async () => {
@@ -3714,9 +3719,9 @@ async function main() {
   await button(2).click();
   await page.waitForTimeout(600);
   check("play offers a choice of games",
-    (await cur().locator(".gpick button").count()) === 3 && await cur().locator(".gpick").isVisible());
+    (await cur().locator(".gpick [data-game]").count()) === 3 && await cur().locator(".gpick button:visible").first().isVisible());
   await shot("04a-pick");
-  await cur().locator('.gpick [data-game="left_right"]').click();
+  await chooseStandardGame("left_right");
   await page.waitForTimeout(400);
   await quietIdle(card); // the shard 4 rule: the guess slots are taps over seconds
   let rounds = 0;
@@ -3755,7 +3760,7 @@ async function main() {
   await skip(page, 3500); // let the last game's line clear
   await button(2).click();
   await page.waitForTimeout(600);
-  await cur().locator('.gpick [data-game="higher_lower"]').click();
+  await chooseStandardGame("higher_lower");
   await page.waitForTimeout(1200);
   let hlRounds = 0;
   const numbers = [];
@@ -3800,7 +3805,7 @@ async function main() {
   await button(2).click();
   await page.waitForTimeout(600);
   check("experimental_catch: true is ignored: the picker keeps its three games, no catch",
-    (await cur().locator(".gpick button").count()) === 3 && (await cur().locator('.gpick [data-game="catch"]').count()) === 0);
+    (await cur().locator(".gpick [data-game]").count()) === 3 && (await cur().locator('.gpick [data-game="catch"]').count()) === 0);
   // The picker has no close button (shell modes slice 3): Escape, Play again and a tap on the screen outside its
   // list close it. A tap and a press over a second or two: the pet's idle is held still (the shard 4 rule).
   await quietIdle(card);
@@ -3855,7 +3860,7 @@ async function main() {
     await injectUntil(pet["sensor.energy"], { state: "80" }, null, { settle: 500 });
     await button(2).click();
     await page.waitForTimeout(500);
-    await cur().locator('.gpick [data-game="left_right"]').click();
+    await chooseStandardGame("left_right");
     await page.waitForTimeout(600);
     check("3a: a game under reduced motion opens with no prop showing",
       await card.evaluate((el) => { const s = el._slides[el._index]; return s.game?.kind === "left_right" && s.propEl.hidden; }));
@@ -3904,7 +3909,7 @@ async function main() {
       await injectUntil(pet["sensor.energy"], { state: "80" }, null, { settle: 500 });
       await button(2).click();
       await page.waitForTimeout(500);
-      await cur().locator(`.gpick [data-game="${kind}"]`).click();
+      await chooseStandardGame(kind);
       await page.waitForTimeout(1000);
     };
     const stop = async () => {
@@ -3945,7 +3950,7 @@ async function main() {
       await page.locator(CARD_SELECTOR).evaluate((el) => (el._director.inspect(el._slides[el._index])?.timers || []).filter((t) => t.group === "game").length === 0));
     await button(2).click();
     await page.waitForTimeout(400);
-    await cur().locator('.gpick [data-game="higher_lower"]').click();
+    await chooseStandardGame("higher_lower");
     await page.waitForTimeout(1500);
     const fresh2 = await page.locator(CARD_SELECTOR).evaluate((el) => {
       const s = el._slides[el._index];
@@ -3979,7 +3984,7 @@ async function main() {
     await page.waitForTimeout(100);
     await button(2).click();
     await page.waitForTimeout(300);
-    await cur().locator('.gpick [data-game="left_right"]').click();
+    await chooseStandardGame("left_right");
     await page.waitForTimeout(1500);
     check("a game reopened inside 900 ms: the old guess timer died and nothing throws",
       timersLeft.after === 0 && errors.length === errorsReopen, JSON.stringify(timersLeft) + errors.slice(errorsReopen).join(" | "));
@@ -4229,7 +4234,7 @@ async function main() {
           s.game = null;
           el._startGame(s, s.buttons.play);
           out.today = el._gameOfDay(s);
-          out.order = [...s.gameBox.querySelectorAll(".gpick button")].map((b) => b.dataset.game);
+          out.order = [...s.gameBox.querySelectorAll(".gpick [data-game]")].map((b) => b.dataset.game);
           el._endGame(s, null);
         } finally {
           delete el._playCall;
@@ -4584,7 +4589,7 @@ async function main() {
     await open("left_right"); // A: round 1 of a new game
     await curB().locator(".toy").nth(2).click();
     await tab.waitForTimeout(500);
-    await curB().locator('.gpick [data-game="left_right"]').click();
+    await chooseStandardGame("left_right", curB());
     await tab.waitForTimeout(1000);
     await curB().locator(".toy").nth(0).click(); // B plays a round
     await curB().locator(".gscore").filter({ hasText: /^round 2\/5/ })
@@ -4669,7 +4674,7 @@ async function main() {
     await flag(false);
     await stub(replyOf("sample"));
     await picker();
-    check("flag off: the picker has three games and no Hop row", (await cur().locator(".gpick button").count()) === 3 &&
+    check("flag off: the picker has three games and no Hop row", (await cur().locator(".gpick [data-game]").count()) === 3 &&
       (await cur().locator(".ghop").count()) === 0);
     await quit();
 
@@ -4684,7 +4689,7 @@ async function main() {
         aria: row?.getAttribute("aria-label"), calls: el.__hopCalls };
     });
     check("flag on: the Hop row sits outside .gpick, the picker still counts three, and Play asked for no board",
-      (await cur().locator(".gpick button").count()) === 3 && rowAt.sibling && !rowAt.inPick && rowAt.text === "Today's boards" &&
+      (await cur().locator(".gpick [data-game]").count()) === 3 && rowAt.sibling && !rowAt.inPick && rowAt.text === "Today's boards" &&
         rowAt.aria === "Today's boards: Hop of the Day or Crate Push" && rowAt.calls === 0, JSON.stringify(rowAt));
     await quit();
 
@@ -4696,9 +4701,9 @@ async function main() {
       const rect = (e) => e && !e.hidden && e.getClientRects().length ? e.getBoundingClientRect() : null;
       const hit = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
       const box = s.gameBox.getBoundingClientRect();
-      const games = [...s.gameBox.querySelectorAll(".gpick button")].map(rect);
+      const games = [...s.gameBox.querySelectorAll(".gpick button")].map(rect).filter(Boolean);
       const row = rect(s.gameBox.querySelector(".ghop"));
-      const bub = rect(s.bubble);
+      const bub = getComputedStyle(s.bubble).visibility === "hidden" ? null : rect(s.bubble);
       const bad = [];
       for (const [i, g] of games.entries()) {
         if (hit(g, bub)) bad.push(`game${i}+prompt`);
@@ -7863,7 +7868,7 @@ async function main() {
   await moodBack();
 
   // PR 2c: what it wants, in order. A call holds the non-kept lines (and the wish); the
-  // status row names the need above the wish, and the deadline is never shown.
+  // urgent Status row names the need above the meters, and the deadline is never shown.
   await quiet2a();
   const held2c = await card.evaluate((el) => {
     const s = el._slides[el._index];
@@ -7891,9 +7896,10 @@ async function main() {
   });
   const iWant = rows.rows.findIndex((r) => /^would like/.test(r));
   const iWish = rows.rows.findIndex((r) => /^wish/.test(r));
-  check("2c: the status row names the call's need ('a meal'), above the wish row, no deadline",
-    iWant === 0 && /a meal/.test(rows.rows[iWant]) && !/snack/.test(rows.rows[iWant]) && (iWish < 0 || iWant < iWish) &&
-      !/CALLDEADLINE/.test(rows.html), JSON.stringify(rows.rows.slice(0, 3)));
+  check("2c: the urgent need ('a meal') leads Status, then the care meters and wish, with no deadline",
+    iWant === 0 && rows.rows.slice(1, 4).every((row, i) => row.startsWith(["fullness", "happiness", "energy"][i])) &&
+      /a meal/.test(rows.rows[iWant]) && !/snack/.test(rows.rows[iWant]) && (iWish < 0 || iWish >= 4) &&
+      !/CALLDEADLINE/.test(rows.html), JSON.stringify(rows.rows.slice(0, 5)));
   const order = [];
   for (const [flags, attrs] of [[["sick"], { reason_key: "mood_content", requests: ["fan"] }],
     [[], { reason_key: "mood_content", requests: ["lay_egg", "blanket"] }],
@@ -8542,7 +8548,7 @@ async function main() {
         el._startGame(s, s.buttons.play);
         await new Promise((r) => setTimeout(r, 100));
         out.picker = {
-          first: s.gameBox.querySelector(".gpick button")?.dataset.game,
+          first: s.gameBox.querySelector(".gpick [data-game]")?.dataset.game,
           prompt: s.game?.prompt, wide: el._slideW >= 300,
           calls: sent.filter((m) => m.type === "virtual_pet/follow" && m.at === "picker").length,
           ofDay: el._gameOfDay(s),
@@ -9137,24 +9143,6 @@ async function main() {
       lines.snackFull === 1 && lines.snackTotal === 1, JSON.stringify(lines));
     check("a refused game says its refusal line once",
       lines.refusalCall === 0 && lines.refusalLines === 1 && lines.refusalTotal === 1, JSON.stringify(lines));
-    // Hearts: to the nearest half, and full once the server calls the pet full.
-    const heartRows = await babyAs(async (el, s) => {
-      const realState = el._state;
-      const out = {};
-      for (const hunger of [30, 34, 96]) {
-        el._state = function (slide, key) {
-          return key === "sensor.hunger" ? { state: String(hunger), attributes: {} } : realState.call(this, slide, key);
-        };
-        el._renderStatus(s, []);
-        const row = [...s.screen.querySelectorAll(".row")].find((r) => r.children[1]?.textContent === "hunger");
-        const srcs = [...row.querySelectorAll(".hearts img")].map((i) => i.getAttribute("src"));
-        out[hunger] = srcs.map((x) => /stat_heart_(\w+)\.png/.exec(x)[1]).join(",");
-      }
-      el._state = realState;
-      return out;
-    });
-    check("hunger 30 shows one heart (round, not ceil), 34 one and a half, 96 four (full at the server's FEED_FULL_AT)",
-      heartRows[30] === "full,empty,empty,empty" && heartRows[34] === "full,half,empty,empty" && heartRows[96] === "full,full,full,full", JSON.stringify(heartRows));
     // The clock: a device 10 min fast reads the server's countdown after one state event.
     const clock = await babyAs(async (el, s) => {
       const realNow = Date.now;
@@ -11780,7 +11768,8 @@ async function main() {
     const s = el._slides[el._index];
     const log = () => el._state(s, "sensor.last_care")?.attributes.log || [];
     const button = () => s.status.querySelector(".bell.forgetme");
-    const look = () => ({ text: button()?.textContent, aria: button()?.getAttribute("aria-label") });
+    const look = () => ({ text: button()?.textContent, aria: button()?.getAttribute("aria-label"),
+      note: s.status.querySelector(".erasenote")?.textContent });
     s.confirm = null;
     s.statusHtml = null;
     s.settings = true; // the row lives in the settings sheet
@@ -11807,15 +11796,18 @@ async function main() {
   });
   const unarmed = "forget my data: your birthday, answers and settings for every pet; your bonds stay";
   check("an armed forget goes back to forget when its window closes, and after a failure",
-    lapse.armed.text === "sure? tap again" && lapse.lapsed.text === "forget" && lapse.lapsed.aria === unarmed &&
+    lapse.armed.text === "erase data" && lapse.lapsed.text === "forget" && lapse.lapsed.aria === unarmed &&
     lapse.sent.join() === "virtual_pet/forget_me" && lapse.message === "hm, that didn't work. try again soon" &&
     lapse.failed.text === "forget" && lapse.failed.aria === unarmed && lapse.inSheet, JSON.stringify(lapse));
+  check("the first My data tap explains the erasure and that bonds stay",
+    /birthday.*answers.*settings.*(?:all|every) pet.*bonds stay/i.test(lapse.armed.note || "") &&
+    !lapse.lapsed.note, JSON.stringify(lapse));
   check("forget my data is a personal row, after baby talk",
     !forgot.shared && forgot.sharedSheet && forgot.label === "my dataforget" && forgot.order === "sounds here,baby talk,my data" &&
     forgot.aria === "forget my data: your birthday, answers and settings for every pet; your bonds stay",
     JSON.stringify(forgot));
   check("one tap on forget my data only asks",
-    forgot.one.text === "sure? tap again" && forgot.one.aria === "Sure? Press again to forget my data" &&
+    forgot.one.text === "erase data" && forgot.one.aria === "Sure? Press again to forget my data" &&
     forgot.one.sent === 0, JSON.stringify(forgot.one));
   check("the second tap forgets you, here and on the server",
     // A visit within the hour isn't counted (fast_forward doesn't move the clock),
@@ -11949,7 +11941,8 @@ async function main() {
     draw();
     bell().click(); // the first tap only arms
     await wait(700); // past CONFIRM_GAP_MS, or the second tap is the same tap
-    out.armed = { text: bell()?.textContent, aria: bell()?.getAttribute("aria-label"), mine: s.mine?.memory_on };
+    out.armed = { text: bell()?.textContent, aria: bell()?.getAttribute("aria-label"),
+      mine: s.mine?.memory_on, note: s.status.querySelector(".erasenote")?.textContent || "" };
     bell().click();
     for (let i = 0; i < 40 && (s.mine?.memory_on || !/forgotten/.test(note())); i++) await wait(100);
     out.off = { mine: s.mine?.memory_on, text: bell()?.textContent, note: note() };
@@ -11988,7 +11981,8 @@ async function main() {
     memory.allowed === true && memory.label === "remember me" && memory.start === "off"
       && memory.aria === "remember me: the pets keep what you tell them, off, change"
       && memory.on.mine === true && memory.on.text === "on" && memory.on.note === "the pets will remember what you tell them ♪"
-      && memory.armed.text === "sure? tap again" && memory.armed.mine === true
+      && memory.armed.text === "turn off" && memory.armed.mine === true
+      && /(?:every|all) pet/i.test(memory.armed.note) && /forgets? what you told them/i.test(memory.armed.note)
       && memory.armed.aria === "Sure? Press again to forget what the pets remember about you"
       && memory.off.mine === false && memory.off.note === "forgotten. the pets keep nothing you told them"
       && memory.calls.join() === "true/false,false/false",
@@ -13104,7 +13098,7 @@ async function main() {
       return { picking: !!s.game?.picking, game: s.game, said: s.bubble.textContent };
     });
     check(`the LCD grid is under the game picker at ${width} px`,
-      picked.picking && await under(".gpick button", 0.2), JSON.stringify(picked));
+      picked.picking && await under(".gpick button:visible", 0.2), JSON.stringify(picked));
     await shot(`d1-lcd-${width}-game`);
     await card.evaluate((el) => el._endGame(el._slides[el._index], null));
     await page.waitForTimeout(300);
@@ -14521,7 +14515,8 @@ async function main() {
   // Each world's visitors: worlds.json's roster with the card's play data (by id).
   const VPLAY = require("vm").runInNewContext(`(${vsrc.match(/\nconst VISITOR_PLAY = (\{[\s\S]*?\n\});/)[1]})`);
   const VWORLDS = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "custom_components", "virtual_pet", "frontend", "worlds.json"), "utf8"));
-  const VIS = Object.fromEntries(Object.entries(VWORLDS).map(([w, x]) => [w, (x.visitors || []).map((v) => ({ ...VPLAY[v.id], ...v }))]));
+  const VIS = Object.fromEntries(Object.entries(VWORLDS).map(([w, x]) => [w,
+    (x.visitors || []).filter((v) => !v.rain_only).map((v) => ({ ...VPLAY[v.id], ...v }))]));
   const VLINES = require("vm").runInNewContext(vsrc.match(/\nconst VISIT_LINES = (\[[^\n]*\]);/)[1]);
   const VBABY = require("vm").runInNewContext(`(${vsrc.match(/\n {2}"visit": (\{[^\n]*\}),/)[1]})`).baby;
   // A free, shown pet: past its first look, on show a minute, no link lately; the
@@ -14605,8 +14600,8 @@ async function main() {
   check("visitors: no visit when asleep, egg, in a game or scene, linking, calling, power, status open, queued, " +
     "early or off-slide; the day's flag unused", bad.length === 0, bad.join(" | "));
   // UX8 F2: the pet faces a visitor coming from the left and holds the look through the greet; it
-  // never turns away from one coming in on the right. UX8 F4: a played day visitor reports
-  // virtual_pet/greeted (any screen); a counted-off start, a guest and a seasonal cross-over don't.
+  // never turns away from one coming in on the right. A planned visitor, including a
+  // crosser, reports virtual_pet/greeted while inside its window.
   {
     await vprep(V0);
     // The card's timers (the look at inMs, the greet) run on the page's fake clock: skip() moves
@@ -14648,7 +14643,8 @@ async function main() {
       const s = el._slides[el._index];
       const out = {};
       const realPlan = el._visitPlan;
-      el._visitPlan = () => ({ id: v.id });
+      const now = Date.now() / 1000;
+      el._visitPlan = () => ({ id: v.id, from: now - 3600, until: now + 3600 });
       try {
         const sent = [];
         const real = el._hass.callWS;
@@ -14657,7 +14653,11 @@ async function main() {
           el._visitorStart(s, v); // counted: reported
           el._visitorStart(s, v, { count: false });
           el._visitorStart(s, v, { guest: true, world: s.worldKey });
-          el._visitorStart(s, { ...v, cross: true });
+          el._visitorStart(s, v, { party: true });
+          el._visitorStart(s, { ...v, cross: true }); // a planned shooting star reports too
+          el._visitorStart(s, { ...v, cross: true, replay: {} }, { count: false });
+          el._visitPlan = () => ({ id: v.id, from: now - 3600, until: now - 1 });
+          el._visitorStart(s, v);
         } finally {
           el._hass.callWS = real;
         }
@@ -14673,8 +14673,8 @@ async function main() {
     }, V0));
     check("UX8 F2: the pet faces a visitor from the left through the greet, and never turns from one on the right",
       r.ltr?.[0] === true && r.ltr?.[1] === true && r.rtl?.[0] === false && r.rtl?.[1] === false, JSON.stringify(r));
-    check("UX8 F4: a played day visitor reports greeted for this pet; an uncounted start, a guest and a cross-over don't",
-      JSON.stringify(r.sent) === "[true]", JSON.stringify(r.sent));
+    check("visitors: live planned walkers and crossers report greeted, with no report for replays, guests or expired plans",
+      JSON.stringify(r.sent) === "[true,true]", JSON.stringify(r.sent));
   }
   // Fresh-moment 5a: a question on show (its 60 s hold) no longer stops a visit or a flair;
   // the question keeps its bubble and buttons, and the visitor's greet says no line.
@@ -15091,7 +15091,11 @@ async function main() {
       const pinnedGuest = el._visitorGuest;
       delete el._visitorGuest; // the real one (hush pins it off)
       s.house = { ...(s.house || {}), visit: null };
-      const at = (h) => new Date(new Date().setHours(h, 30, 0, 0));
+      const at = (h) => {
+        const date = new Date(Math.floor(Date.now() / 3600000) * 3600000 + 1800000);
+        while (el._houseHour(date) !== h) date.setTime(date.getTime() + 3600000);
+        return date;
+      };
       try {
         s.screen.classList.remove("night", "dim");
         out.day = el._visitorGuest(s, at(10));
@@ -15208,9 +15212,17 @@ async function main() {
       clearFlag();
       out.played = tryVisit();
       out.afterVisit = look(V0);
-      // The shooting star's own line.
+      // A modern night visit holds its flag for a replay. The legacy fallback
+      // still has the shooting star's own catch-up line.
       clearFlag();
       out.star = look(VSTAR);
+      const realPlan = el._visitPlan;
+      try {
+        el._visitPlan = () => undefined;
+        out.v1star = look(VSTAR);
+      } finally {
+        el._visitPlan = realPlan;
+      }
       // Opp #4: their favourite, in its own line; never on a shared screen.
       const mineWas = s.mine;
       const sharedWas = localStorage.getItem("hatch-shared-screen");
@@ -15231,7 +15243,8 @@ async function main() {
       el._catchUp = () => [["kept one", "2026-01-01T00:00:00Z"], ["kept two", "2026-01-01T00:00:01Z"], ["kept three", "2026-01-01T00:00:02Z"]];
       out.full = look(V0);
       // Fresh-moment 3 (owner Q3, Q7): on a day screen a missed day visitor isn't told at
-      // the first look; it comes by live (nothing due), once; a night visitor stays a line.
+      // the first look; it comes by live (nothing due), once. A night visit
+      // keeps its flag for a dark screen.
       el._seenRead = real.seenRead; el._catchUp = () => [];
       el._screenDark = () => false;
       el.__late = true;
@@ -15295,8 +15308,8 @@ async function main() {
   check("fresh-moment 3: the missed visitor comes right after the look's first line, the rest still queued",
     cu.dayPending && !cu.firstLine.early && !cu.firstLine.during && cu.firstLine.after === VDAY.id && cu.firstLine.queued === 1,
     JSON.stringify({ pending: cu.dayPending, firstLine: cu.firstLine }));
-  check("fresh-moment 3: a dark screen keeps the line, no late visit (Q7); a night visitor stays a line",
-    cu.darkLive.id === null && !cu.darkLive.flag && cu.darkLook.said.length === 1 && cu.dayNight.said.length === 1,
+  check("visitors: a dark screen tells the missed day visit; a day screen saves the missed night visit for later",
+    cu.darkLive.id === null && !cu.darkLive.flag && cu.darkLook.said.length === 1 && cu.dayNight.said.length === 0 && !cu.dayNight.flag,
     JSON.stringify({ darkLive: cu.darkLive, darkLook: cu.darkLook, dayNight: cu.dayNight }));
   check("visitors: catch-up: nothing said before the window ends; the day's flag unused",
     cu.before.said.length === 0 && !cu.before.flag, JSON.stringify(cu.before));
@@ -15314,11 +15327,49 @@ async function main() {
   check("owner Q3 opp #4: their favourite's missed visit is its own line on their screen; a shared screen says the usual",
     cu.fav.said.length === 1 && cu.fav.said[0].text === `your ${V0.name} came by today ♥` &&
       cu.favShared.said.every((x) => !x.text.startsWith("your ")), JSON.stringify({ fav: cu.fav, shared: cu.favShared }));
-  check("visitors: catch-up: the shooting star says \"a shooting star went by! ♪\"",
-    cu.star.said.length === 1 && cu.star.said[0].text === "a shooting star went by! ♪", JSON.stringify(cu.star));
+  check("visitors: the shooting star keeps its replay flag; an older server retains its one-line catch-up",
+    cu.star.said.length === 0 && !cu.star.flag && cu.v1star.said[0]?.text === "a shooting star went by! ♪", JSON.stringify(cu));
   check("visitors: catch-up: no room after three kept lines, nothing pushed out, the flag unused",
     cu.full.said.length === 0 && cu.full.q.length === 3 && cu.full.q.every((x) => /^kept /.test(x.text)) && !cu.full.flag,
     JSON.stringify(cu.full));
+  const night = await card.evaluate((el, sky) => {
+    const s = el._slides[el._index];
+    const orig = { house: s.house, world: s.world, worldKey: s.worldKey, lookVisit: s.lookVisit, nextVisitor: s.nextVisitor };
+    const dark = s.screen.classList.contains("night");
+    const dim = s.screen.classList.contains("dim");
+    const clock = { _hass: { config: { time_zone: "America/Los_Angeles" } }, _houseHour: el._houseHour };
+    const now = Date.now() / 1000;
+    const replay = { day: "2026-12-05", id: "shootingstar", hours: "night", from: now - 14400, until: now - 3600 };
+    const receiptKeys = () => Object.keys(localStorage).filter((key) => key.startsWith(`hatch-visit-${s.ids?.device}-`));
+    const stored = receiptKeys().map((key) => [key, localStorage.getItem(key)]);
+    try {
+      const at = new Date("2026-12-06T04:30:00Z");
+      const scenes = [undefined, "unknown", "unavailable", "above_horizon"].map((state) =>
+        el._sceneKey.call(clock, state ? { "sun.sun": { state } } : {}, ["rainy"], false, at));
+      Object.assign(s, { world: sky, worldKey: "nightsky", house: { visit: null, visit_replay: replay } });
+      s.screen.classList.remove("night", "dim");
+      receiptKeys().forEach((key) => localStorage.removeItem(key));
+      const dayReplay = el.__realLate.call(el, s)?.id || null;
+      s.screen.classList.add("night");
+      const started = el._playScheduledVisit(s, el.__realLate.call(el, s));
+      const drawn = s.visitor?.el.dataset.visitor;
+      const dateUsed = el._visitHandled(s, replay);
+      el._visitorEnd(s);
+      const repeated = el._playScheduledVisit(s, el.__realLate.call(el, s));
+      return { scenes, dayReplay, started, drawn, dateUsed, repeated };
+    } finally {
+      el._visitorEnd(s);
+      Object.assign(s, orig);
+      s.screen.classList.toggle("night", dark);
+      s.screen.classList.toggle("dim", dim);
+      receiptKeys().forEach((key) => localStorage.removeItem(key));
+      for (const [key, value] of stored) localStorage.setItem(key, value);
+    }
+  }, VWORLDS.nightsky);
+  check("visitors: HA-local fallback at 20:30 and one shooting star replay on a dark look after midnight",
+    JSON.stringify(night.scenes) === JSON.stringify(["night", "night", "night", "rain"]) &&
+      night.dayReplay === null && night.started && night.drawn === "nightsky/shootingstar" && night.dateUsed && !night.repeated,
+    JSON.stringify(night));
   // v2 (docs/plan-2026-11-01-visitors-v2.md §1): the server picks the day's visit and
   // the card plays house.visit. The real channel's plan: always a key (null on a day
   // with no visit, so the card doesn't fall back), a visitor of this world, 3 hours.
@@ -16069,6 +16120,34 @@ async function main() {
   // the news. No call reaches the server here: each check plays its answer.
   {
     const card = page.locator(CARD_SELECTOR);
+    // Hearts: to the nearest half, and full once the server calls the pet full.
+    const heartRows = await card.evaluate((el) => {
+      const s = el._slides[el._index];
+      const realState = el._state;
+      const out = {};
+      try {
+        for (const [hunger, state, attributes] of [
+          [20, "20", { full: false }], [80, "80", { full: false }], [94, "94", {}],
+          [94.6, "95", { full: false }], [95, "95", { full: true }], [96, "96", {}],
+        ]) {
+          el._state = function (slide, key) {
+            return key === "sensor.hunger" ? { state, attributes } : realState.call(this, slide, key);
+          };
+          el._renderStatus(s, []);
+          const row = s.screen.querySelector(".status-care .row");
+          const srcs = [...row.querySelectorAll(".hearts img")].map((i) => i.getAttribute("src"));
+          out[hunger] = srcs.map((x) => /stat_heart_(\w+)\.png/.exec(x)[1]).join(",");
+        }
+      } finally {
+        el._state = realState;
+        s.statusHtml = null;
+      }
+      return out;
+    });
+    check("fullness uses the feeding decision even when the display rounds 94.6 to 95",
+      heartRows[20] === "full,empty,empty,empty" && heartRows[80] === "full,full,full,empty" &&
+      heartRows[94] === "full,full,full,half" && heartRows[94.6] === heartRows[94] &&
+      heartRows[95] === "full,full,full,full" && heartRows[96] === heartRows[95], JSON.stringify(heartRows));
     await card.evaluate((el) => {
       el.__calls = [];
       el._call = function (button, s, domain, service, entityId) {
@@ -16334,7 +16413,7 @@ async function main() {
       await put(p, "switch.lights_out", { state: "off" });
       await put(p, "binary_sensor.calling", { state: "off" });
       await put(p, "sensor.mood", { state: "content", attributes: { flags: [], requests: [] } });
-      await put(p, "sensor.hunger", { state: hunger });
+      await put(p, "sensor.hunger", { state: hunger, attributes: { full: Number(hunger) >= 95 } });
       await put(p, `button.${kind}`, { state: "unknown" });
       await page.waitForTimeout(600);
       await card.evaluate((el) => {
@@ -18198,6 +18277,7 @@ async function main() {
   // This card: the basket's picture, no number; the tap lands on the basket, not the pet.
   const look = await card.first().evaluate((el) => {
     const s = el._slides[el._index];
+    el._clearAsk(s); // the seeded pet can open a question while the second tab loads
     Object.assign(s, { queue: [], sayUntil: 0, sayClass: 0, flairUntil: 0, visitUntil: 0, poseUntil: 0, movingUntil: 0 });
     s.screen.classList.remove("show-status");
     el._basketSync(s);
@@ -18243,6 +18323,7 @@ async function main() {
   // The tap: two clicks at once, the reveal watched to its end.
   const tap = await card.first().evaluate(async (el) => {
     const s = el._slides[el._index];
+    el._clearAsk(s); // isolate the reveal's speech from an unrelated question
     const said = [];
     const obs = new MutationObserver(() => said.push(s.bubble.textContent));
     obs.observe(s.bubble, { childList: true, characterData: true, subtree: true });
@@ -18431,9 +18512,9 @@ async function main() {
       if (s.screen.classList.contains("show-status")) el._toggleStatus(s);
       el._toggleStatus(s);
       s.status.querySelector(".jlink").click();
-      await wait(() => s.status.querySelector(".jfoot .flink"));
-      const link = s.status.querySelector(".jfoot .flink")?.textContent;
-      s.status.querySelector(".jfoot .flink")?.click();
+      await wait(() => s.status.querySelector(".flink"));
+      const link = s.status.querySelector(".flink")?.textContent;
+      s.status.querySelector(".flink")?.click();
       const head = s.status.querySelector(".shead .stitle")?.textContent.replace(" · opening…", "");
       return { link, head, world: el._worldName(s).toLowerCase() };
     } finally {
@@ -18468,7 +18549,7 @@ async function main() {
     giftOnly.every((id) => savedPage.finds?.[id] && !(id in (real.own.finds || {})) && !(id in (real.shared.finds || {}))) &&
     !("laterfind" in (real.own.finds || {})) && Array.isArray(real.own.gifts) && !("gifts" in real.shared),
     JSON.stringify({ saved: savedPage, real }));
-  // Open it through the journal's foot, with a spy on every message the card sends.
+  // Open it near the top of the journal, with a spy on each request.
   const open = async (stub) => card.first().evaluate(async (el, { e, stub }) => {
     const s = el._slides[el._index];
     const conn = el._hass.connection;
@@ -18488,31 +18569,31 @@ async function main() {
     if (s.screen.classList.contains("show-status")) el._toggleStatus(s);
     el._toggleStatus(s);
     s.status.querySelector(".jlink").click();
-    await wait(() => s.status.querySelector(".jfoot .flink"));
-    const foot = [...(s.status.querySelector(".jfoot")?.querySelectorAll("button") || [])].map((b) => b.textContent);
-    s.status.querySelector(".jfoot .flink").click();
+    await wait(() => s.status.querySelector(".flink"));
+    const link = s.status.querySelector(".flink");
+    const entry = { label: link.textContent, beforeGrid: !!(link.compareDocumentPosition(s.status.querySelector(".jgrid")) & Node.DOCUMENT_POSITION_FOLLOWING) };
+    s.status.querySelector(".flink").click();
     const loading = s.status.querySelector(".shead .stitle")?.textContent;
-    await wait(() => s.status.querySelector(".fgrid") || !s.finds);
-    await wait(() => s.status.querySelector(".fgrid") || s.status.querySelector(".jgrid"), 5000); // an error: the journal
+    await wait(() => s.status.querySelector(".fgrid, .fretry") || !s.finds);
     await new Promise((r) => setTimeout(r, 300));
     const grids = [...s.status.querySelectorAll(".fgrid")];
     const tile = (t) => ({ id: (t.querySelector("img")?.getAttribute("src") || "").match(/\/ui\/(?:visitor|find)_[a-z]+_([a-z]+)(?:_1)?\.png/)?.[1],
       locked: t.classList.contains("locked"), alt: t.querySelector("img")?.getAttribute("alt"), label: t.getAttribute("aria-label"),
       text: t.textContent.trim(), heart: !!t.querySelector(".fheart") });
     const box = s.status.getBoundingClientRect();
-    return { e: s.ids?.["sensor.life_stage"] === e, finds: s.finds, journal: s.journal, foot, loading,
+    return { e: s.ids?.["sensor.life_stage"] === e, finds: s.finds, journal: s.journal, entry, loading,
       head: s.status.querySelector(".shead .stitle")?.textContent.replace(/\s+/g, " ").trim(),
       back: s.status.querySelector(".shead .sback")?.textContent, text: s.status.textContent,
       visitors: grids[0] ? [...grids[0].children].map(tile) : null, tiles: grids[1] ? [...grids[1].children].map(tile) : null,
       fit: s.status.scrollWidth <= s.status.clientWidth && [...s.status.querySelectorAll(".ftile")].every((t) => t.getBoundingClientRect().right <= box.right + 0.5),
-      jgrid: !!s.status.querySelector(".jgrid"), note: s.status.querySelector(".status-feedback")?.textContent || "",
+      jgrid: !!s.status.querySelector(".jgrid"), retry: s.status.querySelector(".fretry")?.textContent,
       msgs: el.__fmsgs.slice() };
   }, { e: seedPet, stub });
   const a = await open(null);
   const calls = a.msgs.filter((m) => m.type === "virtual_pet/collection");
-  check("V-D: \"finds ›\" sits in the journal's foot (\"‹ status\" is in its top band), and opens with \"opening…\"",
-    JSON.stringify(a.foot) === JSON.stringify(["finds ›"]) &&
-    a.loading === `finds · ${fw.name.toLowerCase()} · opening…`, JSON.stringify({ foot: a.foot, loading: a.loading }));
+  check("V-D: Finds is above the journal grid and shows a loading label",
+    a.entry.label === "finds ›" && a.entry.beforeGrid &&
+    a.loading === `finds · ${fw.name.toLowerCase()} · opening…`, JSON.stringify({ entry: a.entry, loading: a.loading }));
   check("V-D: one virtual_pet/collection {shared: false} for this pet, and no call_service",
     calls.length === 1 && calls[0].entity_id === seedPet && calls[0].shared === false && !a.msgs.some((m) => m.type === "call_service"),
     JSON.stringify(a.msgs));
@@ -18600,10 +18681,18 @@ async function main() {
     window.dispatchEvent(new CustomEvent("hatch-shared-changed", { detail: { on: false } }));
   });
   await page.waitForTimeout(800);
-  // An older server (an error): back to the journal, nothing said.
   const err = await open("error");
-  check("V-D: an error stays on the journal with no text", !err.finds && err.journal && err.jgrid && err.note === "" &&
-    !/opening…/.test(err.text), JSON.stringify({ finds: err.finds, journal: err.journal, grid: err.jgrid, note: err.note }));
+  check("V-D: a failed load keeps Finds open with a visible Retry", err.finds && !err.jgrid &&
+    err.retry === "retry" && /couldn't load the finds/i.test(err.text), JSON.stringify(err));
+  await card.first().evaluate((el) => {
+    el.__fstub = null;
+    el._slides[el._index].status.querySelector(".fretry").click();
+  });
+  await cur().locator(".fgrid").first().waitFor();
+  check("V-D: Retry reloads the same Finds page", await card.first().evaluate((el) => {
+    const s = el._slides[el._index];
+    return s.finds && !s.findsError && !!s.status.querySelector(".fgrid");
+  }), "");
   await card.first().evaluate((el) => {
     const s = el._slides[el._index];
     if (el.__fprev) el._hass.connection.sendMessagePromise = el.__fprev;

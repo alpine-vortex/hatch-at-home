@@ -10,10 +10,10 @@ from pathlib import Path
 from homeassistant.helpers import entity_registry as er
 import pytest
 
-from custom_components.virtual_pet import activity_support, together
+from custom_components.virtual_pet import activity_support, rates, together
 
 from .test_channel import command, pushed, subscribe
-from .test_together import companion as companion, enabled as enabled
+from .test_together import companion as companion, enabled as enabled, open_play_wish
 
 BENCH = Path(__file__).resolve().parents[1] / "dev/bench/together"
 
@@ -25,6 +25,13 @@ async def test_card_board_lost_reply_and_retry(hass, enabled, hass_ws_client, sp
     assert browser in ("firefox", "chromium")
     enabled.state.species = species
     enabled.world = together.WORLDS[species]
+    if os.environ.get("HATCH_TEST_PET_LEAD") == "1":
+        assert species in {"beaver", "firefly", "hamster", "treefrog"}
+        enabled.state.unknown["together"] = together.Progress(
+            6, ("B", "A", "B", "A", "B"), "a" * 32, "a" * 64
+        ).store(activity_support.incarnation(enabled))
+    open_play_wish(enabled)
+    enabled.state.happiness = 70
     # Match the bench's actual life-stage entity name without rewriting its requests.
     entity_id = "sensor.bench_0_life_stage"
     er.async_get(hass).async_update_entity(
@@ -65,7 +72,14 @@ async def test_card_board_lost_reply_and_retry(hass, enabled, hass_ws_client, sp
         # The browser gets a disconnect after HA has actually published.
         (event,) = await pushed(observer)
         view = event["house"]["gameplay"]["together"]
-        assert view["revision"] == 1 and view["outcome"] == "B"
+        assert view["revision"] == initial["together"]["revision"] + 1
+        assert view["outcome"] == "B"
+        assert enabled.state.wish["granted"]
+        assert enabled.state.happiness == 70 + rates.WISH_HAPPINESS
+        assert (
+            sum(b["points"] for b in enabled.state.bonds.values())
+            == rates.BOND_WISH_POINTS
+        )
         await client.close()
         await reply(None)
         retry = await receive()
@@ -77,6 +91,11 @@ async def test_card_board_lost_reply_and_retry(hass, enabled, hass_ws_client, sp
         assert await asyncio.wait_for(process.wait(), 8) == 0
         assert await pushed(observer) == []
         assert together.view(enabled) == view
+        assert enabled.state.happiness == 70 + rates.WISH_HAPPINESS
+        assert (
+            sum(b["points"] for b in enabled.state.bonds.values())
+            == rates.BOND_WISH_POINTS
+        )
     finally:
         process.stdin.close()
         if process.returncode is None:

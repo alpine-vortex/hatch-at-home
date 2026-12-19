@@ -50,8 +50,12 @@ class HatchPetCardMode extends HatchPetCardActions {
     attr("aria-hidden", v.hidden ? "true" : null);
     attr("aria-disabled", v.blocked ? "true" : null);
     attr("aria-pressed", v.pressed == null ? null : String(v.pressed));
-    const caption = b.children[1]; // not lastElementChild: a tap's .burst ring is appended after it
-    if (caption && caption.textContent !== (v.cap || "")) caption.textContent = v.cap || "";
+    const caption = b.children[1]?.firstElementChild; // a tap's burst can follow the caption
+    const label = v.cap || "";
+    if (caption && caption.textContent !== label) {
+      caption.textContent = label;
+      caption.style.setProperty("--caption-chars", [...label].length);
+    }
     const key = v.icon || "";
     if (b.dataset.icon !== key) {
       b.querySelector(".cap").innerHTML = shellIcon(key);

@@ -109,5 +109,6 @@ test("the listed sites carry hidden: \"tab\" and the unlisted state-changing one
   assert.match(read("src/card/card-base.js"), /if \(x\.together\) this\._togetherDrop\(x\)/);
   const all = fs.readdirSync(path.join(ROOT, "src/card")).filter((f) => f.endsWith(".js") && f !== "interaction-director.js")
     .reduce((n, f) => n + (read(`src/card/${f}`).match(/hidden: "tab"/g) || []).length, 0);
-  assert.strictEqual(all, 24, "fetch, crab, habitat, cozy room, species play, cold requests and opening beats clear their visual beats on a hidden tab");
+  assert.match(read("src/card/card-world-puzzles.js"), /NEST_MOTION.*hidden: "tab"/);
+  assert.strictEqual(all, 25, "Hearth Nest also clears its visual beat on a hidden tab");
 });

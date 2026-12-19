@@ -199,6 +199,7 @@ class HatchPetCard extends HatchPetCardCozyRoom {
   }
 
   _endGame(s, line) {
+    this._clearSpeciesPickerNote(s);
     s.gameBox.querySelector(".gwatch")?.remove(); // D-a's visitor goes with the game
     s.propEl.hidden = true;
     s.propEl.style.bottom = ""; // the dig's bee sits higher

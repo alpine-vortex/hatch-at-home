@@ -56,13 +56,18 @@ def plan(day: str, world: str = "woodland", visitors: Any = WOODLAND, **kw: Any)
 
 def test_the_roster_moved_to_worlds_json() -> None:
     visitors = load_catalog().visitors
-    assert len(visitors) == 6 and all(len(v) == 3 for v in visitors.values())
+    assert len(visitors) == 6
+    assert all(
+        sum(not item.get("rain_only") for item in v) == 3 for v in visitors.values()
+    )
     assert [v["id"] for v in WOODLAND] == ["chickadee", "stellersjay", "snail"]
     leaves = {
         v["id"]: v["leaves"] for vs in visitors.values() for v in vs if "leaves" in v
     }
     assert leaves == {
         "stellersjay": "jayfeather",
+        "moth": "dewdrop",
+        "mouse": "thimble",
         "gull": "gullfeather",
         "heron": "heronfeather",
         "nighthawk": "nighthawkfeather",
@@ -565,6 +570,62 @@ async def test_the_day_turns_over_at_ha_local_midnight(
         assert local.date().isoformat() == "2026-10-27"
 
 
+async def test_shooting_star_shared_and_personal_credit_and_next_night_replay(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, hass_storage: dict[str, Any]
+) -> None:
+    zone = ZoneInfo("America/Los_Angeles")
+    day = "2026-12-05"
+    start = stamp(day, 20, zone)
+    freezer.move_to(datetime.fromtimestamp(start + HOUR / 2, UTC))
+    now = dt_util.utcnow().timestamp()
+    hass_storage[STORE_KEY] = hatched_pet(now)
+    pet = (await setup(hass)).runtime_data
+    await hass.config.async_set_time_zone(zone.key)
+    pet.world = "nightsky"
+    pet.visitors = NIGHTSKY
+    pet.state.asleep = False
+    visit = {
+        "day": day,
+        "world": pet.world,
+        "id": "shootingstar",
+        "hours": "night",
+        "from": start,
+        "until": start + 3 * HOUR,
+        "credited": False,
+    }
+    pet.state.visit = visit
+    plan = {k: visit[k] for k in ("day", "id", "hours", "from", "until")}
+    assert pet._house_view()["visit"] == plan
+    assert pet._house_view()["visit_replay"] is None
+    pet.social_greet()
+    await pet.async_visit("viewer")
+    pet.social_greet()
+    assert pet.state.social == {day: {"visitor": True, "links": []}}
+    assert pet.social_level == R.SOCIAL_VISITOR_SOLO
+    await hass.config.async_set_time_zone("Pacific/Kiritimati")
+    pet.social_greet()
+    assert pet.state.social == {day: {"visitor": True, "links": []}}
+    await hass.config.async_set_time_zone(zone.key)
+
+    freezer.move_to(datetime.fromtimestamp(stamp("2026-12-06", 20, zone), UTC))
+    now = dt_util.utcnow().timestamp()
+    pet._daily_visit(now)
+    assert pet._house_view()["visit_replay"] == plan
+    assert pet.state.collection["nightsky"]["visitors"] == {"shootingstar": day}
+    restored = model.PetState.from_dict(pet.state.to_dict(), "Pip", now)
+    assert restored.visit_replay and restored.visit_replay["id"] == "shootingstar"
+    model.daily_visit(
+        restored, now, "2026-12-06", "nightsky", NIGHTSKY, PET, random.Random(0), zone
+    )
+    assert restored.collection["nightsky"]["visitors"] == {"shootingstar": day}
+    restored.visit = None
+    assert not model.social_greet(restored, now, "2026-12-06", "nightsky")
+    assert (
+        model.night_visit_replay(restored, visit["until"] + 36 * HOUR, "nightsky")
+        is None
+    )
+
+
 # --- The visitor dream (top10 6d) --------------------------------------------
 
 
@@ -660,17 +721,37 @@ def test_the_snail_is_credited_in_woodland_at_its_windows_end() -> None:
     assert pet.collection["woodland"]["visitors"] == {"snail": "2026-12-05"}
 
 
-def test_no_snail_credit_where_the_roster_has_none() -> None:
+def test_snail_credit_stays_in_its_world() -> None:
     pet = model.PetState.new("Pip", 0)
     _, now = rain_stops(pet, "2026-12-05", 10, "pond")
     assert pet.after_rain["world"] == "pond"
     assert model.live_after_rain(pet, now)  # it still plays on the pond's screens
-    assert not model.credit_after_rain(pet, now + 3 * HOUR, "pond", POND)
-    assert pet.collection == {}
+    assert not model.credit_after_rain(pet, now + 3 * HOUR, "pond", POND[:-1])
     # A window from another world (the device moved) credits nothing here.
     _, now = rain_stops(pet, "2026-12-06", 10, "pond")
     assert not model.credit_after_rain(pet, now + 3 * HOUR, "woodland", WOODLAND)
-    assert pet.collection == {}
+    assert model.credit_after_rain(pet, now + 3 * HOUR, "pond", POND)
+    assert not model.credit_after_rain(pet, now + 3 * HOUR, "pond", POND)
+    assert pet.collection == {
+        "pond": {"visitors": {"snail": "2026-12-05"}, "finds": {}}
+    }
+
+
+def test_every_world_can_credit_a_rain_snail_without_changing_the_daily_roster() -> (
+    None
+):
+    for world, roster in load_catalog().visitors.items():
+        pet = model.PetState.new("Pip", 0)
+        day = first_visit_day("2026-12-05")
+        _, now = rain_stops(pet, day, 10, world)
+        assert model.credit_after_rain(pet, now + 2 * HOUR, world, roster)
+        assert not model.credit_after_rain(pet, now + 2 * HOUR, world, roster)
+        assert pet.collection[world]["visitors"] == {"snail": day}
+        regular = [v["id"] for v in roster if not v.get("rain_only")]
+        for visit_day in days(date.fromisoformat(day), 21):
+            picked = plan(visit_day, world, roster).visit.get("id")
+            idx = model.visit_turn(visit_day, PET, len(regular))
+            assert picked == (regular[idx] if idx is not None else None)
 
 
 def test_an_unread_credit_is_given_before_the_next_days_window() -> None:

@@ -29,7 +29,7 @@ class HatchPetCardTogether extends HatchPetCardWorldPuzzles {
         }
       },
     });
-    Object.assign(play,{id:s.speciesId,stage:s.drawn,ref:game.pet_ref,idles:0,date});
+    Object.assign(play,{id:s.speciesId,stage:s.drawn,ref:game.pet_ref,idles:0,retryAt:0,date});
     s.together=play;
     if (!s.togetherKeys) {
       s.togetherKeys=true;
@@ -75,6 +75,13 @@ class HatchPetCardTogether extends HatchPetCardWorldPuzzles {
     const asleep=play.layer.querySelector('[data-pose="lights"]');
     if(!play.available()){
       if(play.round)this._activityClose(s,"unavailable");
+      if ((s.visitor || s.seasonVisit) && this._activityReady(s) && !s.lightsOut && !s.resting &&
+          !s.statusOpen && !s.linking && !this._owned(s)) {
+        if (play.painted !== play.view?.revision || play.layer.querySelector(".together-actor")) {
+          play.rest({ visiting: true });
+        }
+        return;
+      }
       if(!s.asleep || !asleep || s.calling || s.sick || s.egg)play.clear();
       if(s.asleep && !asleep && !s.calling && !s.sick && s.lightsOut && !s.statusOpen &&
           !document.hidden && s===this._slides?.[this._index])play.show("lights");
@@ -90,16 +97,42 @@ class HatchPetCardTogether extends HatchPetCardWorldPuzzles {
         play.painted!==play.view?.revision && this._patOn(s)) play.rest();
   }
 
-  _togetherIdle(s) {
+  // The day's invitation to play. `via` names the opening that asks ("pat", "meal",
+  // "opening"); an ordinary idle passes nothing. A pet nobody has played with yet is
+  // invited at the first calm opening; one that has been met waits for its third
+  // idle, as before. True when the offer is on the screen. The day is spent in the
+  // engine only once Join is placed, so a hidden or crowded screen tries again.
+  _togetherIdle(s, via = "") {
     const play=this._togetherFor(s);
-    if(!play?.ready() || s.statusOpen || play.extraAction)return false;
+    if(!play?.ready() || s.statusOpen || (play.extraAction && via !== "meal"))return false;
     // Let sleep, hunger and dirt keep their own idle cues.
     if (!["content", "cozy", "bored", "excited"].includes(s.moodState)) return false;
-    if(play.idles++ < 2)return false;
+    const early = play.early?.();
+    if (via) {
+      // An opening yields to anything busier: a scene, a queued line, a move.
+      if (!early || !this._freeBody(s) || s.scene || s.queue?.length ||
+          s.movingUntil > Date.now() || this._petOneShot(s)) return false;
+    } else if (!early && play.idles++ < 2) return false;
     const day=play.date();
-    if(day===play.offered)return false;
-    play.offered=day;
-    return !!play.visit(true);
+    if(day===play.offered || Date.now()<play.retryAt)return false;
+    const extra = play.extraAction;
+    if (via === "meal") play.extraAction = null;
+    const shown=play.visit(true);
+    if (extra) play.extraAction = extra;
+    if(shown)play.offered=day;
+    // No free corner: not spent. The next opening or idle tries again once a minute
+    // has passed (a crowded screen clears), never from the tick.
+    else play.retryAt=Date.now()+60000;
+    return shown===true;
+  }
+
+  // A pat, a meal or a slot's opening has just finished: the pet is calm and the
+  // screen is free, so a new pet is invited now (brief visits never reach an idle).
+  _togetherOpening(s, via, ms = 1400) {
+    if (!s.together && !this._togetherFor(s)) return;
+    if (calm() && via === "opening") ms += 600;
+    this._later(s, ms, () => { this._togetherIdle(s, via); },
+      { key: "together.invite" });
   }
 
   _togetherBody(s) {
@@ -119,6 +152,7 @@ class HatchPetCardTogether extends HatchPetCardWorldPuzzles {
     // The actor replaces the sprite for this beat. Block a competing idle
     // or flair just as the ordinary pat does, without delaying a second pat.
     if (!calm()) this._moving(s, 1080);
+    this._togetherOpening(s, "pat", 1500);
     return "anim";
   }
 
@@ -126,28 +160,92 @@ class HatchPetCardTogether extends HatchPetCardWorldPuzzles {
     const play=this._togetherFor(s);
     if(!play)return "";
     const disabled=play.ready() ? "" : " disabled";
-    // A round needs the body free (join's own test); a pat or the extra does not.
-    const round=play.ready() && this._freeBody(s,{status:false}) ? "" : " disabled";
+    const busy = this._togetherWait(s, play);
     return `<div class="together-links">
-      <button class="together-entry" data-focus="species-play"${round}>${escape(WoodlandRules.titles[play.id])}</button>
+      <button class="together-entry" data-focus="species-play" aria-disabled="${!!busy}">${escape(WoodlandRules.titles[play.id])}</button>
       <button class="together-entry" data-focus="body-pat"${disabled}>Body pat</button>
       ${play.extraAction ? `<button class="together-entry" data-focus="extra-play"${disabled}>${escape(play.extraAction.label)}</button>` : ""}
+      <p class="together-wait" role="status" hidden></p>
     </div>`;
   }
 
+  _togetherWait(s, play, picker = false) {
+    if (play?.available() && this._freeBody(s, { status: false, picker })) return "";
+    if (s.sick) return "Medicine first.";
+    if (s.calling) return this._canComfortPlay(s) ? "Tap Play to keep me company." : "Answer my care call first.";
+    if (s.asleep || s.lightsOut || s.resting || s.moodState === "sleepy") return "Let me rest a little.";
+    if (s.moodState === "hungry") return "Feed me first?";
+    if (s.moodState === "dirty") return "Can you clean up first?";
+    if (s.visitor || s.seasonVisit) return "I’m with a visitor.";
+    return "Give me a moment.";
+  }
+
+  _togetherPicker(s) {
+    const play = this._togetherFor(s);
+    if (!play) return;
+    const button = document.createElement("button");
+    button.dataset.speciesGame = "";
+    button.textContent = WoodlandRules.titles[play.id];
+    button.onclick = event => {
+      event.stopPropagation();
+      if (this._togetherFor(s) !== play) return;
+      const busy = this._togetherWait(s, play, true);
+      if (busy) {
+        s.gameBox.querySelector(".picker-note.species-busy")?.remove();
+        const note = document.createElement("p");
+        note.className = "picker-note species-busy";
+        note.setAttribute("role", "status");
+        note.textContent = busy;
+        s.gameBox.append(note);
+        this._later(s, 1600, () => note.remove(), { key: "picker.species-note", undo: () => note.remove() });
+        return;
+      }
+      play.join(true);
+    };
+    s.gameBox.querySelector(".gpick").prepend(button);
+    this._togetherAvailability(s);
+    return true;
+  }
+
+  _togetherAvailability(s) {
+    const picker = this._speciesPickerActive(s);
+    const button = picker ? s.gameBox.querySelector("[data-species-game]") :
+      s.statusOpen ? s.status.querySelector('[data-focus="species-play"]') : null;
+    if (!button) return;
+    const busy = this._togetherWait(s, s.together, picker);
+    const disabled = String(!!busy);
+    if (button.getAttribute("aria-disabled") !== disabled) button.setAttribute("aria-disabled", disabled);
+    if (button.title !== busy) button.title = busy;
+    if (busy && button.getAttribute("aria-description") !== busy) button.setAttribute("aria-description", busy);
+    else if (!busy && button.hasAttribute("aria-description")) button.removeAttribute("aria-description");
+    if (!picker && !busy) {
+      const note = s.status.querySelector(".together-wait");
+      if (note) note.hidden = true;
+    }
+  }
+
   _togetherStatus(s) {
+    const shown = s.together;
+    this._togetherAvailability(s);
     for(const b of s.status.querySelectorAll(".together-entry")){
       b.onclick=e=>{
         e.stopPropagation();
         const play=this._togetherFor(s);
-        if(!play?.ready())return;
-        if(b.dataset.focus==="species-play")play.join();
-        else {
-          const extra=play.extraAction;
-          this._toggleStatus(s);
-          if(b.dataset.focus==="extra-play")extra?.act();
-          else this._togetherBody(s);
+        if (play !== shown) return;
+        if (b.dataset.focus === "species-play") {
+          const busy = this._togetherWait(s, play);
+          if (busy) {
+            const note = s.status.querySelector(".together-wait");
+            note.hidden = false;
+            note.textContent = busy;
+          } else play.join();
+          return;
         }
+        if(!play?.ready())return;
+        const extra=play.extraAction;
+        this._toggleStatus(s);
+        if(b.dataset.focus==="extra-play")extra?.act();
+        else this._togetherBody(s);
       };
     }
   }

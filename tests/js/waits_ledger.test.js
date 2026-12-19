@@ -20,7 +20,7 @@ function make(reply = "silence") {
       "_memoryItemKey", "_confirmed"],
     consts: ["SUBSCRIBE_WAIT_MS", "SUBSCRIBE_RETRY_LAST_MS", "MEDIA_MOMENTS", "MEMORY_IDLE_MS", "CONFIRM_MS", "CONFIRM_GAP_MS"],
     watch: ["_memoryRedraw"],
-    globals: { MEMORY_PAGE: { forget_sure: "sure?", forget_pattern_sure: "sure?" }, CONFIRM_ARIA: { a: "a" } },
+    globals: { MEMORY_PAGE: { forget_sure: "sure?", forget_pattern_sure: "sure?" }, CONFIRM_ARIA: { a: "a" }, ERASE_EXPLAIN: {} },
     fields: { isConnected: true },
     slide: () => ({ ids: { "sensor.life_stage": "sensor.p_life_stage" }, memoryPage: "open", memoryEpoch: 1 }),
   });

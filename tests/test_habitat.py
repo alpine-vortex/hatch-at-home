@@ -1,4 +1,4 @@
-"""The Woodland layout belongs to the device's current pet."""
+"""Furnishings belong to the current pet and the selected world."""
 
 from __future__ import annotations
 
@@ -14,11 +14,22 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 import pytest
 
-from custom_components.virtual_pet import habitat, model
+from custom_components.virtual_pet import habitat, model, outing
 from custom_components.virtual_pet.activity_support import incarnation
 
 from .test_channel import command, pushed, subscribe
 from .test_init import STORE_KEY, hatched_pet, setup
+
+
+def woodland(revision: int, slots: list[str | None], *, cup: bool = False) -> dict:
+    return {
+        "version": 1,
+        "world": "woodland",
+        "revision": revision,
+        "cup": cup,
+        "slots": slots,
+        "unlocked": ["hideout", "cup"] if cup else ["hideout"],
+    }
 
 
 @pytest.fixture
@@ -85,7 +96,7 @@ async def test_furnish_permissions_shared_updates_retry_and_reload(
         }
         return await command(client, "habitat", **(data | changes))
 
-    empty = {"version": 1, "revision": 0, "cup": False, "slots": [None, None]}
+    empty = woodland(0, [None, None])
     assert layout(await subscribe(admin)) == empty
     assert layout(await subscribe(shared, shared=True)) == empty
     assert companion.state.bonds["viewer"]["gifts"] == ["acorncup"]
@@ -93,7 +104,7 @@ async def test_furnish_permissions_shared_updates_retry_and_reload(
     assert (await furnish(admin, 0, "cup", None))["result"]["result"] == "illegal"
 
     saved = await furnish(admin, 0, "hideout", None)
-    starter = {"version": 1, "revision": 1, "cup": False, "slots": ["hideout", None]}
+    starter = woodland(1, ["hideout", None])
     assert saved["result"] == {"result": "ok", **starter}
     assert any(layout(event) == starter for event in await pushed(shared))
     assert (await furnish(admin, 0, "hideout", None))["result"] == saved["result"]
@@ -111,25 +122,17 @@ async def test_furnish_permissions_shared_updates_retry_and_reload(
     ):
         assert (await furnish(admin, revision, *slots))["result"] == {
             "result": "ok",
-            "version": 1,
-            "revision": revision + 1,
-            "cup": True,
-            "slots": list(slots),
+            **woodland(revision + 1, list(slots), cup=True),
         }
     placed = (await furnish(admin, 5, None, "cup"))["result"]
     assert placed["result"] == "ok"
     stored = hass_storage[STORE_KEY]["data"]
     assert stored["collection"]["woodland"]["finds"] == {"acorn": "2026-10-26"}
-    assert stored["habitat"]["slots"] == [None, "cup"]
+    assert stored["habitat"]["worlds"]["woodland"]["slots"] == [None, "cup"]
 
     entry = companion.config_entry
     assert await hass.config_entries.async_reload(entry.entry_id)
-    assert habitat.view(entry.runtime_data) == {
-        "version": 1,
-        "revision": 6,
-        "cup": True,
-        "slots": [None, "cup"],
-    }
+    assert habitat.view(entry.runtime_data) == woodland(6, [None, "cup"], cup=True)
     assert incarnation(entry.runtime_data) == ref
 
 
@@ -144,12 +147,7 @@ async def test_retirement_resets_slots_and_rejects_an_old_editor(
     assert await habitat.confirm(companion, ref, 1, 1, [None, None]) == {
         "result": "pet_changed"
     }
-    assert habitat.view(companion) == {
-        "version": 1,
-        "revision": 0,
-        "cup": True,
-        "slots": [None, None],
-    }
+    assert habitat.view(companion) == woodland(0, [None, None], cup=True)
 
 
 async def test_uncommitted_slots_are_hidden_and_failure_restores_state(
@@ -159,7 +157,7 @@ async def test_uncommitted_slots_are_hidden_and_failure_restores_state(
     finish = asyncio.Event()
 
     async def write(*, snapshot) -> None:
-        assert snapshot()["habitat"]["slots"] == ["hideout", None]
+        assert snapshot()["habitat"]["worlds"]["woodland"]["slots"] == ["hideout", None]
         reached_disk.set()
         await finish.wait()
         raise OSError("disk")
@@ -180,13 +178,132 @@ async def test_uncommitted_slots_are_hidden_and_failure_restores_state(
     assert "habitat" not in companion.state.unknown
 
 
+async def test_first_layout_save_initializes_missing_unknown(companion: Any) -> None:
+    del companion.state.unknown
+    assert habitat.view(companion) == woodland(0, [None, None])
+
+    ref = incarnation(companion)
+    saved = await habitat.confirm(companion, ref, 1, 0, [None, "hideout"])
+
+    assert saved == {"result": "ok", **woodland(1, [None, "hideout"])}
+    assert habitat.view(companion) == woodland(1, [None, "hideout"])
+
+
 def test_malformed_slots_hide_unknown_props_and_drop_duplicates() -> None:
     base = {"version": 1, "revision": 6, "ref": "life", "slots": [["cup"], "hideout"]}
-    assert habitat.Layout.read(base, "life").slots == (None, "hideout")
+    assert habitat.Layout.read(base, "life", "woodland").slots == (None, "hideout")
     duplicate = base | {"slots": ["cup", "cup"]}
-    assert habitat.Layout.read(duplicate, "life").view(True)["slots"] == ["cup", None]
-    assert habitat.Layout.read(duplicate, "life").view(False)["slots"] == [None, None]
-    assert habitat.Layout.read(base, "new").revision == 0
+    layout = habitat.Layout.read(duplicate, "life", "woodland")
+    assert layout.view("woodland", ("hideout", "cup"))["slots"] == ["cup", None]
+    assert layout.view("woodland", ("hideout",))["slots"] == [None, None]
+    assert habitat.Layout.read(base, "new", "woodland").revision == 0
+    assert habitat.Layout.read(base, "life", "pond").revision == 0
+
+
+async def test_legacy_woodland_layout_survives_edits_in_another_world(companion: Any):
+    ref = incarnation(companion)
+    legacy = {"version": 1, "revision": 3, "ref": ref, "slots": [None, "hideout"]}
+    companion.state.unknown["habitat"] = legacy
+    original = woodland(3, [None, "hideout"])
+    assert habitat.view(companion) == original
+
+    companion.world = "tidepool"
+    assert habitat.view(companion)["slots"] == [None, None]
+    assert await habitat.confirm(companion, ref, 1, 3, ["hideout", None]) == {
+        "result": "world_changed",
+    }
+    assert (
+        await habitat.confirm(companion, ref, 1, 0, ["hideout", None], world="tidepool")
+    )["result"] == "illegal"
+    assert (
+        await habitat.confirm(
+            companion, ref, 1, 0, [None, "shellrest"], world="tidepool"
+        )
+    )["result"] == "ok"
+    assert companion.state.unknown["habitat"]["worlds"]["woodland"] == legacy
+
+    companion.world = "woodland"
+    assert habitat.view(companion) == original
+    assert (await habitat.confirm(companion, ref, 1, 3, ["hideout", None]))[
+        "revision"
+    ] == 4
+    companion.world = "tidepool"
+    assert habitat.view(companion)["slots"] == [None, "shellrest"]
+
+
+@pytest.mark.parametrize(
+    ("world", "find", "mark", "value"),
+    [
+        ("woodland", "acorn", None, None),
+        ("tidepool", "greenseaglass", None, None),
+        ("pond", None, "channel", 0),
+        ("nightsky", None, "stars", [6, 3, 0, 1, 2, 5, 8]),
+        ("terrarium", None, "shelter", 3),
+        ("hearth", None, "hearth", 0),
+    ],
+)
+async def test_world_choices_unlock_persist_and_conflict(
+    companion: Any,
+    hass_storage: dict[str, Any],
+    world: str,
+    find: str | None,
+    mark: str | None,
+    value: Any,
+) -> None:
+    companion.world = world
+    ref = incarnation(companion)
+    starter, earned = habitat.PROPS[world]
+
+    async def confirm(revision: int, left: str | None, right: str | None) -> dict:
+        return await habitat.confirm(
+            companion, ref, 1, revision, [left, right], world=world
+        )
+
+    assert habitat.view(companion)["unlocked"] == [starter]
+    assert (await confirm(0, None, earned))["result"] == "illegal"
+    assert (await confirm(0, starter, None))["result"] == "ok"
+
+    if world == "tidepool":
+        for revision, action in enumerate(("walk", "ridge", "high", "return")):
+            ending = await outing.act(companion, ref, action, revision, outing.VERSION)
+            assert ending["result"] == "ok"
+        assert ending["completed"] == "ridge"
+    elif find:
+        companion.state.collection.setdefault(world, {"finds": {}, "visitors": {}})[
+            "finds"
+        ][find] = "2026-10-26"
+    else:
+        companion.state.unknown["activity_marks"] = {mark: value}
+    assert habitat.view(companion)["unlocked"] == [starter, earned]
+
+    left = await confirm(1, earned, starter)
+    assert left["result"] == "ok"
+    conflict = await confirm(1, starter, earned)
+    assert conflict["result"] == "changed"
+    assert conflict["slots"] == [earned, starter]
+    assert (await confirm(2, None, earned))["result"] == "ok"
+    saved = hass_storage[STORE_KEY]["data"]
+    companion.state = model.PetState.from_dict(saved)
+    assert habitat.view(companion)["slots"] == [None, earned]
+    assert (await confirm(3, None, None))["slots"] == [None, None]
+
+
+async def test_corgi_earns_snack_mat_through_existing_tasting_progress(companion: Any):
+    companion.world = "hearth"
+    companion.state.species = "corgi"
+    ref = incarnation(companion)
+    companion.state.unknown["tasting"] = {
+        "version": 1,
+        "ref": "old",
+        "tasted": ["apple"],
+    }
+    assert habitat.view(companion)["unlocked"] == ["braidedrug"]
+    companion.state.unknown["tasting"]["ref"] = ref
+    assert habitat.view(companion)["unlocked"] == ["braidedrug", "snackmat"]
+    saved = await habitat.confirm(
+        companion, ref, 1, 0, ["snackmat", None], world="hearth"
+    )
+    assert saved["slots"] == ["snackmat", None]
 
 
 async def test_common_maple_seed_unlocks_hideout_toss_on_return(

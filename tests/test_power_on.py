@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
@@ -62,8 +63,10 @@ async def test_a_damaged_save_gives_none(
     now: float,
     hass_storage: dict[str, Any],
     hass_ws_client: Any,
+    tmp_path: Path,
     broken: str,
 ) -> None:
+    hass.config.config_dir = str(tmp_path)  # the repair writes a real backup
     hass_storage[STORE_KEY] = hatched_pet(now)
     hass.set_state(CoreState.starting)
     target = model.PetState if broken == "from_dict" else model

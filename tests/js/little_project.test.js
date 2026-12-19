@@ -128,19 +128,18 @@ test("_projectSync: shown at its stage; none on an egg, a scene, a game, a link,
   assert.ok(hidden({ sitter: { mood: "content" } }));
   assert.ok(hidden({ screen: screen(true) }));
   assert.ok(hidden({ habitatHome: home("hideout", null), sitter: { mood: "content" } }));
-  // A furnishing in the left spot: the project goes right, unless the right is taken too (the right
-  // furnishing, the season's lantern or sweet, the basket); a right furnishing alone keeps it left.
+  // A left furnishing moves the project right, or to the ledge when both spots are busy.
   const right = synced({ habitatHome: home("hideout", null) });
   assert.deepStrictEqual([right.img.style.display, right.img.dataset.side], ["", "right"]);
-  assert.ok(hidden({ habitatHome: home("hideout", "cup") }));
+  assert.equal(synced({ habitatHome: home("hideout", "cup") }).img.dataset.side, "ledge");
   // Earned species play pieces live on the right. A new round with no finish leaves it free.
   const together = { view: { tier: 1 } };
-  assert.ok(hidden({ habitatHome: home("hideout", null), together }));
+  assert.equal(synced({ habitatHome: home("hideout", null), together }).img.dataset.side, "ledge");
   assert.strictEqual(synced({ together }).img.dataset.side, "left");
   assert.strictEqual(synced({ habitatHome: home("hideout", null), together: { view: { tier: 0 } } }).img.dataset.side, "right");
-  assert.ok(hidden({ habitatHome: home("hideout", null), seasonBox: season("lantern") }));
-  assert.ok(hidden({ habitatHome: home("hideout", null), seasonBox: season("sweet") }));
-  assert.ok(hidden({ habitatHome: home("hideout", null) }, { basket: true }));
+  assert.equal(synced({ habitatHome: home("hideout", null), seasonBox: season("lantern") }).img.dataset.side, "ledge");
+  assert.equal(synced({ habitatHome: home("hideout", null), seasonBox: season("sweet") }).img.dataset.side, "ledge");
+  assert.equal(synced({ habitatHome: home("hideout", null) }, { basket: true }).img.dataset.side, "ledge");
   for (const [slide, opts] of [[{ habitatHome: home(undefined, "cup") }], [{ habitatHome: home("hideout", null, true) }],
     [{ seasonBox: season("lantern") }], [{}, { basket: true }], [{ screen: screen(false) }]]) {
     const r = synced(slide, opts);
@@ -168,7 +167,7 @@ test("the spot: beside the pet's box (left, or right), early in the screen, yiel
   assert.match(grab(/\n {2}\.porthole \.screen \.project\[data-side="right"\] \{[^\n]*\n/), /right: calc\(3% \+ var\(--edge, 0%\) \* \.6\)/);
   const yields = grab(/\n {2}\.screen:has\(> \.sitter[\s\S]*?\{ opacity: 0; \}\n/);
   for (const k of [".sitter", ".yparty", ".vis.walk.ltr", ".habitat-spot:first-child", ".vis.walk.rtl", "> .basket:not([hidden])",
-    ".habitat-spot:nth-child(2)", '.project[data-side="right"]', '.project:not([data-side="right"])']) assert.ok(yields.includes(k), k);
+    ".habitat-spot:nth-child(2)", '.project[data-side="right"]', '.project[data-side="left"]']) assert.ok(yields.includes(k), k);
   const html = grab(/<img class="bg" alt="">[\s\S]*?<div class="season">/);
   assert.match(html, /<img class="project"/, "before the season, the poops and the pet");
 });

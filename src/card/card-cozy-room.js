@@ -90,7 +90,7 @@ const COZY_ROOM_STYLE = `
 
   /* Tactile room hotspots & one-shot micro-fx */
   .cozy-room {
-    position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden;
+    position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden;
   }
   .cozy-room[hidden], .screen.show-status > .cozy-room, .slide.away-slide .cozy-room,
   .screen.fetching > .cozy-room, .screen.habitat-using > .cozy-room,
@@ -108,9 +108,9 @@ const COZY_ROOM_STYLE = `
   }
   .cozy-spot-window { left: 6%; top: 5%; width: 34%; height: 34%; }
   .cozy-spot-plant { left: 45%; top: 5%; width: 20%; height: 30%; }
-  .cozy-spot-basket { left: 61%; top: 40%; width: 18%; height: 18%; }
+  .cozy-spot-basket { right: max(46px, 22%); top: max(calc(5% + 44px), 40%); width: 18%; height: 18%; }
   .cozy-spot-candle { right: 0; top: 6%; width: 16%; height: 22%; }
-  .cozy-spot-hearth { right: 0; top: 34%; width: 20%; height: 26%; }
+  .cozy-spot-hearth { right: 0; top: max(calc(6% + 44px), 34%); width: 20%; height: 26%; }
 
   /* Tiny pixel micro-effects (pure CSS shapes, zero extra assets) */
   .cozy-fx { position: absolute; inset: 0; pointer-events: none; }

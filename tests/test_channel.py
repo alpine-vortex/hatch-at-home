@@ -133,6 +133,7 @@ async def test_each_person_hears_only_their_own_bond(
     assert mine["house"] == {
         "media": None,
         "dream": None,
+        "visit_replay": None,
         "basket": 0,
         "basket_today": 0,  # daily-variety 3: how many came today, never which
         "basket_day": mine["house"]["basket_day"],  # and HA's day it counts
@@ -182,6 +183,7 @@ async def test_a_shared_screen_hears_the_house_only(
             "house": {
                 "media": media,
                 "dream": None,
+                "visit_replay": None,
                 "basket": 0,
                 "basket_today": 0,
                 "basket_day": snapshot["house"]["basket_day"],

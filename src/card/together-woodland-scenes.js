@@ -136,6 +136,7 @@ const WoodlandScenes = (() => {
         tracks(box, pos, 77, route ? -1 : 1);
         picture(box, prop(route ? kit.alternate : kit.gift), pos + 7, 81, 14);
         if (tier >= 2) picture(box, bird, pos - 5, 61, 13);
+        if (tier === 3) picture(box, prop(kit.detail), pos - 10, 80, 14);
         if (arrival) {
           const pet = actor(box, "invite", side ? 50 : 60);
           face(pet, side);
@@ -144,7 +145,8 @@ const WoodlandScenes = (() => {
       } else if (fox) {
         path(box, route ? [[x-span,84],[x+6,84],[x+6,69],[x-4,69]] :
           [[x-span,84],[x+7,67]], "furrow");
-        if (tier >= 2) picture(box, prop(kit.alternate), x+3, 72, 16);
+        if (tier >= 2) picture(box, prop(kit.detail), x+3, 72, 16);
+        if (tier === 3) picture(box, prop(kit.alternate), x+7, route ? 83 : 67, 13);
         if (arrival) motion(actor(box, "work"), [offset(36), {top:"53%"}, {}], 780);
         const pin = picture(box, prop(kit.gift), x-4, 82, 15, 58);
         if (arrival) motion(pin, [offset(85), {}], 720);
@@ -153,10 +155,10 @@ const WoodlandScenes = (() => {
           : [[x-span,76],[x,64],[x+span,76],[x,88],[x-span,76]];
         path(box, points);
         if (tier >= 2) picture(box, route ? mushroom : prop(kit.gift), x+span, 76, 13);
+        if (tier === 3) picture(box, prop(kit.detail), x-span, route ? 80 : 76, 10, route ? -38 : 29);
         if (arrival) motion(actor(box, "work", 43, 57, 37),
           [{left:"35%", top:"62%"}, {left:route ? "45%" : "55%", top:"51%"}, {}], 1070);
       }
-      if (tier === 3) part(box, "glint", deer && arrival ? floor(1-layout) : x, 58);
     }
     const choices = r => r.phase === "choose" || r.phase === "feint";
     function labels(r) {
@@ -229,7 +231,7 @@ const WoodlandScenes = (() => {
       const done = r.phase === "done", choose = r.phase === "feint", hide = r.phase === "hide";
       const guard = r.guard ?? r.layout;
       const x = choose ? 19 : guard ? 61 : 39;
-      const pet = actor(box, hide || choose ? "invite" : "work", x, 59, choose ? 37 : 40);
+      const pet = actor(box, hide || choose ? "invite" : "work", x, done ? 67 : 59, choose ? 37 : 40);
       face(pet, choose ? r.tuft : hide ? guard : 1-guard);
       if (choose) {
         token(box, prop(kit.detail), 20, 77, 18);
@@ -244,9 +246,9 @@ const WoodlandScenes = (() => {
       path(box, r.route ? [[start,57],[start,72],[end,72],[end,57]] : [[start,71],[end,61]], "furrow");
       const lure = token(box, prop(kit.gift), end, done ? 65 : 60, 15, 28);
       lure.classList.add("front");
-      motion(lure, [offset(done ? xAt(r.leaf) : start), {top:r.route ? "84%" : "46%"}, {}], 740);
+      motion(lure, [offset(done ? xAt(r.leaf) : start), {top:r.route ? "84%" : done ? "60%" : "46%"}, {}], 740);
       motion(pet, r.miss ? [{}, offset(xAt(guard)), {}] :
-        [offset(r.layout ? 63 : 37), {top:"46%"}, {}], 650);
+        [offset(r.layout ? 63 : 37), {top:done ? "60%" : "46%"}, {}], 650);
     }
     function garden(box, r) {
       const points = [[23,51]], done = r.phase === "done";
@@ -287,13 +289,7 @@ const WoodlandScenes = (() => {
       if (deer) crossing(box,r);
       else if (fox) feint(box,r);
       else garden(box,r);
-      if (done) {
-        token(box,heart,50,87,9);
-        // Leave both heights of the zigzag clear of the toss target.
-        const [x,y] = slug ? [17,81] : [86,39];
-        token(box,maple,x,y,16).classList.add("front");
-        dock(box,4,x,y,"single");
-      }
+      if (done) token(box,heart,50,87,9);
     }
     return {show, touch, care, extra, flight, keepsake, buttons, board};
   }

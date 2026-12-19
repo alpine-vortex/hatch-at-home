@@ -811,7 +811,13 @@ The first of each pool is the shipped line, as the dialogue pass s2625 left it.
 - **F5 weekend:** Friday, by Q1 A's rule; yes → the text step, due Monday until Tuesday.
 - **F6 game:** asked in the later slot; the answer is the choice. The beat is fetched when
   the picker opens (not at the first look), and the picker leads with the choice over
-  G-a's daily pick and says a game line.
+  G-a's daily pick and says a game line. (2026-12-19) The fetch sends `hold`: the server
+  reads the beat without marking it said. On the paged picker (a narrow phone) the games
+  sit behind "More games", so the picked one is lifted onto the first page with a heart,
+  and a second `virtual_pet/follow` call without `hold` marks it said only once the
+  button has a box on the screen (picker open, tab visible, no question up). A closed
+  picker, a hidden tab or a failed call leaves it for the next opening; the card's copy
+  is keyed to the signed-in person and the day, and a shared screen never fetches it.
 - **F7 trick (Q5 A):** asked only of an adult with a trick left (`trickMonth < 3`) or a teen
   (the first), at most once a generation-month per person (in that pet's bond). Shown from
   day 3 to day 5 at a first look, in the follow slot: the payoff line and a move the pet

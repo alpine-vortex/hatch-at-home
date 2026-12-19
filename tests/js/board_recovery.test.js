@@ -124,6 +124,7 @@ test("picker: practice remains open at 14, paid board and game buttons recover a
   const activity = { dataset: { label: "Outing" }, setAttribute() {} };
   s.species = {};
   s.gameBox = {
+    dataset: {},
     querySelectorAll(selector) { return selector.includes(":not([data-crate=practice])") ? paid : [...paid, practice]; },
     querySelector: (key) => key === ".ghop" ? row : activity,
   };

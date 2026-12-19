@@ -43,6 +43,9 @@ STAT_SENSORS = [
         translation_key=stat,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda pet, stat=stat: getattr(pet, stat),
+        attrs_fn=(lambda pet: {"full": model.food_full(pet)})
+        if stat == "hunger"
+        else None,
     )
     for stat in model.STATS
 ] + [
@@ -83,6 +86,7 @@ class StatSensor(PetEntity, SensorEntity):
     """A stat, rounded. HA only records a change when the integer changes."""
 
     entity_description: StatDescription
+    _unrecorded_attributes = frozenset({"full"})
 
     def __init__(self, coordinator: PetCoordinator, desc: StatDescription) -> None:
         super().__init__(coordinator, desc.key)

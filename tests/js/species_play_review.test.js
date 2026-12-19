@@ -28,7 +28,7 @@ test("_freeBody can ignore only the status page when joining from it", () => {
 
 function joinHarness({ busy }) {
   const source = read("src/card/together-controller.js");
-  const join = source.match(/    function join\(\) \{[\s\S]*?\n    \}\n    function move\(/)[0].replace(/\n    function move\($/, "");
+  const join = source.match(/    function join\(picker = false\) \{[\s\S]*?\n    \}\n    function move\(/)[0].replace(/\n    function move\($/, "");
   let status = true;
   const log = [];
   const s = { screen: { classList: { contains: name => name === "show-status" && status } } };
@@ -66,17 +66,21 @@ test("join closes Status and opens the round when the body is free", () => {
 test("the Status round entry is disabled whenever the body cannot start a round; Body pat is not", () => {
   const source = read("src/card/card-together.js");
   const ctx = { WoodlandRules: { titles: { bird: "Woodland Play" } } };
-  vm.runInNewContext(`class Card {${method(source, "_togetherLinks")}}this.render = Card.prototype._togetherLinks;`, ctx);
+  vm.runInNewContext(`class Card {${method(source, "_togetherLinks")}${method(source, "_togetherWait")}}this.Card = Card;`, ctx);
   const slide = {};
-  const play = { id: "bird", ready: () => true };
-  const card = {
+  const play = { id: "bird", ready: () => true, available: () => true };
+  const card = Object.assign(new ctx.Card(), {
     _togetherFor: () => play,
     _freeBody: (_s, options) => options.status === false && !slide.busy,
-  };
+  });
   slide.busy = true;
-  const busy = ctx.render.call(card, slide, value => value);
-  assert.match(busy, /data-focus="species-play" disabled/);
+  const busy = card._togetherLinks(slide, value => value);
+  assert.match(busy, /data-focus="species-play" aria-disabled="true"/);
   assert.match(busy, /data-focus="body-pat">Body pat/);
+  slide.moodState = "hungry";
+  assert.equal(card._togetherWait(slide, play), "Feed me first?");
+  slide.moodState = "dirty";
+  assert.equal(card._togetherWait(slide, play), "Can you clean up first?");
   slide.busy = false;
-  assert.match(ctx.render.call(card, slide, value => value), /together-entry[^>]*>Woodland Play/);
+  assert.match(card._togetherLinks(slide, value => value), /together-entry[^>]*>Woodland Play/);
 });

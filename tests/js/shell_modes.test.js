@@ -43,7 +43,7 @@ function fakeButton(action, root) {
   const attrs = new Map();
   const classes = new Set();
   const cap = { innerHTML: "" };
-  const caption = { textContent: "" };
+  const caption = { textContent: "", style: { setProperty() {} } };
   return {
     dataset: { action }, disabled: false, cap, caption, attrs, classes,
     classList: {
@@ -52,7 +52,7 @@ function fakeButton(action, root) {
     },
     setAttribute: (k, v) => attrs.set(k, String(v)), removeAttribute: (k) => attrs.delete(k),
     getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
-    children: [cap, caption], querySelector: () => cap,
+    children: [cap, { firstElementChild: caption }], querySelector: () => cap,
     focus() { root.activeElement = this; },
   };
 }

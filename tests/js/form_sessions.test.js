@@ -23,7 +23,7 @@ function fixture() {
     ${source("card-base")}
     class HatchPetCardTick extends HatchPetCardBase {}
     ${source("card-looks")}
-    class HatchPetCardStatus extends HatchPetCardLooks {}
+    class HatchPetCardStatus extends HatchPetCardLooks { _statusCueWatch() {} }
     ${source("card-sheets")}
     ${source("card-journal")}
     ({ Card: HatchPetCardJournal, stash: saveStashedAnswers, read: stashedAnswers, epoch: answerEpoch })

@@ -169,7 +169,6 @@
     "roster": [
       "gecko",
       "tarantula",
-      "beetle",
       "tortoise",
       "beardeddragon",
       "ballpython"
@@ -209,17 +208,28 @@
       {
         "id": "pillbug",
         "name": "pill bug",
-        "hours": "day"
+        "hours": "day",
+        "party_hat": [[53, 43], [53, 43]]
       },
       {
         "id": "ladybird",
         "name": "ladybird",
-        "hours": "day"
+        "hours": "day",
+        "party_hat": [[53, 25], [53, 25]]
       },
       {
         "id": "moth",
         "name": "moth",
-        "hours": "night"
+        "hours": "night",
+        "companion": ["hearth", "cricket"],
+        "leaves": "dewdrop"
+      },
+      {
+        "id": "snail",
+        "name": "garden snail",
+        "hours": "day",
+        "rain_only": true,
+        "art_world": "woodland"
       }
     ],
     "finds": [
@@ -354,17 +364,28 @@
       {
         "id": "robin",
         "name": "robin",
-        "hours": "day"
+        "hours": "day",
+        "party_hat": [[50, 25], [49, 33]],
+        "companion": ["woodland", "chickadee"]
       },
       {
         "id": "mouse",
         "name": "house mouse",
-        "hours": "night"
+        "hours": "night",
+        "party_hat": [[50, 42], [50, 38]],
+        "leaves": "thimble"
       },
       {
         "id": "cricket",
         "name": "hearth cricket",
         "hours": "night"
+      },
+      {
+        "id": "snail",
+        "name": "garden snail",
+        "hours": "day",
+        "rain_only": true,
+        "art_world": "woodland"
       }
     ],
     "finds": [
@@ -505,6 +526,7 @@
         "id": "gull",
         "name": "gull",
         "hours": "day",
+        "party_hat": [[55, 25], [55, 9]],
         "leaves": "gullfeather"
       },
       {
@@ -515,7 +537,15 @@
       {
         "id": "seastar",
         "name": "sea star",
-        "hours": "day"
+        "hours": "day",
+        "party_hat": [[37, 26], [37, 26]]
+      },
+      {
+        "id": "snail",
+        "name": "garden snail",
+        "hours": "day",
+        "rain_only": true,
+        "art_world": "woodland"
       }
     ],
     "finds": [
@@ -652,7 +682,8 @@
       {
         "id": "dragonfly",
         "name": "dragonfly",
-        "hours": "day"
+        "hours": "day",
+        "party_hat": [[49, 34], [49, 25]]
       },
       {
         "id": "strider",
@@ -663,7 +694,15 @@
         "id": "heron",
         "name": "heron",
         "hours": "day",
+        "party_hat": [[35, 1], [35, 1]],
         "leaves": "heronfeather"
+      },
+      {
+        "id": "snail",
+        "name": "garden snail",
+        "hours": "day",
+        "rain_only": true,
+        "art_world": "woodland"
       }
     ],
     "finds": [
@@ -805,12 +844,21 @@
         "id": "nighthawk",
         "name": "nighthawk",
         "hours": "night",
+        "party_hat": [[48, 25], [49, 14]],
         "leaves": "nighthawkfeather"
       },
       {
         "id": "raccoon",
         "name": "raccoon",
-        "hours": "night"
+        "hours": "night",
+        "party_hat": [[53, 41], [53, 41]]
+      },
+      {
+        "id": "snail",
+        "name": "garden snail",
+        "hours": "day",
+        "rain_only": true,
+        "art_world": "woodland"
       }
     ],
     "finds": [

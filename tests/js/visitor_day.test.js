@@ -128,8 +128,8 @@ test("VISITORS: a name each (the catch-up's 'a <name>'), the shooting star its o
   assert.strictEqual(VISITORS.woodland.find((v) => v.id === "stellersjay").name, "Steller's jay");
 });
 
-test("the play table and worlds.json's roster name the same visitors, one for one", () => {
-  const roster = Object.values(WORLDS).flatMap((w) => (w.visitors || []).map((v) => v.id));
+test("the play table and worlds.json's regular roster name the same visitors, one for one", () => {
+  const roster = Object.values(WORLDS).flatMap((w) => (w.visitors || []).filter((v) => !v.rain_only).map((v) => v.id));
   assert.deepStrictEqual([...roster].sort(), Object.keys(VISITOR_PLAY).sort());
   assert.strictEqual(new Set(roster).size, roster.length);
   for (const w of Object.values(WORLDS)) {

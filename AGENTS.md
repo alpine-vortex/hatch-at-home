@@ -71,6 +71,7 @@ Where things live:
 | card-family-bedtime, card-household-hop | family visit, saved shared board and adult relay |
 | card-world-puzzles | Night Sky Star trail and Terrarium Sun shelter |
 | together-* | Species play. The catalog, turn helpers and world rules feed the round and save engine. The scene parts and controller draw the board, everyday reactions and keepsakes. The offline comparison adapter and synthetic checks live in dev/bench/together/. |
+| together-lead | `PlayLead`, the pet-led rule changes offered after six finishes. Pure rules with no DOM or timers. The variants keep the existing A/B save contract. |
 | card-together | Per-slide species play, the Status actions, pats, care and invitations. Sends a completed approach through virtual_pet/together. |
 | card-flair | trait flair, quit/end game; ends the class (`HatchPetCard`) |
 | editor | `HatchPetCardEditor` |

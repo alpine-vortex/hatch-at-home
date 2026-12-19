@@ -63,7 +63,8 @@ function shellGame(id, left, right, idleLine) {
 // the board's _hopDraw (enabled, label), so these functions are pure reads of the slide. Escape and the quit
 // slot run the game's quit path; hop is not a server game, so that makes no call. The idle exit (D7) counts
 // from the last accepted input and waits while a settle, the board's load or a request is in flight.
-// The special's cap is its bare count (the icon carries the word; "special 2" clipped at narrow widths, plan
+// While armed the cap is the special's name (Jump, Glide, Swim, Dig, Climb, Squeeze: `keys.special.name`, written by
+// _hopDraw); unarmed it is the bare count (the icon carries the word; "special 2" clipped at narrow widths, plan
 // 3.6, FM2) and its aria-label still says "special". Any other exit ends the board with no line; it is resumable from the parked list.
 function shellHop() {
   const key = (name, icon, cap, keys) => ({
@@ -77,7 +78,7 @@ function shellHop() {
     slots: [
       key("left", "icon_mode_left", "left", ["ArrowLeft"]), key("up", "icon_mode_up", "up", ["ArrowUp"]),
       key("down", "icon_mode_down", "down", ["ArrowDown"]), key("right", "icon_mode_right", "right", ["ArrowRight"]),
-      { ...key("special", "icon_mode_special", (s) => `${s.game?.keys?.special?.count ?? 0}`, ["s"]), on: (s) => !!s.game?.special },
+      { ...key("special", "icon_mode_special", (s) => (s.game?.special && s.game?.keys?.special?.name) || `${s.game?.keys?.special?.count ?? 0}`, ["s"]), on: (s) => !!s.game?.special },
       key("undo", "icon_mode_undo", "undo", ["z"]), key("restart", "icon_mode_restart", "restart", ["r"]),
       { icon: "icon_mode_quit", cap: "quit", aria: "Stop the game", act: (card, s) => card._quitGame(s, card._quitLine(s)) },
     ],

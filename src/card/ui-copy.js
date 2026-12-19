@@ -291,13 +291,14 @@ const POP_MS = 450;
 // Party guests (plan 7.3): on your party day guests drop by in a party hat, one at a time, kinds in
 // turn (a kind with nothing to send gives way): a visitor of the pet's world, a stranger pet (7.5),
 // the season's visitor (world.js `visitor.party`). A world's hatted art is
-// `visitor_<world>_<id>_party_<n>.png` (art/party-guests/compose.py), 6 world cells taller (the hat).
+// Woodland has baked party frames (art/party-guests/compose.py). Expansion
+// visitors with party_hat in worlds.json wear the shared hat over each frame.
 const PARTY_GUEST_ART = { woodland: ["chickadee", "stellersjay", "snail"] };
 const PARTY_GUEST_TURNS = ["world", "pet", "season", "pet"];
 const PARTY_GUESTS_MAX = 4; // a day on this device, for this person
 const PARTY_GUEST_GAP_MS = 3600000; // between two guests
 // The pet's greet of a hatted world visitor, `{v}` its name.
-const PARTY_GUEST_LINES = ["{v} came to the party! ♪", "you came, {v}! have some cake ♪", "{v} wore a party hat! ♥"];
+const PARTY_GUEST_LINES = ["party time, {v}! ♪", "cake for {v}! ♪", "{v} has a party hat! ♥"];
 // A stranger pet (plan 7.5): another species, never the household's. `{v}` its short name, lower case;
 // `{a}` the same with "a" or "an".
 const PARTY_PET_LINES = ["{a} came to the party! ♪", "hi, {v}! i love your hat ♥", "a new friend! hello, {v} ♪"];
@@ -779,7 +780,8 @@ function growsUp(stage, ageDays) {
 // What it would like, in the status sheet (2c, C9): a call's need, else medicine
 // if sick, else the first request. Plain words, no "?", no clock.
 const WANT_WORDS = { call_hunger: "a meal", call_dirty: "a bath", call_energy: "a nap", call_sick: "medicine",
-  call_happiness: "play", sick: "medicine", blanket: "a blanket", fan: "a fan" };
+  call_happiness: "play", call_fake: "play · with a cheeky grin",
+  sick: "medicine", blanket: "a blanket", fan: "a fan" };
 const REQUEST_LABELS = { blanket: "blanket?", fan: "fan?", lay_egg: "lay an egg?" };
 const REQUEST_ARIA = {
   lay_egg: "Lay an egg options",
@@ -972,3 +974,13 @@ function deviceInk(hex) {
   return `rgb(${ink.join(",")})`;
 }
 
+
+// What each lay choice does with the room and the activities (parent summary 9). Whole sentences
+// in the sheet's own notes, so outside the 40-character scan of the fresh-expand lines.
+const LAY_FINE = {
+  kept: (activity) => `journal keeps: ${activity}.`,
+  startsOver: "the egg starts with an empty room and new activities.",
+  startsOverBare: "the egg starts with new activities.",
+  separateKeeps: "your companion keeps its room and activities.",
+  separateKeepsBare: "your companion keeps its activities.",
+};

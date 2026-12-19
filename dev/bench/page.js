@@ -149,8 +149,11 @@
       const moments = (pet.moments || []).map(({ ago = 30, ...m }) => ({ ...m, at: m.at || iso(-ago) }));
       put("sensor", "last_care", iso(-45), { log: pet.log || [], ...(pet.moments ? { moments } : {}) });
       put("sensor", "energy", String(pet.energy ?? 80));
+      if (pet.happiness !== undefined) put("sensor", "happiness", String(pet.happiness));
       if (pet.weight !== undefined) put("sensor", "weight", String(pet.weight));
-      if (pet.hunger !== undefined) put("sensor", "hunger", String(pet.hunger)); // a feed scene's prediction (care B1)
+      if (pet.hunger !== undefined) {
+        put("sensor", "hunger", String(pet.hunger), typeof pet.full === "boolean" ? { full: pet.full } : {});
+      }
       put("sensor", "poop", String(pet.poop ?? (mood === "dirty" ? 2 : 0)));
       put("sensor", "care_misses", "0");
       put("binary_sensor", "calling", pet.calling || mood === "calling" ? "on" : "off");
@@ -1785,20 +1788,28 @@
       card._director.stop(cur, { key: "mode.swap" });
       for (const b of Object.values(cur.buttons)) b.classList.remove("swap");
       for (const a of root.getAnimations()) if (a instanceof CSSTransition) a.finish();
+      await settled(card);
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     };
     const box = (el) => {
       const b = el.getBoundingClientRect();
       return [b.x, b.y, b.width, b.height].map((v) => Math.round(v * 100) / 100);
     };
+    const captionWidth = (caption) => {
+      const range = document.createRange();
+      range.selectNodeContents(caption);
+      return Math.round(range.getBoundingClientRect().width * 100) / 100;
+    };
     const read = () => card._modeButtons(cur).map((b) => {
-      const caption = b.lastElementChild;
+      const caption = b.querySelector(".caption > span");
+      const width = captionWidth(caption);
       const ic = b.querySelector(".cap > img, .cap > svg, .cap > .glyph");
       return { toy: box(b), cap: box(b.querySelector(".cap")), icon: ic ? { kind: ic.localName, box: box(ic), ...(ic.localName === "img" ? { src: ic.getAttribute("src").replace(/\?.*/, ""), natural: [ic.naturalWidth, ic.naturalHeight] } : {}) } : null,
-        aria: b.getAttribute("aria-label"), blocked: b.getAttribute("aria-disabled") === "true", armed: b.classList.contains("armed"), caption: caption.textContent, captionW: caption.scrollWidth,
-        column: b.clientWidth, fits: caption.scrollWidth <= b.clientWidth, color: getComputedStyle(b.querySelector(".cap")).backgroundColor };
+        aria: b.getAttribute("aria-label"), blocked: b.getAttribute("aria-disabled") === "true", armed: b.classList.contains("armed"), caption: caption.textContent, captionW: width,
+        column: b.clientWidth, fits: width <= b.clientWidth + 0.5, color: getComputedStyle(b.querySelector(".cap")).backgroundColor };
     });
     const tones = () => getComputedStyle(cur.device).getPropertyValue("--cap-tones");
+    await document.fonts.ready;
     await rest();
     const before = read();
     const tonesBefore = tones();
@@ -1808,11 +1819,14 @@
     const tonesDuring = tones();
     let long = null;
     if (!table) {
-      const slot5 = card._modeButtons(cur)[4].lastElementChild;
+      const slot5 = card._modeButtons(cur)[4].querySelector(".caption > span");
+      const chars = slot5.style.getPropertyValue("--caption-chars");
       slot5.textContent = PROBE_LONG; // measured in slot 5's column, then put back
-      long = { caption: PROBE_LONG, width: slot5.scrollWidth, column: slot5.parentElement.clientWidth };
+      slot5.style.setProperty("--caption-chars", PROBE_LONG.length);
+      long = { caption: PROBE_LONG, width: captionWidth(slot5), column: slot5.parentElement.clientWidth };
       long.fits = long.width <= long.column;
       slot5.textContent = PROBE_CAPS[4][1];
+      slot5.style.setProperty("--caption-chars", chars);
     }
     const tint = getComputedStyle(cur.device).getPropertyValue("--mode-tint").trim();
     const probe = document.createElement("i");

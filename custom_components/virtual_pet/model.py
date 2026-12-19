@@ -196,7 +196,61 @@ def _retired(record: dict[str, Any]) -> dict[str, Any]:
     out["games"] = {
         k: c for k, c in _mapping(record.get("games")).items() if isinstance(c, dict)
     }
+    out.pop("keepsake", None)
+    if keepsake := _keepsake(record.get("keepsake")):
+        out["keepsake"] = keepsake  # absent from a record older than this
     return out
+
+
+def _keepsake(v: Any) -> dict[str, Any] | None:
+    """A retired parent's signature creation as stored: the route it ended on
+    ("A" or "B"), how far its keepsake had grown (1-3) and whether the route was
+    its favourite. Anything else is dropped; the record keeps all it had."""
+    if not isinstance(v, dict):
+        return None
+    route, tier = v.get("route"), v.get("tier")
+    if route not in ("A", "B") or type(tier) is not int or not 1 <= tier <= 3:
+        return None
+    return {"route": route, "tier": tier, "preferred": v.get("preferred") is True}
+
+
+def signature_keepsake(
+    state: PetState, ref: str | None = None
+) -> dict[str, Any] | None:
+    """The creation the retiring pet is remembered by, from its species-play
+    progress (together.py's record, read here without its engine, which needs
+    Home Assistant): its favourite route if three of its last five finishes
+    matched, else the last one, at the tier its keepsake had reached (1, 3 and
+    6 finishes). None for a pet that never finished one, or a record that is
+    damaged or from another format; no id, digest or request id is copied. With
+    `ref` (the live pet's incarnation, which only the coordinator can compute)
+    the record must belong to it, as together.Progress.read requires."""
+    raw = getattr(state, "unknown", {}).get("together")
+    if (
+        not isinstance(raw, dict)
+        or type(raw.get("version")) is not int
+        or raw["version"] != 1
+    ):
+        return None
+    if ref is not None and raw.get("ref") != ref:
+        return None  # another incarnation's progress: not this pet's
+    revision, history = raw.get("revision"), raw.get("history")
+    if not (
+        type(revision) is int
+        and 1 <= revision <= 2**53 - 1
+        and isinstance(history, list)
+        and len(history) == min(5, revision)
+        and all(h in ("A", "B") for h in history)
+    ):
+        return None
+    favourite = next((a for a in ("A", "B") if history.count(a) >= 3), None)
+    return _keepsake(
+        {
+            "route": favourite or history[-1],
+            "tier": sum(min(6, revision) >= step for step in (1, 3, 6)),
+            "preferred": favourite is not None,
+        }
+    )
 
 
 def _game(v: Any) -> Game | None:
@@ -440,13 +494,23 @@ def _social_day(state: PetState, today: str) -> dict[str, Any]:
 
 def social_greet(state: PetState, now: float, today: str, world: str) -> bool:
     """Someone looked in while the day's visitor was here: the day counts a
-    greeted visitor (once). True if the save changed."""
+    greeted visitor (once). The window also remembers its credit across a
+    zone change while the visitor is still here. True if the save changed."""
     visit = live_visit(state, world)
-    if not visit or not visit.get("id") or not visit["from"] <= now < visit["until"]:
+    if (
+        not visit
+        or not visit.get("id")
+        or visit.get("greeted") is True
+        or not visit["from"] <= now < visit["until"]
+    ):
+        return False
+    # Saves that predate the window flag may already have scored its day.
+    if state.social.get(visit["day"], {}).get("visitor"):
         return False
     day = _social_day(state, today)
     if day["visitor"]:
         return False
+    visit["greeted"] = True
     day["visitor"] = True
     return True
 
@@ -585,7 +649,8 @@ def bonds_from(v: Any) -> dict[str, dict[str, Any]]:
 
 @dataclass
 class Call:
-    """An attention call the player has CALL_WINDOW_MINUTES to answer."""
+    """An attention call the player has CALL_WINDOW_MINUTES to answer (a first
+    cleaning call POOP_REPLY_MINUTES)."""
 
     reason: str  # one of CALL_PRIORITY, or "fake"
     started: float
@@ -764,6 +829,7 @@ class PetState:
     # collection {world: {visitors: {id: day}, finds: {id: day}}}. Both are the
     # device's, kept across generations; no person is in either.
     visit: dict[str, Any] | None = None
+    visit_replay: dict[str, Any] | None = None  # last completed night window
     collection: dict[str, dict[str, Any]] = field(default_factory=dict)
     # The snail after rain (daily-variety 7b): the day's window once the house's
     # rain stopped, {day, world, from, until, credited}; the device's, like visit.
@@ -1010,6 +1076,7 @@ class PetState:
             "bonds": bonds_from,
             "collection": collection_from,  # the device's, lifelong
             "visit": _visit,  # an uncredited visit still gets its credit
+            "visit_replay": _visit,
             "after_rain": _after_rain,  # and the snail's (7b)
             "basket": basket_from,  # finds waiting for a tap
         }
@@ -1460,6 +1527,7 @@ def _step(
     _give_treats(state, t1, events)
     _learn(state, hours, t1, settings, events)
     _decay(state, hours, t1, settings)
+    _poops_sleep(state, hours)
     _digest(state, t1, events)
     if state.away and sitter_due(state, t1, settings) is not None:
         events += sitter_round(state, t1, settings)
@@ -1720,6 +1788,14 @@ def _old_poops(state: PetState, t: float) -> int:
     return sum(1 for p in state.poops if t - p >= R.POOP_OLD_MINUTES * 60)
 
 
+def _poops_sleep(state: PetState, hours: float) -> None:
+    """A poop does not age while the pet sleeps: nobody can clean it then, so
+    a night's poop would otherwise call (and miss, and start to hurt) before
+    the first visit of the morning. Its clock slides, as an open call's does."""
+    if state.asleep and state.poops:
+        state.poops = [p + hours * 3600 for p in state.poops]
+
+
 def _digest(state: PetState, t: float, events: list[Event]) -> None:
     due = [d for d in state.digesting if d <= t]
     if not due:
@@ -1846,6 +1922,7 @@ def _calls(
                 events.append({"type": "call_answered", "reason": "energy"})
         return
 
+    _recheck_whine(state, t, events)
     call = state.call
     if call is not None:
         if call.reason != "happiness" and not _call_condition(state, call.reason, t):
@@ -1942,8 +2019,44 @@ def whine_rate(state: PetState) -> float:
 
 
 def _wants_to_whine(state: PetState, t: float) -> bool:
-    """A whine passes the gate a real happiness call passes: no real need holds."""
-    return not any(_call_condition(state, r, t) for r in CALL_PRIORITY)
+    """A whine needs comfortable happiness and no current care need."""
+    return _whine_reason(state) == "fake" and not any(
+        _call_condition(state, reason, t) for reason in CALL_PRIORITY
+    )
+
+
+def _whine_reason(state: PetState) -> str | None:
+    """Reclassify a whine from an older save or whose happiness has fallen."""
+    rearm = R.CALL_THRESHOLDS["happiness"][1]
+    if state.happiness >= max(rearm, R.FAKE_CALL_MIN_HAPPINESS):
+        return "fake"
+    if state.happiness < rearm and "happiness" not in state.latched:
+        return "happiness"
+    return None
+
+
+def _recheck_whine(state: PetState, now: float, events: list[Event]) -> None:
+    if state.call is None or state.call.reason != "fake":
+        return
+    reason = _whine_reason(state)
+    if reason == "fake":
+        return
+    if reason == "happiness":
+        _start_call(state, reason, now, events)
+    else:
+        state.call = None
+        events.append({"type": "call_settled"})
+
+
+def happiness_call(state: PetState) -> Call | None:
+    """An open request for company, including an older low-happiness whine."""
+    call = state.call
+    if call and (
+        call.reason == "happiness"
+        or (call.reason == "fake" and _whine_reason(state) == "happiness")
+    ):
+        return call
+    return None
 
 
 # --- Traits -----------------------------------------------------------------
@@ -2288,7 +2401,12 @@ def _sitter_settle_call(state: PetState, t: float, events: list[Event]) -> None:
 def _start_call(
     state: PetState, reason: str, t: float, events: list[Event], recall: bool = False
 ) -> None:
-    state.call = Call(reason, t, t + R.CALL_WINDOW_MINUTES * 60, recall)
+    window = (
+        R.POOP_REPLY_MINUTES
+        if reason == "dirty" and not recall
+        else R.CALL_WINDOW_MINUTES
+    )
+    state.call = Call(reason, t, t + window * 60, recall)
     # A fake call looks like a plea to play from outside; the status screen
     # (happiness is fine) is how a player catches it.
     event: Event = {
@@ -2557,7 +2675,7 @@ def egg_trait(state: PetState, rng: random.Random) -> tuple[str, int] | None:
 
 
 def lay_egg(
-    state: PetState, now: float, rng: random.Random
+    state: PetState, now: float, rng: random.Random, ref: str | None = None
 ) -> tuple[PetState, list[Event]]:
     """The adult retires to the journal and leaves an egg with one of its traits."""
     if not can_lay_egg(state):
@@ -2577,6 +2695,8 @@ def lay_egg(
         "personality": state.personality,
         "games": game_counts(state),
     }
+    if keepsake := signature_keepsake(state, ref):
+        record["keepsake"] = keepsake
     egg = PetState.new(state.name, now)
     egg.generation = state.generation + 1
     egg.raised = list(state.raised)
@@ -2590,6 +2710,7 @@ def lay_egg(
     egg.unknown.pop("outing", None)
     egg.unknown.pop("shore_crab", None)
     egg.unknown.pop("habitat", None)
+    egg.unknown.pop("activity_marks", None)
     egg.unknown.pop("together", None)
     egg.unknown.pop("family_bedtime", None)
     egg.unknown.pop("household_hop", None)
@@ -2598,6 +2719,7 @@ def lay_egg(
     # The device's: the day's visit (a new world's egg makes it no visit, as
     # its world no longer matches) and the collection, across generations.
     egg.visit = copy.deepcopy(state.visit)
+    egg.visit_replay = copy.deepcopy(state.visit_replay)
     egg.collection = copy.deepcopy(state.collection)
     egg.after_rain = copy.deepcopy(state.after_rain)  # its snail's credit too (7b)
     # Finds wait in the basket, even across a world change; the egg can't roll,
@@ -2723,6 +2845,11 @@ def _answer_request(
     return OK
 
 
+def food_full(state: PetState) -> bool:
+    """Whether the pet will refuse food because it is full."""
+    return state.hunger >= R.FEED_FULL_AT
+
+
 def _do_action(
     state: PetState,
     action: str,
@@ -2736,8 +2863,9 @@ def _do_action(
     if state.asleep:
         return "asleep"
 
+    _recheck_whine(state, now, events)
     if action == "feed":
-        if state.hunger >= R.FEED_FULL_AT:
+        if food_full(state):
             return "full"
         portion = max(R.FEED_HUNGER, min(R.FEED_LARGE, R.FEED_FULL_AT - state.hunger))
         eaten = min(portion, 100.0 - state.hunger)
@@ -2748,7 +2876,7 @@ def _do_action(
         return OK
 
     if action == "snack":
-        if state.hunger >= R.FEED_FULL_AT:
+        if food_full(state):
             return "full"
         state.hunger = _clamp(state.hunger + R.SNACK_HUNGER)
         state.happiness = _clamp(state.happiness + R.SNACK_HAPPINESS)
@@ -2937,7 +3065,7 @@ def start_game(
     ):
         # Check the projected cost before changing either game or the open call.
         return {"result": "too_tired"}, events
-    _spoil_whine(state, events)
+    _spoil_whine(state, now, events)
     if game and other_dig:
         # Someone else's dig: put aside for them (free), as their ✕ would.
         end_game(state, game.kind, now, game.player)
@@ -3068,8 +3196,9 @@ def drop_game(
     return events
 
 
-def _spoil_whine(state: PetState, events: list[Event]) -> None:
+def _spoil_whine(state: PetState, now: float, events: list[Event]) -> None:
     """A game played for a fake call gives the whining what it wanted."""
+    _recheck_whine(state, now, events)
     if state.call is not None and state.call.reason == "fake":
         state.discipline = _clamp(state.discipline + R.PRAISE_WHINING_DISCIPLINE)
         state.call = None
@@ -3133,7 +3262,7 @@ def play_game(
     if refusal is None or (
         refusal == "too_tired" and game is not None and game.kind == kind
     ):
-        _spoil_whine(state, events)  # any game call that isn't refused
+        _spoil_whine(state, now, events)  # any game call that isn't refused
     if game is not None and state.asleep:
         events += drop_game(state, now, by)
         return {"result": "asleep"}, events
@@ -3729,6 +3858,22 @@ def credit_visit(state: PetState, now: float, world: str) -> bool:
     return True
 
 
+def night_visit_replay(
+    state: PetState, now: float, world: str
+) -> dict[str, Any] | None:
+    """The latest completed night window for a card-only replay."""
+    for visit in (live_visit(state, world), state.visit_replay):
+        if (
+            visit
+            and visit.get("world") == world
+            and visit.get("id")
+            and visit.get("hours") == "night"
+            and visit["until"] <= now < visit["until"] + R.VISIT_REPLAY_HOURS * 3600
+        ):
+            return visit
+    return None
+
+
 def daily_visit(
     state: PetState,
     now: float,
@@ -3764,11 +3909,19 @@ def daily_visit(
         # (a bad RTC before NTP, a snapshot). Nobody saw it: dropped, not
         # credited (that would date a first meeting in the future), and today's
         # is picked.
-    who = visit_turn(today, pet_id, len(visitors))
+    if (
+        visit
+        and visit.get("id")
+        and visit.get("credited")
+        and visit.get("hours") == "night"
+    ):
+        state.visit_replay = visit
+    regular = [v for v in visitors if not v.get("rain_only")]
+    who = visit_turn(today, pet_id, len(regular))
     if who is None:
         state.visit = {"day": today, "world": world, "id": None}
         return True
-    guest = visitors[who]
+    guest = regular[who]
     hours = "night" if guest.get("hours") == "night" else "day"
     if hours == "night":
         start = rng.choice(R.VISIT_NIGHT_STARTS)
@@ -3824,8 +3977,8 @@ def credit_after_rain(
     state: PetState, now: float, world: str, visitors: list[dict[str, Any]]
 ) -> bool:
     """At its window's end the snail joins the collection, seen or not, as a
-    visit does, but only in a world whose roster has it (woodland: the other
-    collection pages have no snail). Never overwrites a first meeting's day.
+    visit does, on its own world's collection page. A roster without a snail
+    skips the credit. Never overwrites a first meeting's day.
     True if the save changed."""
     rain = state.after_rain
     if (
@@ -4683,6 +4836,37 @@ def _resolve_call(
         events.append({"type": "call_answered", "reason": call.reason})
 
 
+def comfort_call(state: PetState, now: float, call: Call) -> tuple[bool, list[Event]]:
+    """Keep a lonely pet company, even when it needs to rest next."""
+    if (
+        call.deadline <= now
+        or state.asleep
+        or state.resting
+        or state.lights_out
+        or state.sick
+        or life_stage(state) == "egg"
+        or (
+            state.call is not call
+            and (
+                state.call is None
+                or state.call.reason not in ("energy", "happiness")
+                or state.call.started != now
+            )
+        )
+    ):
+        return False, []
+    # Reaching only the call threshold would ask again on the next tick.
+    # Give the usual play lift and take even a very lonely pet out of the
+    # lonely range, without spending energy or granting a game reward.
+    _, rearm = R.CALL_THRESHOLDS["happiness"]
+    state.happiness = _clamp(max(rearm, state.happiness + R.PLAY_HAPPINESS))
+    events: list[Event] = []
+    if state.call is call and call.reason == "fake":
+        call.reason = "happiness"
+    _resolve_call(state, now, events, raised=True)
+    return True, events
+
+
 def set_lights_out(
     state: PetState, on: bool, now: float, settings: Settings
 ) -> list[Event]:
@@ -4861,6 +5045,7 @@ _CALL_REASONS = {
     "dirty": "it's getting stinky in here",
     "energy": "so tired... sleep time?",
     "happiness": "play with me?",
+    "fake": "play with me? *grin*",
 }
 
 _MOOD_REASONS = {
@@ -4880,8 +5065,11 @@ _MOOD_REASONS = {
 def _reason(state: PetState, current: str, drowsy: bool) -> tuple[str, str]:
     """The sentence for the mood, and its key."""
     if current == "calling" and state.call is not None:
-        # A whine publishes the key of a real happiness call.
-        reason = "happiness" if state.call.reason == "fake" else state.call.reason
+        reason = state.call.reason
+        if reason == "fake":
+            reason = _whine_reason(state)
+        if reason is None:
+            return _MOOD_REASONS["content"], "content"
         return _CALL_REASONS[reason], f"call_{reason}"
     if current == "sleepy":
         if drowsy:
