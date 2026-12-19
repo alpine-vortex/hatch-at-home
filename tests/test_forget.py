@@ -482,7 +482,9 @@ async def test_unloaded_pet_finishes_pending_erase_before_rejoining(
 
     monkeypatch.setattr(people, "forget", during_write)
     await client.send_json_auto_id({"type": "virtual_pet/forget_me"})
-    assert (await client.receive_json())["error"]["code"] == "erase_pending"
+    # Moss isn't running: its part waits for its setup, and the reply is a success
+    # (review 2026-12-19, slice C, lead 4).
+    assert (await client.receive_json())["success"]
     assert (
         not pip.runtime_data.state.dream_picks
         and not third.runtime_data.state.dream_picks
@@ -492,3 +494,66 @@ async def test_unloaded_pet_finishes_pending_erase_before_rejoining(
     assert not moss.runtime_data.state.dream_picks
     assert not people.pending_erasure("moss")
     assert not hass_storage[MOSS_KEY]["data"]["dream_picks"]
+
+
+async def test_disabled_pet_is_forgotten_when_it_comes_back(
+    hass, hass_storage, hass_ws_client
+):
+    """Review 2026-12-19, slice C, lead 4: a disabled pet can't be reloaded, so
+    "reload them and try again" could never come true and the card kept the
+    person's local data (their typed words among them). Its part is queued and
+    done before it runs again (async_setup_entry), so the reply is a success."""
+    from homeassistant.config_entries import ConfigEntryDisabler
+
+    ada, token = await a_user(hass)
+    now = dt_util.utcnow().timestamp()
+    hass_storage[STORE_KEY] = hatched_pet(now)
+    pip = await setup(hass)
+    moss = await add_moss(hass)
+    for entry in (pip, moss):
+        entry.runtime_data.state.dream_picks = [
+            {"user": ada.id, "pick": "sea", "at": now}
+        ]
+        await entry.runtime_data.async_save_now()
+    people = pip.runtime_data.people
+    assert await hass.config_entries.async_set_disabled_by(
+        moss.entry_id, ConfigEntryDisabler.USER
+    )
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass, token)
+    await client.send_json_auto_id({"type": "virtual_pet/forget_me"})
+    assert (await client.receive_json())["success"]
+    assert not pip.runtime_data.state.dream_picks
+    assert people.pending_erasure("moss") == (ada.id,)
+    assert hass_storage[PEOPLE_KEY]["data"]["pending_erasure"] == {"moss": [ada.id]}
+    assert await hass.config_entries.async_set_disabled_by(moss.entry_id, None)
+    await hass.async_block_till_done()
+    assert not moss.runtime_data.state.dream_picks
+    assert not people.pending_erasure("moss")
+    assert not hass_storage[MOSS_KEY]["data"]["dream_picks"]
+
+
+async def test_a_loaded_pet_that_fails_still_says_erase_pending(
+    hass, hass_storage, hass_ws_client, monkeypatch
+):
+    """Only a pet that is running and failed to save keeps the retry reply, even
+    with a disabled pet beside it."""
+    from homeassistant.config_entries import ConfigEntryDisabler
+
+    ada, token = await a_user(hass)
+    now = dt_util.utcnow().timestamp()
+    hass_storage[STORE_KEY] = hatched_pet(now)
+    pip = await setup(hass)
+    moss = await add_moss(hass)
+    assert await hass.config_entries.async_set_disabled_by(
+        moss.entry_id, ConfigEntryDisabler.USER
+    )
+    await hass.async_block_till_done()
+
+    async def fail(*args):
+        raise OSError("synthetic write failure")
+
+    monkeypatch.setattr(pip.runtime_data.store, "async_save_required", fail)
+    client = await hass_ws_client(hass, token)
+    await client.send_json_auto_id({"type": "virtual_pet/forget_me"})
+    assert (await client.receive_json())["error"]["code"] == "erase_pending"

@@ -924,7 +924,14 @@ async def websocket_forget_me(
                 if pets.get(entry_id) is pet:
                     people.finish_erasure(entry_id, user)
             await people.async_save_now()
-            if any(user in people.pending_erasure(key) for key in entries):
+            # A pet that isn't running (disabled, unloaded, failed to set up) keeps
+            # its part queued, and saved: async_setup_entry finishes it before the
+            # pet runs again, async_remove_entry drops it. Only a running pet that
+            # failed is worth a retry.
+            if any(
+                user in people.pending_erasure(key) and pets.get(key) is not None
+                for key in entries
+            ):
                 raise OSError("Pending pet erasure")
     except Exception:
         connection.send_error(
