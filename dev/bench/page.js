@@ -191,6 +191,17 @@
           return JSON.parse(JSON.stringify(shot.memory));
         }
         if (msg.type === "virtual_pet/memory_forget") return { forgot: 1 };
+        // A new shell (plan world-pick): `shellWorlds` is shell_worlds' answer (default: every
+        // world of the bench, the pet's own used); add_shell answers `addShell` (an error code) or a name.
+        if (msg.type === "virtual_pet/shell_worlds") {
+          if (shot.shellWorlds === "error") throw { code: "unknown_command" };
+          return { worlds: shot.shellWorlds || Object.entries(worlds).map(([id, w]) => ({
+            id, name: w.name || id, used: id === base0World, creatures: (w.roster || []).slice(0, 5).map((c) => c.replace(/^\w/, (x) => x.toUpperCase())) })) };
+        }
+        if (msg.type === "virtual_pet/add_shell") {
+          if (shot.addShell) throw { code: shot.addShell };
+          return { name: "Biscuit", pet: "bench-new" };
+        }
         // The name sheet (settings S3): `rename` is an error code the server would answer with.
         if (msg.type === "virtual_pet/rename") {
           if (shot.rename) throw { code: shot.rename };
@@ -1302,9 +1313,22 @@
     if (shot.glassMark) glassMarkShot(card, cur, shot);
     if (shot.costume) await dress(card, cur, shot.costume);
     if (shot.partyDay) await partyDayShot(card, cur, shot.partyDay);
-    if (["status", "settings", "picker"].includes(shot.view)) root.querySelector(".statusbtn").click();
-    if (shot.view === "settings" || shot.view === "picker") root.querySelector(".gear").click();
-    if (shot.view === "lay") cur.request.click(); // settings S2: the lay sheet opens
+    if (["status", "settings", "picker", "addshell"].includes(shot.view)) root.querySelector(".statusbtn").click();
+    if (["settings", "picker", "addshell"].includes(shot.view)) root.querySelector(".gear").click();
+    // A new shell's sheet (plan world-pick): the worlds as shell_worlds answers; `addWorld` taps one.
+    if (shot.view === "addshell") {
+      root.querySelector(".addshell").click();
+      for (let i = 0; i < 50 && !root.querySelector(".addworld"); i++) await new Promise((r) => setTimeout(r, 10));
+      await settled(card);
+      if (shot.addWorld) {
+        root.querySelector(`.addworld[data-world="${shot.addWorld}"]`).click();
+        await settled(card);
+      }
+    }
+    if (shot.view === "lay") { // settings S2: the lay sheet opens; an admin's world select fills in (world-pick W3)
+      cur.request.click();
+      for (let i = 0; i < 50 && shot.admin !== false && !root.querySelector(".layworldpick"); i++) await new Promise((r) => setTimeout(r, 10));
+    }
     // Settings S3: the name sheet, opened as a lay that hatched a new egg opens it. `nameText` is what
     // is typed in the field; `rename` an error code the fake server answers a tap on "name it" with.
     if (shot.view === "name") {

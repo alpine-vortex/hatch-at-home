@@ -460,6 +460,11 @@ up to four parts, in this order:
     close enough bond); otherwise from the pet you're closest to, as before. An admin
     gets one more row, "shared screens open on <pet>": the household's pick, where
     every shared screen opens. It is no one's, so "forget my data" leaves it.
+    An admin (not on a shared screen) also gets "add a shell ›": a sheet of the
+    ready worlds, the ones no pet here lives in first, each with its creatures. A
+    tap adds a fresh egg in that world, named and set up as Home Assistant's own
+    "add" would, and the sheet says it is on the shelf (or, on a card with a pet
+    list, to add it there).
   - **for the pet** (or **for** its name): "notices", the kinds of thing the house
     shows the pet (weather, lights, tv, music, chores, fireplace, heater, fan, robot, doorbell, machines, moon; the moon always
     shows); an admin also gets "connect more ›", which opens the pet's own page in
@@ -468,7 +473,10 @@ up to four parts, in this order:
     language and settings. It is the pet's own schedule, not a person's, so a shared
     screen shows it too. Then "resting", the pet's resting switch with what it means
     (see *Resting* under *How the pet works*); a shared screen shows whether it's on,
-    with no switch, and an egg has no row. Then the pet's "shell" row, see below. An
+    with no switch, and an egg has no row. With three hatched pets or more (or while
+    it is on), "take turns resting" follows: off, every night or when you choose
+    (see *Taking turns* under *Resting*); a tap moves to the next, and a shared
+    screen shows it with no button. Then the pet's "shell" row, see below. An
     older server shows no bedtime or resting row.
   - **shared screen**, at the foot: its switch, a note ("a family tablet? give it its
     own login, and we'll make friends ♥"), and for an admin (not on a shared screen) a
@@ -974,8 +982,8 @@ and its misses as they were until it wakes. While it rests:
 - nothing lowers its needs by itself, it makes no hunger, happiness, energy or
   pretend calls, misses nothing, can't fall ill, and doesn't poop;
 - **aging pauses**: it doesn't grow up, an adult can't lay its egg (wake it first),
-  and there is no birthday party; when it wakes, its hatch day moves on by the whole
-  days it rested, so its years are the time it lived;
+  and there is no birthday party; when it wakes, its hatch day moves on by the days
+  it rested (part-days add up across rests), so its years are the time it lived;
 - its day and night go on (bedtime, the morning, naps, the lights-out switch), and
   you can still visit, feed, play, give medicine (a sick pet may rest: it stays sick
   until medicine, and its health holds), play games and link it; visitors and finds
@@ -986,8 +994,8 @@ Care still counts: a lot of play spends energy, so a pet may wake below a call
 level and ask at once, as it would anyway. A sick pet, or one with an old poop, asks
 about that on waking. Otherwise waking ("good stretch! i'm back ♪") brings no calls
 for hours. Resting wins over the sitter: its needs are held, so the sitter has
-nothing to do, and resting carries on when someone comes home. Every pet may rest at once (a holiday automation can flip
-the switches); nothing wakes it by itself. An egg can't rest, because it would never
+nothing to do, and resting carries on when someone comes home. Every pet may rest at once with take turns off (a holiday automation can flip
+the switches); nothing wakes it by itself, unless take turns is on (below). An egg can't rest, because it would never
 hatch.
 
 The first time you pick which pet your card opens on, and you have other pets that
@@ -996,6 +1004,40 @@ on for the other pets on that card; "not now" leaves them as they are. It asks u
 you answer, then not again ("Forget my data" starts it fresh). Resting pets won't
 get any hungrier and don't grow up until they're back, and anyone can wake one from
 its own settings.
+
+#### Taking turns
+
+With three pets or more, the household can keep **two pets up at a time** and let
+the others rest, so a new shell adds variety without adding care. In settings,
+"take turns resting" has three modes (anyone signed in may change it, like the
+resting switch):
+
+- **off**: each pet's resting switch is its own. This is where a home starts.
+- **every night**: at 04:00, inside the night, the pets resting longest wake and
+  the pets up longest rest. With three pets, each one rests one day in three.
+- **when you choose**: the line-up stays until someone swaps.
+
+It switches itself on, "when you choose", the moment a home's third pet hatches
+(so a new shell's arrival rests one pet, and nothing else changes), once: not if
+anyone has picked a mode before, and not in a home that already had three hatched
+pets when it updated to this version.
+
+A resting pet's screen shows a **wake ☀** button beside "resting ☁" (not on a
+shared screen, and not while it sleeps or is sick): one tap wakes it, the same as
+its resting switch, so with take turns on the pet up longest rests instead.
+
+In both modes on, flipping a resting switch (in settings or `switch.<pet>_resting`)
+is a swap: waking a resting pet rests the one up longest, and resting one wakes
+the one resting longest. Turning take turns on rests the pets up longest at once
+(the first pets set up, on a tie); turning it off leaves every pet as it is. An
+egg can't rest and doesn't count, so a new shell's first half hour has three pets
+up; then they stay up until the next turn (the next night, or with "when you
+choose" the next swap), when the newly hatched pet stays up and one of the
+others rests. With two pets left (one removed), both are up at once. A pet
+woken by the night's turn says nothing while it sleeps. A turn missed while Home Assistant was down
+comes once on the way back, not once per night. While it is on, the card doesn't
+offer to rest the others. Each pet grows up more slowly, since resting pauses
+growing up: about two days in three with three pets.
 
 All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
 
@@ -1232,7 +1274,9 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
 - **Generations:** a week into adulthood, a well, active pet offers "lay an egg?".
   **Retire & replace** sends the adult to the journal and puts the egg in its shell.
   **Hatch in a separate shell** keeps the adult active and adds an egg as another
-  Home Assistant device. A Home Assistant admin can add the shell. **Cancel** closes
+  Home Assistant device. A Home Assistant admin can add the shell, and picks its
+  world under it ("the separate shell hatches in", the parent's next world first);
+  in another world the hatchling is a surprise of that world. **Cancel** closes
   the sheet without laying an egg or saving its hatchling pick. Either egg can
   inherit one of the parent's traits. The new shell appears on cards that show all
   pets. If the card has a pet list, add the new companion to it in the card editor.

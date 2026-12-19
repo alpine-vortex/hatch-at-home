@@ -97,6 +97,7 @@ _FLOATS = {
     "last_excite": 0.0,
     "last_recall_at": 0.0,
     "sitter_served": 0.0,
+    "rest_carry": 0.0,
     "discipline_sum": 0.0,
     "wellbeing_sum": 0.0,
     **{key: 0.0 for key in UPBRINGING_TIMES},
@@ -104,6 +105,7 @@ _FLOATS = {
 _RANGES = {
     "age_hours": (0.0, math.inf),
     "sitter_served": (0.0, math.inf),  # a stamp ahead of now is clamped at use
+    "rest_carry": (0.0, 86400.0),
     **{s: (0.0, 100.0) for s in STATS},
     "discipline_sum": (0.0, math.inf),
     "wellbeing_sum": (0.0, math.inf),
@@ -757,6 +759,9 @@ class PetState:
     # go on. Never an egg. rest_since: when it began (the birthday's shift).
     resting: bool = False
     rest_since: float | None = None
+    # Rested seconds short of a whole day, carried to the next rest so short
+    # rests move the birthday too (plan take-turns, T1). 0 to a day.
+    rest_carry: float = 0.0
     # The last rest that refilled and settled (owner 2026-11-02, R1-1): once per
     # R.REST_REFILL_HOURS. None (an old save, or never): the next one may.
     last_rest_refill_at: float | None = None
@@ -1435,8 +1440,11 @@ def set_resting(state: PetState, on: bool, now: float) -> tuple[str, list[Event]
         state.last_updated = now
         if state.rest_since is not None and state.hatched_on:
             # Its years are the time it lived: the birthday moves by the whole
-            # days it rested (plan §3.3, S4).
-            days = int(max(0.0, now - state.rest_since) // 86400)
+            # days it rested (plan §3.3, S4), counting the part-days of earlier
+            # rests (take-turns T1): a nightly turn is often a second under a day.
+            rested = state.rest_carry + max(0.0, now - state.rest_since)
+            days = int(rested // 86400)
+            state.rest_carry = rested - days * 86400
             if days:
                 born = date.fromisoformat(state.hatched_on) + timedelta(days=days)
                 state.hatched_on = born.isoformat()

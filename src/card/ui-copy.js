@@ -692,6 +692,7 @@ const SITTER_NOTE = Object.freeze({
 const SITTER_BLIND = Object.freeze({ blind: true });
 const REST_DAYDREAM_ODDS = 0.25; // a resting pet's hello is "i was just daydreaming" this often
 const REST_HELP = (name) => `${name} won't get any hungrier, and doesn't grow up until it's back. Visit any time.`;
+const WAKE_PILL = { text: "wake ☀", aria: (name) => `wake ${name}`, failed: "hm, i'm a bit sleepy. try once more?" };
 function restLabel(flags, { asleep = false, egg = false } = {}) {
   if (!Array.isArray(flags) || !flags.includes("resting") || asleep || egg) return "";
   return flags.includes("sick") ? "" : REST_LABEL;
@@ -718,6 +719,44 @@ function restRow(on, shared, name) {
     : `<span><button class="bell resting" aria-label="resting: ${on ? "on" : "off"}, change" aria-pressed="${on}">${on ? "on" : "off"}</button></span>`;
   return `<div class="row srow restrow"><span>resting</span>${value}</div>
       <div class="shellnote restnote">${REST_HELP(escape(name))}</div>`;
+}
+// A new shell from the card (docs/plan-2026-12-19-world-pick.md): admins pick its world.
+const ADD_SHELL_COPY = {
+  link: "add a shell ›",
+  heading: "a new shell",
+  help: "Pick its world. A new egg joins the shelf.",
+  loading: "finding the worlds…",
+  have: "you have one",
+  adding: "adding the new shell…",
+  done: (name) => `${name} is on the shelf ♥ swipe to say hi.`,
+  doneFiltered: (name) => `${name} is in the house ♥ edit this card’s pet list to show it.`,
+  pending: "nearly there. give it a moment.",
+  // The lay sheet's separate shell (W3): its world, the parent's next one first.
+  layWorld: "the separate shell hatches in",
+  laySurprise: "a creature of that world, as a surprise.",
+  filtered: "edit this card’s pet list to show it.",
+  aria: (world, creatures) => `${world}: ${creatures}`,
+};
+// Take turns resting (docs/plan-2026-12-19-take-turns.md): the household's, one row under
+// resting with three hatched pets or more, or while it is on. A tap moves to the next mode;
+// read-only on a shared screen. Quiet copy: no count of rest days, nothing owed.
+const TURNS_MODES = ["off", "night", "choose"];
+const TURNS_COPY = {
+  label: "take turns resting",
+  off: "off",
+  night: "every night",
+  choose: "when you choose",
+  help: "Two pets are up at a time and the others rest. Wake one to swap.",
+  helpOff: "Keep two pets up at a time and let the others rest, swapping every night or when you choose.",
+};
+function turnsRow(mode, shared) {
+  const m = TURNS_MODES.includes(mode) ? mode : "off";
+  const text = TURNS_COPY[m];
+  const value = shared
+    ? `<span class="turnsro">${text}</span>`
+    : `<span><button class="bell turns" data-mode="${m}" aria-label="${TURNS_COPY.label}: ${text}, change">${text}</button></span>`;
+  return `<div class="row srow turnsrow"><span>${TURNS_COPY.label}</span>${value}</div>
+      <div class="shellnote turnsnote">${m === "off" ? TURNS_COPY.helpOff : TURNS_COPY.help}</div>`;
 }
 // "remember me" (memory plan M1a; first-mate copy 2026-11-02): the person's memory switch,
 // on their own screen only. Off erases, so it takes the two-tap confirm (armed: "sure?").

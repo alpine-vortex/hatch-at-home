@@ -57,7 +57,9 @@ class HatchPetCardStatus extends HatchPetCardMoment {
     }
     if (s.settings) {
       if (s.picker && !this._shellPickable(s)) this._closePicker(s);
-      if (s.picker) this._renderPicker(s);
+      if (s.addShell && (sharedScreen() || this._hass.user?.is_admin !== true)) this._closeAddShell(s);
+      if (s.addShell) this._renderAddShell(s); // a new shell (plan world-pick)
+      else if (s.picker) this._renderPicker(s);
       else this._renderSettings(s);
       return;
     }
@@ -336,18 +338,25 @@ class HatchPetCardStatus extends HatchPetCardMoment {
     const restOn = restEnt?.state === "on";
     const resting = restEnt && (restOn || this._state(s, "sensor.life_stage")?.state !== "egg")
       ? restRow(restOn, sharedScreen(), this._linkName(s)) : "";
-    const shellRows = !hasShell && !notices && !bedtime && !resting ? ""
+    // Take turns resting (plan take-turns): the household's, with three hatched pets or more,
+    // or while it is on. An older server sends no `turns`.
+    const turnsView = s.house?.turns;
+    const turns = turnsView && (TURNS_MODES.includes(turnsView.mode) && turnsView.mode !== "off" || turnsView.pets >= 3)
+      ? turnsRow(turnsView.mode, sharedScreen()) : "";
+    const shellRows = !hasShell && !notices && !bedtime && !resting && !turns ? ""
       : sharedScreen()
         ? `<div class="sec">for the pet</div>
       ${notices}
       ${bedtime}
       ${resting}
+      ${turns}
       ${hasShell ? `${row(null, "shell", `<span class="shellro">${shellSwatch}${shellName}</span>`)}
       <div class="shellnote">ask a grown-up to change it</div>` : ""}`
         : `<div class="sec">for ${escape(this._linkName(s))}</div>
       ${notices}
       ${bedtime}
       ${resting}
+      ${turns}
       ${hasShell ? row(null, "shell", `<span><button class="bell shellrow" aria-label="shell: ${shellName}, change">${shellSwatch}${shellName}</button></span>`) : ""}`;
     // The pet this person's card opens on (favourite §5.3), with 2+ pets, on their own screen,
     // once the channel has said: no ranking word, just where the card opens. An admin also
@@ -389,6 +398,7 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       ${sharedScreen() ? "" : row(null, "baby talk", `<span><button class="bell babytalk" aria-label="baby talk: simpler words while a pet is a baby or child" aria-pressed="${babyTalk(this._hass.user?.id)}">${babyTalk(this._hass.user?.id) ? "on" : "off"}</button></span>`)}
       ${favRows}
       ${openOn}
+      ${this._hass.user?.is_admin === true && !sharedScreen() ? `<button class="wlink addshell">${ADD_SHELL_COPY.link}</button>` : ""}
       ${sharedScreen() ? "" : row(null, "my data", forgetButton("forgetme", "forget_me", "forget my data: your birthday, answers and settings for every pet; your bonds stay"))}
       ${shellRows}
       <div class="sec">shared screen</div>
@@ -431,6 +441,20 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       if (button.classList.contains("pending")) return; // a call is in flight (F3)
       this._tapped(button);
       this._setResting(s, button.getAttribute("aria-pressed") !== "true", button);
+    });
+    s.status.querySelector(".addshell")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this._tapped(e.currentTarget);
+      this._openAddShell(s);
+      s.status.querySelector(".aback")?.focus({ preventScroll: true });
+    });
+    s.status.querySelector(".bell.turns")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const button = e.currentTarget;
+      if (button.classList.contains("pending")) return; // a call is in flight
+      this._tapped(button);
+      const now = TURNS_MODES.indexOf(button.getAttribute("data-mode"));
+      this._setTurns(s, TURNS_MODES[(now + 1) % TURNS_MODES.length], button);
     });
     for (const [cls, rest] of [["restthem", true], ["restnot", false]]) {
       s.status.querySelector(`.bell.${cls}`)?.addEventListener("click", (e) => {

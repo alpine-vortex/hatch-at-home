@@ -186,11 +186,96 @@ class HatchPetCardSheets extends HatchPetCardStatus {
       e.stopPropagation(); // the screen behind would close the status
       this._tapped(e.currentTarget);
       s.settings = true;
+      s.addShell = null; // the settings sheet opens on itself
       this._renderStatus(s, this._state(s, "sensor.last_care")?.attributes.log || []);
       s.status.scrollTop = 0; // a new view starts at its top
       this._wipe(s);
       s.status.querySelector(".sback")?.focus({ preventScroll: true });
     });
+  }
+
+  // --- A new shell (plan world-pick W2): admins pick its world in settings ----------------
+
+  // Open the sheet, then ask the server for the ready worlds (an admin's command).
+  _openAddShell(s) {
+    const sheet = s.addShell = { worlds: null, busy: false, done: null, note: "" };
+    this._renderStatus(s, []);
+    s.status.scrollTop = 0;
+    this._hass.callWS({ type: "virtual_pet/shell_worlds" }).then((reply) => {
+      if (s.addShell !== sheet) return; // closed, or opened afresh
+      sheet.worlds = Array.isArray(reply?.worlds) ? reply.worlds : [];
+    }).catch(() => {
+      if (s.addShell !== sheet) return;
+      sheet.worlds = [];
+      sheet.note = SETTINGS_AGAIN.failed;
+    }).finally(() => {
+      if (s.addShell === sheet && s.settings) this._renderStatus(s, []);
+    });
+  }
+
+  _closeAddShell(s) {
+    s.addShell = null;
+  }
+
+  // The worlds, the ones no pet here has first (catalog order otherwise), each with its
+  // creatures. One tap adds; a done sheet says where the egg went.
+  _renderAddShell(s) {
+    const sheet = s.addShell;
+    const C = ADD_SHELL_COPY;
+    const worlds = [...(sheet.worlds || [])].sort((a, b) => Number(!!a.used) - Number(!!b.used));
+    const off = sheet.busy ? ' aria-disabled="true"' : "";
+    const list = sheet.done || !sheet.worlds ? "" : worlds.map((w) => {
+      const creatures = (w.creatures || []).join(", ").toLowerCase();
+      const sub = `${w.used ? `${C.have} · ` : ""}${creatures}`;
+      return `<button class="bell addworld" data-world="${escape(w.id)}"${off} aria-label="${escape(C.aria(w.name, sub))}">
+        <span class="wname">${escape(w.name)}</span><span class="shellnote">${escape(sub)}</span></button>`;
+    }).join("");
+    const message = sheet.done ? (this._hasPetFilter() ? C.doneFiltered : C.done)(escape(sheet.done)) : sheet.busy ? C.adding : !sheet.worlds ? C.loading : escape(sheet.note || "");
+    const html = `
+      <div class="shead"><button class="sback aback" aria-label="back to settings">‹ settings</button></div>
+      <div class="sec">${C.heading}</div>
+      ${sheet.done ? "" : `<div class="shellnote">${C.help}</div>`}
+      <div class="addmsg" role="status" aria-live="polite">${message}</div>
+      <div class="worldlist">${list}</div>`;
+    if (!this._setStatus(s, html)) return;
+    s.status.querySelectorAll(".sec, .shead, .shellnote, .addmsg").forEach((h) => h.addEventListener("click", (e) => e.stopPropagation()));
+    s.status.querySelector(".aback").addEventListener("click", (e) => {
+      e.stopPropagation();
+      this._tapped(e.currentTarget);
+      this._closeAddShell(s);
+      this._renderStatus(s, this._state(s, "sensor.last_care")?.attributes.log || []);
+      s.status.querySelector(".addshell")?.focus({ preventScroll: true });
+    });
+    s.status.querySelectorAll(".addworld").forEach((b) => b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (sheet.busy) return;
+      this._tapped(b);
+      this._addShell(s, b.getAttribute("data-world"));
+    }));
+  }
+
+  // One tap adds the egg. A retry of the same world reuses its request id, so a reply lost
+  // on the way back finds the shell the first try made instead of making two.
+  async _addShell(s, world) {
+    const sheet = s.addShell;
+    if (!sheet || sheet.busy) return;
+    if (sheet.requestFor !== world) {
+      sheet.requestFor = world;
+      sheet.requestId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, "0")).join("");
+    }
+    sheet.busy = true;
+    sheet.note = "";
+    this._renderStatus(s, []);
+    try {
+      const reply = await this._hass.callWS({ type: "virtual_pet/add_shell", world, request_id: sheet.requestId });
+      sheet.done = reply?.name || "the new egg";
+      sheet.requestFor = sheet.requestId = null;
+    } catch (err) {
+      sheet.note = err?.code === "egg_pending" ? ADD_SHELL_COPY.pending : SETTINGS_AGAIN.failed;
+    } finally {
+      sheet.busy = false;
+      if (s.addShell === sheet && s.settings) this._renderStatus(s, []);
+    }
   }
 
   // --- The lay sheet (plan-2026-11-02-settings-setup S2) ------------------------------
@@ -229,11 +314,30 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     return onceEver(`eggcoming-${s.ids?.device}-${generation}`) ? SETUP_COPY.eggComing(choice.name) : null;
   }
 
+  // The separate shell's worlds (plan world-pick W3): an admin's list, as the "add a shell"
+  // sheet asks for it. An older server answers nothing useful: the shell keeps the parent's world.
+  _layWorlds(s, draft) {
+    this._hass.callWS({ type: "virtual_pet/shell_worlds" }).then((reply) => {
+      if (s.layDraft !== draft || !Array.isArray(reply?.worlds)) return;
+      draft.worlds = reply.worlds;
+      if (s.laySheet && !s.layBusy) this._renderLaySheet(s);
+    }).catch(() => {});
+  }
+
+  // The world the parent's next egg hatches in (its own, or the one set in HA), as _eggOffer reads it.
+  _layHome(s) {
+    const stage = this._state(s, "sensor.life_stage")?.attributes;
+    return (stage?.next_world
+      ? Object.keys(this._worlds || {}).find((k) => this._worlds[k]?.name === stage.next_world)
+      : stage?.world) || s.worldKey;
+  }
+
   // Open the lay sheet in the status box (a status already up is redrawn as the sheet).
   _openLay(s) {
     if (s.laySheet || s.layBusy) return;
     s.confirm = null;
     s.layDraft = { generation: this._state(s, "sensor.life_stage")?.attributes.generation, opened: Date.now() };
+    if (this._hass.user?.is_admin === true) this._layWorlds(s, s.layDraft); // the separate shell's world (W3)
     s.statusHtml = null;
     s.screen.classList.remove("show-status");
     this._toggleStatus(s, true);
@@ -286,6 +390,15 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     const retireFine = [made && LAY_FINE.kept(made.toLowerCase()),
       room ? LAY_FINE.startsOver : LAY_FINE.startsOverBare].filter(Boolean).join(" ");
     const separateFine = room ? LAY_FINE.separateKeeps : LAY_FINE.separateKeepsBare;
+    // The separate shell's world (W3): admins, once the worlds are known, with more than one.
+    const home = this._layHome(s);
+    const worldNow = draft.world || home;
+    const worldPick = admin && !draft.done && draft.worlds?.length > 1
+      ? `<label class="laychoice layworld">${ADD_SHELL_COPY.layWorld}
+        <select class="layworldpick"${s.layBusy ? " disabled" : ""}>
+          ${draft.worlds.map((w) => `<option value="${escape(w.id)}"${w.id === worldNow ? " selected" : ""}>${escape(String(w.name).toLowerCase())}</option>`).join("")}
+        </select></label>${worldNow !== home ? `<div class="shellnote layworldnote">${ADD_SHELL_COPY.laySurprise}</div>` : ""}`
+      : "";
     const html = `
       <div class="shead layhead"><div class="sec">${SETUP_COPY.laySheetHeading}</div>
         <button class="sback layback">${closeLabel}</button></div>
@@ -302,6 +415,7 @@ class HatchPetCardSheets extends HatchPetCardStatus {
           ${admin ? `<span class="shellnote layshort" aria-hidden="true">${SETUP_COPY.laySeparateShort}</span>` : ""}</button>
       </div>
       <div class="shellnote layfine" id="lay-separate-fine">${separateFine}</div>
+      ${worldPick}
       ${offer?.offered.length ? `<label class="laychoice">${SETUP_COPY.layPrompt}
         <select class="laypick"${s.layBusy ? " disabled" : ""}>
           ${offer.outside ? option("#outside", SETUP_COPY.layOutside) : ""}
@@ -323,6 +437,15 @@ class HatchPetCardSheets extends HatchPetCardStatus {
         this._closeLay(s);
         this._card.querySelector(".statusbtn")?.focus({ preventScroll: true });
       });
+      s.status.querySelector(".layworldpick")?.addEventListener("change", (e) => {
+        e.stopPropagation();
+        const value = e.currentTarget.value;
+        draft.world = value === this._layHome(s) ? undefined : value;
+        if (!s.layBusy) draft.requestId = undefined; // another world is another shell
+        this._renderLaySheet(s);
+        s.status.querySelector(".layworldpick")?.focus({ preventScroll: true });
+      });
+      s.status.querySelector(".layworldpick")?.addEventListener("click", (e) => e.stopPropagation());
       s.status.querySelector(".laypick")?.addEventListener("change", (e) => {
         draft.pick = e.currentTarget.value;
       });
@@ -364,7 +487,7 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     try {
       const result = await this._hass.callWS({
         type: "virtual_pet/lay_egg", entity_id: entity, generation: draft.generation, ...choice,
-        ...(separate ? { request_id: draft.requestId } : {}),
+        ...(separate ? { request_id: draft.requestId, ...(draft.world ? { world: draft.world } : {}) } : {}),
       });
       if (!isOpen()) return;
       if (separate) {
@@ -693,6 +816,47 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     }
   }
 
+  // The wake pill (plan take-turns): the resting switch off, as the settings row does. With take
+  // turns on the server swaps (the pet up longest rests). The switch's state hides the pill; the
+  // pet's "good stretch! i'm back" (rest_ended) is the answer. A failure says so on the screen.
+  async _wake(s) {
+    const id = s.ids?.["sensor.life_stage"];
+    if (!id) return;
+    s.wakepill.classList.add("pending");
+    try {
+      await this._hass.callWS({ type: "virtual_pet/rest", entity_id: id, enabled: false });
+    } catch (err) {
+      this._speak(s, WAKE_PILL.failed);
+    } finally {
+      s.wakepill.classList.remove("pending");
+    }
+  }
+
+  // Take turns resting (plan take-turns): the household's, so a websocket command anyone
+  // signed in may send. Shown at once on every slide; the channel's push confirms it (and
+  // redraws the note), a failure puts it back.
+  async _setTurns(s, mode, button) {
+    const slides = this._slides || [];
+    const before = slides.map((x) => x.house?.turns?.mode);
+    const show = (m) => {
+      button.setAttribute("data-mode", m);
+      button.setAttribute("aria-label", `${TURNS_COPY.label}: ${TURNS_COPY[m]}, change`);
+      button.textContent = TURNS_COPY[m];
+    };
+    button.classList.add("pending");
+    show(mode);
+    for (const x of slides) if (x.house?.turns) x.house.turns.mode = mode;
+    try {
+      await this._hass.callWS({ type: "virtual_pet/turns", mode });
+    } catch (err) {
+      slides.forEach((x, i) => { if (x.house?.turns) x.house.turns.mode = before[i]; });
+      show(before[slides.indexOf(s)] || "off");
+      this._statusMessage(s, SETTINGS_AGAIN.failed);
+    } finally {
+      button.classList.remove("pending");
+    }
+  }
+
   // The pet a card opens on (favourite §5.3): this person's ("me", one pet: setting it here
   // moves it from another), or, for an admin, where shared screens open ("house"). A
   // websocket command, off the event bus; the channel's push confirms it.
@@ -755,6 +919,7 @@ class HatchPetCardSheets extends HatchPetCardStatus {
   // a button answers it; leaving the sheet clears it and saves nothing (Q1).
   _offerRest(s, scope, enabled, before, hadFavourite) {
     if (scope !== "me") return;
+    if (s.house?.turns?.mode && s.house.turns.mode !== "off") return; // take turns rests them already
     if (!enabled || sharedScreen() || before.some((on) => on === true)) return;
     if (hadFavourite) return; // a favourite on a pet this card doesn't show: a move, not a first pick
     if (s.mine?.rest_offer !== false || (this._slides || []).some((x) => x.mine?.rest_offer === true)) return;

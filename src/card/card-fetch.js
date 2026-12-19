@@ -23,7 +23,7 @@ const FETCH_STYLE = `
     max-width: calc(100% - max(2px, 17% - 22px) - 52px);
   }
   .screen.fetching > .activity-panel { background: transparent; }
-  .screen.fetching > :is(.pet, .ghost, .perch, .drape, .sitter, .bubble, .awaylabel, .basket, .pat) {
+  .screen.fetching > :is(.pet, .ghost, .perch, .drape, .sitter, .bubble, .awaylabel, .wakepill, .basket, .pat) {
     visibility: hidden;
   }
   .screen .fetch-arena { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }

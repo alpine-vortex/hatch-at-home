@@ -60,6 +60,7 @@ from . import (
     shore_crab,
     tasting,
     together,
+    turns,
     wellbeing,
 )
 from .backup import (
@@ -1414,6 +1415,9 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             if moment is not None:
                 self._keep_moment(moment)
             self._to_channel(event, at, hushed)
+        if not simulated and any(e["type"] == "hatched" for e in events):
+            # The third pet hatched: take turns may switch itself on (plan take-turns).
+            self.hass.async_create_task(turns.async_hatched(self.hass))
         if shown := [e["type"] for e in events if not self._channel_only(e)]:
             self.debug["last_events"] = shown[-10:]
         if simulated or self.state is None:
@@ -3707,6 +3711,8 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         # Always present (None: nobody's away), so a card can tell no visit from
         # an older server that sends none.
         view["sitter"] = self._sitter_view()
+        # Always present: take turns resting, the household's (plan take-turns).
+        view["turns"] = turns.view(self.hass)
         if self.state is not None:
             view["gameplay"] = activity_support.view(self)
             if (wish := self._open_wish()) and wish["kind"] == "play":

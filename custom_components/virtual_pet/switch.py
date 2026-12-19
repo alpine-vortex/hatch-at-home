@@ -8,6 +8,7 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from . import turns
 from .const import LOGGER
 from .coordinator import PetConfigEntry, PetCoordinator
 from .entity import PetEntity
@@ -54,8 +55,8 @@ class RestingSwitch(PetEntity, SwitchEntity):
         return self.pet.resting
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        if await self.coordinator.async_set_resting(True) != "ok":
+        if await turns.async_flip(self.coordinator, True) != "ok":
             LOGGER.debug("%s hasn't hatched yet: it can't rest", self.pet.name)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.coordinator.async_set_resting(False)
+        await turns.async_flip(self.coordinator, False)
