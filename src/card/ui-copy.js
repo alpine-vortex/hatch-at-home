@@ -719,6 +719,18 @@ function restRow(on, shared, name) {
   return `<div class="row srow restrow"><span>resting</span>${value}</div>
       <div class="shellnote restnote">${REST_HELP(escape(name))}</div>`;
 }
+// A new shell from the card (docs/plan-2026-12-19-world-pick.md): admins pick its world.
+const ADD_SHELL_COPY = {
+  link: "add a shell ›",
+  heading: "a new shell",
+  help: "Pick its world. A new egg joins the shelf.",
+  loading: "finding the worlds…",
+  have: "you have one",
+  adding: "adding the new shell…",
+  done: (name) => `${name} is on the shelf ♥ swipe to say hi.`,
+  pending: "still adding it. give it a moment.",
+  aria: (world, creatures) => `${world}: ${creatures}`,
+};
 // Take turns resting (docs/plan-2026-12-19-take-turns.md): the household's, one row under
 // resting with three hatched pets or more, or while it is on. A tap moves to the next mode;
 // read-only on a shared screen. Quiet copy: no count of rest days, nothing owed.

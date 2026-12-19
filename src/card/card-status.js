@@ -26,7 +26,9 @@ class HatchPetCardStatus extends HatchPetCardMoment {
     }
     if (s.settings) {
       if (s.picker && !this._shellPickable(s)) this._closePicker(s);
-      if (s.picker) this._renderPicker(s);
+      if (s.addShell && (sharedScreen() || this._hass.user?.is_admin !== true)) this._closeAddShell(s);
+      if (s.addShell) this._renderAddShell(s); // a new shell (plan world-pick)
+      else if (s.picker) this._renderPicker(s);
       else this._renderSettings(s);
       return;
     }
@@ -354,6 +356,7 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       ${sharedScreen() ? "" : row(null, "baby talk", `<span><button class="bell babytalk" aria-label="baby talk: simpler words while a pet is a baby or child" aria-pressed="${babyTalk(this._hass.user?.id)}">${babyTalk(this._hass.user?.id) ? "on" : "off"}</button></span>`)}
       ${favRows}
       ${openOn}
+      ${this._hass.user?.is_admin === true && !sharedScreen() ? `<button class="wlink addshell">${ADD_SHELL_COPY.link}</button>` : ""}
       ${sharedScreen() ? "" : row(null, "my data", forgetButton("forgetme", "forget_me", "forget my data: your birthday, answers and settings for every pet; your bonds stay"))}
       ${shellRows}
       <div class="sec">shared screen</div>
@@ -396,6 +399,12 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       if (button.classList.contains("pending")) return; // a call is in flight (F3)
       this._tapped(button);
       this._setResting(s, button.getAttribute("aria-pressed") !== "true", button);
+    });
+    s.status.querySelector(".addshell")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this._tapped(e.currentTarget);
+      this._openAddShell(s);
+      s.status.querySelector(".aback")?.focus({ preventScroll: true });
     });
     s.status.querySelector(".bell.turns")?.addEventListener("click", (e) => {
       e.stopPropagation();

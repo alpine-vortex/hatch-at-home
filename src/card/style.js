@@ -505,6 +505,13 @@ const STYLE = `
     box-shadow: 2px 2px 0 #3a2a1a; cursor: pointer; z-index: 3; }
   .wakepill::after { content: ""; position: absolute; inset: -10px -6px; }
   .wakepill[hidden] { display: none; }
+  /* A new shell's worlds (plan world-pick): one full-width button each, its creatures under it. */
+  .worldlist { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+  .bell.addworld { display: flex; flex-direction: column; align-items: flex-start; text-align: left; width: 100%;
+    padding: 6px 9px; gap: 2px; }
+  .bell.addworld .wname { font-size: 14px; }
+  .bell.addworld .shellnote { margin: 0; }
+  .addmsg:empty { display: none; }
   .screen.wakeable .awaylabel { left: 6%; right: auto; text-align: left; bottom: calc(4% + 4px); }
   .wakepill.pending { opacity: .6; }
   .wakepill:active { transform: translate(2px, 2px); box-shadow: none; }

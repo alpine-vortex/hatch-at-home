@@ -170,11 +170,96 @@ class HatchPetCardSheets extends HatchPetCardStatus {
       e.stopPropagation(); // the screen behind would close the status
       this._tapped(e.currentTarget);
       s.settings = true;
+      s.addShell = null; // the settings sheet opens on itself
       this._renderStatus(s, this._state(s, "sensor.last_care")?.attributes.log || []);
       s.status.scrollTop = 0; // a new view starts at its top
       this._wipe(s);
       s.status.querySelector(".sback")?.focus({ preventScroll: true });
     });
+  }
+
+  // --- A new shell (plan world-pick W2): admins pick its world in settings ----------------
+
+  // Open the sheet, then ask the server for the ready worlds (an admin's command).
+  _openAddShell(s) {
+    const sheet = s.addShell = { worlds: null, busy: false, done: null, note: "" };
+    this._renderStatus(s, []);
+    s.status.scrollTop = 0;
+    this._hass.callWS({ type: "virtual_pet/shell_worlds" }).then((reply) => {
+      if (s.addShell !== sheet) return; // closed, or opened afresh
+      sheet.worlds = Array.isArray(reply?.worlds) ? reply.worlds : [];
+    }).catch(() => {
+      if (s.addShell !== sheet) return;
+      sheet.worlds = [];
+      sheet.note = SETTINGS_AGAIN.failed;
+    }).finally(() => {
+      if (s.addShell === sheet && s.settings) this._renderStatus(s, []);
+    });
+  }
+
+  _closeAddShell(s) {
+    s.addShell = null;
+  }
+
+  // The worlds, the ones no pet here has first (catalog order otherwise), each with its
+  // creatures. One tap adds; a done sheet says where the egg went.
+  _renderAddShell(s) {
+    const sheet = s.addShell;
+    const C = ADD_SHELL_COPY;
+    const worlds = [...(sheet.worlds || [])].sort((a, b) => Number(!!a.used) - Number(!!b.used));
+    const off = sheet.busy ? ' aria-disabled="true"' : "";
+    const list = sheet.done || !sheet.worlds ? "" : worlds.map((w) => {
+      const creatures = (w.creatures || []).join(", ").toLowerCase();
+      const sub = `${w.used ? `${C.have} · ` : ""}${creatures}`;
+      return `<button class="bell addworld" data-world="${escape(w.id)}"${off} aria-label="${escape(C.aria(w.name, sub))}">
+        <span class="wname">${escape(w.name)}</span><span class="shellnote">${escape(sub)}</span></button>`;
+    }).join("");
+    const message = sheet.done ? C.done(escape(sheet.done)) : sheet.busy ? C.adding : !sheet.worlds ? C.loading : escape(sheet.note || "");
+    const html = `
+      <div class="shead"><button class="sback aback" aria-label="back to settings">‹ settings</button></div>
+      <div class="sec">${C.heading}</div>
+      ${sheet.done ? "" : `<div class="shellnote">${C.help}</div>`}
+      <div class="addmsg" role="status" aria-live="polite">${message}</div>
+      <div class="worldlist">${list}</div>`;
+    if (!this._setStatus(s, html)) return;
+    s.status.querySelectorAll(".sec, .shead, .shellnote, .addmsg").forEach((h) => h.addEventListener("click", (e) => e.stopPropagation()));
+    s.status.querySelector(".aback").addEventListener("click", (e) => {
+      e.stopPropagation();
+      this._tapped(e.currentTarget);
+      this._closeAddShell(s);
+      this._renderStatus(s, this._state(s, "sensor.last_care")?.attributes.log || []);
+      s.status.querySelector(".addshell")?.focus({ preventScroll: true });
+    });
+    s.status.querySelectorAll(".addworld").forEach((b) => b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (sheet.busy) return;
+      this._tapped(b);
+      this._addShell(s, b.getAttribute("data-world"));
+    }));
+  }
+
+  // One tap adds the egg. A retry of the same world reuses its request id, so a reply lost
+  // on the way back finds the shell the first try made instead of making two.
+  async _addShell(s, world) {
+    const sheet = s.addShell;
+    if (!sheet || sheet.busy) return;
+    if (sheet.requestFor !== world) {
+      sheet.requestFor = world;
+      sheet.requestId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, "0")).join("");
+    }
+    sheet.busy = true;
+    sheet.note = "";
+    this._renderStatus(s, []);
+    try {
+      const reply = await this._hass.callWS({ type: "virtual_pet/add_shell", world, request_id: sheet.requestId });
+      sheet.done = reply?.name || "the new egg";
+      sheet.requestFor = sheet.requestId = null;
+    } catch (err) {
+      sheet.note = err?.code === "egg_pending" ? ADD_SHELL_COPY.pending : SETTINGS_AGAIN.failed;
+    } finally {
+      sheet.busy = false;
+      if (s.addShell === sheet && s.settings) this._renderStatus(s, []);
+    }
   }
 
   // --- The lay sheet (plan-2026-11-02-settings-setup S2) ------------------------------
