@@ -1673,7 +1673,7 @@ const STYLE = `
   .compact .laylist .bell { padding: 4px; min-width: 0; overflow-wrap: anywhere; }
   .laymessage:empty { display: none; }
   .laychoice { display: flex; flex-direction: column; gap: 4px; }
-  .laypick { font: inherit; min-height: 44px; color: inherit; background: var(--sheet-bg);
+  .laypick, .layworldpick { font: inherit; min-height: 44px; color: inherit; background: var(--sheet-bg);
     border: 2px solid currentColor; border-radius: 10px; padding: 3px 6px; }
   /* The name sheet (plan S3): the lay sheet's band (keep at the left, "name it" at the right), the
      field in the sheet's own ink, and the error line under it. 16px in the field so a phone's

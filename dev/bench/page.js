@@ -1322,7 +1322,10 @@
         await settled(card);
       }
     }
-    if (shot.view === "lay") cur.request.click(); // settings S2: the lay sheet opens
+    if (shot.view === "lay") { // settings S2: the lay sheet opens; an admin's world select fills in (world-pick W3)
+      cur.request.click();
+      for (let i = 0; i < 50 && shot.admin !== false && !root.querySelector(".layworldpick"); i++) await new Promise((r) => setTimeout(r, 10));
+    }
     // Settings S3: the name sheet, opened as a lay that hatched a new egg opens it. `nameText` is what
     // is typed in the field; `rename` an error code the fake server answers a tap on "name it" with.
     if (shot.view === "name") {

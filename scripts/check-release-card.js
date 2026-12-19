@@ -9,10 +9,10 @@ const zlib = require("node:zlib");
 const { OUT } = require("./build-card");
 
 const MIN_JS_BYTES = 100_000;
-const MAX_JS_BYTES = 945_000; // 930_000 until take turns and the world picker (owner told, 2026-12-19)
+const MAX_JS_BYTES = 945_000; // raised 2026-12-19 (was 930_000): take turns, the world picker
 const ENCODINGS = [
-  { suffix: ".br", maxBytes: 240_000, decompress: zlib.brotliDecompressSync },
-  { suffix: ".gz", maxBytes: 290_000, decompress: zlib.gunzipSync },
+  { suffix: ".br", maxBytes: 240_000, decompress: zlib.brotliDecompressSync }, // 235_000 until 2026-12-19
+  { suffix: ".gz", maxBytes: 290_000, decompress: zlib.gunzipSync }, // 285_000 until 2026-12-19
 ];
 
 function readWithinBudget(file, maxBytes) {
