@@ -46,6 +46,7 @@ from . import (
     rates as R,
     tasting,
     together_ws,
+    turns,
 )
 from .const import (
     ATTR_ACTION,
@@ -362,6 +363,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     websocket_api.async_register_command(hass, together_ws.websocket_together)
     family_bedtime.register(hass)
     household_hop.register(hass)
+    turns.register(hass)
     tasting.register(hass)
 
     async def fast_forward(call: ServiceCall) -> ServiceResponse:
@@ -1415,7 +1417,7 @@ async def websocket_rest(
     if pet is None:
         connection.send_error(msg["id"], "no_pet", "No pet owns that entity")
         return
-    if await pet.async_set_resting(msg["enabled"]) != "ok":
+    if await turns.async_flip(pet, msg["enabled"]) != "ok":
         connection.send_error(msg["id"], "egg", "An egg can't rest")
         return
     connection.send_result(msg["id"], {"resting": msg["enabled"]})
@@ -1730,6 +1732,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PetConfigEntry) -> bool:
         hass.async_create_background_task(send, f"{DOMAIN} notify")
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     coordinator.async_start_home()
+    turns.start(hass)  # take turns resting: the nightly timer, a missed turn
     return True
 
 
@@ -1765,6 +1768,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: PetConfigEntry) -> bool
     pets.pop(entry.entry_id, None)
     if pets:  # a reload of the only pet (options) keeps its bundle
         _refresh_recalls(hass)
+    else:
+        turns.stop(hass)
     return True
 
 

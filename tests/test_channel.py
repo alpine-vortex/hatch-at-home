@@ -137,6 +137,7 @@ async def test_each_person_hears_only_their_own_bond(
         "basket_today": 0,  # daily-variety 3: how many came today, never which
         "basket_day": mine["house"]["basket_day"],  # and HA's day it counts
         "sitter": None,
+        "turns": {"mode": "off", "pets": 1},  # take turns resting: the household's
     }
     assert mine["moments"] == []
     assert dt_util.parse_datetime(mine["now"]) == dt_util.utcnow()
@@ -186,6 +187,7 @@ async def test_a_shared_screen_hears_the_house_only(
                 "basket_today": 0,
                 "basket_day": snapshot["house"]["basket_day"],
                 "sitter": None,
+                "turns": {"mode": "off", "pets": 1},
                 "house_open_on": False,
                 "gameplay": snapshot["house"]["gameplay"],
             }
