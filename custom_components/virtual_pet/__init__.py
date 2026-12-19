@@ -11,7 +11,6 @@ from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
 from homeassistant.components import persistent_notification, websocket_api
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
-from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID, Platform
 from homeassistant.core import (
     Event,
@@ -21,7 +20,6 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
-from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import (
     config_validation as cv,
@@ -44,6 +42,7 @@ from . import (
     outing,
     pond_channel,
     rates as R,
+    shells,
     tasting,
     together_ws,
     turns,
@@ -364,6 +363,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     family_bedtime.register(hass)
     household_hop.register(hass)
     turns.register(hass)
+    shells.register(hass)
     tasting.register(hass)
 
     async def fast_forward(call: ServiceCall) -> ServiceResponse:
@@ -1460,6 +1460,8 @@ async def websocket_set_shell(
         vol.Optional("species"): vol.Any(None, str),
         # Present for a separate shell. Retrying the same request finds the same entry.
         vol.Optional("request_id"): vol.Match(r"^[0-9a-f]{32}$"),
+        # A separate shell's world (plan world-pick); the parent's next world if left out.
+        vol.Optional("world"): str,
     }
 )
 @websocket_api.async_response
@@ -1512,8 +1514,14 @@ async def websocket_lay_egg(
         return
 
     unique_id = f"egg-{pet.pet_id}-{request_id}"
-    entry = hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, unique_id)
-    if entry is None:
+    home = pet.config_entry.data.get(CONF_NEXT_WORLD) or pet.world
+    world = msg.get("world") or home
+    cat = await shells.catalog(hass)
+    if world not in cat.worlds:
+        connection.send_error(msg["id"], "bad_world", "That world isn't ready")
+        return
+    data: dict[str, Any] = {}
+    if hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, unique_id) is None:
         if species is not None and species not in pet.egg_roster:
             connection.send_error(
                 msg["id"], "bad_species", "Choose a creature from this world"
@@ -1525,35 +1533,14 @@ async def websocket_lay_egg(
                 msg["id"], "not_now", "The companion can't lay an egg now"
             )
             return
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": "separate_egg"},
-            data={
-                "seed": seed,
-                "unique_id": unique_id,
-                "world": pet.config_entry.data.get(CONF_NEXT_WORLD) or pet.world,
-            },
-        )
-        if result["type"] is FlowResultType.CREATE_ENTRY:
-            entry = result["result"]
-        elif result.get("reason") in ("already_configured", "already_in_progress"):
-            entry = hass.config_entries.async_entry_for_domain_unique_id(
-                DOMAIN, unique_id
-            )
-            if entry is None:
-                connection.send_error(
-                    msg["id"], "egg_pending", "The new shell is still being added"
-                )
-                return
-    if entry is None or entry.state is not ConfigEntryState.LOADED:
-        if entry is not None and entry.state is ConfigEntryState.SETUP_IN_PROGRESS:
-            connection.send_error(
-                msg["id"], "egg_pending", "The new shell is still being added"
-            )
-        else:
-            connection.send_error(
-                msg["id"], "egg_setup", "Check the new shell in Home Assistant"
-            )
+        if seed["species"] not in (None, *cat.roster(world)):
+            seed["species"] = None  # a creature of another world: a surprise there
+        data = {"seed": seed, "world": world}
+    # A retry of the same request finds the entry the first one made.
+    entry = await shells.async_new_entry(
+        hass, connection, msg["id"], unique_id, "separate_egg", data
+    )
+    if entry is None:
         return
     connection.send_result(msg["id"], {"name": entry.title})
 

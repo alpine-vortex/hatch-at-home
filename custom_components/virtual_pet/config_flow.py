@@ -305,6 +305,18 @@ class VirtualPetConfigFlow(ConfigFlow, domain=DOMAIN):
             self._free_name(), egg["world"], self._household_dashboard(), egg["seed"]
         )
 
+    async def async_step_card_shell(
+        self, shell: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """A new shell an admin added from the card, in the world they picked
+        (plan world-pick): made as the user step makes one, with a free name."""
+        assert shell is not None
+        await self.async_set_unique_id(shell["unique_id"])
+        self._abort_if_unique_id_configured()
+        return self._create_pet(
+            self._free_name(), shell["world"], self._household_dashboard()
+        )
+
     def _create_pet(
         self,
         name: str,
