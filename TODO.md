@@ -23,7 +23,7 @@ Slice A, server:
   - When `elapsed < 0`, run `shift_times(state, elapsed)` as `advance` does (`test_clock_going_back_moves_timers_back`)
 - [x] Mask `calling` and `requests` when away with privacy on — `binary_sensor.py:35`, `sensor.py:129`, `intent.py:294` (2026-12-19)
   - Same check as `current_mood_keyed` (`coordinator.py:550`)
-- [ ] Redact the news `topic` in diagnostics — add `"topic"` to `PRIVATE_READINGS` (`const.py:87`)
+- [x] Redact the news `topic` in diagnostics — add `"topic"` to `PRIVATE_READINGS` (`const.py:87`) (2026-12-19)
 
 Slice B, card:
 

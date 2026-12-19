@@ -505,6 +505,33 @@ async def test_news_stays_on_the_sensor_with_the_option_off(
     assert not [e for e in await pushed(card) if "moment" in e]  # once: the sensor's
 
 
+async def test_news_on_the_sensor_keeps_its_topic_out_of_diagnostics(
+    hass: HomeAssistant, now: float, hass_storage: dict[str, Any]
+) -> None:
+    """Review 2026-12-19 #4: the topic is house words (HOUSE_WORDS), so the
+    diagnostics redact it as they do the headline."""
+    from custom_components.virtual_pet.diagnostics import (
+        async_get_config_entry_diagnostics,
+    )
+
+    hass_storage[STORE_KEY] = hatched_pet(now)
+    config = await setup_with_house(hass)
+    await hass.services.async_call(
+        DOMAIN,
+        "share_news",
+        {"entity_id": "button.pip_feed", "headline": "Hi there", "topic": "Zanzibar"},
+        blocking=True,
+        return_response=True,
+    )
+    moments = hass.states.get("sensor.pip_last_care").attributes["moments"]
+    assert [m["topic"] for m in moments if m["type"] == "news"] == ["Zanzibar"]
+    diagnostics = json.dumps(
+        await async_get_config_entry_diagnostics(hass, config), default=str
+    )
+    assert "Hi there" not in diagnostics
+    assert "Zanzibar" not in diagnostics
+
+
 @pytest.mark.parametrize("category", sorted(CHANNEL_CATEGORIES))
 async def test_a_channel_only_category_is_said_live_and_kept_nowhere(
     hass: HomeAssistant,

@@ -93,6 +93,7 @@ PRIVATE_READINGS = {
     "title",
     "artist",
     "headline",
+    "topic",  # the news topic: house words too (coordinator HOUSE_WORDS)
     "text",  # react's custom words (diagnostics and the debug sensor drop them)
 }
 DEFAULT_ZONE = "zone.home"
