@@ -8,6 +8,8 @@ const path = require("path");
 const CARD = path.join(__dirname, "..", "..", "src", "card");
 const NAMES = ["setTimeout", "setInterval", "requestAnimationFrame", "clearTimeout", "clearInterval", "cancelAnimationFrame"];
 const ANIMATE = ".animate(";
+// `.animate?.(` is the same bare call (review 2026-12-19, slice C: one hid from the count that way).
+const ANIMATE_RE = /\.animate(?:\?\.)?\(/g;
 const COLUMNS = [...NAMES, ANIMATE];
 
 // The text with every comment replaced by a space (line breaks kept). A small scanner: strings, template
@@ -121,7 +123,7 @@ function countText(text) {
     const k = (code.match(new RegExp(`(?<![\\w$])${name}(?![\\w$])`, "g")) || []).length;
     if (k) row[name] = k;
   }
-  const a = code.split(ANIMATE).length - 1;
+  const a = (code.match(ANIMATE_RE) || []).length;
   if (a) row[ANIMATE] = a;
   return row;
 }
@@ -152,7 +154,7 @@ function countByFunction(dir = CARD) {
       rows[name][col] += 1;
     };
     for (const name of NAMES) for (const m of code.matchAll(new RegExp(`(?<![\\w$])${name}(?![\\w$])`, "g"))) hit(m.index, name);
-    for (let at = code.indexOf(ANIMATE); at >= 0; at = code.indexOf(ANIMATE, at + 1)) hit(at, ANIMATE);
+    for (const m of code.matchAll(ANIMATE_RE)) hit(m.index, ANIMATE);
     if (Object.keys(rows).length) table[file.replace(/\.js$/, "")] = rows;
   }
   return table;

@@ -282,6 +282,13 @@ class HatchPetCardActions extends HatchPetCardMemory {
     }
     s.frame = 0;
     if (!quiet) this._redraw(s);
+    else {
+      // Not drawn now (the card may be off the page, a board opening over it), but the next update draws the pet
+      // as it is: an answer that came during the scene marked it drawn from the live states, though the held ones
+      // were on show.
+      s.drawnSig = null;
+      this._sig = null;
+    }
     if (!quiet && sc.result === "ok") entry?.done?.call(this, s, sc);
     if (sc.playFinish && s.together === sc.playFinish) {
       if (quiet || swipe || sc.result !== "ok") s.together.clear();
@@ -372,7 +379,8 @@ class HatchPetCardActions extends HatchPetCardMemory {
       const { sound } = s.sceneFade;
       s.sceneFade = null;
       if (ok) {
-        for (const el of [s.pet, s.prop]) el.animate?.([{ opacity: 0.2 }, { opacity: 1 }], { duration: 350 });
+        // on the ledger: a pet change (_forget) or the card leaving cuts it, as any scene straggler
+        for (const el of [s.pet, s.prop]) if (el?.animate) this._waapi(s, el, [{ opacity: 0.2 }, { opacity: 1 }], { duration: 350 }, { group: "scene" });
         if (claimed && !s.scene) this._togetherCalm?.(s, kind);
         if (claimed && sound && !s.scene) this._chirp(s, sound);
       }
