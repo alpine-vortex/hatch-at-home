@@ -16,7 +16,7 @@ gets a regression test. Slice A is server code, so `scripts/ci-gate` runs every 
 
 Slice A, server:
 
-- [ ] Stop a Hop or Crate win paying twice across a pet reload — `_current()` check after the awaits
+- [x] Stop a Hop or Crate win paying twice across a pet reload — `_current()` check after the awaits (2026-12-19)
   - `coordinator.py:4077` (`async_hop_settle`), `:4273` (`async_crate_push_settle`); return `not_ready` like `habitat.py:138`
   - Test: slow board build, `async_reload`, release; the second settle must not pay
 - [ ] Move timers back when HA boots with the clock behind the save — `catch_up` in `model.py:1281`

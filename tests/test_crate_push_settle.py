@@ -5,6 +5,7 @@ find a day on normal and hard; `crate_day` in the save and the sensor."""
 
 from __future__ import annotations
 
+import threading
 from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
@@ -249,3 +250,42 @@ async def test_last_round_of_a_level(hass, now, hass_storage):
     _, last = await settle_ok(hass, "easy")
     assert last["paid"] and last["round"] == 99
     assert await call(hass, "board", level="easy") == {"result": "enough"}
+
+
+async def test_a_win_during_a_reload_pays_once_on_the_new_pet(
+    hass, now, hass_storage, monkeypatch
+):
+    """Review 2026-12-19 #1: a round whose board is still being built when the
+    entry reloads pays nothing on the old coordinator and saves nothing there;
+    the same round then pays once on the new one."""
+    await ready(hass, now, hass_storage, happiness=10.0, energy=90.0)
+    old = pet_of(hass)
+    reply = await call(hass, "board", level="easy")
+    moves = solution(reply)
+    old._crate_boards.clear()  # the settle has to build the round again
+    started, release = threading.Event(), threading.Event()
+    real = S.crate_push_board
+
+    def slow(*args):
+        started.set()
+        release.wait(10)
+        return real(*args)
+
+    monkeypatch.setattr(S, "crate_push_board", slow)
+    data = {"level": "easy", "round": 1, "id": reply["id"], "moves": moves}
+    try:
+        task = hass.async_create_task(call(hass, "settle", **data))
+        await hass.async_add_executor_job(started.wait, 10)
+        assert await hass.config_entries.async_reload("test_pet")
+    finally:
+        release.set()
+    info = await task
+    monkeypatch.setattr(S, "crate_push_board", real)
+    assert info == {"result": "pet_changed"}
+    assert old.store._delay_handle is None
+    new = pet_of(hass)
+    assert new is not old and "crate-push" not in new.state.games
+    again = await call(hass, "settle", **data)
+    assert again["result"] == "ok" and again["paid"] is True
+    assert new.state.games["crate-push"]["played"] == 1
+    assert (await call(hass, "settle", **data))["result"] == "board_changed"

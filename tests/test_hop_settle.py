@@ -705,6 +705,32 @@ async def test_the_pet_falls_asleep_during_the_await(
     assert pet.state.happiness == happy
 
 
+async def test_a_win_during_a_reload_pays_once_on_the_new_pet(
+    hass, now, hass_storage, monkeypatch
+):
+    """Review 2026-12-19 #1: a settle whose build is still running when the
+    entry reloads must not pay the old coordinator (nor let its store write
+    over the new save); the same moves then pay once on the new one."""
+    old, reply = await today(hass, now, hass_storage, happiness=40.0)
+    moves = plain_list(reply)
+    old._hop_boards.clear()
+    with slow_build(monkeypatch, MONDAY) as (started, release):
+        task = hass.async_create_task(settle(hass, reply["id"], moves))
+        await hass.async_add_executor_job(started.wait, 10)
+        assert await hass.config_entries.async_reload("test_pet")
+        release.set()
+        info = await task
+    assert info == {"result": "pet_changed"}
+    assert old.store._delay_handle is None  # nothing left to write over the save
+    new = coordinator(hass)
+    assert new is not old
+    assert new.state.hop_day["done"] is False and "hop" not in new.state.games
+    again = await settle(hass, reply["id"], moves)
+    assert again["result"] == "ok" and again["paid"] is True
+    assert hop_counts(new) == {"played": 1, "won": 1}
+    assert (await settle(hass, reply["id"], moves))["paid"] is False
+
+
 # --- The counts ------------------------------------------------------------------
 
 

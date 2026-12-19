@@ -4121,6 +4121,11 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         # No await from here: what the awaits could have changed is checked
         # again (the build can take most of a second: the pet may have
         # fallen asleep, or the day turned and a `board` rolled it).
+        if not self._current():
+            # A reload replaced this coordinator: pay nothing, save nothing
+            # (its store would write over the new one's). The card keeps the
+            # moves and settles them on the new pet.
+            return {"result": "pet_changed"}
         state = self.state
         assert state is not None
         now = self._now()
@@ -4311,6 +4316,8 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             return {"result": "not_won"}
         # No await from here: what the awaits could have changed is checked
         # again (the build can take most of a second).
+        if not self._current():
+            return {"result": "pet_changed"}  # a reload: as async_hop_settle
         state = self.state
         assert state is not None
         now = self._now()
