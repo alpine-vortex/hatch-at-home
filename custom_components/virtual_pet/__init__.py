@@ -1786,6 +1786,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: PetConfigEntry) -> None
         people: People | None = hass.data[DOMAIN].get("people")
         if people is not None and people.drop_open_on(entry.entry_id):
             await people.async_save_now()
+        if people is not None:
+            await turns.async_settle(hass)  # two pets left: both up
     _refresh_recalls(hass)
     # Memory allowed on no pet left (this one gone): everyone's is erased, as an
     # options save turning it off would (memory plan section 5, FM Q-C).

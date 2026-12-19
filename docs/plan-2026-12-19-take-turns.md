@@ -64,7 +64,7 @@ by the whole days of `carry + elapsed`. This applies to every rest, manual too.
 | # | Slice | Where |
 | --- | --- | --- |
 | T1 | Birthday carry: `rest_carry`, test of a 24 h and a 23 h rest | `model.py`, tests |
-| T2 | Turns engine: `turns.py` (pure: pick who rests, the swap), the house store (`people.py` `data["house"]["turns"]`, survives `set_open_on`'s empty-house rule), the 04:00 timer in `async_setup`, start catch-up, the ws `turns` command, the swap through the rest switch and ws `rest` (one internal path, no re-trigger), the channel's house view, diagnostics, backup | server, tests |
+| T2 | Turns engine: `turns.py` (pure: pick who rests, the swap), the house store (`people.py` `data["house"]["turns"]`, survives `set_open_on`'s empty-house rule), the 04:00 timer (started with the first pet, stopped with the last), the catch-up once every pet has loaded, a settle when a pet is removed, the ws `turns` command, the swap through the rest switch and ws `rest` (one internal path, no re-trigger), the channel's house view (the people store's backup already holds the house record; diagnostics leave the people store out) | server, tests |
 | T3 | Card: a "take turns" row in settings (off, every night, when you choose) with 3+ pets, the resting help line when turns is on, no rest offer while it is on; copy through `scripts/copy-scan.js`; bench shot | `card-status`, `ui-copy`, `card-sheets` |
 | T4 | Docs and gate: `features.md` row, `guide.md` section, `scripts/ci-gate` | docs |
 

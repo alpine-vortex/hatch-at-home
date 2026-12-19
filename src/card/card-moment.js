@@ -132,6 +132,8 @@ class HatchPetCardMoment extends HatchPetCardVisit {
         }
         break;
       case "rest_ended": // R1: back from resting, with a stretch (no line going in: rest_started)
+        // Take turns wakes it at 04:00, asleep: no words in the night (its good morning comes).
+        if (s.asleep && !capture) break;
         say(this._lines(s, "rest.back", this._bag(s, "rest.back", REST_LINES.back)).text, 4500,
           () => this._animate(s, s.pet, "stretch", 1100));
         break;

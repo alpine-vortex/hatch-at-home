@@ -989,7 +989,7 @@ Care still counts: a lot of play spends energy, so a pet may wake below a call
 level and ask at once, as it would anyway. A sick pet, or one with an old poop, asks
 about that on waking. Otherwise waking ("good stretch! i'm back ♪") brings no calls
 for hours. Resting wins over the sitter: its needs are held, so the sitter has
-nothing to do, and resting carries on when someone comes home. Every pet may rest at once (a holiday automation can flip
+nothing to do, and resting carries on when someone comes home. Every pet may rest at once with take turns off (a holiday automation can flip
 the switches); nothing wakes it by itself, unless take turns is on (below). An egg can't rest, because it would never
 hatch.
 
@@ -1017,8 +1017,10 @@ is a swap: waking a resting pet rests the one up longest, and resting one wakes
 the one resting longest. Turning take turns on rests the pets up longest at once
 (the first pets set up, on a tie); turning it off leaves every pet as it is. An
 egg can't rest and doesn't count, so a new shell's first half hour has three pets
-up; the newly hatched pet then stays up until its first turn comes round. With two
-pets left (one removed), both are up. A turn missed while Home Assistant was down
+up; then they stay up until the next turn (the next night, or with "when you
+choose" the next swap), when the newly hatched pet stays up and one of the
+others rests. With two pets left (one removed), both are up at once. A pet
+woken by the night's turn says nothing while it sleeps. A turn missed while Home Assistant was down
 comes once on the way back, not once per night. While it is on, the card doesn't
 offer to rest the others. Each pet grows up more slowly, since resting pauses
 growing up: about two days in three with three pets.

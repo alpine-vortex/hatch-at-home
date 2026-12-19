@@ -245,10 +245,13 @@ async def async_flip(pet: PetCoordinator, on: bool) -> str:
         return await pet.async_set_resting(on)
     async with _lock(hass):
         record = _record(hass)
+        was_resting = pet.state is not None and pet.state.resting
         result = await pet.async_set_resting(on)
         if record is None or result != "ok":
             return result
-        if not on:
+        if not on and was_resting:
+            # Only a real wake starts its time up: an automation waking every pet
+            # mustn't reset the clock of one already up, or it would never rest.
             record.setdefault("up", {})[pet.pet_id] = dt_util.utcnow().timestamp()
         rest, wake = settle(
             _line_up(_pets(hass), record.get("up", {})), keep=pet.pet_id
@@ -266,6 +269,22 @@ def _all_loaded(hass: HomeAssistant) -> bool:
         for entry in hass.config_entries.async_entries(DOMAIN)
         if not entry.disabled_by
     )
+
+
+async def async_settle(hass: HomeAssistant) -> None:
+    """A pet was removed: with take turns on, the line-up is settled at once
+    (in either mode), so two pets left are both up. Fewer pets only wake."""
+    if DOMAIN not in hass.data or _record(hass) is None:
+        return
+    async with _lock(hass):
+        record = _record(hass)
+        if record is None:
+            return
+        rest, wake = settle(_line_up(_pets(hass), record.get("up", {})))
+        await _apply(hass, record, rest, wake)
+        _store(hass, record)
+        await hass.data[DOMAIN]["people"].async_save_now()
+    _push(hass)
 
 
 async def async_turn(hass: HomeAssistant, catch_up: bool = False) -> bool:

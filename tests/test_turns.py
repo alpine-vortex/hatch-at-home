@@ -317,6 +317,33 @@ async def test_a_removed_pet_is_dropped_from_the_record(
     assert "turns_timer" not in hass.data[DOMAIN]
 
 
+async def test_choose_settles_when_a_pet_is_removed(
+    hass: HomeAssistant, hass_storage: dict[str, Any], hass_ws_client: Any, now: float
+):
+    pets = await three_pets(hass, hass_storage, now)
+    client = await hass_ws_client(hass)
+    await set_mode(client, "choose")
+    assert resting(pets) == ["Ada"]
+    await hass.config_entries.async_remove("pet_b")
+    await hass.async_block_till_done()
+    assert resting([pets[0], pets[2]]) == []  # two left: both up, no night needed
+
+
+async def test_waking_a_pet_already_up_keeps_its_place(
+    hass: HomeAssistant, hass_storage: dict[str, Any], hass_ws_client: Any, now: float
+):
+    """An automation that turns off every resting switch: the pets already up
+    keep their time up, so the one up longest still rests next."""
+    pets = await three_pets(hass, hass_storage, now)
+    client = await hass_ws_client(hass)
+    await set_mode(client, "choose")
+    up = dict(hass.data[DOMAIN]["people"].data["house"]["turns"]["up"])
+    assert (await rest(client, "Bo", False))["success"]  # Bo was up already
+    assert resting(pets) == ["Ada"]
+    record = hass.data[DOMAIN]["people"].data["house"]["turns"]
+    assert record["up"]["pet_b"] == up["pet_b"]
+
+
 async def test_the_mode_survives_a_cleared_favourite(
     hass: HomeAssistant, hass_storage: dict[str, Any], hass_ws_client: Any, now: float
 ):

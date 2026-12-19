@@ -76,7 +76,9 @@ test("the settings row: a switch at home, its state only on a shared screen", ()
 });
 
 test("rest_ended has a moment case and a class; the row calls the websocket", () => {
-  assert.match(src, /case "rest_ended":[\s\S]{0,200}REST_LINES\.back/);
+  assert.match(src, /case "rest_ended":[\s\S]{0,400}REST_LINES\.back/);
+  // Take turns wakes it at 04:00: a sleeping pet says nothing live (the catch-up may).
+  assert.match(src, /case "rest_ended":[^\n]*\n[^\n]*\n\s*if \(s\.asleep && !capture\) break;/);
   assert.match(src, /rest_ended: BEAT/);
   assert.match(src, /rest_started: FLAVOUR/);
   assert.match(src, /type: "virtual_pet\/rest", entity_id: id, enabled/);
