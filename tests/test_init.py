@@ -960,6 +960,30 @@ async def test_without_privacy_away_is_away(
     assert log[1]["action"] == "sitter_feed" and log[1]["by"] is None
 
 
+@pytest.mark.parametrize("privacy", [True, False])
+async def test_privacy_hides_the_sitters_call_and_requests(
+    hass: HomeAssistant, now: float, hass_storage: dict[str, Any], privacy: bool
+) -> None:
+    """Review 2026-12-19 #3: with the house empty and privacy on, nothing a
+    sleeping pet can't show is shown (a call the sitter keeps open, an adult
+    ready to lay an egg); with privacy off, the real state."""
+    ready = dict(model.R.STAGE_STARTS)["adult"] + model.R.LAY_EGG_AFTER_ADULT_HOURS
+    hass_storage[STORE_KEY] = hatched_pet(now, away=True, age_hours=ready + 1)
+    config = await setup_with_house(hass, privacy=privacy)
+    pet = config.runtime_data
+    pet.state.call = model.Call("hunger", now, now + 20 * 60)
+    pet._publish()
+    await hass.async_block_till_done()
+    asleep = hass.states.get("binary_sensor.pip_asleep").state
+    calling = hass.states.get("binary_sensor.pip_calling").state
+    requests = hass.states.get("sensor.pip_mood").attributes["requests"]
+    if privacy:
+        assert (asleep, calling, requests) == (STATE_ON, STATE_OFF, [])
+    else:
+        assert (asleep, calling) == (STATE_OFF, STATE_ON)
+        assert "lay_egg" in requests
+
+
 async def test_notifications_follow_a_rename(
     hass: HomeAssistant,
     now: float,

@@ -208,6 +208,24 @@ async def test_privacy_keeps_the_sitter_quiet(
     assert speech(response) == "Pip is asleep."
 
 
+@pytest.mark.parametrize("privacy", [True, False])
+async def test_privacy_keeps_the_sitters_requests_out_of_status(
+    hass: HomeAssistant, pip: MockConfigEntry, privacy: bool
+) -> None:
+    """Review 2026-12-19 #3: Assist's requests slot is the mood sensor's, so
+    an adult ready to lay an egg can't tell that the house is empty."""
+    hass.config_entries.async_update_entry(
+        pip, options={**pip.options, CONF_PRIVACY: privacy}
+    )
+    await hass.async_block_till_done()
+    state = pip.runtime_data.state
+    state.away = True
+    state.age_hours = 10_000.0
+    slots = (await ask(hass, "VirtualPetStatus")).speech_slots
+    assert slots["mood"] == ("asleep" if privacy else "away")
+    assert ("lay_egg" in slots["requests"]) is not privacy
+
+
 async def test_without_privacy_the_sitter_is_named_and_care_works(
     hass: HomeAssistant, pip: MockConfigEntry
 ) -> None:

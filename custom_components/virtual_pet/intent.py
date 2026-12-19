@@ -291,9 +291,10 @@ class StatusIntent(intent.IntentHandler):
                 "traits": {t: model.trait_level(state, t) for t in state.traits},
                 # How it talks (the type's key), none before it is a teen.
                 "personality": state.personality,
-                "requests": model.requests(
-                    state, dt_util.utcnow().timestamp(), pet.settings
-                ),
+                # As the mood sensor's: none while privacy hides an empty house.
+                "requests": []
+                if pet.presence_hidden
+                else model.requests(state, dt_util.utcnow().timestamp(), pet.settings),
                 # The bond with whoever is asking (1-10), and what it calls them.
                 "bond": level or None,
                 "nickname": nickname,
@@ -325,7 +326,7 @@ class CareIntent(intent.IntentHandler):
         action = slots[SLOT_ACTION]["value"]
         name = pet_name(pet)
         assert pet.state is not None
-        if pet.state.away and pet.privacy:
+        if pet.presence_hidden:
             # Privacy: a voice can't be used to find out the house is empty; it
             # sounds as a sleeping pet does (plan sitter §5.2). The card and the
             # buttons still care for it (owner D1, Q-B).

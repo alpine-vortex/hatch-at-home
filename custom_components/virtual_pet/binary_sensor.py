@@ -64,12 +64,13 @@ class PetBinarySensor(PetEntity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool:
-        if (
-            self.entity_description.key == "asleep"
-            and self.pet.away
-            and self.coordinator.privacy
-        ):
-            return True  # privacy: an empty house looks like a nap, as on the mood
+        if self.coordinator.presence_hidden:
+            # Privacy: an empty house looks like a nap, as on the mood. A
+            # sleeping pet never calls, so the sitter's open call can't show.
+            if self.entity_description.key == "asleep":
+                return True
+            if self.entity_description.key == "calling":
+                return False
         return self.entity_description.is_on_fn(self.pet)
 
     @property

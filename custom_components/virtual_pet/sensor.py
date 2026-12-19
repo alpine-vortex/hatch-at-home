@@ -126,7 +126,11 @@ class MoodSensor(PetEntity, SensorEntity):
             "reason": reason,
             # Which sentence the reason is, for the card's own words (baby talk).
             "reason_key": reason_key,
-            "requests": model.requests(
+            # None while privacy hides an empty house: a sleeping pet asks
+            # for nothing (model.requests), so a wish would give it away.
+            "requests": []
+            if self.coordinator.presence_hidden
+            else model.requests(
                 self.pet, dt_util.utcnow().timestamp(), self.coordinator.settings
             ),
             # Not while away (it slides while the sitter is here) or asleep

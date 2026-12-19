@@ -519,6 +519,13 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         return self.config_entry.options.get(CONF_PRIVACY, True)
 
     @property
+    def presence_hidden(self) -> bool:
+        """Privacy hides an empty house: the pet looks asleep everywhere outside
+        its own file (the mood, `asleep`, `calling`, `requests`, Assist). The
+        sitter's away is the mood "away", the first of the moods."""
+        return self.state is not None and self.state.away and self.privacy
+
+    @property
     def _sitter_settles(self) -> bool:
         """The option "the sitter calms a fussy pet" (default on)."""
         return bool(self.config_entry.options.get(CONF_SITTER_SETTLES, True))
@@ -547,7 +554,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         mood, flags, reason, key = model.mood_keyed(
             self.state, self._now(), self.settings
         )
-        if mood == "away" and self.privacy:
+        if self.presence_hidden:
             # Privacy: an empty house looks like a nap on any dashboard. A
             # resting pet keeps its flag (its switch says so anyway), so the
             # flag's absence can't tell that it is away.
