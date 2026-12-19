@@ -9,6 +9,8 @@
 
 - [ ] Let past pets visit — a retired or departed pet pays a visit to the current one [someday]
 
+- [ ] Fix the UX8 F2 card-check flake (visitor facing, shard 4/5) — listed twice in docs/ci-flakes.md
+
 ### Review fixes (2026-12-19)
 
 From the Opus review in bb thread thr_sf2ymiu6rv (repro steps there). Each fix
