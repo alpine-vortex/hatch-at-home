@@ -899,6 +899,12 @@ class HatchPetCardBuild extends HatchPetCardBase {
   // pet's (a game, an armed "sure?", the moments already seen) carries over.
   _forget(s) {
     if (s.together) this._togetherDrop(s);
+    // The last pet's own state, as a fresh slide has it (review 2026-12-19): its Hop row and board
+    // (hopSeen), its evening beat and trick, its memory option. stageSeen, wasAsleep and moodState go
+    // back to undefined, "not seen yet" to their readers: no grow-up flip, no settle, an excited pet
+    // settled at once (tests/js/forget_pet_state.test.js).
+    s.hopSeen = s.followEve = s.followRetry = s.trickSaid = s.followTrick = undefined;
+    s.stageSeen = s.wasAsleep = s.moodState = s.memoryAllowed = undefined;
     if (s.deferred) {
       this._director?.detach(s);
       this._unsubscribe(s);
@@ -1172,11 +1178,15 @@ class HatchPetCardBuild extends HatchPetCardBase {
     };
   }
 
-  _go(index, auto = false) { // auto: the opening pet's late move, not the player's swipe
+  // auto: the opening pet's late move, not the player's swipe.
+  _go(index, auto = false) {
     const n = this._slides.length;
     if (!n) return;
     this._userMoved = true; // a swipe, an arrow or a dot: the opening pet no longer moves the card
     const to = (index + n) % n;
+    // Staying on the pet on show (a swipe on a one-pet card, a tap on its own dot) is not leaving it:
+    // its care scene, shell picker, game and link visit stay (tests/js/go_same_slide.test.js).
+    if (to === this._index) return;
     if (this._restOffer && this._restOffer.device !== this._slides[to]?.ids?.device) this._restOffer = null; // offered on the pet left
     this._slides.forEach((x, i) => {
       if (x.deferred) return;
