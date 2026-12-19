@@ -19,31 +19,38 @@ class HatchPetCardEditor extends HTMLElement {
   }
 
   async _render() {
-    if (!this._form) {
-      // ha-form loads with the frontend's own card editors; make sure it's there.
-      if (!customElements.get("ha-form")) {
-        const helpers = await window.loadCardHelpers?.();
-        const entities = await helpers?.createCardElement({ type: "entities", entities: [] });
-        await entities?.constructor?.getConfigElement?.();
-      }
-      this._form = document.createElement("ha-form");
-      const LABELS = { devices: "Pets on this shelf", seasonal: "Seasonal decorations" };
-      const HELPERS = {
-        devices: "Leave empty to show every pet. The shelf shows them in this order.",
-        // gaps-seams 7a: the YAML `seasonal: false`, in the editor.
-        seasonal: "Halloween, Thanksgiving, winter lights, new year, spring and summer on this card. Off hides them on this card only.",
-      };
-      this._form.computeLabel = (field) => LABELS[field.name];
-      this._form.computeHelper = (field) => HELPERS[field.name];
-      this._form.schema = [{
-        name: "devices",
-        selector: { device: { multiple: true, filter: { integration: "virtual_pet" } } },
-      }, { name: "seasonal", selector: { boolean: {} } }];
-      this._form.addEventListener("value-changed", (e) => this._changed(e.detail.value));
-      this.append(this._form);
-    }
+    // One form, however often setConfig runs while ha-form loads: every call waits for the same one.
+    // A failed load is tried again on the next call.
+    await (this._formReady ||= this._makeForm().catch((err) => {
+      this._formReady = null;
+      throw err;
+    }));
     this._form.hass = this._hass;
     this._form.data = { devices: this._devicesOf(this._config), seasonal: this._config.seasonal !== false };
+  }
+
+  async _makeForm() {
+    // ha-form loads with the frontend's own card editors; make sure it's there.
+    if (!customElements.get("ha-form")) {
+      const helpers = await window.loadCardHelpers?.();
+      const entities = await helpers?.createCardElement({ type: "entities", entities: [] });
+      await entities?.constructor?.getConfigElement?.();
+    }
+    this._form = document.createElement("ha-form");
+    const LABELS = { devices: "Pets on this shelf", seasonal: "Seasonal decorations" };
+    const HELPERS = {
+      devices: "Leave empty to show every pet. The shelf shows them in this order.",
+      // gaps-seams 7a: the YAML `seasonal: false`, in the editor.
+      seasonal: "Halloween, Thanksgiving, winter lights, new year, spring and summer on this card. Off hides them on this card only.",
+    };
+    this._form.computeLabel = (field) => LABELS[field.name];
+    this._form.computeHelper = (field) => HELPERS[field.name];
+    this._form.schema = [{
+      name: "devices",
+      selector: { device: { multiple: true, filter: { integration: "virtual_pet" } } },
+    }, { name: "seasonal", selector: { boolean: {} } }];
+    this._form.addEventListener("value-changed", (e) => this._changed(e.detail.value));
+    this.append(this._form);
   }
 
   _changed(value) {
