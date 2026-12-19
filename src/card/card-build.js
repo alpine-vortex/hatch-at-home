@@ -221,6 +221,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
             <img class="bg" alt="">
             <img class="project" alt="" style="display: none">
             <div class="awaylabel"></div>
+            <button class="wakepill" hidden></button>
             <div class="sitter" hidden aria-hidden="true"><img class="sit-seat" alt=""><img class="sit-img" alt=""><i class="sit-head"></i><i class="sit-body"></i><i class="sit-chair"></i></div>
             <div class="season"></div>
             <img class="poop p0" alt="mess"><img class="poop p1" alt="mess"><img class="poop p2" alt="mess">
@@ -261,7 +262,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
     const q = (sel) => slide.querySelector(sel);
     Object.assign(s, {
       el: slide, device: q(".device"), label: q(".label"), screen: q(".screen"), bg: q(".bg"), project: q(".project"),
-      awaylabel: q(".awaylabel"), sitterEl: q(".sitter"), pet: q(".pet"), prop: q(".prop"),
+      awaylabel: q(".awaylabel"), wakepill: q(".wakepill"), sitterEl: q(".sitter"), pet: q(".pet"), prop: q(".prop"),
       perch: q(".perch"), drape: q(".drape"), drapeImg: q(".drape img"), ghost: q(".ghost"), monoGrid: q(".mono-grid"), pat: q(".pat"),
       attention: q(".attention"), bubble: q(".bubble"), status: q(".status"),
       poops: [...slide.querySelectorAll(".poop")], murk: q(".murk"), buttons: {}, frame: 0,
@@ -273,6 +274,13 @@ class HatchPetCardBuild extends HatchPetCardBase {
       s.deferred = false;
       this._waitForSlide(s);
     }
+    // The wake pill (plan take-turns): one tap wakes a resting pet, not the screen's own tap.
+    s.wakepill.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (s.wakepill.classList.contains("pending")) return; // a call is in flight
+      this._tapped(s.wakepill);
+      this._wake(s);
+    });
     // The glass effect ends with its own clock, the glass's `dir-glass-life` (the director's watchdog is
     // the backstop). The listener filters (F11): `animationend` bubbles, and the layers inside the glass
     // (frost, fog, a drop) and any ambience animation end on their own, so only the glass's own life

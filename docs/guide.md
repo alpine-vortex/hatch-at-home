@@ -1007,10 +1007,19 @@ the others rest, so a new shell adds variety without adding care. In settings,
 "take turns resting" has three modes (anyone signed in may change it, like the
 resting switch):
 
-- **off** (the default): each pet's resting switch is its own.
+- **off**: each pet's resting switch is its own. This is where a home starts.
 - **every night**: at 04:00, inside the night, the pets resting longest wake and
   the pets up longest rest. With three pets, each one rests one day in three.
 - **when you choose**: the line-up stays until someone swaps.
+
+It switches itself on, "when you choose", the moment a home's third pet hatches
+(so a new shell's arrival rests one pet, and nothing else changes), once: not if
+anyone has picked a mode before, and not in a home that already had three hatched
+pets when it updated to this version.
+
+A resting pet's screen shows a **wake ☀** button beside "resting ☁" (not on a
+shared screen, and not while it sleeps or is sick): one tap wakes it, the same as
+its resting switch, so with take turns on the pet up longest rests instead.
 
 In both modes on, flipping a resting switch (in settings or `switch.<pet>_resting`)
 is a swap: waking a resting pet rests the one up longest, and resting one wakes

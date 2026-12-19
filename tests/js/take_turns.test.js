@@ -112,3 +112,50 @@ test("no rest offer while take turns is on: it rests them already", () => {
   const offer = method("_offerRest");
   assert.match(offer, /if \(s\.house\?\.turns\?\.mode && s\.house\.turns\.mode !== "off"\) return;/);
 });
+
+// --- The wake pill (owner 2026-12-19: wake a resting pet from the screen) ---
+
+function loadWake() {
+  const ctx = {};
+  vm.runInNewContext([
+    grab(/\nconst WAKE_PILL = [^\n]*\n/),
+    `class Card { ${method("_wake")} }`,
+    "this.api = { WAKE_PILL, Card };",
+  ].join("\n"), ctx);
+  return ctx.api;
+}
+
+test("the pill wakes the pet through the resting switch's websocket", async () => {
+  const { Card } = loadWake();
+  const card = new Card();
+  const calls = [];
+  card._hass = { callWS: async (msg) => { calls.push(msg); } };
+  card._speak = () => assert.fail("no failure expected");
+  const pill = fakeButton();
+  const s = { ids: { "sensor.life_stage": "sensor.pip_life_stage" }, wakepill: pill };
+  await card._wake(s);
+  assert.strictEqual(JSON.stringify(calls),
+    JSON.stringify([{ type: "virtual_pet/rest", entity_id: "sensor.pip_life_stage", enabled: false }]));
+  assert.ok(!pill.classes.has("pending"));
+});
+
+test("a failed wake says so on the screen, kindly", async () => {
+  const { Card, WAKE_PILL } = loadWake();
+  const card = new Card();
+  let said = null;
+  card._hass = { callWS: async () => { throw new Error("down"); } };
+  card._speak = (_s, text) => { said = text; };
+  const pill = fakeButton();
+  await card._wake({ ids: { "sensor.life_stage": "x" }, wakepill: pill });
+  assert.strictEqual(said, WAKE_PILL.failed);
+  assert.ok(!pill.classes.has("pending"));
+  for (const line of [WAKE_PILL.text, WAKE_PILL.failed, WAKE_PILL.aria("Pip")]) assert.doesNotMatch(line, NAG, line);
+});
+
+test("the pill shows for a resting pet on a personal screen only, and its tap is its own", () => {
+  const layout = method("_renderSlide");
+  assert.match(layout, /const wakeable = !!rest && !sharedScreen\(\) && this\._state\(s, "switch\.resting"\)\?\.state === "on";/);
+  assert.match(layout, /s\.wakepill\.hidden = !wakeable;/);
+  assert.match(src, /s\.wakepill\.addEventListener\("click", \(e\) => \{\n\s*e\.stopPropagation\(\);/);
+  assert.match(src, /\.screen\.in-scene :is\(\.awaylabel, \.wakepill\) \{ visibility: hidden; \}/);
+});

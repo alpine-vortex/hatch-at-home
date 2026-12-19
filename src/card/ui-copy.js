@@ -691,6 +691,7 @@ const SITTER_NOTE = Object.freeze({
 const SITTER_BLIND = Object.freeze({ blind: true });
 const REST_DAYDREAM_ODDS = 0.25; // a resting pet's hello is "i was just daydreaming" this often
 const REST_HELP = (name) => `${name} won't get any hungrier, and doesn't grow up until it's back. Visit any time.`;
+const WAKE_PILL = { text: "wake ☀", aria: (name) => `wake ${name}`, failed: "hm, i'm a bit sleepy. try once more?" };
 function restLabel(flags, { asleep = false, egg = false } = {}) {
   if (!Array.isArray(flags) || !flags.includes("resting") || asleep || egg) return "";
   return flags.includes("sick") ? "" : REST_LABEL;

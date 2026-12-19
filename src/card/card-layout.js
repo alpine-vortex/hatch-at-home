@@ -639,6 +639,15 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     // win (restLabel). The sitter's own label shows where it has none: the resting label wins (3.1).
     const rest = restLabel(flags, { asleep, egg: s.egg });
     s.awaylabel.textContent = rest || (sitter ? SITTER_LABEL : "");
+    // The wake pill (plan take-turns): a resting pet on show wakes in one tap, no settings sheet.
+    // Not on a shared screen (its switch is read-only there), nor asleep, sick or an egg (restLabel).
+    const wakeable = !!rest && !sharedScreen() && this._state(s, "switch.resting")?.state === "on";
+    s.wakepill.hidden = !wakeable;
+    s.screen.classList.toggle("wakeable", wakeable); // the label moves left, clear of the pill
+    if (wakeable) {
+      s.wakepill.textContent = WAKE_PILL.text;
+      s.wakepill.setAttribute("aria-label", WAKE_PILL.aria(this._linkName(s)));
+    }
     // The sitter (card-sitter.js): beside the pet, standing by day, dozing in a chair at night (D4, the
     // night and the dim scenes), its beats and cues. Its own element: Pip's transform is not touched. An
     // egg gets no round, but the sitter is still in the house.

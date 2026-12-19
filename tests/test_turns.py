@@ -13,7 +13,7 @@ from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
-from custom_components.virtual_pet import turns
+from custom_components.virtual_pet import model, turns
 from custom_components.virtual_pet.const import DOMAIN
 from custom_components.virtual_pet.turns import Pet, settle, turn
 
@@ -217,7 +217,8 @@ async def test_turning_it_on_rests_one_and_a_wake_is_a_swap(
     # Off leaves everyone as they are; the switches are plain once more.
     await set_mode(client, "off")
     assert resting(pets) == ["Ada"]
-    assert "house" not in hass.data[DOMAIN]["people"].data
+    house = hass.data[DOMAIN]["people"].data["house"]
+    assert house == {turns.CHOSEN: True}  # off, chosen: no third hatch turns it on
     assert (await rest(client, "Bo", True))["success"]
     assert resting(pets) == ["Ada", "Bo"]
 
@@ -370,3 +371,58 @@ def test_the_turn_hour_is_inside_the_default_night():
     bed, wake = (int(t.split(":")[0]) for t in ("23:00", "07:00"))
     assert wake > turns.TURN_HOUR or turns.TURN_HOUR >= bed
     assert timedelta(hours=turns.TURN_HOUR) < timedelta(hours=wake)
+
+
+# --- The third pet's hatch: on by itself, "when you choose" (owner 2026-12-19) ---
+
+
+async def hatch(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    freezer.tick(timedelta(minutes=45))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+
+async def test_the_third_pet_hatching_turns_it_on(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+    now: float,
+):
+    egg = {"age_hours": 0.4, "born": now - 0.4 * 3600}
+    pets = await three_pets(hass, hass_storage, now, pet_c=egg)
+    assert turns.mode(hass) == "off"
+    await hatch(hass, freezer)
+    assert model.life_stage(pets[2].state) != "egg"
+    assert turns.mode(hass) == "choose"
+    assert resting(pets) == ["Ada"]  # the new one stays up
+    # Once: turned off, a later hatch leaves it off.
+    await turns.async_set_mode(hass, "off")
+    assert await turns.async_hatched(hass) is False
+
+
+async def test_a_choice_made_before_the_hatch_stands(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    hass_ws_client: Any,
+    freezer: FrozenDateTimeFactory,
+    now: float,
+):
+    egg = {"age_hours": 0.4, "born": now - 0.4 * 3600}
+    pets = await three_pets(hass, hass_storage, now, pet_c=egg)
+    client = await hass_ws_client(hass)
+    await set_mode(client, "off")
+    await hatch(hass, freezer)
+    assert turns.mode(hass) == "off" and resting(pets) == []
+
+
+async def test_a_fourth_hatch_or_a_home_with_three_already_is_left_alone(
+    hass: HomeAssistant, hass_storage: dict[str, Any], now: float
+):
+    pets = await three_pets(hass, hass_storage, now)
+    assert (
+        await turns.async_hatched(hass) is False
+    )  # three up already: no surprise rest
+    assert turns.mode(hass) == "off" and resting(pets) == []
+    hass_storage[f"{DOMAIN}.pet_d"] = pet_store(now, "Di", "pet_d")
+    await add_pet(hass, "pet_d", "Di")
+    assert await turns.async_hatched(hass) is False

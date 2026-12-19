@@ -1415,6 +1415,9 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             if moment is not None:
                 self._keep_moment(moment)
             self._to_channel(event, at, hushed)
+        if not simulated and any(e["type"] == "hatched" for e in events):
+            # The third pet hatched: take turns may switch itself on (plan take-turns).
+            self.hass.async_create_task(turns.async_hatched(self.hass))
         if shown := [e["type"] for e in events if not self._channel_only(e)]:
             self.debug["last_events"] = shown[-10:]
         if simulated or self.state is None:

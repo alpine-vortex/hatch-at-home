@@ -71,3 +71,12 @@ by the whole days of `carry + elapsed`. This applies to every rest, manual too.
 Copy, positive and quiet (no "again", "still", "waiting", no counts of rest days):
 row "take turns resting", options "off", "every night", "when you choose"; help
 "two pets are up at a time; the others rest. wake one to swap."
+
+## Follow-up (owner, 2026-12-19)
+
+- **Rest until woken by default:** take turns switches itself on, "when you choose",
+  when a home's third pet hatches. Once (`turns_chosen`): never after a mode was
+  picked, and never in a home that had three hatched pets when every pet first loaded
+  on this version (no surprise rest on an update or a retire-and-replace).
+- **Wake from the screen:** a "wake ☀" pill beside "resting ☁" on a personal screen;
+  a tap is the resting switch off (so a swap with take turns on).

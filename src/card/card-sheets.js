@@ -624,6 +624,22 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     }
   }
 
+  // The wake pill (plan take-turns): the resting switch off, as the settings row does. With take
+  // turns on the server swaps (the pet up longest rests). The switch's state hides the pill; the
+  // pet's "good stretch! i'm back" (rest_ended) is the answer. A failure says so on the screen.
+  async _wake(s) {
+    const id = s.ids?.["sensor.life_stage"];
+    if (!id) return;
+    s.wakepill.classList.add("pending");
+    try {
+      await this._hass.callWS({ type: "virtual_pet/rest", entity_id: id, enabled: false });
+    } catch (err) {
+      this._speak(s, WAKE_PILL.failed);
+    } finally {
+      s.wakepill.classList.remove("pending");
+    }
+  }
+
   // Take turns resting (plan take-turns): the household's, so a websocket command anyone
   // signed in may send. Shown at once on every slide; the channel's push confirms it (and
   // redraws the note), a failure puts it back.

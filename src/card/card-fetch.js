@@ -17,7 +17,7 @@ const FETCH_STYLE = `
     -webkit-tap-highlight-color: transparent;
   }
   .screen.fetching > .activity-panel { background: transparent; }
-  .screen.fetching > :is(.pet, .ghost, .perch, .drape, .sitter, .bubble, .awaylabel, .basket, .pat) {
+  .screen.fetching > :is(.pet, .ghost, .perch, .drape, .sitter, .bubble, .awaylabel, .wakepill, .basket, .pat) {
     visibility: hidden;
   }
   .screen .fetch-arena { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }

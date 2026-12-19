@@ -32,6 +32,9 @@ if TYPE_CHECKING:
     from .coordinator import PetCoordinator
 
 KEY = "turns"
+CHOSEN = (
+    "turns_chosen"  # the house record: a mode was set (by someone, or the third hatch)
+)
 MODES = ("night", "choose")
 AWAKE = 2  # hatched pets up at a time
 TURN_HOUR = 4  # local: inside the default night (23:00 to 07:00)
@@ -219,20 +222,62 @@ def _push(hass: HomeAssistant) -> None:
 
 async def async_set_mode(hass: HomeAssistant, new: str) -> None:
     """Turn take turns on ("night" or "choose") or "off". Turning it on
-    settles the line-up at once; off leaves every pet as it is."""
+    settles the line-up at once; off leaves every pet as it is. Someone chose:
+    the third pet's hatch no longer turns it on by itself (`async_hatched`)."""
     async with _lock(hass):
-        record = _record(hass)
-        if new == "off":
-            _store(hass, None)
-        else:
-            record = record or {}
-            record["mode"] = new
-            record["day"] = turn_day(dt_util.now())
-            rest, wake = settle(_line_up(_pets(hass), record.get("up", {})))
-            await _apply(hass, record, rest, wake)
-            _store(hass, record)
-        await hass.data[DOMAIN]["people"].async_save_now()
+        await _set_mode(hass, new)
     _push(hass)
+
+
+async def _set_mode(hass: HomeAssistant, new: str) -> None:
+    """async_set_mode's work, under the lock."""
+    people = hass.data[DOMAIN]["people"]
+    people.data.setdefault("house", {})[CHOSEN] = True
+    record = _record(hass)
+    if new == "off":
+        _store(hass, None)
+    else:
+        record = record or {}
+        record["mode"] = new
+        record["day"] = turn_day(dt_util.now())
+        rest, wake = settle(_line_up(_pets(hass), record.get("up", {})))
+        await _apply(hass, record, rest, wake)
+        _store(hass, record)
+    await people.async_save_now()
+
+
+def _hatched(hass: HomeAssistant) -> int:
+    return sum(1 for p in _pets(hass) if p.state and model.life_stage(p.state) != "egg")
+
+
+async def _settled_home(hass: HomeAssistant) -> None:
+    """Every pet loaded: a home that already has three hatched pets or more is
+    decided as it is (owner, 2026-12-19), so an update, or a retire-and-replace
+    in it, never rests a pet by surprise. Under the lock."""
+    people = hass.data[DOMAIN]["people"]
+    house = people.data.get("house", {})
+    if house.get(CHOSEN) or _record(hass) is not None or _hatched(hass) <= AWAKE:
+        return
+    people.data.setdefault("house", {})[CHOSEN] = True
+    await people.async_save_now()
+
+
+async def async_hatched(hass: HomeAssistant) -> bool:
+    """A pet hatched. The household's third hatched pet turns take turns on,
+    "when you choose" (owner, 2026-12-19: rest until woken), once: never
+    after anyone has chosen a mode, nor in a home that had three already
+    (`_settled_home`).
+    True if it turned it on."""
+    async with _lock(hass):
+        house = hass.data[DOMAIN]["people"].data.get("house", {})
+        if house.get(CHOSEN) or _record(hass) is not None:
+            return False
+        if not _all_loaded(hass) or _hatched(hass) != AWAKE + 1:
+            return False
+        await _set_mode(hass, "choose")
+    LOGGER.debug("Take turns: on with the third pet, when you choose")
+    _push(hass)
+    return True
 
 
 async def async_flip(pet: PetCoordinator, on: bool) -> str:
@@ -294,6 +339,8 @@ async def async_turn(hass: HomeAssistant, catch_up: bool = False) -> bool:
     if catch_up and not _all_loaded(hass):
         return False
     async with _lock(hass):
+        if catch_up:
+            await _settled_home(hass)
         record = _record(hass)
         today = turn_day(dt_util.now())
         if record is None or record["mode"] != "night" or record.get("day") == today:

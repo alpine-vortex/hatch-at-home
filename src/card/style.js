@@ -498,6 +498,16 @@ const STYLE = `
   @keyframes sitter-fade-out { from { opacity: 1; } to { opacity: 0; } }
   .awaylabel { position: absolute; left: 0; right: 0; bottom: 5%; text-align: center;
     color: #fff; font-size: 15px; text-shadow: 0 1px 3px #000; }
+  /* The wake pill (take turns): beside the resting label, the bubble's paper and ink; its hit area
+     reaches 44 px tall past the drawn pill. */
+  .wakepill { position: absolute; right: 4%; bottom: 4%; padding: 3px 9px; font: inherit; font-size: 13px;
+    line-height: 1.2; background: #fffdf5; color: #3a2a1a; border: 2px solid #3a2a1a; border-radius: 10px;
+    box-shadow: 2px 2px 0 #3a2a1a; cursor: pointer; z-index: 3; }
+  .wakepill::after { content: ""; position: absolute; inset: -10px -6px; }
+  .wakepill[hidden] { display: none; }
+  .screen.wakeable .awaylabel { left: 6%; right: auto; text-align: left; bottom: calc(4% + 4px); }
+  .wakepill.pending { opacity: .6; }
+  .wakepill:active { transform: translate(2px, 2px); box-shadow: none; }
   .bubble .untyped { visibility: hidden; } /* laid out whole, so it never grows */
   .bubble { position: absolute; left: 5%; top: 6%; max-width: 64%; padding: 5px 9px;
     background: #fffdf5; color: #3a2a1a; border: 2px solid #3a2a1a; border-radius: 8px;
@@ -1952,7 +1962,7 @@ const SCENE_STYLE = `
   .pet.breath { animation: settle 1s ease-in-out; }
   .pet.breath-long { animation: settle 1.6s ease-in-out; }
   /* The resting label hides while a scene plays (plan 4.9): it would lie under the bowl. */
-  .screen.in-scene .awaylabel { visibility: hidden; }
+  .screen.in-scene :is(.awaylabel, .wakepill) { visibility: hidden; }
   .screen .scene-gone { visibility: hidden; }
   .scene-spark { position: absolute; width: 6%; aspect-ratio: 1; opacity: 0; pointer-events: none;
     background: #fff6c8; filter: drop-shadow(0 0 2px #ffd76a);
