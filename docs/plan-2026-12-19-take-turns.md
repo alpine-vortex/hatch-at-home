@@ -1,6 +1,6 @@
 # Take turns resting, 2026-12-19 (build plan)
 
-Status: PLAN, waiting for the owner's go.
+Status (2026-12-19): approved by the owner; T1 to T3 built on this branch. Changed while building: the rule is "up to two awake", so with two pets left (one removed) both wake; a pet turns hasn't seen yet is noted as up from then (else it would never rest).
 
 ## Why
 

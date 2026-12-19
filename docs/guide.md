@@ -468,7 +468,10 @@ up to four parts, in this order:
     language and settings. It is the pet's own schedule, not a person's, so a shared
     screen shows it too. Then "resting", the pet's resting switch with what it means
     (see *Resting* under *How the pet works*); a shared screen shows whether it's on,
-    with no switch, and an egg has no row. Then the pet's "shell" row, see below. An
+    with no switch, and an egg has no row. With three hatched pets or more (or while
+    it is on), "take turns resting" follows: off, every night or when you choose
+    (see *Taking turns* under *Resting*); a tap moves to the next, and a shared
+    screen shows it with no button. Then the pet's "shell" row, see below. An
     older server shows no bedtime or resting row.
   - **shared screen**, at the foot: its switch, a note ("a family tablet? give it its
     own login, and we'll make friends ♥"), and for an admin (not on a shared screen) a
@@ -974,8 +977,8 @@ and its misses as they were until it wakes. While it rests:
 - nothing lowers its needs by itself, it makes no hunger, happiness, energy or
   pretend calls, misses nothing, can't fall ill, and doesn't poop;
 - **aging pauses**: it doesn't grow up, an adult can't lay its egg (wake it first),
-  and there is no birthday party; when it wakes, its hatch day moves on by the whole
-  days it rested, so its years are the time it lived;
+  and there is no birthday party; when it wakes, its hatch day moves on by the days
+  it rested (part-days add up across rests), so its years are the time it lived;
 - its day and night go on (bedtime, the morning, naps, the lights-out switch), and
   you can still visit, feed, play, give medicine (a sick pet may rest: it stays sick
   until medicine, and its health holds), play games and link it; visitors and finds
@@ -987,7 +990,7 @@ level and ask at once, as it would anyway. A sick pet, or one with an old poop, 
 about that on waking. Otherwise waking ("good stretch! i'm back ♪") brings no calls
 for hours. Resting wins over the sitter: its needs are held, so the sitter has
 nothing to do, and resting carries on when someone comes home. Every pet may rest at once (a holiday automation can flip
-the switches); nothing wakes it by itself. An egg can't rest, because it would never
+the switches); nothing wakes it by itself, unless take turns is on (below). An egg can't rest, because it would never
 hatch.
 
 The first time you pick which pet your card opens on, and you have other pets that
@@ -996,6 +999,29 @@ on for the other pets on that card; "not now" leaves them as they are. It asks u
 you answer, then not again ("Forget my data" starts it fresh). Resting pets won't
 get any hungrier and don't grow up until they're back, and anyone can wake one from
 its own settings.
+
+#### Taking turns
+
+With three pets or more, the household can keep **two pets up at a time** and let
+the others rest, so a new shell adds variety without adding care. In settings,
+"take turns resting" has three modes (anyone signed in may change it, like the
+resting switch):
+
+- **off** (the default): each pet's resting switch is its own.
+- **every night**: at 04:00, inside the night, the pets resting longest wake and
+  the pets up longest rest. With three pets, each one rests one day in three.
+- **when you choose**: the line-up stays until someone swaps.
+
+In both modes on, flipping a resting switch (in settings or `switch.<pet>_resting`)
+is a swap: waking a resting pet rests the one up longest, and resting one wakes
+the one resting longest. Turning take turns on rests the pets up longest at once
+(the first pets set up, on a tie); turning it off leaves every pet as it is. An
+egg can't rest and doesn't count, so a new shell's first half hour has three pets
+up; the newly hatched pet then stays up until its first turn comes round. With two
+pets left (one removed), both are up. A turn missed while Home Assistant was down
+comes once on the way back, not once per night. While it is on, the card doesn't
+offer to rest the others. Each pet grows up more slowly, since resting pauses
+growing up: about two days in three with three pets.
 
 All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
 

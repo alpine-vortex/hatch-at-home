@@ -718,6 +718,27 @@ function restRow(on, shared, name) {
   return `<div class="row srow restrow"><span>resting</span>${value}</div>
       <div class="shellnote restnote">${REST_HELP(escape(name))}</div>`;
 }
+// Take turns resting (docs/plan-2026-12-19-take-turns.md): the household's, one row under
+// resting with three hatched pets or more, or while it is on. A tap moves to the next mode;
+// read-only on a shared screen. Quiet copy: no count of rest days, nothing owed.
+const TURNS_MODES = ["off", "night", "choose"];
+const TURNS_COPY = {
+  label: "take turns resting",
+  off: "off",
+  night: "every night",
+  choose: "when you choose",
+  help: "Two pets are up at a time and the others rest. Wake one to swap.",
+  helpOff: "Keep two pets up at a time and let the others rest, swapping every night or when you choose.",
+};
+function turnsRow(mode, shared) {
+  const m = TURNS_MODES.includes(mode) ? mode : "off";
+  const text = TURNS_COPY[m];
+  const value = shared
+    ? `<span class="turnsro">${text}</span>`
+    : `<span><button class="bell turns" data-mode="${m}" aria-label="${TURNS_COPY.label}: ${text}, change">${text}</button></span>`;
+  return `<div class="row srow turnsrow"><span>${TURNS_COPY.label}</span>${value}</div>
+      <div class="shellnote turnsnote">${m === "off" ? TURNS_COPY.helpOff : TURNS_COPY.help}</div>`;
+}
 // "remember me" (memory plan M1a; first-mate copy 2026-11-02): the person's memory switch,
 // on their own screen only. Off erases, so it takes the two-tap confirm (armed: "sure?").
 function memoryRow(on, armed) {

@@ -624,6 +624,31 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     }
   }
 
+  // Take turns resting (plan take-turns): the household's, so a websocket command anyone
+  // signed in may send. Shown at once on every slide; the channel's push confirms it (and
+  // redraws the note), a failure puts it back.
+  async _setTurns(s, mode, button) {
+    const slides = this._slides || [];
+    const before = slides.map((x) => x.house?.turns?.mode);
+    const show = (m) => {
+      button.setAttribute("data-mode", m);
+      button.setAttribute("aria-label", `${TURNS_COPY.label}: ${TURNS_COPY[m]}, change`);
+      button.textContent = TURNS_COPY[m];
+    };
+    button.classList.add("pending");
+    show(mode);
+    for (const x of slides) if (x.house?.turns) x.house.turns.mode = mode;
+    try {
+      await this._hass.callWS({ type: "virtual_pet/turns", mode });
+    } catch (err) {
+      slides.forEach((x, i) => { if (x.house?.turns) x.house.turns.mode = before[i]; });
+      show(before[slides.indexOf(s)] || "off");
+      this._statusMessage(s, SETTINGS_AGAIN.failed);
+    } finally {
+      button.classList.remove("pending");
+    }
+  }
+
   // The pet a card opens on (favourite §5.3): this person's ("me", one pet: setting it here
   // moves it from another), or, for an admin, where shared screens open ("house"). A
   // websocket command, off the event bus; the channel's push confirms it.
@@ -686,6 +711,7 @@ class HatchPetCardSheets extends HatchPetCardStatus {
   // a button answers it; leaving the sheet clears it and saves nothing (Q1).
   _offerRest(s, scope, enabled, before, hadFavourite) {
     if (scope !== "me") return;
+    if (s.house?.turns?.mode && s.house.turns.mode !== "off") return; // take turns rests them already
     if (!enabled || sharedScreen() || before.some((on) => on === true)) return;
     if (hadFavourite) return; // a favourite on a pet this card doesn't show: a move, not a first pick
     if (s.mine?.rest_offer !== false || (this._slides || []).some((x) => x.mine?.rest_offer === true)) return;
