@@ -54,7 +54,11 @@ class HatchPetCardMode extends HatchPetCardActions {
     const label = v.cap || "";
     if (caption && caption.textContent !== label) {
       caption.textContent = label;
-      caption.style.setProperty("--caption-chars", [...label].length);
+      // Tiny5's wider letters need extra room, especially on the compact
+      // shell. Count eighths of an em without measuring layout on a repaint.
+      const units = [...label].reduce((n, c) => n +
+        (/[MWmw#]/.test(c) ? 6 : /[A-HKNO-U%&@]/.test(c) ? 5 : 4), 0);
+      caption.style.setProperty("--caption-advance", units / 8 + "em");
     }
     const key = v.icon || "";
     if (b.dataset.icon !== key) {

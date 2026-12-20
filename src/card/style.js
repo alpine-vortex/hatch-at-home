@@ -2074,9 +2074,9 @@ const STYLE = `
   .toy .caption { width: 100%; container-type: inline-size; display: flex; align-items: center; justify-content: center; }
   .toy .caption > span {
     flex: none; white-space: nowrap; line-height: 1; letter-spacing: 0; padding-inline: 1px;
-    /* Tiny5 has a half-em advance. Allow 2px for the two sides of the backing.
+    /* Allow 2px for the two sides of the backing.
        atan2 and tan give a unitless ratio for browsers without typed division. */
-    --caption-width: calc(var(--caption-chars, 0) * .5em + 2px);
+    --caption-width: calc(var(--caption-advance, 0em) + 2px);
     scale: min(1, tan(atan2(calc(100cqi - 2px), var(--caption-width)))) 1;
   }
   ha-card.bigtext .toy .caption > span { font-size: 16px; }
