@@ -84,3 +84,11 @@ test("the Status round entry is disabled whenever the body cannot start a round;
   slide.busy = false;
   assert.match(card._togetherLinks(slide, value => value), /together-entry[^>]*>Woodland Play/);
 });
+
+test("the sleeping play pose stays under the Status page", () => {
+  // The page has no z-index; the play layer (1) and the lights pose's drape (2) would draw over it.
+  const css = cardSource.split("\nconst TOGETHER_STYLE = ")[1].split("\n`;")[0];
+  assert.match(css, /\.screen\.show-status > \.together-layer \{ visibility:hidden; \}/);
+  assert.match(css, /\.screen:not\(\.show-status\):has\(\.together-layer \[data-pose="lights"\]\) > \.drape \{\s*z-index:2;/);
+  assert.match(css, /\.screen > \.status\.wipe-up \{ z-index:3; \}/);
+});

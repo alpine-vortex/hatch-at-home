@@ -11,11 +11,16 @@ const TOGETHER_STYLE = `
 .together-game[data-world=tidepool] { --rim:#195372; --soil:#c7eae3; --ink:#143e56; }
 .together-game[data-world=pond] { --rim:#26614a; --soil:#d6edbc; --ink:#194734; }
 .together-game[data-world=nightsky] { --rim:#43336a; --soil:#e1dcf8; --ink:#352956; }
-.screen:has(.together-layer [data-pose="lights"]) > .drape {
+.screen:not(.show-status):has(.together-layer [data-pose="lights"]) > .drape {
   z-index:2; animation:none; transition:none!important; scale:1!important;
   translate:none!important; rotate:none!important; transform:none!important;
 }
 .screen .together-layer { position:absolute; inset:0; z-index:1; pointer-events:none; }
+/* The Status page has no z-index of its own, so the layer (and the lights pose's raised drape) would
+   draw over it: the sleeping pet stays up when the page opens. Hidden under the page, and the closing
+   wipe draws above both. */
+.screen.show-status > .together-layer { visibility:hidden; }
+.screen > .status.wipe-up { z-index:3; }
 .screen:has(.together-actor) > :is(.pet,.ghost,.perch,.prop,.hat,.attention,[data-wrap]),
 .screen:has(.together-game) > :is(.pet,.ghost,.drape,.perch,.prop,.hat,.attention,.poop) { visibility:hidden!important; }
 .screen .together-layer img, .screen .together-game img { transform:translate(-50%,-50%); object-fit:contain; }
