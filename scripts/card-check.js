@@ -13161,7 +13161,8 @@ async function main() {
     s.ghost.getAnimations().forEach((a) => a.cancel());
     s.ghostUntil = 0;
     const realFrames = el._frames;
-    el._frames = () => [s.frames[0], s.frames.find((f) => f !== s.frames[0]) || s.frames[0]];
+    // The live mood may be a still grin. Pin the regular two-frame pose.
+    el._frames = () => s.framesOf("content").slice(0, 2);
     s.frame = 0;
     el._show(s, s.pet, el._frames(s)[0]);
     el._ticks = 1; // the next tick swaps even while asleep
@@ -13220,7 +13221,7 @@ async function main() {
         s.pet.classList.add("wander-r");
       } else { // a frame swap, as in ghostRun
         const realFrames = el._frames;
-        el._frames = () => [s.frames[0], s.frames.find((f) => f !== s.frames[0]) || s.frames[0]];
+        el._frames = () => s.framesOf("content").slice(0, 2);
         s.frame = 0;
         el._show(s, s.pet, el._frames(s)[0]);
         el._ticks = 1;
@@ -15714,8 +15715,11 @@ async function main() {
         el._projectSync(s);
         days.push(art());
       }
-      globalThis.__hatchDayShift = (Number(was) || 0) + Math.max(0, days.findIndex(Boolean));
+      const projectShift = (Number(was) || 0) + Math.max(0, days.findIndex(Boolean));
       for (const sl of ["morning", "afternoon", "evening"]) {
+        // Before 05:00 the morning slot still shows the previous evening.
+        // Sample the next morning so it belongs to the chosen project day.
+        globalThis.__hatchDayShift = projectShift + (sl === "morning" && new Date().getHours() < 5 ? 1 : 0);
         el._daySlot = () => sl;
         el._projectSync(s);
         stages[sl] = art();

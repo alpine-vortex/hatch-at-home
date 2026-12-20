@@ -97,8 +97,13 @@ async function check(browser) {
             check(b.getAttribute("aria-label").split(",")[0] === card._modeButtons(s)[i].getAttribute("aria-label"),"label");
             const header = s.activity.panel.querySelector("header");
             check(header.scrollWidth <= header.clientWidth+1,"prompt");
-            for (const cap of root.querySelectorAll(".tinted > span:nth-child(2)"))
-              check(cap.scrollWidth <= cap.clientWidth+1, "caption "+cap.textContent);
+            // scrollWidth includes the unscaled label in Firefox. Check the
+            // painted edges against the slot after the caption is fitted.
+            for (const cap of root.querySelectorAll(".toy.tinted .caption")) {
+              const slot = cap.getBoundingClientRect();
+              const label = cap.firstElementChild.getBoundingClientRect();
+              check(label.left >= slot.left - 1 && label.right <= slot.right + 1, "caption "+cap.textContent);
+            }
             b.click();
             check(pet.round.miss === miss,"miss");
             const imgs = s.activity.panel.querySelectorAll("img");

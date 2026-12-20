@@ -162,7 +162,8 @@
       img.src = icons[v.icon];
       b.querySelector(".cap").replaceChildren(img);
     };
-    start.onclick = join;
+    // A click event must not be passed as join's game-picker flag.
+    start.onclick = () => join();
     card._habitatSync(s);
     // The bench freezes ambient ticks. Pin the free visit at the invitation or return.
     const toggle = card._toggleStatus.bind(card);
