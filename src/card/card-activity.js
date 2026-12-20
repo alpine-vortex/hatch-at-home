@@ -8,6 +8,15 @@ const ACTIVITY_STYLE = `
   .activity-panel > header { position: relative; z-index: 1; pointer-events: none; line-height: 1.18; }
   .activity-panel > header strong { display: block; font-size: 15px; }
   .activity-panel > header p { margin: 3px 0 0; font-size: 13px; }
+  /* Only a retry makes the header interactive. Keep its footprint clear of the toy. */
+  .activity-panel .save-retry {
+    pointer-events: auto; cursor: pointer; border: 0; border-radius: 5px;
+    width: min(100%, 8em); padding: 0 2px; background: #ffedaa; color: #392315; box-shadow: 0 2px #9d6022;
+    font: inherit; font-weight: bold;
+  }
+  .save-retry::after { content: ""; position: absolute; inset: 0; min-height: 44px; }
+  .save-retry:focus-visible { outline: 2px solid white; outline-offset: 1px; }
+  .save-retry:active { background: white; }
   .activity-body { position: relative; min-height: 0; flex: 1; }
   .activity-panel.full-scene .activity-body { position: absolute; inset: 0; }
   .activity-panel.full-scene > header {
@@ -124,6 +133,8 @@ class HatchPetCardActivity extends HatchPetCardLink {
       if (reply?.result === "changed") {
         round.save = "changed";
         round.conflictingMark = reply.marks?.[activity] ?? null;
+      } else if (["invalid", "pet_changed", "forbidden", "unknown_command"].includes(reply?.result)) {
+        round.save = "unsaved";
       } else {
         round.save = reply?.result === "ok" ? "saved" : "retry";
       }
@@ -136,14 +147,15 @@ class HatchPetCardActivity extends HatchPetCardLink {
         activity, day, mark: round.mark, previous: round.previous,
       }));
     } catch (err) {
-      finish();
+      finish(["forbidden", "unknown_command"].includes(err?.code) ? { result: err.code } : null);
     }
   }
 
   _activityMarkLine(round, saved) {
     if (round.save === "saving") return "Saving…";
     if (round.save === "changed") return "Newer result saved. Replay or replace.";
-    if (round.save === "retry") return "Save unconfirmed. Tap Save to retry.";
+    if (round.save === "retry") return "Retry save";
+    if (round.save === "unsaved") return "Couldn’t save.";
     return saved;
   }
 
@@ -155,7 +167,7 @@ class HatchPetCardActivity extends HatchPetCardLink {
         act: () => this._finishActivityMark(s, activity, round, { replace: true }) },
     ];
     if (round.save === "retry") return [{
-      label: "Save again", cap: "Save", icon: "icon_mode_keep", keys: ["s"],
+      label: "Save again", cap: "Save", icon: "icon_mode_keep", keys: ["s"], retrySave: true,
       act: () => this._finishActivityMark(s, activity, round),
     }];
     return [{ ...again, label: "Play again", cap: "Replay", disabled: round.save === "saving", act: () => again.act() }];
@@ -251,6 +263,21 @@ class HatchPetCardActivity extends HatchPetCardLink {
 
     const controls = activity.buttons?.(s) || [];
     const exitSlot = activity.exitSlot ?? SHELL_SLOTS;
+    const retry = controls.findIndex(item => item?.retrySave);
+    const old = panel.querySelector(".save-retry");
+    if (retry >= 0 && !old) {
+      const prompt = line ? text : heading;
+      const button = document.createElement("button");
+      button.className = "save-retry";
+      button.textContent = prompt.textContent;
+      button.onclick = () => {
+        if (s.activity !== activity || !panel.contains(button)) return;
+        this._modeClick(s, retry);
+        // The prompt disappears while saving. Keep Enter away from Leave.
+        if (s.activity === activity) this._modeButtons(s)[retry].focus({ preventScroll: true });
+      };
+      prompt.replaceChildren(button);
+    } else if (retry < 0 && old) old.replaceWith(old.textContent);
     const slots = Array.from({ length: SHELL_SLOTS }, (_, i) => {
       const item = controls[i];
       return item ? {

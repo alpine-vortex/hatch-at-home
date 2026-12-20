@@ -447,7 +447,7 @@ const TogetherScenes = (() => {
     function line() {
       if (state.round.phase === "done") {
         return {
-          saving: "Saving…", retry: "Tap Save",
+          saving: "Saving…", retry: "Retry save",
           conflict: "Another turn saved.",
           unsaved: "Couldn’t save.",
           local: "Saving unavailable.",
@@ -538,6 +538,7 @@ const TogetherScenes = (() => {
       const slot = (action, cap, icon, keys, label = cap) =>
         ({ label, cap, icon: !options.warm && Object.hasOwn(icons,icon) ?
           shellIcons[action] || "icon_mode_keep" : icon, keys,
+          retrySave: action === "retry" && state.status === "retry",
           get disabled() { return state.status === "saving" || action === "restart" && state.status === "retry"; },
           act: () => move(action) });
       if (r.phase === "feather") slots[4] = slot("tuck", "Tuck", "Tuck", ["x"], "Tuck in the feather");

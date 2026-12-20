@@ -173,6 +173,27 @@ test("local play only sends a wish for the active day", async () => {
   assert.equal(calls[0].activity, "channel");
 });
 
+test("a refused local result offers Replay, a lost reply offers Retry save", async () => {
+  const { card, s } = setup();
+  s.ids["sensor.life_stage"] = "sensor.stage";
+  s.activity = { id: "pond-channel" };
+  s.house = { gameplay: { pet_ref: "sample", activity_day: "2026-12-12" } };
+  card._activityUpdate = () => {};
+  for (const [result, retry] of [["forbidden", false], ["unknown_command", false],
+    ["invalid", false], ["pet_changed", false], ["save_failed", true], ["offline", true]]) {
+    const round = { mark: 1 };
+    card._hass = { async callWS() {
+      if (["invalid", "pet_changed"].includes(result)) return { result };
+      throw Object.assign(new Error(), { code: result });
+    } };
+    await card._finishActivityMark(s, "channel", round);
+    assert.equal(card._activityMarkLine(round, "done"), retry ? "Retry save" : "Couldn’t save.", result);
+    const [action] = card._activityMarkControls(s, "channel", round, {});
+    assert.equal(action.cap, retry ? "Save" : "Replay");
+    assert.ok(!action.disabled);
+  }
+});
+
 test("a second viewer's Hop win updates the open board choice without replacing its button", () => {
   const { card, s } = setup();
   const button = () => ({

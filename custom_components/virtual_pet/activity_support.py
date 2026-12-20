@@ -193,17 +193,15 @@ async def websocket_activity_wish(
             and (msg["activity"] != "hearth" or state.species in HEARTH_NEST_PETS)
             and ("mark" not in msg or model.life_stage(state) != "egg")
             and not (
-                state.resting
-                or state.asleep
-                or state.sick
-                or state.call
-                or (state.away and pet.privacy)
+                state.asleep or state.sick or state.call or (state.away and pet.privacy)
             )
         ):
             if "mark" in msg:
                 result, marks = await _save_mark(pet, state, msg)
                 reply = {"result": result, "marks": marks}
-            if not reply or reply["result"] == "ok":
+            # The games remain playable during rest. Save the arrangement
+            # without granting a wish while the pet is resting.
+            if not state.resting and (not reply or reply["result"] == "ok"):
                 granted = credit_play(pet, connection, msg["day"])
         if "mark" in msg and not reply:
             reply["result"] = "not_now"

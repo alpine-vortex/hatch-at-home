@@ -189,12 +189,14 @@ test("Furnish keeps an unconfirmed edit for retry and recovers from a rejected p
     return requests.length === 1 ? {result: "not_now"} : {...pond, result: "illegal"};
   } };
   await card._habitatConfirm(s, edit);
-  assert.match(edit.note, /Tap Save to retry/);
+  assert.match(edit.note, /Retry save/);
+  assert.equal(card._habitatButtons(s, edit)[6].retrySave, true);
   assert.deepEqual(edit.draft, ["podplant", null]);
   assert.equal(card._habitatButtons(s, edit)[6].disabled, false);
   await card._habitatConfirm(s, edit);
   assert.deepEqual(requests[1], requests[0]);
   assert.match(edit.note, /Choose a spot and item/);
+  assert.equal(card._habitatButtons(s, edit)[6].retrySave, false);
   assert.deepEqual(Array.from(edit.draft), [null, "reedbed"]);
   assert.equal(card._habitatButtons(s, edit)[6].disabled, true);
 });

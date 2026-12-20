@@ -279,6 +279,19 @@ async function run(browser) {
         return slide.status.scrollWidth - slide.status.clientWidth;
       });
       assert.equal(excess, 0, `Tidepool Big Text Status fits at ${width}px including traits and next egg`);
+      await root.locator(".gear").tap();
+      const step = root.locator(".scrollstep");
+      await step.tap({ trial: true });
+      assert.equal(await step.textContent(), "Scroll");
+      const target = await targetInfo(".scrollstep");
+      assert.ok(target.center && target.height >= 44 && target.width >= 44, JSON.stringify(target));
+      await step.tap();
+      assert.ok(await page.evaluate(() => slide.status.scrollTop > 0 && slide.settings));
+      await page.evaluate(() => { slide.status.scrollTop = slide.status.scrollHeight; });
+      await step.filter({hasText:"Top"}).waitFor();
+      await step.press("Enter");
+      assert.equal(await page.evaluate(() => slide.status.scrollTop), 0);
+      assert.equal(await step.textContent(), "Scroll");
     }
     for (const species of ["bird", "bat"]) {
       await mount(species);
@@ -324,10 +337,11 @@ async function run(browser) {
           const font = getComputedStyle(prompt).fontSize;
           const rect = document.createRange();
           const hit = (element, i) => {
-            const text = element.firstChild;
+            const text = (element.querySelector("button") || element).firstChild;
             rect.setStart(text, i); rect.setEnd(text, i + 1);
             const b = rect.getBoundingClientRect();
-            return element.contains(card.shadowRoot.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+            const found = card.shadowRoot.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+            return element.contains(found) || (element === heading && found === prompt.querySelector("button") && !!found);
           };
           const bounds = prompt.getBoundingClientRect();
           const finish = panel.dataset.finish;
@@ -360,7 +374,7 @@ async function run(browser) {
       await verifyPrompt("retry");
       await root.locator(".buttons .burst").first().waitFor({ state: "hidden" });
       if (width === 284) await shot("tidepool-retry-" + species);
-      await speciesMove("y");
+      await root.locator(".save-retry").tap();
       await page.waitForFunction(() => slide.together.status === "saved");
       await verifyPrompt("saved");
       if (width === 284) await shot("tidepool-saved-" + species);
@@ -369,7 +383,7 @@ async function run(browser) {
   }
 
   if (!group || group === "finishes") {
-    const watch = ["fox", "bananaslug", "bird", "kitten"];
+    const watch = ["fox", "bananaslug", "bird", "kitten", "seal", "hermitcrab"];
     const speciesToCheck = process.env.HATCH_PARITY_FINISH_SPECIES?.split(",") || Object.keys(catalog.worldOf);
     const overlaps = [];
     for (const species of speciesToCheck) for (const route of [0, 1]) {
@@ -507,7 +521,8 @@ async function run(browser) {
       assert.equal(await page.evaluate(() => activityCalls.length), 1);
       await page.evaluate(() => rejectActivitySave());
       await root.getByRole("button", { name: "Save again", exact: true }).waitFor();
-      await page.keyboard.press("s");
+      if (id === "channel") await page.keyboard.press("s");
+      else await root.locator(".save-retry").tap();
       await page.waitForFunction(() => activityCalls.length === 2);
       assert.equal(await replay.getAttribute("aria-disabled"), null, id + " allows replay after saving");
       assert.ok(await page.evaluate(() => JSON.stringify(activityCalls[0]) === JSON.stringify(activityCalls[1])),

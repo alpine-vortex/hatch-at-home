@@ -328,6 +328,7 @@ class HatchPetCardHabitat extends HatchPetCardShoreCrab {
     const [starter, earned] = Object.keys(HABITAT_WORLDS[edit.base.world].props);
     const refresh = () => {
       edit.chosen = true;
+      edit.retrySave = false;
       edit.note = "";
       this._activityUpdate(s);
     };
@@ -353,6 +354,7 @@ class HatchPetCardHabitat extends HatchPetCardShoreCrab {
         disabled: disabled || habitatSame(edit.draft, [null, null]),
         act: () => { edit.draft = [...edit.draft].reverse(); refresh(); } },
       { label: "Confirm furnishings", cap: "save", icon: "icon_mode_keep",
+        retrySave: edit.retrySave,
         disabled: disabled || habitatSame(edit.draft, edit.base.slots),
         act: () => this._habitatConfirm(s, edit) },
     ];
@@ -413,12 +415,14 @@ class HatchPetCardHabitat extends HatchPetCardShoreCrab {
     const world = edit.base.world;
     const current = () => this.isConnected && s.activity === edit.activity && edit.request === request &&
       s.house?.gameplay?.pet_ref === edit.ref && s.worldKey === world;
-    const failed = (line = "Save unconfirmed. Tap Save to retry.") => {
+    const failed = (forbidden = false) => {
       if (!current()) return;
       edit.request = null;
-      edit.note = line;
+      edit.retrySave = !forbidden;
+      edit.note = forbidden ? "Try a screen with editing access." : "Retry save";
       this._activityUpdate(s);
     };
+    edit.retrySave = false;
     edit.note = "Saving furnishings…";
     this._activityUpdate(s);
     this._later(s, 8000, failed, HABITAT_REQUEST);
@@ -431,17 +435,13 @@ class HatchPetCardHabitat extends HatchPetCardShoreCrab {
     } catch (err) {
       if (!current()) return;
       this._stop(s, HABITAT_REQUEST);
-      failed(err?.code === "forbidden" ? "Try a screen with editing access." : undefined);
+      failed(err?.code === "forbidden");
       return;
     }
     if (!current()) return;
     this._stop(s, HABITAT_REQUEST);
     if (["pet_changed", "world_changed"].includes(reply?.result)) {
       this._activityClose(s, "unavailable");
-      return;
-    }
-    if (reply?.result === "not_now") {
-      failed("Can’t save right now. Tap Save to retry.");
       return;
     }
     const layout = habitatView(reply, world);

@@ -5,7 +5,7 @@ const {normalPage, winningSlots} = require("./normal");
 const {worlds} = require("./rules");
 const solve = require("./solve");
 const {createInterface} = require("node:readline");
-const [engine, species] = process.argv.slice(2);
+const [engine, species, scenario] = process.argv.slice(2);
 const input = createInterface({input:process.stdin});
 const lines = input[Symbol.asyncIterator]();
 async function receive() {
@@ -34,8 +34,9 @@ async function receive() {
     for (const slot of slots) {
       await page.locator('.dock[data-slot="' + slot + '"]').tap();
     }
-    await page.getByRole("button",{name:"Retry saving"}).tap();
+    if (scenario === "retry") await page.getByRole("button",{name:"Retry save",exact:true}).tap();
     await page.waitForFunction(() => slide.together.status === "saved");
+    assert.equal(await page.locator(".together-game header p").textContent(), "Saved");
     await page.getByRole("button",{name:"Leave activity"}).tap();
     assert.deepEqual(await page.evaluate(() => [
       slide.together.view.revision, slide.screen.querySelector(".keepsake")?.dataset.route

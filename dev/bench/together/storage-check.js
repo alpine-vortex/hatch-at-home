@@ -37,7 +37,7 @@ module.exports = async function storageChecks(p, load, press, invoke, shot) {
   assert.ok(await p.evaluate(() => Object.values(pair.pets).every(({s,card}) => {
     const retry = card._modeButtons(s)[5];
     return retry.getAttribute("aria-label") === "Retry saving" &&
-      s.activity.panel.querySelector("p").textContent === "Tap Save" && !retry.disabled;
+      s.activity.panel.querySelector("p").textContent === "Retry save" && !retry.disabled;
   })));
   await p.locator("article").first().getByRole("button",{name:"Retry saving"}).click();
   await p.locator("article").last().getByRole("button",{name:"Retry saving"}).press("y");

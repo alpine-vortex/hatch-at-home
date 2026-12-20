@@ -26,12 +26,14 @@ class RequiredStore(Store[dict[str, Any]]):
         async with self._write_lock:
             if self._read_only:
                 raise OSError("The companion save is read-only")
-            self._manager.async_invalidate(self.key)
-            self._async_cleanup_delay_listener()
-            self._async_cleanup_final_write_listener()
-            # The new snapshot includes everything queued by a delayed write.
-            # A change during this write will schedule its own view afterwards.
-            self._data = None
+            # HA 2026.11 moved preload cache invalidation into Store's I/O adapter.
+            if (io := getattr(self, "_io", None)) is not None:
+                io.async_invalidate_cache()
+            else:  # HA 2026.10
+                self._manager.async_invalidate(self.key)
+            # The lock holds ordinary writes back. Keep the queued care and its
+            # listeners intact until the snapshot has actually reached disk.
+            queued = self._data
             await self._async_write_data(
                 {
                     "version": self.version,
@@ -40,6 +42,11 @@ class RequiredStore(Store[dict[str, Any]]):
                     "data": snapshot(),
                 }
             )
+            # A new save queued during I/O belongs to the next write.
+            if self._data is queued:
+                self._async_cleanup_delay_listener()
+                self._async_cleanup_final_write_listener()
+                self._data = None
 
 
 class CappedSave:

@@ -278,18 +278,10 @@ async def finish(hass: Any, connection: Any, data: dict) -> dict:
                 | (finish_wish.fields() if finish_wish else {})
             )
 
-        # RequiredStore cancels the ordinary delayed write before it tries
-        # the snapshot. Restore that write on failure, with committed state
-        # only. This also covers cancellation during an unload.
-        committed = False
         try:
             await pet.async_save_now(snapshot=snapshot)
-            committed = True
         except _FinishRefused as err:
             return {"result": str(err)}
-        finally:
-            if not committed and current():
-                pet._save()
         if not current():
             return {"result": "pet_changed"}
         vars(state).setdefault("unknown", {})["together"] = saved

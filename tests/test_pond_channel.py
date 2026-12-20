@@ -152,3 +152,11 @@ async def test_play_wish_needs_the_current_companion_day_world_and_control(
     assert (await finish(first, mark=1, previous=0))["result"]["marks"] == {
         "channel": 1
     }
+
+    # A resting pet can still play Channel. Keep the result without wish credit.
+    pet.state.resting = True
+    pet.state.wish = {"kind": "play", "day": day, "granted": False}
+    result = (await finish(first, mark=0, previous=1))["result"]
+    assert result == {"granted": False, "result": "ok", "marks": {"channel": 0}}
+    assert hass_storage[STORE_KEY]["data"]["activity_marks"] == {"channel": 0}
+    assert not pet.state.wish["granted"]

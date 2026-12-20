@@ -114,7 +114,7 @@ test("a save note, a retry and a conflict take the caption's place, then the cap
   opts().buttons()[3].act();
   opts().buttons()[2].act();
   await card._habitatConfirm(s, edit);
-  assert.match(opts().heading(), /Tap Save to retry/);
+  assert.match(opts().heading(), /Retry save/);
   assert.equal(edit.request, null, "the pending guard is released for the retry");
   await card._habitatConfirm(s, edit);
   assert.match(opts().heading(), /Choose a spot and item/);

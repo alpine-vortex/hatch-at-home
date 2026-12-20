@@ -1679,6 +1679,15 @@ const STYLE = `
   .sec.lc { text-transform: none; font-size: 12px; letter-spacing: 0; }
   .sback { border: none; background: none; padding: 0; min-height: 44px; min-width: 44px; color: inherit;
     font: 400 12px 'Tiny5', monospace; text-decoration: underline; cursor: pointer; }
+  .scrollstep { position: relative; isolation: isolate; margin-left: auto; min-height: 44px;
+    width: 70px; min-width: 58px; padding: 0; border: none; background: none;
+    color: #fff6cd; font: 400 14px 'Tiny5', monospace; cursor: pointer; white-space: nowrap; }
+  .scrollstep::before { content: ""; position: absolute; inset: 9px 0; z-index: -1;
+    border-radius: 7px; background: #2f3a24; box-shadow: 0 2px #777254; }
+  .scrollstep::after { content: ""; display: inline-block; margin-left: 5px; vertical-align: middle;
+    border: 5px solid transparent; border-bottom: 0; border-top: 6px solid; }
+  .scrollstep.up::after { rotate: 180deg; }
+  .scrollstep:active::before { background: #465737; box-shadow: none; }
   .sec { margin-top: 4px; padding-bottom: 2px; border-bottom: 2px dotted #2f3a24;
     font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
   /* The pet's shell: a swatch and its name; on a shared screen dimmed and dashed. */

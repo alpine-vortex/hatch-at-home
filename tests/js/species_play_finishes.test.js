@@ -211,7 +211,7 @@ for (const id of Object.keys(TogetherEngine.activities)) {
       finishes.push(solved);
       await new Promise(setImmediate);
       assert.equal(play.status, "retry");
-      assert.equal(status.textContent, "Tap Save");
+      assert.equal(status.textContent, "Retry save");
       const save = slots().find(slot => slot?.label === "Retry saving");
       const replay = slots().find(slot => slot?.label === "Play again");
       assert.deepEqual([save.cap, save.icon, save.disabled], ["Save", "icon_mode_keep", false]);

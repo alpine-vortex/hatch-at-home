@@ -20,6 +20,16 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       s.cueMade = new MutationObserver(() => this._statusCueWatch(s)); // a block added or taken away
     }
     s.cue.hidden = box.scrollHeight - box.clientHeight - box.scrollTop <= 3;
+    const step = box.querySelector(".scrollstep");
+    if (step) {
+      step.hidden = box.scrollHeight <= box.clientHeight + 3;
+      const label = s.cue.hidden ? "Top" : "Scroll";
+      if (step.textContent !== label) {
+        step.textContent = label;
+        step.setAttribute("aria-label", s.cue.hidden ? "Top of settings" : "Scroll down for more settings");
+      }
+      step.classList.toggle("up", s.cue.hidden);
+    }
   }
 
   _statusCueWatch(s) {
@@ -375,7 +385,8 @@ class HatchPetCardStatus extends HatchPetCardMoment {
     // Who each part changes: the pet (everyone), the viewer (follows their login),
     // or this browser.
     const html = `
-      <div class="shead"><button class="sback">${SETTINGS_COPY.backToStatus}</button>${SAY_NOTE}</div>
+      <div class="shead"><button class="sback">${SETTINGS_COPY.backToStatus}</button>
+        <button class="scrollstep" hidden></button>${SAY_NOTE}</div>
       <div class="sec">this screen</div>
       <div class="ssub">sound</div>
       ${row(null, "sounds here", `<span><button class="bell sound" aria-label="sounds here" aria-pressed="${soundsOn()}">${soundsOn() ? "on" : "off"}</button></span>`)}
@@ -407,6 +418,14 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       ${this._hass.user?.is_admin && !sharedScreen() ? `<div class="shellnote sharedprivacy">${SETUP_COPY.sharedPrivacy}</div>` : ""}
       <div class="shellnote buildnote">Hatch ${VERSION} · ${BUILD}</div>`;
     if (!this._setStatus(s, html)) return;
+    s.status.querySelector(".scrollstep").addEventListener("click", (e) => {
+      const button = e.currentTarget;
+      const box = s.status;
+      // Leave a little overlap below the sticky header, even on a small LCD.
+      box.scrollTop = button.classList.contains("up") ? 0 :
+        box.scrollTop + Math.max(1, box.clientHeight - button.parentElement.offsetHeight - 16);
+      this._statusCue(s);
+    });
     s.status.querySelector(".sback").addEventListener("click", (e) => {
       e.stopPropagation(); // the screen behind would close the status
       this._tapped(e.currentTarget);

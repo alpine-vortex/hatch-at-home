@@ -4,13 +4,33 @@ from __future__ import annotations
 
 import asyncio
 from typing import Any
+from unittest.mock import AsyncMock, Mock
 
 from homeassistant.core import HomeAssistant
 import pytest
+from pytest_homeassistant_custom_component.common import flush_store
 
 from custom_components.virtual_pet import rates
 from custom_components.virtual_pet.coordinator import PetStore
 from custom_components.virtual_pet.saving import CappedSave
+
+
+async def test_required_save_with_store_io(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """HA 2026.11 moved the preload cache behind Store's I/O adapter."""
+    store = PetStore(hass, 1, "virtual_pet.gameplay")
+    io = Mock(spec=["async_invalidate_cache"])
+    monkeypatch.delattr(store, "_manager", raising=False)
+    monkeypatch.setattr(store, "_io", io, raising=False)
+    write = AsyncMock()
+    monkeypatch.setattr(store, "_async_write_data", write)
+
+    await store.async_save_required(lambda: {"move": 1})
+
+    io.async_invalidate_cache.assert_called_once_with()
+    write.assert_awaited_once()
+    assert write.await_args.args[0]["data"] == {"move": 1}
 
 
 async def test_capped_save_reads_after_a_gameplay_commit(
@@ -59,3 +79,20 @@ async def test_required_save_surfaces_a_write_failure(
     monkeypatch.setattr(store, "_async_write_data", write)
     with pytest.raises(OSError, match="write failed"):
         await store.async_save_required(lambda: {"move": 1})
+
+
+async def test_failed_gameplay_write_keeps_queued_care(
+    hass: HomeAssistant, hass_storage: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = PetStore(hass, 1, "virtual_pet.gameplay")
+    current = {"hunger": 72}
+    store.async_delay_save(current.copy, 60)
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "_async_write_data", AsyncMock(side_effect=OSError))
+        with pytest.raises(OSError):
+            await store.async_save_required(lambda: {**current, "move": 1})
+
+    # An unrelated care change still reaches disk without another save request.
+    current["hunger"] = 71
+    await flush_store(store)
+    assert hass_storage[store.key]["data"] == {"hunger": 71}

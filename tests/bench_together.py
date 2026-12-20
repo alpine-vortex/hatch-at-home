@@ -18,9 +18,13 @@ from .test_together import companion as companion, enabled as enabled, open_play
 BENCH = Path(__file__).resolve().parents[1] / "dev/bench/together"
 
 
-@pytest.mark.parametrize("species", sorted(together.ACTIVITIES))
-async def test_card_board_lost_reply_and_retry(hass, enabled, hass_ws_client, species):
-    """The normal card generates both requests. Only the test process has HA access."""
+@pytest.mark.parametrize(
+    ("species", "lose_reply"),
+    [(species, True) for species in sorted(together.ACTIVITIES)]
+    + [("bird", False), ("squirrel", False)],
+)
+async def test_card_board_save(hass, enabled, hass_ws_client, species, lose_reply):
+    """Check autosave and recovery after a lost reply through the normal card."""
     browser = os.environ["HATCH_TEST_BROWSER"]
     assert browser in ("firefox", "chromium")
     enabled.state.species = species
@@ -50,6 +54,7 @@ async def test_card_board_lost_reply_and_retry(hass, enabled, hass_ws_client, sp
         str(BENCH / "ha-check.js"),
         browser,
         species,
+        "retry" if lose_reply else "autosave",
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
     )
@@ -69,7 +74,6 @@ async def test_card_board_lost_reply_and_retry(hass, enabled, hass_ws_client, sp
         assert first.keys() == together.FIELDS
         saved = await command(client, "together", **first)
         assert saved["result"]["result"] == "ok"
-        # The browser gets a disconnect after HA has actually published.
         (event,) = await pushed(observer)
         view = event["house"]["gameplay"]["together"]
         assert view["revision"] == initial["together"]["revision"] + 1
@@ -80,14 +84,16 @@ async def test_card_board_lost_reply_and_retry(hass, enabled, hass_ws_client, sp
             sum(b["points"] for b in enabled.state.bonds.values())
             == rates.BOND_WISH_POINTS
         )
-        await client.close()
-        await reply(None)
-        retry = await receive()
-        assert retry == first
-        new = await hass_ws_client(hass)
-        result = await command(new, "together", **retry)
-        assert result["result"] == {"result": "ok", **view}
-        await reply(result["result"])
+        if lose_reply:
+            # Disconnect after HA has actually published.
+            await client.close()
+            await reply(None)
+            retry = await receive()
+            assert retry == first
+            new = await hass_ws_client(hass)
+            saved = await command(new, "together", **retry)
+        assert saved["result"] == {"result": "ok", **view}
+        await reply(saved["result"])
         assert await asyncio.wait_for(process.wait(), 8) == 0
         assert await pushed(observer) == []
         assert together.view(enabled) == view

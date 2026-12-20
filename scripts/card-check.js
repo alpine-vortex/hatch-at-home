@@ -1707,10 +1707,11 @@ async function main() {
   // A heading is not a button: tapping it leaves the sheet up.
   await cur().locator(".status .sec").first().click();
   await page.waitForTimeout(300);
-  const headBox = await cur().locator(".status .shead").boundingBox();
-  await page.mouse.click(headBox.x + headBox.width - 6, headBox.y + headBox.height / 2); // beside the back row
+  const backBox = await cur().locator(".status .sback").boundingBox();
+  const stepBox = await cur().locator(".status .scrollstep").boundingBox();
+  await page.mouse.click((backBox.x + backBox.width + stepBox.x) / 2, backBox.y + backBox.height / 2);
   await page.waitForTimeout(300);
-  check("tapping a heading or the back row's empty end leaves the sheet open",
+  check("tapping a heading or the gap between Back and Scroll leaves the sheet open",
     await cur().locator(".screen.show-status .sback").count() === 1);
   // Settings UX fix 1: the sheet keeps the player's place (F1), Escape is a way out (F8), a toggle keeps keyboard
   // focus (F4), the note is the pet's bubble under the back row and lets taps through (F2/F13), and the pet
