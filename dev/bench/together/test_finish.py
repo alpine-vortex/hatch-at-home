@@ -186,13 +186,19 @@ class Finish(unittest.IsolatedAsyncioTestCase):
         await self.send()
         self.pet.failure = True
         before = together.view(self.pet)
+        saved = copy.deepcopy(self.pet.disk)
         data = dict(revision=1, request_id="b" * 32, approach="B")
         with self.assertRaises(OSError):
             await self.send(**data)
         self.assertEqual(together.view(self.pet), before)
-        self.assertEqual(self.pet.queued, 1)
+        self.assertEqual(self.pet.disk, saved)
+        # RequiredStore keeps pending care intact. A failed finish must
+        # leave the ordinary save queue alone.
+        self.assertEqual(self.pet.queued, 0)
+        self.assertEqual(self.pet.published, 1)
         self.pet.failure = False
         self.assertEqual((await self.send(**data))["outcome"], "B")
+        self.assertEqual((self.pet.writes, self.pet.published), (2, 2))
 
     async def test_replacement_during_save_cannot_publish(self):
         pet = self.pet
