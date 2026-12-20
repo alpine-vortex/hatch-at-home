@@ -14082,7 +14082,8 @@ async function main() {
     return card.evaluate((el) => el._slides[el._index].drawn);
   });
   const MOVES = ["munch", "greethop", "look", "settle", "perk", "pat-soft"];
-  const blanketMood = await card.evaluate(el => el._slides[el._index].speciesId === "bird" ? "content" : "cozy");
+  // The squirrel's wrap fits its curled pose. The other wraps fit upright sprites.
+  const blanketMood = await card.evaluate(el => el._slides[el._index].speciesId === "squirrel" ? "cozy" : "content");
   const react = (entry) => card.evaluate((el, entry) => {
     const s = el._slides[el._index];
     Object.assign(s, { poseUntil: 0, movingUntil: 0 });
