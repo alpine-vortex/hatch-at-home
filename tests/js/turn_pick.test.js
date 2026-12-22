@@ -28,7 +28,7 @@ vm.runInNewContext(`const pick = (list) => list[Math.floor(Math.random() * list.
 const { turnPick, Card } = ctx;
 
 const day = (i) => new Date(2026, 10, 1 + i, 12);
-const LISTS = [["a", "b"], ["a", "b", "c"], ["a", "b", "c", "d", "e"], Array.from({ length: 12 }, (_, i) => `l${i}`)];
+const LISTS = [["a", "b"], ["a", "b", "c"], ["a", "b", "c", "d", "e"], Array.from({ length: 7 }, (_, i) => `m${i}`), Array.from({ length: 12 }, (_, i) => `l${i}`)];
 
 test("n days in a row give n different picks, wherever the run starts", () => {
   for (const list of LISTS) {
@@ -50,6 +50,22 @@ test("each cycle holds every line once", () => {
     for (let c = 0; c < 6; c++) {
       const picks = Array.from({ length: n }, (_, i) => turnPick(list, "pet|key", day(first + c * n + i)));
       assert.deepStrictEqual([...picks].sort(), [...list].sort(), `cycle ${c} of ${n}`);
+    }
+  }
+});
+
+test("seven lines or more: no line within 3 days of its last, over the cycles' joins too", () => {
+  for (const n of [7, 8, 9, 12, 20]) {
+    const list = Array.from({ length: n }, (_, i) => `l${i}`);
+    for (let p = 0; p < 60; p++) {
+      const last = new Map();
+      for (let d = 0; d < 40 * n; d++) {
+        const line = turnPick(list, `2026-01-${p}|content`, day(d));
+        const gap = d - (last.get(line) ?? -99);
+        assert.ok(gap > 3, `${n} lines, pet ${p}, day ${d}: ${line} after ${gap}`);
+        last.set(line, d);
+      }
+      assert.strictEqual(last.size, n);
     }
   }
 });

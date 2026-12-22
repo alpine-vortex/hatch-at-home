@@ -9776,8 +9776,8 @@ async function main() {
       if (!LINK_KEYS.every((k) => keys[k]?.length)) bad.push(`${type}: no link lines`);
       for (const [key, lines] of Object.entries(keys)) {
         if (LINK_KEYS.includes(key)) continue;
-        const most = ["mood_content", "mood_cozy"].includes(key) ? 5 : 3; // the resting line's most-seen moods (daily-variety 5)
-        if (lines.length < 2 || lines.length > most) bad.push(`${type}.${key}: ${lines.length} lines`);
+        const [least, most] = key.startsWith("mood_") ? [6, 6] : [2, 3]; // the resting line's moods: seven with the server's sentence
+        if (lines.length < least || lines.length > most) bad.push(`${type}.${key}: ${lines.length} lines`);
         const named = ["hello", "hello_warm", "hello_hearts"].includes(key);
         const food = key === "favourite_snack";
         for (const entry of lines) {
@@ -9798,7 +9798,7 @@ async function main() {
         }
       }
     }
-    check("personality lines: all eight types, every key, 2-3 lines (resting content and cozy 5), 40 at most, no nagging, no asking, wishes credit nobody",
+    check("personality lines: all eight types, every key, 2-3 lines (the resting line's moods 6), 40 at most, no nagging, no asking, wishes credit nobody",
       bad.length === 0, bad.join(" | "));
     // Fresh-expand copy (E1): every table in the card's fresh-expand block is named in
     // COPY_TABLES (scripts/copy-scan.js) and scanned: no nagging, 40 at most with the
@@ -10196,7 +10196,7 @@ async function main() {
       for (const type of types) {
         let own = null, plain = null;
         const seen = {};
-        for (let i = 0; i < 40 && !(own && plain); i++) {
+        for (let i = 0; i < 100 && !(own && plain); i++) { // the plain sentence is one turn in seven
           t.pet("adult", type, null, { hatched_on: `2026-01-${String(i + 1).padStart(2, "0")}` });
           t.random(0.1);
           const a = says("content", "all good");

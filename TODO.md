@@ -5,7 +5,6 @@
 - [ ] Check foods on a phone card at 1/1 odds, and 6a/6b crate rows [owner]
 
 - [ ] Start a look on a wall tablet when someone is there — part-of-day beats, openings; docs/plan-2026-12-05-daily-variety.md (closing review)
-- [ ] Grow each mood's resting pool past 6 lines so none repeats within 3 days — same plan, known limits
 
 - [ ] Let past pets visit — a retired or departed pet pays a visit to the current one [someday]
 
@@ -78,6 +77,7 @@ The old limits were 800,000 / 200,000 / 250,000 B. Moving all species code would
 
 ## Done
 
+- [x] Grow each mood's resting pool past 6 lines so none repeats within 3 days — docs/plan-2026-12-05-daily-variety.md, known limits (2026-12-21)
 - [x] Settle the 5 leads of docs/audit-2026-12-21.md: 4 real and fixed, the lay sheet as planned (2026-12-21)
 - [x] Fix the UX8 F2 card-check flake (visitor facing, shard 4/5) — cause in docs/ci-flakes.md (2026-12-21)
 - [x] Keep both floor pieces clear of the shell. The card bench checks their bounds in the decor preset.

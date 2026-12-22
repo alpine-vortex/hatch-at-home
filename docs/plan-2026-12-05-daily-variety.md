@@ -787,9 +787,13 @@ Probe at `492ae7cb` (14 days, unmapped adult, no season):
 
 **Known limits (against the Target):**
 
-- **Line repeats within 3 days:** first-look and resting lines repeat twice in 14 days (reload).
-  The resting pool for one mood is 6 lines over about 3 looks a day, so a repeat inside 3 days is
-  arithmetic; a bigger pool per mood is the fix, not a rule.
+- **Resting lines within 3 days: settled 2026-12-21.** This list first said that 6 lines over
+  about 3 looks a day must repeat. That was wrong: the line changes once a day, not once a look,
+  and every repeat came from the join between two of `turnPick`'s shuffled cycles (6 lines: 2.3
+  repeats in 14 days; 20 lines: 0.2, over 200 pets). `turnPick` now keeps any list of 7 or more
+  over 3 days apart across the join, and each type has 6 lines for each of content, excited, cozy
+  and bored (80 new lines), 7 with the server's sentence. Probe: `rest3d` 2 → 0 in all four runs.
+- **First-look lines within 3 days:** 2 in 14 days (reload, resumed), 6 with no storage.
 - **A wall tablet left on:** it makes no new look after its 07:00 wake, which nobody watches, so
   it gets no part-of-day beat, no early slow surface (1/14) and its openings repeat on
   consecutive days (6). The fix is a "someone is looking" signal (a touch, or presence near

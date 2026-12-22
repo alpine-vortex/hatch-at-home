@@ -388,9 +388,12 @@ const turnOrder = (n, salt, cycle) => {
   }
   return order;
 };
-// The list in turns, a day each: no line twice within n days, each cycle of n days in
-// its own order (a cycle never opens with the last one's last line), and two salts
-// (pets, keys) not in step. Pure: the same list, salt and day give the same line.
+// The list in turns, a day each: every line once in each cycle of n days, each cycle in its
+// own order, and two salts (pets, keys) not in step. Across the join of two cycles: a list of
+// seven or more never says a line within 3 days of its last (the cycle's first three days
+// swap with a later one, before its own last three, so the next cycle reads those as they
+// are); a shorter one never says it two days running. Pure: the same list, salt and day give
+// the same line.
 function turnPick(list, salt = "", date = turnNow()) {
   const n = list?.length || 0;
   if (n < 2) return list?.[0];
@@ -398,7 +401,16 @@ function turnPick(list, salt = "", date = turnNow()) {
   if (n === 2) return list[(day + turnHash(salt)) % 2];
   const cycle = Math.floor(day / n);
   const order = turnOrder(n, salt, cycle);
-  if (order[0] === turnOrder(n, salt, cycle - 1)[n - 1]) [order[0], order[1]] = [order[1], order[0]];
+  const tail = turnOrder(n, salt, cycle - 1).slice(-3);
+  if (n < 7) {
+    if (order[0] === tail[2]) [order[0], order[1]] = [order[1], order[0]];
+  } else {
+    for (let j = 0; j < 3; j++) {
+      const near = tail.slice(j); // said within 3 days of this one
+      const k = order.findIndex((x, i) => i >= j && !near.includes(x));
+      [order[j], order[k]] = [order[k], order[j]];
+    }
+  }
   return list[order[day % n]];
 }
 // A live line with a memory (daily-variety 1): a random pick from the list, never one of
