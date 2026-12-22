@@ -9,8 +9,6 @@
 
 - [ ] Let past pets visit — a retired or departed pet pays a visit to the current one [someday]
 
-- [ ] Fix the UX8 F2 card-check flake (visitor facing, shard 4/5) — listed twice in docs/ci-flakes.md
-
 ### Review fixes (2026-12-19)
 
 From the Opus review in bb thread thr_sf2ymiu6rv (repro steps there). Each fix
@@ -80,6 +78,7 @@ The old limits were 800,000 / 200,000 / 250,000 B. Moving all species code would
 
 ## Done
 
+- [x] Fix the UX8 F2 card-check flake (visitor facing, shard 4/5) — cause in docs/ci-flakes.md (2026-12-21)
 - [x] Keep both floor pieces clear of the shell. The card bench checks their bounds in the decor preset.
 
 - [x] Give Lay an egg a visible retirement warning and a separate shell option so both companions can stay

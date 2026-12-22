@@ -14513,6 +14513,10 @@ async function main() {
   await calm();
   await page.waitForTimeout(800);
   await pinAwake(card, "visitors");
+  // No idle move until the facing check (UX8 F2) is done: the timer that ends an idle look or wander
+  // also takes off the look at a visitor (the flake in docs/ci-flakes.md). The card never starts a
+  // visit mid-move (_linkFree), but vprep clears movingUntil, so a move is waited out here, before it.
+  await quietIdle(card);
   // (vprep clears every hatch-visit-* once its stub is in, so no real visit slips in first)
   const vsrc = fs.readFileSync(path.join(__dirname, "..", "custom_components", "virtual_pet", "frontend", "hatch-pet-card.js"), "utf8");
   // Each world's visitors: worlds.json's roster with the card's play data (by id).
@@ -14641,6 +14645,7 @@ async function main() {
       }
     } finally {
       await card.evaluate((el) => { el._visitPlan = el.__f2plan; });
+      await quietIdle(card, false);
     }
     Object.assign(r, await card.evaluate(async (el, v) => {
       const s = el._slides[el._index];
