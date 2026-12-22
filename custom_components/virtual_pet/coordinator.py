@@ -203,6 +203,9 @@ MOMENTS_KEPT = 10
 HOUSE_WORDS = {"news": ("headline", "topic"), "house_moment": ("text",)}
 # The visit's celebration lines (one a look, and always a place for it).
 CELEBRATIONS = {"your_birthday", "pet_birthday", "birthday_friends", "friends_for"}
+# In the save beside the call, among the keys PetState doesn't know (so redacted
+# in diagnostics): the notification about it that is on the phones.
+PHONE_CALL_KEY = "phone_call"
 # Door 6 (memory plan M1b, FM Q-B): the favourite's note that may carry "told", and
 # the one-shot key in memory["said"] it marks.
 DOOR6 = {"fav_weather": "door6_fav_weather", "season": "door6_fav_season"}
@@ -680,11 +683,13 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             else:
                 downtime = now - self.state.last_updated
                 before = copy.deepcopy(self.state)
+                self._restore_phone_call()  # before the call's own clock moves
                 try:
                     model.catch_up(self.state, now)
                 except Exception as err:  # noqa: BLE001 - keep all that was read
                     _log_damage("%s couldn't catch up", title, err)
                     self.state = before
+                    self._restore_phone_call()
                     self.state.last_updated = now  # the time away is skipped
                     downtime = 0.0
                     await self._damaged(data, salvaged=True, again=True)
@@ -794,6 +799,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                 _log_damage("%s couldn't be woken up", self.config_entry.title, err)
                 self.state = before
                 assert before is not None
+                self._restore_phone_call()  # it held the failed tick's call
                 await self._damaged(before.to_dict(), salvaged=True, again=True)
                 return before
         return self._tick()
@@ -3909,11 +3915,56 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
 
     def _state_dict(self) -> dict[str, Any]:
         assert self.state is not None
+        self._keep_phone_call()
         return self.state.to_dict()
 
     def _save(self) -> None:
         assert self.state is not None
+        self._keep_phone_call()
         self._saver.save()
+
+    def _keep_phone_call(self) -> None:
+        """Put the call notification that is on the phones in the save, with its
+        buttons' token while they still answer it. The token is only for the
+        phone: never on a sensor, an event, in a log or in diagnostics."""
+        state = self.state
+        assert state is not None
+        unknown = vars(state).setdefault("unknown", {})
+        if not self._call_notified:
+            unknown.pop(PHONE_CALL_KEY, None)
+            return
+        kept: dict[str, Any] = {}
+        if self._phone_call is not None:
+            token, call, reason = self._phone_call
+            if reason == "sick":
+                kept = {"token": token, "reason": reason}
+            elif call is not None and call is state.call:
+                kept = {"token": token, "reason": reason, "started": call.started}
+        unknown[PHONE_CALL_KEY] = kept
+
+    def _restore_phone_call(self) -> None:
+        """Take up the call notification a reload or a restart left on the phones:
+        it clears with the call, and its buttons answer that call and no other.
+        Damaged, it only clears."""
+        state = self.state
+        assert state is not None
+        self._phone_call = None
+        kept = getattr(state, "unknown", {}).get(PHONE_CALL_KEY)
+        self._call_notified = isinstance(kept, dict)
+        if not isinstance(kept, dict):
+            return
+        token, reason, call = kept.get("token"), kept.get("reason"), state.call
+        if not isinstance(token, str) or not token:
+            return
+        if reason == "sick":
+            if state.sick:
+                self._phone_call = (token, call, reason)
+        elif (
+            call is not None
+            and call.reason == reason
+            and call.started == kept.get("started")
+        ):
+            self._phone_call = (token, call, reason)
 
     def _publish(self) -> None:
         assert self.state is not None
