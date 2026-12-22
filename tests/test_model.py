@@ -10,6 +10,7 @@ import random
 import subprocess
 import sys
 import zlib
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -3483,3 +3484,75 @@ def test_a_basket_entrys_day_survives_the_save() -> None:
         old,
     ]
     assert model.basket_today(back, known, "2026-12-05") == 1
+
+
+@pytest.mark.parametrize("resting", [False, True])
+def test_a_wake_time_from_a_clock_that_ran_ahead_is_dropped(resting):
+    """It dozed off while the clock ran days ahead (an RTC before NTP): once the
+    clock is right it wakes in the next morning, not on that far date."""
+    pet = hatched(at(23, 30, day=20))
+    model.set_lights_out(pet, True, at(23, 30, day=20), SETTINGS)
+    pet.resting, pet.rest_since = resting, at(23, 30, day=20) if resting else None
+    assert pet.wake_at == at(7, day=21)
+    model.advance(pet, at(23, 40), SETTINGS, NoLuck())  # NTP: back to day 1
+    assert pet.asleep
+    woke = []
+    t = at(23, 40)
+    while t < at(9, day=2):
+        t += 5 * MIN
+        events = model.advance(pet, t, SETTINGS, NoLuck())
+        woke += [t for e in events if e["type"] == "woke_up"]
+    assert woke == [at(7, day=2)]
+
+
+def test_a_wake_time_a_day_too_late_is_dropped():
+    # 22 hours fast at bedtime: one morning too many, not weeks.
+    pet = hatched(at(22, day=2))
+    pet.asleep, pet.wake_at = True, at(7, day=3)
+    model.advance(pet, at(0, 5, day=2), SETTINGS, NoLuck())
+    events = run(pet, at(7, 10, day=2))
+    assert {"type": "woke_up", "how": "morning"} in events
+
+
+def test_a_wake_time_moved_in_the_night_keeps_the_nights_own():
+    """wake_at is fixed at bedtime: an earlier wake time set in the night is
+    tomorrow's."""
+    pet = hatched(at(23, 30))
+    pet.asleep, pet.wake_at = True, at(7, day=2)
+    early = model.Settings(tz=UTC, wake_time=model.parse_hhmm("05:00"))
+    model.advance(pet, at(6, day=2), early, NoLuck(), max_gap=None)
+    assert pet.asleep and pet.wake_at == at(7, day=2)
+
+
+@pytest.mark.parametrize("day", [(2026, 3, 28), (2026, 10, 24)])
+def test_a_clock_change_in_the_night_still_wakes_at_the_wake_time(day):
+    tz = ZoneInfo("Europe/London")
+    settings = model.Settings(tz=tz)
+    bed = datetime(*day, 23, 0, tzinfo=tz)
+    morning = datetime(day[0], day[1], day[2] + 1, 7, 0, tzinfo=tz).timestamp()
+    pet = hatched(bed.timestamp())
+    model.set_lights_out(pet, True, bed.timestamp(), settings)
+    woke = []
+    t = bed.timestamp()
+    while t < morning + 2 * HOUR:
+        t += 5 * MIN
+        events = model.advance(pet, t, settings, NoLuck())
+        woke += [t for e in events if e["type"] == "woke_up"]
+    assert woke == [morning]
+
+
+@pytest.mark.parametrize("cure", ["medicine", "sitter"])
+def test_a_cure_before_the_announcement_leaves_none_for_later(cure):
+    """It fell sick asleep and was set to rest; cured before anyone was told,
+    the old cause must not be announced with a later illness."""
+    now = at(10)
+    pet = hatched(now)
+    pet.sick, pet.sick_unannounced = True, "neglect"
+    if cure == "medicine":
+        pet.resting, pet.rest_since = True, now - HOUR
+        assert model.apply_action(pet, "medicine", now, NoLuck())[0] == model.OK
+    else:
+        pet.away = True
+        model.sitter_round(pet, now, SETTINGS)
+    assert not pet.sick
+    assert pet.sick_unannounced is None

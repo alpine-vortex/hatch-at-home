@@ -4244,7 +4244,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         refusal = model._refuse_play(self.state)
         if refusal is not None:
             return {"result": refusal}
-        day = self._today(now)[0]
+        day = model.crate_today(self.state, self._today(now)[0])
         paid = model.crate_rounds(self.state, day)
         if rnd is None:
             rnd = paid[level] + 1
@@ -4362,7 +4362,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         refusal = model.refuse_hop_settle(state)  # a game's, never too_tired
         if refusal is not None:
             return {"result": refusal}
-        day = self._today(now)[0]
+        day = model.crate_today(state, self._today(now)[0])
         if rnd is None or rnd != model.crate_rounds(state, day)[level] + 1:
             return {"result": "board_changed"}
         if rnd > model.CRATE_MAX_ROUND:
@@ -4391,7 +4391,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             refusal = model.refuse_hop_settle(state)
             if refusal is not None:
                 return {"result": refusal}
-            today = self._today(now)[0]
+            today = model.crate_today(state, self._today(now)[0])
             if today != day or model.crate_rounds(state, today)[level] + 1 != rnd:
                 return {"result": "board_changed"}
             info, events = model.settle_crate_push(
@@ -4436,7 +4436,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         refusal = model.refuse_hop_settle(state)
         if refusal is not None:
             return {"result": refusal}
-        day = self._today(now)[0]
+        day = model.crate_today(state, self._today(now)[0])
         if rnd is None or rnd != model.crate_rounds(state, day)[level] + 1:
             return {"result": "board_changed"}
         if rnd > model.CRATE_MAX_ROUND:
@@ -4458,7 +4458,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         refusal = model.refuse_hop_settle(state)
         if refusal is not None:
             return {"result": refusal}
-        today = self._today(now)[0]
+        today = model.crate_today(state, self._today(now)[0])
         if today != day or model.crate_rounds(state, today)[level] + 1 != rnd:
             return {"result": "board_changed"}
         if answer["kind"] in ("step", "stuck"):

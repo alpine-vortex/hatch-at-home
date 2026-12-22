@@ -289,3 +289,28 @@ async def test_a_win_during_a_reload_pays_once_on_the_new_pet(
     assert again["result"] == "ok" and again["paid"] is True
     assert new.state.games["crate-push"]["played"] == 1
     assert (await call(hass, "settle", **data))["result"] == "board_changed"
+
+
+async def test_a_day_that_goes_backwards_is_the_same_day(
+    hass, now, hass_storage, freezer
+):
+    """As Hop's (Decided 19): a time zone west or a clock set back must not
+    offer, or pay, a day's rounds again. The next real day starts afresh."""
+    await ready(hass, now, hass_storage, happiness=5.0, energy=100.0)
+    first, info = await settle_ok(hass, "normal")
+    assert first["day"] == MONDAY and info["neat"]
+    pet = pet_of(hass)
+    freezer.move_to("2026-10-25 14:00:00+00:00")
+    again = await call(hass, "board", level="normal")
+    assert (again["day"], again["round"]) == (MONDAY, 2)
+    assert again["rounds"]["normal"] == 1 and not again["neat_open"]
+    hint = await call(hass, "hint", level="normal", round=2, id=again["id"], moves="")
+    assert hint["result"] == "ok"
+    _, second = await settle_ok(hass, "normal")
+    assert second["result"] == "ok" and not second["found"]
+    assert pet.state.crate_day["day"] == MONDAY
+    assert pet.state.crate_day["rounds"]["normal"] == 2
+    assert pet.state.games["crate-push"]["neat"] == 1
+    freezer.move_to("2026-10-27 14:00:00+00:00")
+    new = await call(hass, "board", level="normal")
+    assert (new["day"], new["round"]) == ("2026-10-27", 1) and new["neat_open"]
