@@ -340,13 +340,25 @@ class HatchPetCardBuild extends HatchPetCardBase {
       e.stopPropagation();
       this._backlight(s);
     });
-    slide.querySelectorAll("img").forEach((img) => img.addEventListener("error", () => {
-      const src = img.getAttribute("src");
-      if (src && !WARNED.has(src)) {
-        WARNED.add(src);
-        console.warn("hatch-pet-card: missing sprite", src);
-      }
-    }));
+    slide.querySelectorAll("img").forEach((img) => {
+      const tries = new Map(); // src -> retries so far, so art that is truly missing is let go
+      img.addEventListener("load", () => tries.delete(img.getAttribute("src")));
+      img.addEventListener("error", () => {
+        const src = img.getAttribute("src");
+        if (!src) return;
+        if (!WARNED.has(src)) {
+          WARNED.add(src);
+          console.warn("hatch-pet-card: missing sprite", src);
+        }
+        const n = tries.get(src) || 0;
+        if (n >= ART_RETRY_MS.length) return;
+        this._later(s, ART_RETRY_MS[n], () => {
+          if (img.getAttribute("src") !== src) return; // it shows something else now
+          tries.set(src, n + 1);
+          img.setAttribute("src", src); // the same address: the browser asks again
+        }, { key: "art.retry", target: img });
+      });
+    });
     // The perch moves where the pet moves (wandering, the game) and grows with it;
     // so does the ghost, a beat behind (see _ghostTrail).
     const PERCH_MOVES = ["wander-l", "wander-r", "go-left", "go-right"];
@@ -733,7 +745,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
     // Every pet is still reloading and none has shown yet: its world is unknown, so no slide
     // is drawn (not the first world's) until the stage has one. The card keeps its title.
     if (devices.every((d, i) => !this._slides[i]?.world &&
-        GONE_STATES.has(this._hass.states[d["sensor.life_stage"]]?.state))) {
+        stageGone(this._hass.states, d["sensor.life_stage"]))) {
       this._waiting("Hatch at Home");
       return;
     }
@@ -783,7 +795,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
       s.ids = devices[i];
       this._subscribe(s); // its private channel (once: a no-op after that)
       const stage = this._state(s, "sensor.life_stage");
-      s.reloading = GONE_STATES.has(stage?.state); // reloading or restarting: no attributes (UX fix 4, F1)
+      s.reloading = stageGone(this._hass.states, s.ids["sensor.life_stage"]); // reloading or restarting: no attributes (UX fix 4, F1)
       // A state with no world keeps the slide's last one (a reload must not move the pet home).
       s.worldKey = worlds[stage?.attributes.world] ? stage.attributes.world : (s.worldKey || Object.keys(worlds)[0]);
       s.world = worlds[s.worldKey];

@@ -37,6 +37,8 @@ const SCENE_PROPS = {
 };
 // Missing sprites are reported once each in the console.
 const WARNED = new Set();
+// One that failed is asked for again after these (HA answers before it serves the integration's files).
+const ART_RETRY_MS = [2000, 5000, 15000, 30000, 60000];
 
 // Home flags that swap the pet into a special pose (species.json "extras").
 const POSES = {
@@ -131,6 +133,9 @@ const KNOWN_KEY = "hatch-known-pets"; // the devices this browser has seen on a 
 const NEIGHBOUR_LINE = "ooh, a new egg next door! ♪"; // a second pet moved in (F4)
 const GONE_LINE = "one moment... ♪"; // F1: the bubble while a pet's entities reload
 const GONE_STATES = new Set(["unavailable", "unknown"]); // a pet whose entities are reloading
+// The same for its life stage, which has no state at all while HA starts. An entity that is disabled,
+// removed or not there yet (an older server) has no id on the card: that is not a reload.
+const stageGone = (states, id) => !!id && (!states[id] || GONE_STATES.has(states[id].state));
 // Daily check-ins. The day's wish (life_stage "wish"), in the pet's words and
 // short for the status screen; its dream (life_stage "dream"); the "while you
 // were out" note after this long away (per device).
