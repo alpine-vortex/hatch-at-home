@@ -61,8 +61,7 @@ supplies the pixel icons and small world emblems.
 
 Seventeen creatures approved by the owner on 2026-10-28. Their drafts are in
 `art/new-creatures/creatures.py`, in the same format as `art/kitten/creatures.py`.
-`make_probe_prompts.py` writes one probe prompt per creature to
-`art/new-creatures/prompts/`. Each prompt attaches an approved sheet from the same
+Prompts stay local (AGENTS.md, "Art runs stay local"). Each prompt attaches an approved sheet from the same
 world so the style matches. None needs egg sprites or backgrounds; they borrow the
 first creature's, like the bunny does from the kitten. The Hatch API Art session on
 spacer draws them with Codex (Sol), one or two at a time, and pushes to the branch.

@@ -6,14 +6,13 @@ pixel style. The finished PNGs the card uses are in
 (button and status icons, world emblems, ground decorations) is in
 `custom_components/virtual_pet/frontend/ui/`.
 
-- `gecko/`: the prompts, the anatomy fix-ups that led to the approved
+- `gecko/`: the anatomy fix-ups that led to the approved
   `gecko_ref_v5.png`, and the cutting script.
-- `ui/`: the icon prompts and `cut_ui.py`. Icons are drawn on a 24-pixel grid at 4×,
+- `ui/`: `cut_ui.py`. Icons are drawn on a 24-pixel grid at 4×,
   so they're crisp at 24 or 48 CSS pixels.
 
 This folder keeps what's needed to make more in the same style: the
-reference images, the prompts, and Sol's scripts (`make_*prompts.py` writes
-the prompts, `cut.py` slices generated sheets into 256×256 sprites with the
+reference images and Sol's scripts (`cut.py` slices generated sheets into 256×256 sprites with the
 feet on y=224). The full generated sheets are not committed; they're in the
 original share zips.
 
@@ -44,7 +43,7 @@ terrarium are approved and stay in `sprites/beetle/`.
 
 ## Tabby kitten (Hearth): ready 2026-10-26
 
-`art/kitten/` has the prompts, the probe and Sol's generic scripts
+`art/kitten/` has the probe and Sol's generic scripts
 (`creatures.py` holds every creature's config; `cut_creature.py` cuts any of them).
 The first import (75 sprites) was held back for three things, all fixed in Sol's
 "Hearth v2" pack (sha256 checked):
@@ -172,7 +171,7 @@ needs new drawings is listed in `art/redraw-2026-10-28.md`.
 
 ## The 2026-10-28 creatures
 
-`new-creatures/` holds the configs and probe prompts for the 17 creatures that bring
+`new-creatures/` holds the configs for the 17 creatures that bring
 every world to five. How they're made, the checklist for each set and what the probes
 taught us are in `docs/design-worlds.md` ("The 2026-10-28 creatures"). Probe sheets
 are in `art/<id>/<id>_probe.png`.

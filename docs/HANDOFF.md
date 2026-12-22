@@ -547,8 +547,8 @@ earlier session: `scripts/develop` then exits with "stop the existing instance".
     `slivers.py`, `sheet.py`. Look at the sheet and send it to the owner.
   - Close the outline with `scripts/art/outline.py` (generated sets leave gaps along
     light edges). The checklist for new creatures is in `docs/design-worlds.md`.
-  - Copy finished PNGs into `frontend/sprites/<species>/`; prompts, probes and scripts
-    into `art/<species>/`, never raw sheets. Watch for name collisions.
+  - Copy finished PNGs into `frontend/sprites/<species>/`; probes and cutting
+    scripts into `art/<species>/`, never raw sheets or prompts (AGENTS.md, "Art runs stay local"). Watch for name collisions.
   - Write `species.json` (see `sprites/README.md`; `reactions` maps actions to the
     creature's own child poses).
 - **Check the card:** `scripts/develop` in the background, then `scripts/card-check`.
