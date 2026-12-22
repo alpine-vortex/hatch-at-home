@@ -29,10 +29,13 @@ The egg decides which of that world's creatures hatches. See `docs/design-worlds
    - **HACS:** HACS → ⋮ (top right) → Custom repositories. Paste
      `https://github.com/alpine-vortex/hatch-at-home`, pick type **Integration**
      and press Add. Then search HACS for **Hatch at Home** and press Download.
-   - **By hand:** copy `custom_components/virtual_pet/` from this repo into your
-     HA config folder, so you end up with
+   - **By hand:** download `virtual_pet.zip` from the
+     [latest release](https://github.com/alpine-vortex/hatch-at-home/releases/latest).
+     Make the folder `/config/custom_components/virtual_pet/` and unpack the zip inside
+     it. The zip has no folder of its own, so check that you end up with
      `/config/custom_components/virtual_pet/manifest.json`. The Samba share, the
-     SSH add-on or the Studio Code Server add-on all work.
+     SSH add-on or the Studio Code Server add-on all work. Don't copy the folder from
+     this repo or its source code download: it has no built card.
 3. Restart HA: Settings → System → power icon (top right) → Restart Home Assistant.
 4. Settings → Devices & services → Add integration → search **Hatch at Home**,
    then name your pet and pick its world: Woodland, Terrarium, Hearth, Tidepool, Pond
@@ -67,13 +70,15 @@ Remove it now (Settings → Dashboards → ⋮ → Resources → delete the
 ### Updating
 
 With HACS, new versions appear under Settings → Updates. Install, restart HA,
-then reload the browser page. By hand, copy the folder over the old one and do the
-same. Either way your pets are safe: they live in HA's own storage
+then reload the browser page. By hand, download `virtual_pet.zip` from the
+[latest release](https://github.com/alpine-vortex/hatch-at-home/releases/latest), empty
+`/config/custom_components/virtual_pet/`, unpack the zip inside it and do the same.
+Either way your pets are safe: they live in HA's own storage
 (`/config/.storage/virtual_pet.<entry id>`), not in the integration folder. Restoring
 an HA backup rewinds the pet to that point, which is fine.
 
 Moving a manual install to HACS needs nothing special: add the custom repository,
-download, restart. HACS replaces the folder you copied.
+download, restart. HACS replaces the folder you made.
 
 ### Using the card
 
