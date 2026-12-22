@@ -2774,8 +2774,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             if answer == "skip":
                 person["birthday_skipped"] = True
             elif model.valid_birthday(answer):
-                person["birthday"] = answer
-                self.people.birthday_claims.pop(user, None)
+                self._new_birthday(user, answer)
             else:
                 raise ValueError("Not a birthday")
             self.people.save()
@@ -2915,9 +2914,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         async with self.people.lock(user):
             person = self.people.person(user)
             if birthday is not None:
-                if birthday != person.get("birthday"):
-                    self.people.birthday_claims.pop(user, None)
-                person["birthday"] = birthday
+                self._new_birthday(user, birthday)
                 person.pop("birthday_skipped", None)
             if birthday_phone is not None:
                 person["birthday_phone"] = birthday_phone
@@ -2929,6 +2926,16 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             await self.people.async_save_now()
         self._push_everywhere()
 
+    def _new_birthday(self, user: str, birthday: str) -> None:
+        """Keep someone's birthday. Another date than before gets its own message
+        this year: the one sent was for the old date. The same date never does."""
+        person = self.people.person(user)
+        if birthday != person.get("birthday"):
+            self.people.birthday_claims.pop(user, None)
+            person.pop("birthday_sent", None)
+            person.pop("birthday_phone_accepted", None)
+        person["birthday"] = birthday
+
     async def async_set_baby_talk(self, user: str, enabled: bool) -> None:
         """Simpler words from babies and children on this person's cards. One
         switch per person, for every pet; no entity shows it (the card learns
@@ -2938,16 +2945,19 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         self._push_everywhere()
 
     async def async_forget_birthday(self, user: str) -> None:
-        """Forget someone's birthday, and don't ask again."""
-        person = self.people.person(user)
-        self.people.birthday_claims.pop(user, None)
-        self.people.birthday_pushes.pop(user, None)
-        person.pop("birthday", None)
-        person.pop("birthday_phone", None)
-        person.pop("parties", None)
-        person.pop("birthday_displayed", None)
-        person["birthday_skipped"] = True
-        self.people.save()
+        """Forget someone's birthday, and don't ask again. Saved at once."""
+        async with self.people.lock(user):
+            person = self.people.person(user)
+            self.people.birthday_claims.pop(user, None)
+            self.people.birthday_pushes.pop(user, None)
+            person.pop("birthday", None)
+            person.pop("birthday_phone", None)
+            person.pop("birthday_sent", None)
+            person.pop("birthday_phone_accepted", None)
+            person.pop("parties", None)
+            person.pop("birthday_displayed", None)
+            person["birthday_skipped"] = True
+            await self.people.async_save_now()
         self._push_everywhere()
 
     async def async_ask_again(self, user: str, kind: str) -> None:

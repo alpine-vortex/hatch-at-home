@@ -553,6 +553,69 @@ async def test_birthday_push_recovers_after_morning_and_retries_only_the_failed_
     assert accepted["phone"] == "accepted" and accepted["phone_retry_at"] is None
 
 
+async def test_a_corrected_birthday_is_wished_the_same_day_twice_is_not(
+    on_the_24th: None,
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    hass_admin_user: Any,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The year's "sent" belongs to the date it was sent for."""
+    me = await friend(hass, 0)
+    MockConfigEntry(
+        domain="mobile_app", data={"user_id": me.id, "device_name": "P"}
+    ).add_to_hass(hass)
+    sent = async_mock_service(hass, "notify", "mobile_app_p")
+    hass_storage[STORE_KEY] = hatched_pet(
+        dt_util.utcnow().timestamp(), notify_users=[me.id]
+    )
+    pet = (await setup(hass)).runtime_data
+    person = pet.people.person(me.id)
+    person.update(birthday="11-24", birthday_phone=True, birthday_skipped=True)
+
+    async def wishes() -> int:
+        sent.clear()
+        pet._birthday_morning()
+        await hass.async_block_till_done(wait_background_tasks=True)
+        return sum("happy birthday" in c.data["message"] for c in sent)
+
+    assert await wishes() == 1
+    # The same date again, by the admin's service or their own answer: no second.
+    await pet.async_set_person_birthday(me.id, "11-24", True, None)
+    assert await wishes() == 0
+    await pet.async_answer(me.id, "birthday", "11-24")
+    assert await wishes() == 0
+
+    await pet.async_set_person_birthday(me.id, "11-26", None, None)
+    assert "birthday_sent" not in person and "birthday_phone_accepted" not in person
+    assert await wishes() == 0  # not today's
+    freezer.move_to("2026-11-26 12:00:00+00:00")
+    assert await wishes() == 1
+
+    await pet.async_answer(me.id, "birthday", "11-27")
+    freezer.move_to("2026-11-27 12:00:00+00:00")
+    assert await wishes() == 1
+
+    await pet.async_forget_birthday(me.id)
+    assert "birthday_sent" not in person and "birthday_phone_accepted" not in person
+    await pet.async_set_person_birthday(me.id, "11-28", True, None)
+    freezer.move_to("2026-11-28 12:00:00+00:00")
+    assert await wishes() == 1
+
+
+async def test_forget_my_birthday_is_on_disk_before_it_answers(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    ada, _ = await a_user(hass)
+    hass_storage[PEOPLE_KEY] = people_store(
+        {ada.id: {"birthday": "03-14", "birthday_sent": "2026"}}
+    )
+    hass_storage[STORE_KEY] = hatched_pet(dt_util.utcnow().timestamp())
+    pet = (await setup(hass)).runtime_data
+    await pet.async_forget_birthday(ada.id)
+    assert saved_people(hass_storage)[ada.id] == {"birthday_skipped": True}
+
+
 # --- 1.5 the keepsake ----------------------------------------------------------
 
 
