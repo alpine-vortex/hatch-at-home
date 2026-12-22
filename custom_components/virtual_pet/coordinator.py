@@ -2120,6 +2120,16 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                 found = await self._notes(user, now, birthday_delivery=True)
             else:
                 found = await self._notes(user, now)
+            if not self._current():
+                # A reload or a removal while it waited: nothing said, nothing
+                # saved (its store would write over the new pet's, or bring a
+                # removed one's file back).
+                return {
+                    "notes": [],
+                    "ask": None,
+                    "counted": False,
+                    **self._visit_prefs(user),
+                }
             made_room = bool(found and found[0][3]["kind"] in CELEBRATIONS and not room)
             if made_room:
                 room = 1  # a celebration takes the away note's place on the card
@@ -4511,6 +4521,8 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         if answer["result"] != model.OK:
             return answer
         # What the awaits could have changed is checked again.
+        if not self._current():
+            return {"result": "pet_changed"}  # as the settle's: nothing saved
         state = self.state
         assert state is not None
         now = self._now()
