@@ -151,3 +151,58 @@ async def test_yesterdays_count_isnt_todays(
     freezer.move_to("2026-10-28 07:00:00+00:00")
     day = await read_day(hass, Sensors({"steps": ("sensor.steps", True)}), set())
     assert day.steps is None
+
+
+SLEEP = Sensors({"sleep": ("sensor.sleep", False)})
+
+
+def slept(hass: HomeAssistant, minutes: str, **attributes: Any) -> None:
+    hass.states.async_set(
+        "sensor.sleep", minutes, {"unit_of_measurement": "min", **attributes}
+    )
+
+
+async def test_an_older_nights_sleep_isnt_last_nights(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to("2026-10-26 07:00:00+00:00")
+    slept(hass, "510")
+    assert (await read_day(hass, SLEEP, set())).sleep_hours == 8.5
+    freezer.move_to("2026-10-28 08:00:00+00:00")
+    assert (await read_day(hass, SLEEP, set())).sleep_hours is None
+    slept(hass, "510")  # the phone sends the old night once more: still old
+    assert (await read_day(hass, SLEEP, set())).sleep_hours is None
+    slept(hass, "480")
+    assert (await read_day(hass, SLEEP, set())).sleep_hours == 8.0
+
+
+async def test_an_old_night_restored_by_a_restart_stays_old(
+    recorder_mock: Any, hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """A restart writes the restored value as new (last_updated, last_changed and
+    last_reported all move): the value held at midnight tells."""
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to("2026-10-26 07:00:00+00:00")
+    slept(hass, "510")
+    await async_wait_recording_done(hass)
+    for hour in (6, 7):  # two restarts in one morning
+        freezer.move_to(f"2026-10-28 0{hour}:00:00+00:00")
+        hass.states.async_remove("sensor.sleep")
+        slept(hass, "510")
+        await async_wait_recording_done(hass)
+        assert (await read_day(hass, SLEEP, set())).sleep_hours is None
+    slept(hass, "480")  # last night's, after the restarts
+    assert (await read_day(hass, SLEEP, set())).sleep_hours == 8.0
+
+
+async def test_an_equal_night_counts_when_the_phone_says_more_than_the_value(
+    recorder_mock: Any, hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to("2026-10-27 07:00:00+00:00")
+    slept(hass, "510", end="2026-10-27")
+    await async_wait_recording_done(hass)
+    freezer.move_to("2026-10-28 07:00:00+00:00")
+    slept(hass, "510", end="2026-10-28")
+    assert (await read_day(hass, SLEEP, set())).sleep_hours == 8.5
