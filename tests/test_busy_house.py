@@ -9,12 +9,17 @@ from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, SupportsResponse
 from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+    async_mock_service,
+)
 
-from custom_components.virtual_pet import rates as R
+from custom_components.virtual_pet import model, rates as R
 from tests.test_init import STORE_KEY, hatched_pet, now, setup_with_house  # noqa: F401
 
 
@@ -95,6 +100,72 @@ async def test_a_chatty_sensor_never_starves_the_save(
     assert runs[0] >= 300  # the pet did wake for each change, every 10 s
     assert len(writes) >= 10
     assert max(gaps) <= R.SAVE_MAX_DELAY + R.SAVE_DELAY
+
+
+async def test_a_chatty_sensor_never_starves_the_tick(
+    hass: HomeAssistant,
+    now: float,  # noqa: F811
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    loop_clock: list[float],
+) -> None:
+    """A publish leaves the tick's own 5 minutes alone: each period has one tick,
+    and what only the tick does (the visit, the evening note, the forecast)
+    happens once a day through an evening and past midnight. It stops with the pet."""
+    freezer.move_to("2026-10-26 21:30:00+00:00")
+    start = dt_util.utcnow().timestamp()
+    hass_storage[STORE_KEY] = hatched_pet(start, species="otter")
+    me = await hass.auth.async_create_user("Me")
+    MockConfigEntry(
+        domain="mobile_app", data={"user_id": me.id, "device_name": "My Phone"}
+    ).add_to_hass(hass)
+    sent = async_mock_service(hass, "notify", "mobile_app_my_phone")
+    forecasts = async_mock_service(
+        hass,
+        "weather",
+        "get_forecasts",
+        response={"weather.home": {"forecast": []}},
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.states.async_set("binary_sensor.hall", "off")
+    hass.states.async_set(
+        "weather.home", "cloudy", {"temperature": 12, "temperature_unit": "°C"}
+    )
+    config = await setup_with_house(
+        hass, motion=["binary_sensor.hall"], weather="weather.home", evening_note=True
+    )
+    pet = config.runtime_data
+    pet.state.notify_users = [me.id]
+    ticks: list[float] = []
+    real = pet._tick
+
+    def counted() -> model.PetState:
+        ticks.append(loop_clock[0])
+        return real()
+
+    monkeypatch.setattr(pet, "_tick", counted)
+    visits: list[str] = []
+    began = loop_clock[0]
+    for i in range(190):  # every minute to 00:40, each a change the pet notices
+        hass.states.async_set("binary_sensor.hall", "off" if i % 2 else "on")
+        await tick(hass, freezer, loop_clock, 15)
+        await tick(hass, freezer, loop_clock, 45)
+        if pet.state.visit and pet.state.visit["day"] not in visits:
+            visits.append(pet.state.visit["day"])
+    gaps = [b - a for a, b in zip([began, *ticks], ticks, strict=False)]
+    assert 30 <= len(ticks) <= 38 and max(gaps) <= R.TICK_MINUTES * 60 + 60
+    assert min(gaps[1:]) >= R.TICK_MINUTES * 60 - 60  # never two in one period
+    assert visits == ["2026-10-26", "2026-10-27"]
+    assert sum(c.data["data"]["tag"].endswith("_evening") for c in sent) == 1
+    assert 3 <= len(forecasts) <= 5  # hourly at most
+
+    assert await hass.config_entries.async_unload(config.entry_id)
+    ran = len(ticks)
+    pet._publish()  # a late one: it must not start the timer again
+    for _ in range(3):
+        await tick(hass, freezer, loop_clock, R.TICK_MINUTES * 60)
+    assert len(ticks) == ran
 
 
 async def test_the_final_write_after_chatter_keeps_the_newest_pet(

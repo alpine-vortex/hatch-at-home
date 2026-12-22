@@ -2257,7 +2257,8 @@ async def test_it_dreams_of_last_nights_show(
 ) -> None:
     freezer.move_to("2026-10-26 20:00:00+00:00")
     hass_storage[STORE_KEY] = hatched_pet(dt_util.utcnow().timestamp())
-    await setup_with_house(hass, tv=["media_player.tv"])
+    config = await setup_with_house(hass, tv=["media_player.tv"])
+    config.runtime_data.finds = []  # a find in the night can be the dream instead
     hass.states.async_set(
         "media_player.tv",
         "playing",

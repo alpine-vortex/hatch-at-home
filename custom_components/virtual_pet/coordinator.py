@@ -813,6 +813,15 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         self._fire(self._daily_wish(now))
         return self.state
 
+    @callback
+    def async_set_updated_data(self, data: model.PetState) -> None:
+        """Tell the entities, and leave the tick's timer alone. Home Assistant's
+        own starts it again on every call, so in a house that publishes more
+        often than every 5 minutes the tick would never come."""
+        self.data = data
+        self.last_update_success = True
+        self.async_update_listeners()
+
     # --- The house ----------------------------------------------------------
 
     def async_start_home(self) -> None:
