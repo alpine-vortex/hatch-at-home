@@ -927,7 +927,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
     // (hopSeen), its evening beat and trick, its memory option. stageSeen, wasAsleep and moodState go
     // back to undefined, "not seen yet" to their readers: no grow-up flip, no settle, an excited pet
     // settled at once (tests/js/forget_pet_state.test.js).
-    s.hopSeen = s.followEve = s.followRetry = s.trickSaid = s.followTrick = undefined;
+    s.hopSeen = s.followEve = s.followRetry = s.trickSaid = s.followTrick = s.missed = undefined;
     s.stageSeen = s.wasAsleep = s.moodState = s.memoryAllowed = undefined;
     if (s.deferred) {
       this._director?.detach(s);

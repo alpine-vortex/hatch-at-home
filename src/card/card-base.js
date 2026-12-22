@@ -46,7 +46,8 @@ class HatchPetCardBase extends HTMLElement {
     if (this._resumedAt && !document.hidden && hass?.states !== this._resumeStates) {
       this._resumedAt = this._resumeStates = null; // fresh states: the look may begin
     }
-    this._listenReady(hass?.connection);
+    // HA keeps setting hass on a card it took off the page: no listener then (connectedCallback adds it).
+    if (this.isConnected) this._listenReady(hass?.connection);
     this._watchServerClock(hass);
     this._resendAnswers();
     this._update();
@@ -155,10 +156,25 @@ class HatchPetCardBase extends HTMLElement {
       this._newLook(this._slides || [], { resumed: true });
       this._resumedAt = Date.now();
       this._resumeStates = this._hass?.states;
+      this._lookDay = new Date().toDateString(); // the new day is in this look: the tick doesn't begin another
     }
     this._hiddenAt = null;
     this._touchedAt = null; // a new look begins at its first touch (gaps-seams 5a)
   };
+
+  // Back on the page. Home Assistant takes a hidden tab's panel out after 5 minutes and puts it back
+  // inside its own visibilitychange handler, so this card's listener never hears that return: it runs
+  // here. A card that left before the tab hid has been out of view since it left.
+  _backOnPage() {
+    const left = this._leftAt;
+    this._leftAt = null;
+    if (document.hidden) {
+      this._hiddenAt ??= left ?? Date.now(); // the return is still to come, and heard
+      return;
+    }
+    if (left && Date.now() - left >= AWAY_NOTE_AFTER_MS) this._hiddenAt ??= left;
+    if (this._hiddenAt) this._onHidden();
+  }
 
   connectedCallback() {
     audioJoin(); // the page's AudioContext counts the cards; the last one out suspends it
@@ -184,6 +200,7 @@ class HatchPetCardBase extends HTMLElement {
       if (sharedScreen()) this._goShared();
       else this._goPersonal();
     }
+    this._backOnPage();
     // Back on the page: the private channel again (it closed when the card left).
     if (this._hass) {
       this._listenReady(this._hass.connection);
@@ -266,6 +283,7 @@ class HatchPetCardBase extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._leftAt = Date.now();
     for (const x of this._slides || []) if (x.together) this._togetherDrop(x);
     audioLeave();
     clearInterval(this._timer);
