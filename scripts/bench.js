@@ -1,6 +1,6 @@
 // The card bench: PNGs of the real hatch-pet-card.js without Home Assistant.
 //
-//   NODE_PATH=/home/poe/github/relink/node_modules node scripts/bench.js --preset shells
+//   NODE_PATH=/home/poe/nook-e2e/node_modules node scripts/bench.js --preset shells
 //
 // See dev/bench/README.md. Needs Playwright with Chromium (this repo has no
 // node_modules: point NODE_PATH at a checkout that does).

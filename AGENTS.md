@@ -123,7 +123,7 @@ The default for any screenshot, render, contact sheet or visual review of the ca
 is the **card bench** (owner, 2026-10-29). It runs the real `hatch-pet-card.js`
 with a fake `hass`, with no Home Assistant, and pins every state exactly:
 
-    NODE_PATH=/home/poe/github/relink/node_modules node scripts/bench.js --preset shells
+    NODE_PATH=/home/poe/nook-e2e/node_modules node scripts/bench.js --preset shells
     # --preset species | ui, or one-off shots by flags or a JSON shot list
 
 See `dev/bench/README.md`. A preset takes seconds. A throwaway HA takes minutes and
@@ -167,7 +167,7 @@ The manual route, if you need it:
   restarts that HA to seed dev's bond and an aimed wish (section 8). Without them
   those checks FAIL. With no `HA_URL` they default to `dev/config` and
   `scripts/develop`.
-- Playwright resolves with `NODE_PATH=/home/poe/github/relink/node_modules`.
+- Playwright resolves with `NODE_PATH=/home/poe/nook-e2e/node_modules`.
 - The venv is the main checkout's `.venv`. Symlink it into a worktree, and never
   commit the link.
 

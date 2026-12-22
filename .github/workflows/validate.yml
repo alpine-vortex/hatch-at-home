@@ -150,7 +150,7 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-1.64.1-${{ runner.os }}
-      # The version the local gate uses (NODE_PATH=~/github/relink/node_modules).
+      # The version the local gate uses (NODE_PATH=~/nook-e2e/node_modules).
       - run: npm install --no-save playwright@1.64.1 && npx playwright install --with-deps chromium
       # Shard 1 runs on the release build (terser mangle only, .br/.gz beside it), the others
       # on the plain card. HA reads the file per request, so the rebuild needs no restart.

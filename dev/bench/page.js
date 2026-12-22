@@ -798,7 +798,7 @@
     const list = visitorList(home);
     // `pet: "<species>"` (birthday plan 7.5): a stranger pet at this pet's stage, in its party hat.
     // `rain: true` (daily-variety 7b): the snail after rain, woodland's snail in this pet's world.
-    const v = vis.rain ? card._rainSnail() : vis.pet ? await card._partyPetArt(vis.pet, s.drawn || "adult")
+    const v = vis.rain ? card._rainSnail(s) : vis.pet ? await card._partyPetArt(vis.pet, s.drawn || "adult")
       : list.find((x) => x.id === vis.id) || list[0];
     if (!v) throw new Error(`no visitor ${vis.id} in ${vis.guest || s.worldKey}`);
     // `friend` (fresh-expand E3): seen here on enough days already, so the greet is a

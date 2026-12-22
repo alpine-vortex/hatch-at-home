@@ -513,6 +513,11 @@ const STYLE = `
   .bell.addworld .shellnote { margin: 0; }
   .addmsg:empty { display: none; }
   .screen.wakeable .awaylabel { left: 6%; right: auto; text-align: left; bottom: calc(4% + 4px); }
+  /* In from the porthole's round corners. */
+  .porthole .wakepill { right: 12%; bottom: 8%; }
+  .porthole .screen.wakeable .awaylabel { left: 12%; bottom: calc(8% + 4px); }
+  /* A game, an activity or a question has the screen: the pill is not over it. */
+  .screen:is(:has(> .game:not([hidden])), :has(.activity-panel), :has(> .askday)) > .wakepill { visibility: hidden; }
   .wakepill.pending { opacity: .6; }
   .wakepill:active { transform: translate(2px, 2px); box-shadow: none; }
   .bubble .untyped { visibility: hidden; } /* laid out whole, so it never grows */
@@ -578,6 +583,9 @@ const STYLE = `
   .game .ghop[hidden] { display: none; }
   .game .ghop.tight { padding: 0 6px; font-size: 11px; white-space: nowrap; }
   .game .ghop.snug { min-height: 36px; line-height: 1.05; white-space: normal; }
+  /* In from the porthole's round corners, which cut the ends of a last row. */
+  .porthole .game .ghop:not(.slot) { left: 9%; right: 9%; }
+  .porthole .game .gpick.wrap.snug { left: 5%; right: 5%; }
   .game .ghop:active { transform: translateY(3px); box-shadow: 0 1px 0 #3a2a1a; }
   /* Crate push (crate-push plan, slice 3): its row sits beside Hop's (each half the strip), the picker's
      buttons become the three levels, the cells are plain CSS (a spot is a ring, a crate a box). */
@@ -836,6 +844,9 @@ const STYLE = `
   .screen:has(~ .request.show) > :is(.basket, .reveal:not(.gift)) {
     bottom: calc(80px - var(--px, 2px) * 6); right: 16px; }
   .porthole .screen:has(~ .request.show) > :is(.basket, .reveal:not(.gift)) { right: 26px; }
+  /* Above the wake pill: the pill's 44 px target and the basket's never meet. */
+  .screen.wakeable > :is(.basket, .reveal:not(.gift)) { bottom: calc(4% + 47px); }
+  .porthole .screen.wakeable > :is(.basket, .reveal:not(.gift)) { bottom: calc(8% + 47px); }
   .screen .basket.idle, .screen .reveal { pointer-events: none; }
   /* a find lands (_basketSync): the first pops the basket in, then one rock; a fuller basket only rocks */
   .screen .basket.lands { animation: pop .3s ease-out, rock .6s steps(4, jump-none) .3s; transform-origin: 50% 100%; }
@@ -914,7 +925,8 @@ const STYLE = `
   .screen.show-status .flair, .screen.show-status .game, .screen.show-status .rain, .screen.show-status .breeze,
   .screen.show-status .flash, .screen.show-status .speck, .screen.show-status .lcd, .screen.show-status .glow,
   .screen.show-status .bondhearts, .screen.show-status .linkhearts, .screen.show-status .carehearts,
-  .screen.show-status .basket, .screen.show-status .reveal { display: none !important; }
+  .screen.show-status .basket, .screen.show-status .reveal,
+  .screen.show-status .wakepill { display: none !important; }
   .pet { transition: translate .25s ease-out; }
   /* Reactions to moments (see _moment). */
   .pet.sulk, .drape.sulk { animation: shake .35s 2; } /* a sleeping pet's blanket moves with it (_drapeMirror) */
@@ -1038,6 +1050,7 @@ const STYLE = `
   /* The egg mark between two speaker grilles, bottom centre, --hw-b cells up. */
   .body { --hw-b: 8; }
   .tank .body { --hw-b: 7; } .pad .body { --hw-b: 9; }
+  .egg .body { --hw-b: 6; } /* clear of the captions on a narrow egg */
   .hw.logo, .hw.grille { display: block; top: round(down, 100% - var(--px) * (var(--hw-b) + 9), var(--px)); }
   .hw.logo { --art: var(--hw-logo); width: calc(var(--px) * 7); height: calc(var(--px) * 9);
     left: round(down, 50% - var(--px) * 3.5, var(--px)); }
