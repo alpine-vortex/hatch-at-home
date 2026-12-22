@@ -24,3 +24,4 @@ date, run id, shard, check). A check listed twice gets fixed next.
 - 2026-12-14 run 49336858370 shard 1/5: crash: locator.evaluate: TypeError: Cannot read properties of null (reading 'click') (at card-check.js:2897)
 - 2026-12-05 run 47521429599 shard 5/5: the day's first link waits for a touched, shown look 1-3 min in (420px) — every try false: two of three dev pets were asleep (not free) on that tick, so no link could start; the check assumes an awake pet
 - 2026-12-19 run 50514116642 shard 4/5: UX8 F2: the pet faces a visitor from the left through the greet, and never turns from one on the right — fixed 2026-12-21: an idle look (1.8 s) begun under 0.4 s before the visit took the shared `look` class off mid-visit; only the check could start a visit mid-move, and it now quiets idle first (`quietIdle`)
+- 2026-12-22 run 51097626870 shard 5/5: UX8 F8: a cut-short visit leaves no hello to an empty room (420px)
