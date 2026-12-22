@@ -12,7 +12,7 @@ class HatchPetCardEditor extends HTMLElement {
 
   // Older cards name one entity per pet; show those as their devices.
   _devicesOf(config) {
-    if (config.devices) return config.devices;
+    if (config.devices) return [].concat(config.devices);
     const ids = [].concat(config.entities || [], config.entity || []);
     const devices = ids.map((id) => this._hass?.entities?.[id]?.device_id).filter(Boolean);
     return [...new Set(devices)];

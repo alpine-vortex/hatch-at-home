@@ -8,6 +8,12 @@ class HatchPetCardBase extends HTMLElement {
   }
 
   setConfig(config) {
+    // One device or a list. Anything else is said here, so HA shows its own error card
+    // (src/card-loader.js has the same check: it takes the config before this card has loaded).
+    const picked = config?.devices;
+    if (picked && typeof picked !== "string" && !Array.isArray(picked)) {
+      throw new Error("devices must be a device ID or a list of device IDs");
+    }
     if (!pruneDatedKeys.done) {
       pruneDatedKeys.done = true;
       this._pruneKeys();
@@ -571,7 +577,7 @@ class HatchPetCardBase extends HTMLElement {
     const hass = this._hass;
     // Pets picked in the editor (devices), or by any one entity of each (YAML).
     const wanted = [].concat(this._config.entities || [], this._config.entity || []);
-    const deviceIds = [...(this._config.devices || [])].filter((d) => hass.devices?.[d]);
+    const deviceIds = [].concat(this._config.devices || []).filter((d) => hass.devices?.[d]);
     if (wanted.length || this._config.devices?.length) {
       for (const id of wanted) {
         const d = hass.entities?.[id]?.device_id;

@@ -50,6 +50,12 @@
       getGridOptions() { return { columns: 6, min_columns: 6, rows: "auto" }; }
 
       setConfig(config) {
+        // The card's own check (card-base.js), made here too: HA shows its error card only for
+        // what this call throws, and the card may not have loaded yet.
+        const picked = config?.devices;
+        if (picked && typeof picked !== "string" && !Array.isArray(picked)) {
+          throw new Error("devices must be a device ID or a list of device IDs");
+        }
         this._config = config;
         this._runtime?.setConfig(config);
       }
