@@ -820,6 +820,11 @@ attribute and its `by`. Restarts still freeze the pet, as always; the sitter doe
 | Dashboard to open | none | Tapping one of this pet's phone notifications opens this dashboard, with the card on this pet. Pick one or type a path, like `/lovelace/pets`. Empty opens the app as it was. Setup offers a second pet the first pet's dashboard to start with. |
 | Evening note | off | Once a day, in the hour before bedtime (at its own minute, a new one each day, so two pets don't write at once), a quiet note from the pet about its day: who came by and what it found ("the chickadee came by today, and I found a pine cone! ♥"), or that it was a quiet day. It goes without a sound to whoever has "notify me" on, and not from a pet already asleep, resting or still an egg. |
 
+If two people's phones have the same name in Home Assistant, only one of them can be
+reached. The pets hold back a message that could land on the other person's phone, and a
+repair (Settings → System → Repairs) asks you to rename one: change the device name in the
+Home Assistant app's settings on that phone.
+
 ### Privacy: what the pets remember
 
 **What the pets remember about you.** Your birthday, your answers to its questions,

@@ -19,11 +19,13 @@ import re
 from typing import Any
 import zlib
 
-from homeassistant.core import HomeAssistant
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util, slugify
 
 from . import rates as R
-from .const import FRONTEND_URL, LOGGER
+from .const import DOMAIN, FRONTEND_URL, LOGGER
 
 # A call in the pet's own words (its name is the notification's title, so the
 # words are its own, in the first person, as on the card). One phrasing a day per
@@ -586,21 +588,79 @@ def open_on(dashboard: str | None, device: str | None) -> str | None:
     return f"{dashboard}{'&' if '?' in dashboard else '?'}{OPEN_PARAM}={device}"
 
 
+def _service(entry: ConfigEntry) -> str:
+    """The notify service Home Assistant names after this phone."""
+    return f"mobile_app_{slugify(entry.data.get('device_name', ''))}"
+
+
+def _app_entries(hass: HomeAssistant) -> list[ConfigEntry]:
+    return hass.config_entries.async_entries("mobile_app", include_disabled=False)
+
+
+def _reaches(hass: HomeAssistant, service: str) -> str | None:
+    """The user whose phone this service reaches, by the app integration's own
+    list (service to webhook), or None if it can't be told."""
+    try:
+        webhook = hass.data["mobile_app"]["notify"].registered_targets[service]
+    except (AttributeError, KeyError, TypeError):
+        return None
+    for entry in _app_entries(hass):
+        if webhook is not None and entry.data.get("webhook_id") == webhook:
+            return entry.data.get("user_id")
+    return None
+
+
+def _namesakes(hass: HomeAssistant) -> set[str]:
+    """Services named after phones of more than one person. Home Assistant keeps
+    one service per phone name, and it reaches only one of those phones."""
+    users: dict[str, set[str | None]] = {}
+    for entry in _app_entries(hass):
+        users.setdefault(_service(entry), set()).add(entry.data.get("user_id"))
+    return {service for service, people in users.items() if len(people) > 1}
+
+
+def _withheld(hass: HomeAssistant, user_id: str) -> list[str]:
+    """This user's phone names whose service could reach somebody else's phone."""
+    namesakes = _namesakes(hass)
+    return [
+        entry.data.get("device_name", "")
+        for entry in _app_entries(hass)
+        if entry.data.get("user_id") == user_id
+        and (service := _service(entry)) in namesakes
+        and _reaches(hass, service) != user_id
+    ]
+
+
 def phones(
     hass: HomeAssistant, user_id: str | None, *, registered_only: bool = True
 ) -> list[str]:
-    """notify services of the mobile app devices this user signed in with.
+    """notify services of the mobile app devices this user signed in with, never
+    one that could reach somebody else's phone of the same name.
 
     With no user, every mobile app device in the house.
     """
+    namesakes = _namesakes(hass) if user_id is not None else set()
     services = []
-    for entry in hass.config_entries.async_entries("mobile_app"):
+    for entry in _app_entries(hass):
         if user_id is not None and entry.data.get("user_id") != user_id:
             continue
-        service = f"mobile_app_{slugify(entry.data.get('device_name', ''))}"
+        service = _service(entry)
+        if service in namesakes and _reaches(hass, service) != user_id:
+            continue
         if not registered_only or hass.services.has_service("notify", service):
             services.append(service)
     return services
+
+
+# The house's repair for a message held back by a shared phone name.
+SHARED_NAME_ISSUE = "phones_share_name"
+
+
+@callback
+def shared_name_over(hass: HomeAssistant) -> None:
+    """Clear the repair once no two people's phones share a name."""
+    if not _namesakes(hass):
+        ir.async_delete_issue(hass, DOMAIN, SHARED_NAME_ISSUE)
 
 
 async def send(
@@ -617,7 +677,8 @@ async def send(
     image: str | None = None,
 ) -> bool:
     """Send to every phone of every subscribed user (None: every phone in the
-    house); a failure only logs. A url is what tapping the notification opens.
+    house); a failure only logs. A phone that shares its name with somebody else's
+    may be held back (phones), and a repair says so. A url is what tapping the notification opens.
     A title is the pet's name over its own words: iOS shows the icon_url as the
     sender's picture only on a notification with a title.
     A level: "time-sensitive" (a call: may break through a focus the person
@@ -654,6 +715,17 @@ async def send(
             for user_id in user_ids
             for service in phones(hass, user_id, registered_only=delivered is None)
         ]
+        withheld = {name for user_id in user_ids for name in _withheld(hass, user_id)}
+        if withheld and text != "clear_notification":
+            ir.async_create_issue(
+                hass,
+                DOMAIN,
+                SHARED_NAME_ISSUE,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=SHARED_NAME_ISSUE,
+                translation_placeholders={"phones": ", ".join(sorted(withheld))},
+            )
 
     async def one(service: str) -> None:
         try:

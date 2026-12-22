@@ -7,11 +7,21 @@ from datetime import date, timedelta
 import logging
 import re
 
+from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_mock_service,
+)
 
 from custom_components.virtual_pet import notify
+from custom_components.virtual_pet.const import DOMAIN
+
+from .test_init import STORE_KEY, hatched_pet, setup
 
 
 def test_a_call_is_the_pet_talking():
@@ -530,3 +540,129 @@ def test_the_first_warm_day_and_fog_send_no_push():
     assert (
         notify.message({"type": "season_start", "season": "spring"}, "Pip", {}) is None
     )
+
+
+PUSH_URL = "https://push.example/x"
+
+
+async def _app(hass: HomeAssistant, aioclient_mock, phones) -> dict[str, str]:
+    """The real Home Assistant app integration, with these (person, phone name)
+    phones; the person's user id by name. A push's token says whose phone it hit."""
+    aioclient_mock.post(PUSH_URL, json={}, status=201)
+    users: dict[str, str] = {}
+    for i, (person, name) in enumerate(phones):
+        if person not in users:
+            users[person] = (await hass.auth.async_create_user(person)).id
+        MockConfigEntry(
+            domain="mobile_app",
+            title=name,
+            entry_id=f"phone{i}",
+            unique_id=f"device{i}",
+            data={
+                "app_data": {"push_token": f"{person} {i}", "push_url": PUSH_URL},
+                "app_id": "app",
+                "app_name": "App",
+                "app_version": "1",
+                "device_id": f"device{i}",
+                "device_name": name,
+                "manufacturer": "Maker",
+                "model": "Phone",
+                "os_name": "OS",
+                "os_version": "1",
+                "secret": None,
+                "supports_encryption": False,
+                "user_id": users[person],
+                "webhook_id": f"hook{i}",
+            },
+        ).add_to_hass(hass)
+    assert await async_setup_component(hass, "mobile_app", {})
+    await hass.async_block_till_done()
+    return users
+
+
+async def test_a_personal_message_never_reaches_a_namesake_phone(
+    hass: HomeAssistant, aioclient_mock
+):
+    """Two people's phones with one name share one notify service, and it reaches
+    the last one only: that person's message goes out, the other's is held back
+    (never sent to the wrong phone) and a repair says why, until a rename."""
+    users = await _app(
+        hass, aioclient_mock, [("Ada", "iPhone"), ("Bob", "iPhone"), ("Ada", "Tablet")]
+    )
+
+    async def reached(user_ids: list[str] | None, text: str = "hi") -> list[str]:
+        aioclient_mock.mock_calls.clear()
+        await notify.send(hass, user_ids, text, "t")
+        await hass.async_block_till_done()
+        return sorted(call[2]["push_token"] for call in aioclient_mock.mock_calls)
+
+    issues = ir.async_get(hass)
+    assert await reached([users["Bob"]]) == ["Bob 1"]
+    assert issues.async_get_issue(DOMAIN, notify.SHARED_NAME_ISSUE) is None
+    # Taking back an old notification isn't a message: nothing to tell.
+    assert await reached([users["Ada"]], "clear_notification") == ["Ada 2"]
+    assert issues.async_get_issue(DOMAIN, notify.SHARED_NAME_ISSUE) is None
+
+    assert await reached([users["Ada"]]) == ["Ada 2"]
+    issue = issues.async_get_issue(DOMAIN, notify.SHARED_NAME_ISSUE)
+    assert issue is not None and issue.translation_placeholders == {"phones": "iPhone"}
+    assert await reached(None) == ["Ada 2", "Bob 1"]  # the whole house, as before
+
+    phone = hass.config_entries.async_get_entry("phone0")
+    hass.config_entries.async_update_entry(
+        phone, data={**phone.data, "device_name": "Ada iPhone"}
+    )
+    notify.shared_name_over(hass)
+    assert issues.async_get_issue(DOMAIN, notify.SHARED_NAME_ISSUE) is None
+    await hass.config_entries.async_reload("phone0")
+    assert await reached([users["Ada"]]) == ["Ada 0", "Ada 2"]
+
+
+async def test_one_persons_phones_may_share_a_name(hass: HomeAssistant, aioclient_mock):
+    """No one else's phone to reach: sent as before, with no repair."""
+    users = await _app(hass, aioclient_mock, [("Ada", "iPhone"), ("Ada", "iphone")])
+    assert await notify.send(hass, [users["Ada"]], "hi", "t")
+    assert [c[2]["push_token"] for c in aioclient_mock.mock_calls] == ["Ada 1"]
+    assert not ir.async_get(hass).issues
+
+
+async def test_a_shared_phone_name_is_held_back_when_its_owner_is_unknown(
+    hass: HomeAssistant,
+):
+    """Without the app integration's own word for whose phone a service reaches,
+    neither person's message is sent; a disabled phone doesn't count."""
+    for user in ("ada", "bob"):
+        MockConfigEntry(
+            domain="mobile_app",
+            entry_id=user,
+            data={"user_id": user, "device_name": "iPhone"},
+        ).add_to_hass(hass)
+    sent = async_mock_service(hass, "notify", "mobile_app_iphone")
+    assert not await notify.send(hass, ["ada", "bob"], "hi", "t")
+    assert not await notify.send(hass, ["ada"], "hi", "t", delivered=set())
+    assert not sent
+    await hass.config_entries.async_set_disabled_by("bob", ConfigEntryDisabler.USER)
+    assert await notify.send(hass, ["ada"], "hi", "t")
+    assert len(sent) == 1
+
+
+async def test_the_repair_goes_when_a_phone_is_renamed(
+    hass: HomeAssistant, hass_storage
+):
+    """No message has to be sent again first."""
+    hass_storage[STORE_KEY] = hatched_pet(dt_util.utcnow().timestamp())
+    await setup(hass)
+    for user in ("ada", "bob"):
+        MockConfigEntry(
+            domain="mobile_app",
+            entry_id=user,
+            data={"user_id": user, "device_name": "iPhone"},
+        ).add_to_hass(hass)
+    await notify.send(hass, ["ada"], "hi", "t")
+    issues = ir.async_get(hass)
+    assert issues.async_get_issue(DOMAIN, notify.SHARED_NAME_ISSUE)
+    bob = hass.config_entries.async_get_entry("bob")
+    hass.config_entries.async_update_entry(
+        bob, data={**bob.data, "device_name": "Bob phone"}
+    )
+    assert issues.async_get_issue(DOMAIN, notify.SHARED_NAME_ISSUE) is None

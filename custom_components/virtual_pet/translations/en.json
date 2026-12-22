@@ -612,6 +612,10 @@
       "title": "{pet}'s save file was damaged",
       "description": "{pet}'s save file is missing, so {pet} started again as an egg. No copy of the old file was left to restore."
     },
+    "phones_share_name": {
+      "title": "Two people's phones have the same name",
+      "description": "More than one person here has a phone called {phones}. Home Assistant can send to only one of them, so the pets held back a message rather than risk sending it to somebody else's phone. Rename one of the phones: in the Home Assistant app on that phone, open the app's settings and change the device name. Messages go to both phones after that."
+    },
     "people_damaged": {
       "title": "The pets' memories of people were damaged",
       "description": "The file where the pets keep what they know about each person (birthdays, answers, settings) couldn't be read, so they start fresh with everyone. Your pets and your bonds with them are fine. The file as it was is kept as `.storage/{backup}`. To go back to it: stop Home Assistant, fix the file, rename it to `.storage/virtual_pet.people`, and start Home Assistant again."

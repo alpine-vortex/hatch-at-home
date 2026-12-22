@@ -11,6 +11,11 @@ from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
 from homeassistant.components import persistent_notification, websocket_api
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
+from homeassistant.config_entries import (
+    SIGNAL_CONFIG_ENTRY_CHANGED,
+    ConfigEntry,
+    ConfigEntryChange,
+)
 from homeassistant.const import ATTR_ENTITY_ID, Platform
 from homeassistant.core import (
     Event,
@@ -30,6 +35,7 @@ from homeassistant.helpers import (
     entity_registry as er,
     issue_registry as ir,
 )
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
@@ -370,6 +376,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     turns.register(hass)
     shells.register(hass)
     tasting.register(hass)
+
+    @callback
+    def phone_changed(_change: ConfigEntryChange, entry: ConfigEntry) -> None:
+        """A phone renamed, removed or turned off: its repair may be over."""
+        if entry.domain == "mobile_app":
+            notify.shared_name_over(hass)
+
+    async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, phone_changed)
 
     async def fast_forward(call: ServiceCall) -> ServiceResponse:
         entries: list[PetConfigEntry] = hass.config_entries.async_loaded_entries(DOMAIN)
