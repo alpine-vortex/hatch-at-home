@@ -1670,11 +1670,14 @@ indoor temperature, AQI, motion, presence and music) for the home-awareness
 phases.
 
 To release: bump the version in `const.py`, `manifest.json` and
-`src/card/prefs.js` (`VERSION`; `BOOT_VERSION` lives there too) and push. Then on GitHub open Actions → Release →
+`src/card/prefs.js` (`VERSION`; `BOOT_VERSION` lives there too) and push. Wait for the
+Validate workflow to pass on that commit: Release refuses a commit without a passed run, and
+a pull request's run doesn't count. Then on GitHub open Actions → Release →
 Run workflow. It tags that commit with the manifest's version and publishes a
 GitHub release, which is what HACS offers as an update. (Pushing a tag like
 `v0.6.1` does the same.) The Validate workflow runs
-HACS's and Home Assistant's checks and the tests on every push.
+HACS's and Home Assistant's checks and the tests on every push to main, on pull requests,
+and when you start it by hand on a branch (Actions → Validate → Run workflow).
 
 ## Roadmap
 
