@@ -6,7 +6,15 @@ class HatchPetCardMoment extends HatchPetCardVisit {
   // the catch-up and card-check's own _moment calls are as ever. The house, the bus and the sensors
   // heard it on time; only the words wait (and the rim cue said with them).
   _liveMoment(s, m) {
-    if (!NOTICE_MOMENTS.has(m.type)) return this._moment(s, m);
+    if (!NOTICE_MOMENTS.has(m.type)) {
+      // Nobody can see the card (a hidden tab, off the page, scrolled away): a kept moment isn't said,
+      // nor marked said. The catch-up tells it on the return (_missedMoments, or the first look).
+      if (MOMENT_CLASS[m.type] === KEPT && (document.hidden || !this.isConnected || this._visible === false)) {
+        s.missed = Math.min(s.missed ?? Infinity, new Date(m.at).getTime());
+        return;
+      }
+      return this._moment(s, m);
+    }
     const { noticeSeconds, shrug } = this._character(s);
     if (SHRUG_MOMENTS.has(m.type) && shrug > 0 &&
       turnHash(`${s.ids?.device}|${m.type}|${m.at}`) / 2 ** 32 < shrug) return;

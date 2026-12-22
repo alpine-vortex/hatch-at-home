@@ -59,6 +59,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
         }
         this._powerTick(s, holdBirthday || this._birthdayHoldsSpeech(s));
         this._firstLook(s); // before the visit: it tells the server what's queued
+        this._missedMoments(s);
         this._giftReturn(s);
         if (!holdBirthday) this._followEvening(s);
         if (!holdBirthday) this._lookExtraTick(s); // the first look's one extra line (daily-variety 3)

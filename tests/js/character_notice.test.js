@@ -14,11 +14,13 @@ const grab = (re) => {
 };
 const method = (name) => grab(new RegExp(`\\n  ${name}\\([^\\n]*\\{\\n[\\s\\S]*?\\n  \\}\\n`));
 
-const ctx = {};
+const ctx = { document: { hidden: false } };
 vm.runInNewContext([
   grab(/\nconst turnHash = [\s\S]*?\n\};\n/),
   grab(/\nconst SHRUG_MOMENTS = [^\n]*\n/),
   grab(/\nconst NOTICE_MOMENTS = [^\n]*\n/),
+  ...["FLAVOUR", "BEAT", "KEPT"].map((name) => grab(new RegExp(`\\nconst ${name} = [^\\n]*\\n`))),
+  grab(/\nconst MOMENT_CLASS = \{[\s\S]*?\n\};\n/),
   `class Card {${["_character", "_liveMoment"].map(method).join("")}}`,
   "this.out = { Card, SHRUG_MOMENTS, NOTICE_MOMENTS, turnHash };",
 ].join("\n"), ctx);
@@ -26,6 +28,7 @@ const { Card, SHRUG_MOMENTS, NOTICE_MOMENTS, turnHash } = ctx.out;
 
 function card(character, device = "dev1") {
   const c = new Card();
+  c.isConnected = true; // on show: tests/js/card_return.test.js has the card nobody can see
   const s = { ids: { device } };
   const said = [];
   const timers = [];

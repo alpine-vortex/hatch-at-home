@@ -151,6 +151,17 @@ class HatchPetCardLooks extends HatchPetCardTick {
     this._queue(s, houseTipOffLine(days), 4500, { personal: true });
   }
 
+  // Kept moments that landed while nobody could see the card (_liveMoment), told once it is seen again.
+  // With a first look due, that look's own catch-up tells them. Another tab may have said them by then:
+  // the mark knows.
+  _missedMoments(s) {
+    const room = FIRST_LOOK_LINES - (s.queue?.length || 0);
+    if (!s.missed || !s.lookedFirst || s.asleep || room <= 0) return;
+    const said = this._seenRead(s.ids?.device)?.said ?? s.missed - 1; // no storage: from the first missed
+    s.missed = undefined;
+    for (const [text, at] of this._catchUp(s, said, room)) this._queue(s, text, 5000, { at });
+  }
+
   // The first look at this pet on this device: what happened while you were
   // out, this morning's dream and today's wish (each once a day per device).
   _firstLook(s) {
@@ -158,6 +169,7 @@ class HatchPetCardLooks extends HatchPetCardTick {
     if (this._resumeHeld()) return; // fresh states first
     if (s.lookedFirst || !s.species || s.asleep || this._eggMinutes(this._state(s, "sensor.life_stage")) !== null) return;
     s.lookedFirst = true;
+    s.missed = undefined; // in this look's catch-up
     followTextSweep(); // M1, again at each first look
     s.firstMoveAt = Date.now() + FIRST_MOVE_MS;
     s.openingDue = this._openingDue(s); // a slot's first look: the pet is mid-something from ~0 s (daily-variety 2)

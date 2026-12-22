@@ -739,6 +739,14 @@ class HatchPetCardBuild extends HatchPetCardBase {
     }
     this._card.querySelector(".chips").style.display = "";
     while (this._slides.length < devices.length) this._slides.push(this._reserveSlide());
+    // A pet that left takes its own slide with it, so the pet on show stays, and the page open on it.
+    const here = new Set(devices.map((d) => d.device));
+    const shown = this._slides[this._index];
+    for (let i = this._slides.length - 1; i >= 0 && this._slides.length > devices.length; i--) {
+      if (here.has(this._slides[i].ids?.device)) continue;
+      this._dropSlide(this._slides.splice(i, 1)[0]);
+      if (i < this._index) this._index--;
+    }
     while (this._slides.length > devices.length) this._dropSlide(this._slides.pop());
     if (!this._bootChecked) {
       this._bootChecked = true;
@@ -759,6 +767,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
       if (at > 0) this._index = at;
     }
     this._index = Math.min(this._index, devices.length - 1);
+    if (this._slides[this._index] !== shown) this._dirView(this._slides[this._index]); // its neighbour comes forward
     this._shelfDevices = devices.map((d) => d.device);
     this._openParam(); // a pet that came onto the shelf late (the first build took it above)
     const width = this._viewport.clientWidth;
@@ -918,7 +927,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
     // (hopSeen), its evening beat and trick, its memory option. stageSeen, wasAsleep and moodState go
     // back to undefined, "not seen yet" to their readers: no grow-up flip, no settle, an excited pet
     // settled at once (tests/js/forget_pet_state.test.js).
-    s.hopSeen = s.followEve = s.followRetry = s.trickSaid = s.followTrick = undefined;
+    s.hopSeen = s.followEve = s.followRetry = s.trickSaid = s.followTrick = s.missed = undefined;
     s.stageSeen = s.wasAsleep = s.moodState = s.memoryAllowed = undefined;
     if (s.deferred) {
       this._director?.detach(s);

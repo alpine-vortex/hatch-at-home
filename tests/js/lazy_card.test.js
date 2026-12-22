@@ -177,3 +177,22 @@ test("an offscreen shelf waits, then builds the first two pets and materializes 
     assert.equal(await page.evaluate(() => window.shelf.subscriptions.size), 0);
   });
 });
+
+test("the loader passes a bad devices option on to Home Assistant before the card has loaded", { skip }, async () => {
+  await withPage(async (page, base) => {
+    await page.evaluate(() => window.registerHA());
+    await page.addScriptTag({ url: `${base}hatch-card-loader.js` });
+    const set = (tag) => page.evaluate(async (tag) => {
+      await customElements.whenDefined(tag);
+      return ["pet_0", ["pet_0"], undefined, null, { a: 1 }, 5].map((devices) => {
+        try { document.createElement(tag).setConfig({ devices }); } catch (err) { return err.message; }
+        return "taken";
+      });
+    }, tag);
+    const loader = await set("hatch-pet-card");
+    const bad = "devices must be a device ID or a list of device IDs";
+    assert.deepEqual(loader, ["taken", "taken", "taken", "taken", bad, bad]);
+    await page.addScriptTag({ url: `${base}hatch-pet-card.js` });
+    assert.deepEqual(await set("hatch-pet-card-runtime"), loader, "the card and its loader agree");
+  });
+});
