@@ -288,6 +288,18 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       <div class="shellnote restoffernote">${C.help}</div></div>`;
   }
 
+  // Where the sheet's Scroll button goes: the first row the box cuts off, whole under the sticky
+  // header, with the heading above it or, for a cut note, the row it explains.
+  _settingsNext(box, head) {
+    const foot = box.getBoundingClientRect().bottom;
+    const band = head.getBoundingClientRect().bottom;
+    let next = [...box.children].find((el) => el !== head && el.getBoundingClientRect().bottom > foot + 1);
+    while (next?.matches(".shellnote") || next?.previousElementSibling?.matches(".sec, .ssub")) next = next.previousElementSibling;
+    const by = next ? next.getBoundingClientRect().top - band - 2 : 0;
+    // A block taller than the box would stay put: a page less a little overlap instead.
+    return box.scrollTop + (by > 8 ? by : Math.max(1, box.clientHeight - head.offsetHeight - 16));
+  }
+
   // The settings sheet, in the status box like the journal: the viewer's own
   // switches (none on a shared screen), then this browser's.
   _renderSettings(s) {
@@ -422,9 +434,7 @@ class HatchPetCardStatus extends HatchPetCardMoment {
     s.status.querySelector(".scrollstep").addEventListener("click", (e) => {
       const button = e.currentTarget;
       const box = s.status;
-      // Leave a little overlap below the sticky header, even on a small LCD.
-      box.scrollTop = button.classList.contains("up") ? 0 :
-        box.scrollTop + Math.max(1, box.clientHeight - button.parentElement.offsetHeight - 16);
+      box.scrollTop = button.classList.contains("up") ? 0 : this._settingsNext(box, button.parentElement);
       this._statusCue(s);
     });
     s.status.querySelector(".sback").addEventListener("click", (e) => {

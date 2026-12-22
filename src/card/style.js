@@ -1673,7 +1673,8 @@ const STYLE = `
   .screen .status .row.needrow > span:last-child { overflow-wrap: anywhere; }
   .porthole .screen .status .row.needrow, ha-card.bigtext.compact .screen .status .row.needrow { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .row.friendsrow { box-sizing: border-box; min-height: 44px; cursor: pointer; }
-  .row.srow, .compact .row.srow { grid-template-columns: minmax(0, 1fr) fit-content(60%); }
+  /* .screen .status: over the lens's own .porthole .row columns, which put the switch on its label. */
+  .screen .status .row.srow { grid-template-columns: minmax(0, 1fr) fit-content(60%); }
   .srow > :last-child { justify-self: end; text-align: right; }
   /* The status view's gear and the settings sheet's back row and headings. */
   .shead { position: sticky; top: calc(var(--sy, 9px) * -1); z-index: 1; display: flex; align-items: center;
@@ -1694,14 +1695,16 @@ const STYLE = `
   .sback { border: none; background: none; padding: 0; min-height: 44px; min-width: 44px; color: inherit;
     font: 400 12px 'Tiny5', monospace; text-decoration: underline; cursor: pointer; }
   .scrollstep { position: relative; isolation: isolate; margin-left: auto; min-height: 44px;
-    width: 70px; min-width: 58px; padding: 0; border: none; background: none;
-    color: #fff6cd; font: 400 14px 'Tiny5', monospace; cursor: pointer; white-space: nowrap; }
-  .scrollstep::before { content: ""; position: absolute; inset: 9px 0; z-index: -1;
-    border-radius: 7px; background: #2f3a24; box-shadow: 0 2px #777254; }
+    min-width: 58px; padding: 0 8px; border: none; background: none;
+    color: inherit; font: 400 12px 'Tiny5', monospace; cursor: pointer; white-space: nowrap; }
+  .scrollstep::before { content: ""; position: absolute; inset: 10px 0; z-index: -1;
+    border-radius: 7px; background: #2f3a2418; }
   .scrollstep::after { content: ""; display: inline-block; margin-left: 5px; vertical-align: middle;
-    border: 5px solid transparent; border-bottom: 0; border-top: 6px solid; }
+    border: 4px solid transparent; border-bottom: 0; border-top: 5px solid; }
   .scrollstep.up::after { rotate: 180deg; }
-  .scrollstep:active::before { background: #465737; box-shadow: none; }
+  ha-card.mono .scrollstep::before { background: none; box-shadow: inset 0 0 0 2px #2f3a24; } /* two tones: the tint would vanish */
+  .scrollstep:active::before { background: #2f3a2440; }
+  .scrollstep:focus-visible::before { outline: 2px solid #2f3a24; }
   .sec { margin-top: 4px; padding-bottom: 2px; border-bottom: 2px dotted #2f3a24;
     font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
   /* The pet's shell: a swatch and its name; on a shared screen dimmed and dashed. */
@@ -1715,7 +1718,49 @@ const STYLE = `
   /* A small sub-heading inside a group (S7: sound, look under "this screen"): no rule, the same ink as .sec. Not .sub: that is the header's paler subtitle. */
   .ssub { margin-top: 2px; font-size: 11px; letter-spacing: 1px; }
   /* The bedtime row: the label as wide as it is, the target takes the rest and wraps by itself. */
-  .row.srow.sleeprow, .compact .row.srow.sleeprow { grid-template-columns: auto minmax(0, 1fr); }
+  .screen .status .row.srow.sleeprow { grid-template-columns: auto minmax(0, 1fr); }
+  /* The settings sheet: every button keeps its 44 px box and rows sit at that pitch with no gap, but what
+     is drawn is a 24 px pill (::before), so more rows show and nothing reads as an empty box. The pill grows
+     with its words ("sure? tap again"), so no child element: the handlers write textContent. */
+  .status:has(.scrollstep) { gap: 0; }
+  .status:has(.scrollstep) > * { flex: none; }
+  .status:has(.scrollstep) .shellnote { padding-bottom: 5px; line-height: 1.2; }
+  .status:has(.scrollstep) .row + .shellnote { margin-top: -5px; }
+  .status:has(.scrollstep) .sec { margin-top: 10px; }
+  .status:has(.scrollstep) .shead + .sec { margin-top: 0; }
+  .status:has(.scrollstep) .ssub { margin-top: 6px; }
+  .status:has(.scrollstep) .sec + .ssub { align-self: flex-end; margin-top: -17px; padding-bottom: 5px; } /* on the heading's own line */
+  .status:has(.scrollstep) ~ .scrollcue { display: none; } /* the header's button says it here */
+  .srow .bell, .bell.puse { position: relative; isolation: isolate; border: 0; border-radius: 8px; padding: 12px 10px; line-height: 1.1; }
+  .srow .bell::before, .puse::before { content: ""; position: absolute; inset: 10px 0; z-index: -1; box-sizing: border-box;
+    border: 2px solid #2f3a24; border-radius: 7px; }
+  /* A switch: the word, and a knob at the side it is on. */
+  .srow .bell[aria-pressed]:not([aria-disabled], [aria-label^="Sure"]) { min-width: 50px; padding: 12px 8px 12px 20px; }
+  .srow .bell[aria-pressed="true"]:not([aria-disabled], [aria-label^="Sure"]) { padding: 12px 20px 12px 8px; }
+  .srow .bell[aria-pressed]:not([aria-disabled], [aria-label^="Sure"])::before {
+    background: linear-gradient(#2f3a24, #2f3a24) 3px 50% / 10px 14px no-repeat; }
+  .srow .bell[aria-pressed="true"] { background: none; }
+  .srow .bell[aria-pressed="true"]:not([aria-label^="Sure"])::before {
+    background: linear-gradient(#e9e2c6, #e9e2c6) calc(100% - 3px) 50% / 10px 14px no-repeat #2f3a24; }
+  .srow .bell[aria-label^="Sure"] { color: #e9e2c6; } /* armed: one more tap does it */
+  .srow .bell[aria-label^="Sure"]::before { background: #2f3a24; }
+  .srow .bell[aria-disabled="true"] { padding-right: 0; opacity: .7; }
+  .srow .bell[aria-disabled="true"]::before { content: none; }
+  :is(.srow .bell, .puse:not([aria-disabled="true"])):active::before { translate: 0 1px; }
+  /* The focus ring hugs the pill, inside the sheet's edge. */
+  .srow .bell:focus-visible, .puse:focus-visible, .shead :is(.sback, .scrollstep):focus-visible { outline: none; box-shadow: none; }
+  :is(.srow .bell, .puse):focus-visible::before { outline: 2px solid #2f3a24; outline-offset: 2px; }
+  /* The band runs edge to edge, so no row shows beside it as it scrolls under. */
+  .shead:has(.scrollstep) { margin-inline: calc(var(--sx, 12px) * -1); padding-inline: var(--sx, 12px); }
+  .shead .sback { position: relative; }
+  .shead .sback:focus-visible::before { content: ""; position: absolute; inset: 10px -6px;
+    border: 2px solid #2f3a24; border-radius: 7px; }
+  .shead .nameback:focus-visible::before { inset: 10px 0; } /* it clips its overflow */
+  .status:has(.scrollstep) > .wlink { align-self: stretch; margin: 0; text-align: left; }
+  .screen .status .row.srow:has(.shellrow, .shellro) { grid-template-columns: auto minmax(0, 1fr); }
+  .srow .shellrow { text-align: left; }
+  .status:has(.scrollstep) .srow:not(:has(.bell)) { min-height: 30px; } /* words only: bedtime, a shared screen's */
+  .sleeptimes { font-size: 12px; text-wrap: balance; }
   /* The shell picker: three tiles a row; a locked one dimmed and dashed. */
   .tiles { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 4px; }
   .tiles:last-of-type { padding-bottom: 6px; } /* the last row scrolls clear of the bar */
@@ -1784,7 +1829,7 @@ const STYLE = `
   .status-feedback.say[hidden] { display: none; }
   .status-feedback.say::before { content: ""; flex: none; width: 28px; height: 28px;
     background: var(--say-img, none) var(--say-at, 0 0) / var(--say-size, 75px) var(--say-size, 75px) no-repeat; image-rendering: pixelated; }
-  .shead:has(.pback) .status-feedback.say { left: var(--sx, 12px); right: var(--sx, 12px); }
+  .shead:has(.pback, .scrollstep) .status-feedback.say { left: var(--sx, 12px); right: var(--sx, 12px); }
   .jdream, .stoday { font-size: 13px; color: var(--hp-subink); margin: 2px 0 4px; } /* today's dream, today's line (E9) */
   .jweek { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; margin: 0 0 6px; } /* E14 */
   .jweek .wday { display: inline-flex; align-items: center; gap: 3px; }
@@ -1831,6 +1876,7 @@ const STYLE = `
   ha-card.bigtext .status .laylist .bell,
   ha-card.bigtext .status .namego, ha-card.bigtext .status .namechange, ha-card.bigtext .status .nameerr { font-size: 15px; }
   ha-card.bigtext .status .nameinput { font-size: 18px; }
+  ha-card.bigtext .status .srow .bell, ha-card.bigtext .status .scrollstep, ha-card.bigtext .status .sleeptimes { font-size: 14px; }
   ha-card.bigtext .status .sec, ha-card.bigtext .status .ssub, ha-card.bigtext .status .shellnote, ha-card.bigtext .status .jtile,
   ha-card.bigtext .status .ftile, ha-card.bigtext .status .tile { font-size: 13px; }
   ha-card.bigtext .status .tile .tsub { font-size: 12px; }
