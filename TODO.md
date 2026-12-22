@@ -12,8 +12,6 @@
 
 - [ ] Don't offer Crate Push's retry to a read-only login — "Known and left" in docs/audit-2026-12-22.md
 
-- [ ] Decide whether the other 89 old image prompts under `art/` go too [owner] — T7 in docs/audit-2026-12-22.md
-
 ### Review fixes (2026-12-19)
 
 From the Opus review in bb thread thr_sf2ymiu6rv (repro steps there). Each fix

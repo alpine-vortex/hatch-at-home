@@ -81,7 +81,7 @@ crab (`snack`), stone (`play`). The Tidepool kit (sha256 checked) brings the egg
 speckled egg in a clam), `bg_day`, `bg_night`, the `murk` overlay, the emblem and the
 starfish and anemone decorations. Its bubbles became the otter's `clean` prop
 (`sprites/otter/bubbles.png`). The night scene is not the day scene's layout; Sol was
-asked for an aligned redraw. Kit prompts are in `art/tidepool/`.
+asked for an aligned redraw.
 
 ## Giant Pacific octopus (Tidepool): ready 2026-10-26
 
@@ -102,7 +102,7 @@ bird's ball. The Pond kit (sha256 checked) brings the frog-spawn egg, `bg_day`,
 `bg_night`, the `murk` overlay, the emblem and the cattail and lily-pad decorations;
 its bubbles became the frog's `clean` prop. The day scene puts the pet on open water.
 The night scene is not the day's layout; Sol is sending matching nights for Pond and
-Tidepool. Kit prompts are in `art/pond/`.
+Tidepool.
 
 ## Axolotl (Pond): ready 2026-10-26
 
@@ -121,7 +121,6 @@ twilight meadow), `bg_night` on the same layout, the emblem and the lantern. Its
 mushroom came as `ui/deco_mushroom.png`, which is Woodland's red toadstool, so it's
 saved as `deco_glowshroom`, the name `worlds.json` already used for Night Sky. Ask Sol
 to name world decorations uniquely. Night Sky isn't a water world, so poop stays poop.
-Kit prompts are in `art/nightsky/`.
 
 ## Luna moth (Night Sky): ready 2026-10-26
 
@@ -150,7 +149,7 @@ adult vs teen: bird 164/188, kitten 164/188, bunny 148/184, gecko 84/108, octopu
 redraw, `species.json` gets `"scale": {"adult": ...}` (1.15 to 1.2, capped so wide
 adults stay on screen; otter 1.05, squirrel none), which the card applies with the feet
 fixed. Sizes still vary a little between moods (asleep and sick come out bigger), as
-the teens' do. Prompts are in `art/<species>/adult/`, Sol's adult scripts in
+the teens' do. Sol's adult scripts are in
 `art/adults/`; the raw sheets aren't committed.
 
 ## Squirrel paws-up poses: six legs fixed (2026-10-28, v0.29.1)
