@@ -78,6 +78,7 @@ The old limits were 800,000 / 200,000 / 250,000 B. Moving all species code would
 
 ## Done
 
+- [x] Settle the 5 leads of docs/audit-2026-12-21.md: 4 real and fixed, the lay sheet as planned (2026-12-21)
 - [x] Fix the UX8 F2 card-check flake (visitor facing, shard 4/5) — cause in docs/ci-flakes.md (2026-12-21)
 - [x] Keep both floor pieces clear of the shell. The card bench checks their bounds in the decor preset.
 

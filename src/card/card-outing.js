@@ -167,6 +167,7 @@ class HatchPetCardOuting extends HatchPetCardPondChannel {
     this._stop(s, OUTING_REQUEST);
     if (reply?.result === "pet_changed" || reply?.result === "not_now") {
       this._activityClose(s, "unavailable");
+      if (reply.result === "not_now") this._write(s, "try again in a moment", 3000);
       return;
     }
     if (reply?.version !== OUTING_VERSION || !["ok", "changed", "illegal"].includes(reply.result) ||

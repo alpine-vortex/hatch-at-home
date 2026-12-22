@@ -123,6 +123,7 @@ class HatchPetCardActivity extends HatchPetCardLink {
     if (!Object.hasOwn(round, "previous")) round.previous = gameplay.activity_marks?.[activity] ?? null;
     if (replace) round.previous = round.conflictingMark;
     const attempt = round.attempt = {};
+    panel.result = round; // Status asks before it closes over one not saved yet (_statusExitMessage)
     round.save = "saving";
     this._activityUpdate(s, { keepBoard: true });
     const finish = reply => {

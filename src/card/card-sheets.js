@@ -608,6 +608,7 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     s.nameGen = Number(this._state(s, "sensor.life_stage")?.attributes.generation);
     s.nameBusy = false;
     if (from === "lay") {
+      this._activityClose(s, "unavailable"); // the old pet's: an unsaved draft of it asks nothing (_toggleStatus)
       s.screen.classList.remove("show-status");
       this._toggleStatus(s, false, true);
     } else {

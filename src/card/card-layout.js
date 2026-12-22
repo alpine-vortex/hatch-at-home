@@ -895,10 +895,9 @@ class HatchPetCardLayout extends HatchPetCardBuild {
       if (edit.request) return "A furniture save is in progress. Leaving may lose your draft.";
       if (!habitatSame(edit.draft, edit.base.slots)) return "Leaving will discard your furniture changes.";
     }
-    if (s.activity?.id === "species-play") {
-      if (s.together?.status === "saving") return "A play result is saving. Leaving may lose your result.";
-      if (s.together?.status === "retry") return "Leaving will discard the result you can still save.";
-    }
+    const save = s.activity?.id === "species-play" ? s.together?.status : s.activity?.result?.save;
+    if (save === "saving") return "A play result is saving. Leaving may lose your result.";
+    if (save === "retry") return "Leaving will discard the result you can still save.";
     return "";
   }
 

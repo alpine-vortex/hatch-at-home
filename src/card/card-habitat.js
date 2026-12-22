@@ -409,6 +409,13 @@ class HatchPetCardHabitat extends HatchPetCardShoreCrab {
     box.append(scene);
   }
 
+  // Is this layout one of the edit's own saves whose answer never came (a timeout, a lost connection)?
+  // Then nobody else saved first: the draft made since stands on it.
+  _habitatOwn(edit, layout) {
+    const { sent } = edit;
+    return !!sent && layout.revision === sent.revision + 1 && sent.tries.some((slots) => habitatSame(layout.slots, slots));
+  }
+
   async _habitatConfirm(s, edit) {
     if (s.activity !== edit.activity || edit.request || habitatSame(edit.draft, edit.base.slots)) return;
     const request = edit.request = {};
@@ -420,17 +427,21 @@ class HatchPetCardHabitat extends HatchPetCardShoreCrab {
       edit.request = null;
       edit.retrySave = !forbidden;
       edit.note = forbidden ? "Try a screen with editing access." : "Retry save";
+      this._habitatSync(s); // the save may have landed: its push came while the answer was awaited
       this._activityUpdate(s);
     };
     edit.retrySave = false;
     edit.note = "Saving furnishings…";
     this._activityUpdate(s);
     this._later(s, 8000, failed, HABITAT_REQUEST);
+    const { revision } = edit.base;
+    if (edit.sent?.revision !== revision) edit.sent = { revision, tries: [] };
+    edit.sent.tries.push([...edit.draft]);
     let reply;
     try {
       reply = await this._hass.callWS({
         type: "virtual_pet/habitat", action: "confirm", entity_id: edit.id, pet_ref: edit.ref,
-        version: HABITAT_VERSION, world, revision: edit.base.revision, slots: [...edit.draft],
+        version: HABITAT_VERSION, world, revision, slots: [...edit.draft],
       });
     } catch (err) {
       if (!current()) return;
@@ -447,6 +458,14 @@ class HatchPetCardHabitat extends HatchPetCardShoreCrab {
     const layout = habitatView(reply, world);
     if (!layout || !["ok", "changed", "illegal"].includes(reply.result)) {
       failed();
+      return;
+    }
+    const own = reply.result === "changed" && this._habitatOwn(edit, layout);
+    edit.sent = null;
+    if (own && !habitatSame(edit.draft, layout.slots)) { // save again, on top of it
+      edit.base = layout;
+      edit.request = null;
+      await this._habitatConfirm(s, edit);
       return;
     }
     const latest = this._habitatRead(s);
@@ -507,6 +526,12 @@ class HatchPetCardHabitat extends HatchPetCardShoreCrab {
     const ref = s.house?.gameplay?.pet_ref;
     if (edit && s.activity === edit.activity && (!layout || edit.ref !== ref || edit.base.world !== layout.world)) {
       this._activityClose(s, "unavailable");
+    } else if (edit && layout && !edit.request && this._habitatOwn(edit, layout)) {
+      edit.base = layout;
+      edit.sent = null;
+      edit.retrySave = false;
+      edit.note = habitatSame(edit.draft, layout.slots) ? "Furnishings saved." : "";
+      this._activityUpdate(s);
     } else if (edit && layout && !edit.request) {
       const clean = habitatSame(edit.draft, edit.base.slots);
       if ((clean && layout.revision !== edit.base.revision) || !habitatSame(layout.unlocked, edit.base.unlocked)) {
