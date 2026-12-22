@@ -817,7 +817,7 @@ const TogetherScenes = (() => {
       else if (r.phase === "done") finishBoard(box, r);
       else if (wild && r.phase !== "toss") {
         scene.board(box, r, E.route(state.view?.preference));
-        if (r.lead === 0 && r.phase === "hide") leadTap(box, 0, 50, 60, "slim");
+        if (id === "fox" && r.lead === 0 && r.phase === "hide") leadTap(box, 0, 50, 60, "slim"); // the ferret hides too, after its choice
       } else if (r.phase === "toss") flight(box);
       else if (r.phase === "feather") {
         const pet = actor(box, "work", 38, 60, 57);
