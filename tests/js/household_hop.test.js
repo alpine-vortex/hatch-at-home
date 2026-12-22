@@ -167,3 +167,25 @@ test("adult relay offers a pass after one saved step, with solo continuation on 
   h.press("Step right");
   assert.equal(h.requests.at(-1).message.cell, 2);
 });
+
+test("another screen's move never hides a dead end or the move limit", async () => {
+  const stuck = { w: 3, h: 2, grid: ["P#N", "##."], family: "hop", specials: 0 };
+  const h = harness({ ...active(1), board: stuck });
+  await h.open();
+  h.push({ ...active(2), board: stuck });
+  assert.equal(h.slide.householdHop.news, "Board updated.");
+  assert.equal(h.slide.activity.text(), "No moves left. Undo or restart.");
+  h.push({ ...active(3, "de".repeat(100)), board: { ...board, grid: ["PoN", "oo."] } }); // stones that never sink
+  assert.equal(h.slide.activity.text(), "Move limit reached. Undo or restart.");
+  h.push(active(4, "b"));
+  assert.equal(h.slide.activity.text(), "Board updated.");
+
+  // A refused tap still says why, and a reader has nothing to undo.
+  h.push({ ...active(5), board: stuck });
+  h.slide.householdHop.news = "Your pet needs a break.";
+  assert.equal(h.slide.activity.text(), "Your pet needs a break.");
+  const reader = harness({ ...active(1), board: stuck });
+  await reader.open(false);
+  reader.push({ ...active(2), board: stuck });
+  assert.equal(reader.slide.activity.text(), "Board updated.");
+});

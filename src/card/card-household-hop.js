@@ -258,7 +258,10 @@ class HatchPetCardHouseholdHop extends HatchPetCardFamilyBedtime {
     if (view.status === "unsupported" || view.board && !position) return "This board needs a fresh start.";
     if (view.handoff && !game.handoffSeen) return game.canEdit
       ? `${view.moves.length} ${view.moves.length === 1 ? "step" : "steps"} saved. Your turn?` : "Saved turn here.";
-    if (game.news) return game.news;
+    // Another screen's move is no news where there is nothing left to do but undo or restart.
+    const stuck = game.canEdit && view.board && (view.moves.length === HATCH_HOP.MAX_MOVES ||
+      !game.targets.normal.length && !game.targets.special.length);
+    if (game.news && !(stuck && game.news === "Board updated.")) return game.news;
     if (!game.canEdit) return "Read-only board.";
     if (!view.board) return game.adult ? "Play solo or take turns, one step each." : "Start a board to share.";
     if (view.moves.length === HATCH_HOP.MAX_MOVES) return "Move limit reached. Undo or restart.";
