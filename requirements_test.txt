@@ -7,3 +7,6 @@ ruff
 gazetteer-matcher==1.1.0
 hassil==3.12.1
 home-assistant-intents==2026.10.6
+# HA's test fixtures patch it, and nothing else holds it back: 10.0.0 broke every test. Keep in
+# step with HA's bluetooth manifest.
+habluetooth==7.1.2
