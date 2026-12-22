@@ -46,7 +46,7 @@ fi
 echo "gate: scripts/test ok ($(grep -Eo '[0-9]+ passed' "$LOGS/test.log" | tail -1))"
 [ "$TESTS_ONLY" = 1 ] && exit 0
 if [ "$AUTO" = 1 ]; then
-  PICK=$(scripts/pick-sections)
+  PICK=$(scripts/pick-sections) || { echo "gate: FAIL scripts/pick-sections"; exit 1; }
   case "$PICK" in
     "") echo "gate: nothing for card-check to look at (--auto)"; exit 0 ;;
     all) echo "gate: --auto picked all sections; run scripts/ci-gate instead (no local load)"; exit 2 ;;

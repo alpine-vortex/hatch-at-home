@@ -29,10 +29,13 @@ The egg decides which of that world's creatures hatches. See `docs/design-worlds
    - **HACS:** HACS → ⋮ (top right) → Custom repositories. Paste
      `https://github.com/alpine-vortex/hatch-at-home`, pick type **Integration**
      and press Add. Then search HACS for **Hatch at Home** and press Download.
-   - **By hand:** copy `custom_components/virtual_pet/` from this repo into your
-     HA config folder, so you end up with
+   - **By hand:** download `virtual_pet.zip` from the
+     [latest release](https://github.com/alpine-vortex/hatch-at-home/releases/latest).
+     Make the folder `/config/custom_components/virtual_pet/` and unpack the zip inside
+     it. The zip has no folder of its own, so check that you end up with
      `/config/custom_components/virtual_pet/manifest.json`. The Samba share, the
-     SSH add-on or the Studio Code Server add-on all work.
+     SSH add-on or the Studio Code Server add-on all work. Don't copy the folder from
+     this repo or its source code download: it has no built card.
 3. Restart HA: Settings → System → power icon (top right) → Restart Home Assistant.
 4. Settings → Devices & services → Add integration → search **Hatch at Home**,
    then name your pet and pick its world: Woodland, Terrarium, Hearth, Tidepool, Pond
@@ -67,13 +70,15 @@ Remove it now (Settings → Dashboards → ⋮ → Resources → delete the
 ### Updating
 
 With HACS, new versions appear under Settings → Updates. Install, restart HA,
-then reload the browser page. By hand, copy the folder over the old one and do the
-same. Either way your pets are safe: they live in HA's own storage
+then reload the browser page. By hand, download `virtual_pet.zip` from the
+[latest release](https://github.com/alpine-vortex/hatch-at-home/releases/latest), empty
+`/config/custom_components/virtual_pet/`, unpack the zip inside it and do the same.
+Either way your pets are safe: they live in HA's own storage
 (`/config/.storage/virtual_pet.<entry id>`), not in the integration folder. Restoring
 an HA backup rewinds the pet to that point, which is fine.
 
 Moving a manual install to HACS needs nothing special: add the custom repository,
-download, restart. HACS replaces the folder you copied.
+download, restart. HACS replaces the folder you made.
 
 ### Using the card
 
@@ -258,7 +263,7 @@ download, restart. HACS replaces the folder you copied.
   warmly (level 2), hops when you look in (3), picks a nickname for you ("hi,
   sunbeam!", 4), has a favourite game with you and says so when you play it (6), and
   floats hearts just for you (8). Once it has a nickname for you, your phone
-  notifications and Assist use it too ("Pip is hungry, sunbeam!", "Thanks,
+  notifications and Assist use it too ("I'm hungry, sunbeam!", "Thanks,
   sunbeam!"). From level 3 it cheers when you come home ("Sam's home!!", and "welcome
   home!" when you next look in; this needs your person entity linked to your login),
   and some days its wish is for you ("I hope Sam plays a game with me today!"; anyone
@@ -720,7 +725,7 @@ entities:
 ## Connect it to your house (options)
 
 Settings → Devices & services → **Hatch at Home** → the gear (⚙) next to your pet. The
-dialog is titled **"What <name> notices"** and opens a menu of seven pages, one topic
+dialog is titled **"What the pet notices"** and opens a menu of seven pages, one topic
 each: Bedtime, People and privacy, Weather and air, The pet's room, The house helps,
 Moon and sky, and Phone notifications. Pick a page, change what you like and
 submit; you come back to the menu. Every field is optional except the ones with
@@ -749,12 +754,12 @@ never wakes the pet. It works the same while the sitter is here.
 | Field | Default | What it does | Example |
 | --- | --- | --- | --- |
 | Rain sensor | none | On/off "it's raining", or a rain rate where anything above 0 means rain. Beats the forecast. Rain brings a rainy scene and a **blanket?** request. | `input_boolean.raining` |
-| Weather forecast | none | Sunny, snow and fog, and rain when there's no rain sensor. Wind from the condition or the wind speed (30 km/h, or gusts of 50). Its daily forecast, if it has one, gives the pet something to talk about (see Passing moments). A new pet starts with your Met home weather here (or your only weather entity). A pet made before this update got it only if it had nothing set in that weather section; a weather integration you add later isn't filled in for existing pets. To undo it, clear the field and Submit: it stays clear. | `weather.forecast_home` |
+| Weather | none | Sunny, snow and fog, and rain when there's no rain sensor. Wind from the condition or the wind speed (30 km/h, or gusts of 50). Its daily forecast, if it has one, gives the pet something to talk about (see Passing moments). A new pet starts with your Met home weather here (or your only weather entity). A pet made before this update got it only if it had nothing set in that weather section; a weather integration you add later isn't filled in for existing pets. To undo it, clear the field and Submit: it stays clear. | `weather.forecast_home` |
 | Indoor temperature | none | Outside the comfort range: shivers or sweats and asks for a **blanket** or a **fan**. | `sensor.indoor_temperature` |
 | Too cold below | 18 °C / 64.5 °F | Shown in your unit system. No blanket request while the fireplace is lit. | default |
 | Too warm above | 26.5 °C / 79.5 °F | | default |
-| Air quality index | none | Above 100: a little mask, staying in. Cosmetic only. | `sensor.air_quality_index` |
-| Solar radiation | none | Only if your weather station reports W/m². 300 or more counts as sunny. | leave empty |
+| Air quality sensor | none | Above 100: a little mask, staying in. Cosmetic only. | `sensor.air_quality_index` |
+| Sunlight sensor | none | Only if your weather station reports W/m². 300 or more counts as sunny. | leave empty |
 
 ### The pet's room
 
@@ -798,10 +803,10 @@ attribute and its `by`. Restarts still freeze the pet, as always; the sitter doe
 | --- | --- | --- | --- |
 | Heating | none | Thermostats (heating, or set to heat and below the target), switches and toggles that are on. While it's on the chilly pet doesn't ask for a blanket and shows "nice and cozy". If it comes on while the pet is chilly and awake, the house tucks it in (as a blanket would), at most twice a day. A blanket for rain or thunder stays yours. | your living-room thermostat |
 | Cooling | none | Fans, thermostats (cooling or running the fan), switches and toggles that are on. The same for a warm pet and the fan. | `fan.bedroom` |
-| Notice robot vacuums | on | Every `vacuum.*` in the house counts, with nothing to pick. While one is cleaning the pet watches the robot go by ("a robot's zooming around!"); when it starts and when it heads home the pet says so (at most 3 starts a day; nothing while the pet is asleep). Cosmetic only. A vacuum added after the pet started listening needs the integration reloaded (Settings → Devices & services → Hatch at Home → ⋮ → Reload) before it's noticed. Off: the pet ignores robots. | all your vacuums |
-| Notice doorbells | on | Every doorbell in the house counts, with nothing to pick: any `event.*` entity whose device class is `doorbell` (Ring, UniFi Protect, Nest and DoorBird provide one). A press makes the pet startle, with two notes and a line. Nothing while the pet is asleep or an egg, and at most one every 30 minutes for each pet, however many doorbells. A restart, a reconnect or an old press never counts, only a press that just happened. The pet's "notices" row says "doorbell" and nothing more. **Privacy:** the press is said once, live, on every card open at that moment (remote viewers and shared screens too: anyone in the room heard the bell), and kept nowhere. It is never on a `virtual_pet_*` event, our logs or diagnostics, the sensors, the journal or the debug sensor, and a card opened later doesn't hear it. HA's own event entity and recorder still hold the press, as they always do. A doorbell added after the pet started listening needs the integration reloaded (Settings → Devices & services → Hatch at Home → ⋮ → Reload) before it's noticed. A doorbell you point the house moment blueprint at is heard once, by this setting. Off: the pet ignores doorbells. | all your doorbells |
-| Washer, dryer, dishwasher | none | Pick any number of switches, sensors and binary sensors; the pet says so when one finishes a cycle (once, never repeated or reminded; nothing while the pet is asleep; at most once an hour per machine). A **binary sensor** counts as running after 10 minutes on, and done when it goes off. A **sensor that names a state** (Home Connect, SmartThings, LG ThinQ, Miele) is done when it moves from a running state to one with "finish", "end", "complete", "done" or "ready" in it. A **power sensor** (device class power) or a **switch that reports `current_power_w`** is running above the idle power for 10 minutes and done after about 3 minutes at or under it. A plain switch that reports no power says nothing. The 10 and 3 minutes are checked when the machine changes and every 5 minutes, so they can run up to about 5 minutes long. The pet says "the washer's finished!", "the dishes are all done!", "the dryer's done!" or "a machine finished", from the entity's device class or name (wash, dry, dish), else machine. After a restart the pet times a machine that is already running from the restart, and one that finished meanwhile isn't counted. Cosmetic only; only the kind is shared, never which machine. | `binary_sensor.washing_machine_running` |
-| Idle power | 5 W | For power readings: at or under this many watts counts as not running. | `5` |
+| Robot vacuums | on | Every `vacuum.*` in the house counts, with nothing to pick. While one is cleaning the pet watches the robot go by ("a robot's zooming around!"); when it starts and when it heads home the pet says so (at most 3 starts a day; nothing while the pet is asleep). Cosmetic only. A vacuum added after the pet started listening needs the integration reloaded (Settings → Devices & services → Hatch at Home → ⋮ → Reload) before it's noticed. Off: the pet ignores robots. | all your vacuums |
+| Doorbells | on | Every doorbell in the house counts, with nothing to pick: any `event.*` entity whose device class is `doorbell` (Ring, UniFi Protect, Nest and DoorBird provide one). A press makes the pet startle, with two notes and a line. Nothing while the pet is asleep or an egg, and at most one every 30 minutes for each pet, however many doorbells. A restart, a reconnect or an old press never counts, only a press that just happened. The pet's "notices" row says "doorbell" and nothing more. **Privacy:** the press is said once, live, on every card open at that moment (remote viewers and shared screens too: anyone in the room heard the bell), and kept nowhere. It is never on a `virtual_pet_*` event, our logs or diagnostics, the sensors, the journal or the debug sensor, and a card opened later doesn't hear it. HA's own event entity and recorder still hold the press, as they always do. A doorbell added after the pet started listening needs the integration reloaded (Settings → Devices & services → Hatch at Home → ⋮ → Reload) before it's noticed. A doorbell you point the house moment blueprint at is heard once, by this setting. Off: the pet ignores doorbells. | all your doorbells |
+| Washer, dryer, dishwasher | none | Pick any number of switches, sensors and binary sensors; the pet says so when one finishes a cycle (once, never repeated or reminded; nothing while the pet is asleep; at most once an hour per machine). A **binary sensor** counts as running after 10 minutes on, and done when it goes off. A **sensor that names a state** (Home Connect, SmartThings, LG ThinQ, Miele) is done when it moves from a running state to one with "finish", "end", "complete", "done" or "ready" in it. A **power sensor** (device class power) or a **switch that reports `current_power_w`** is running above the "Counts as off at or below" watts for 10 minutes and done after about 3 minutes at or under it. A plain switch that reports no power says nothing. The 10 and 3 minutes are checked when the machine changes and every 5 minutes, so they can run up to about 5 minutes long. The pet says "the washer's finished!", "the dishes are all done!", "the dryer's done!" or "a machine finished", from the entity's device class or name (wash, dry, dish), else machine. After a restart the pet times a machine that is already running from the restart, and one that finished meanwhile isn't counted. Cosmetic only; only the kind is shared, never which machine. | `binary_sensor.washing_machine_running` |
+| Counts as off at or below | 5 W | For power readings: at or under this many watts counts as not running. | `5` |
 | Chore lists | none | To-do lists. Each item someone ticks off earns the pet a treat (a little food and happiness, up to 5 a day). Treats wait if it's asleep. | your chores list |
 
 ### Moon and sky
@@ -1080,10 +1085,10 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
     Not for an egg, a pet that is busy, or with reduced motion on.
 
   Its phone notifications come from the pet itself: its name is the title and
-  the words are its own, as on the card ("{sound}! my tummy's rumbling!"). A baby or child
+  the words are its own, as on the card ("tweet! my tummy's rumbling!"). A baby or child
   talks simply, with its kind's sound and food ("squeak! hungry!", "clams?
   clams!"); a teen or adult says its personality's line on about half the days
-  ("a little clams, if you would ♪"). Tapping one opens the card on that pet,
+  ("some clams, if you would ♪"). Tapping one opens the card on that pet,
   not on the pet your card usually opens on (with a dashboard set in the pet's
   notification options).
 
@@ -1300,13 +1305,13 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
   open and the pet says a line about it, once a tile (the page keeps its place when the
   pet updates, too).
 - **Notifications:** opt in per person. In settings (the gear on the status screen), tap "notify me" to get
-  this pet's calls (each need has three phrasings, one a day: "Pip is hungry!" one day,
-  "Pip's tummy is rumbling!" another), sickness, hatching, growing up, new or deeper traits, the season's
+  this pet's calls (each need has three phrasings, one a day: "I'm hungry!" one day,
+  "tweet! my tummy's rumbling!" another), sickness, hatching, growing up, new or deeper traits, the season's
   first snow and frost, new eggs, and a holiday greeting on the morning of Halloween
-  ("Happy Halloween! Pip is dressed up and ready to trick or treat 🎃") and of
-  Thanksgiving ("Happy Thanksgiving! Pip is thankful for you 🦃"), and two winter lights
-  mornings: 1 December ("The winter lights are up! Pip is all aglow ✨") and 21 December
-  ("Winter lights day! Pip saved you a star cookie ✨"), on your phone, through
+  ("happy Halloween! I'm dressed up and ready to trick or treat 🎃") and of
+  Thanksgiving ("happy Thanksgiving! I'm thankful for you 🦃"), and two winter lights
+  mornings: 1 December ("the winter lights are up! I'm all aglow ✨") and 21 December
+  ("winter lights day! I saved you a star cookie ✨"), on your phone, through
   the Home Assistant app. It only changes them for whoever is signed in; each person
   chooses for themselves. Automations can use `virtual_pet.notify_me` the same way.
   A call's notification has buttons that answer it (Feed, Medicine, Lights out; Play
@@ -1384,7 +1389,7 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
   gets the link alone. Setup offers a later pet the first pet's dashboard to start with, and
   on an empty card an admin gets "add a pet ›", which opens Home Assistant's add dialog.
 - **Dashboard with the pet shelf:** when you add a pet (or later, in its options under
-  Notifications), pick the dashboard that tapping its notifications opens, the
+  Phone notifications), pick the dashboard that tapping its notifications opens, the
   welcome included, or type a path like `/lovelace/pets`.
 - **Restarts never hurt it.** HA downtime freezes the pet: nothing decays,
   ages or expires while HA is off.
@@ -1665,11 +1670,14 @@ indoor temperature, AQI, motion, presence and music) for the home-awareness
 phases.
 
 To release: bump the version in `const.py`, `manifest.json` and
-`src/card/prefs.js` (`VERSION`; `BOOT_VERSION` lives there too) and push. Then on GitHub open Actions → Release →
+`src/card/prefs.js` (`VERSION`; `BOOT_VERSION` lives there too) and push. Wait for the
+Validate workflow to pass on that commit: Release refuses a commit without a passed run, and
+a pull request's run doesn't count. Then on GitHub open Actions → Release →
 Run workflow. It tags that commit with the manifest's version and publishes a
 GitHub release, which is what HACS offers as an update. (Pushing a tag like
 `v0.6.1` does the same.) The Validate workflow runs
-HACS's and Home Assistant's checks and the tests on every push.
+HACS's and Home Assistant's checks and the tests on every push to main, on pull requests,
+and when you start it by hand on a branch (Actions → Validate → Run workflow).
 
 ## Roadmap
 

@@ -1,6 +1,6 @@
 # Publish a GitHub release; HACS offers releases as updates. Either press
 # "Run workflow" on the Actions tab (it tags the commit with manifest.json's
-# version) or push a tag like v0.6.1.
+# version) or push a tag like v0.6.1. Validate must have passed on the commit first.
 name: Release
 
 on:
@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: write
+  actions: read # the commit's Validate runs
 
 jobs:
   release:
@@ -30,6 +31,26 @@ jobs:
             exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      # One green Validate run on this commit is enough, even with a newer one still going
+      # (a push to main starts one). A pull_request run does not count: it ran the merge ref,
+      # not this sha (the same query as validate.yml's gate job). An API error stops here too.
+      # The sha is the checkout's, so an annotated tag gives its commit.
+      - name: Validate passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          if ! n=$(gh api "repos/$REPO/actions/workflows/validate.yml/runs?head_sha=$sha&status=success&per_page=100" \
+            --jq '[.workflow_runs[] | select(.event != "pull_request")] | length') || ! [[ "$n" =~ ^[0-9]+$ ]]; then
+            echo "::error::Couldn't read the Validate runs for $sha, so no zip was published. Re-run this job."
+            exit 1
+          fi
+          if [ "$n" -eq 0 ]; then
+            echo "::error::Validate has not passed on $sha, so no zip was published. Run Actions > Validate > Run workflow on this commit's branch (or wait for the run in progress), then re-run this job. A pull request's run does not count."
+            exit 1
+          fi
+          echo "successful Validate runs on $sha: $n"
       # HACS downloads this one zip (hacs.json zip_release) instead of fetching
       # thousands of files one by one, which left a half-installed 0.36.0.
       # The card is built from src/card/ (gitignored, so a checkout has none).
