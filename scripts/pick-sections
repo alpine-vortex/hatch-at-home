@@ -13,6 +13,7 @@ method no section mentions is traced to the methods that call it, once
 (searched in all the parts, joined in manifest order).
 A helper a changed line only calls (not one whose body changed) counts only
 if a few sections use it, so a call to _state doesn't pick everything.
+A changed part that picks no section at all (CSS, an engine's table) means all.
 Changes in card-check itself pick the sections whose lines changed. Python
 outside tests is the server: all.
 """
@@ -113,6 +114,7 @@ for f in files:
                     own.add(at[n - 1])
                 used |= set(re.findall(r"\b(_[a-z]\w+|[A-Z][A-Z0-9_]{3,})\b", card[n - 1]))
         used -= own | {"_hass", "_slides", "_index", "_config"}
+        mapped = False
         for name in sorted(own | used):
             hit = {s for s, t in text.items() if re.search(rf"\b{name}\b", t)}
             via = ""
@@ -126,8 +128,12 @@ for f in files:
             if hit:
                 say(f"  {name}{via}: {', '.join(sorted(hit))}")
                 picked |= hit
+                mapped = True
             else:
                 say(f"  {name}: no section mentions it")
+        if not mapped:
+            say(f"  {f}: matches no section -> all")
+            everything = True
     elif "/sprites/" in f or f.endswith("species.json"):
         say(f"  {f}: art -> types, pat, react")
         picked |= {"types", "pat", "react"}
