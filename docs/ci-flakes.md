@@ -26,3 +26,4 @@ date, run id, shard, check). A check listed twice gets fixed next.
 - 2026-12-19 run 50514116642 shard 4/5: UX8 F2: the pet faces a visitor from the left through the greet, and never turns from one on the right — fixed 2026-12-21: an idle look (1.8 s) begun under 0.4 s before the visit took the shared `look` class off mid-visit; only the check could start a visit mid-move, and it now quiets idle first (`quietIdle`)
 - 2026-12-22 run 51097626870 shard 5/5: UX8 F8: a cut-short visit leaves no hello to an empty room (420px)
 - 2026-12-22 run 51125330505 shard 2/5: fresh-moment 7: a first look's one move comes within 10 s, over a line — fixed 2026-12-22: a pet update replaced the injected traits; the check now hands the trait over
+- 2026-12-22 run 51133467744 shard 2/5: a turkey walks by and geese fly over — fixed 2026-12-22: a queued line ("first day of winter!") was said over the gobble; the check now empties the queue first

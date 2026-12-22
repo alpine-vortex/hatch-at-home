@@ -7033,6 +7033,7 @@ async function main() {
     const season = el.constructor.seasons.find((x) => x.key === "thanksgiving");
     s.screen.querySelector(".costume")?.remove();
     s.sayUntil = 0; s.flairUntil = 0;
+    s.queue = []; // a line still waiting (the real date's season) would be said over the gobble
     s.nextFlyer = Date.now() + 600000; // only the flock sent here
     // A flock the tick already sent has its wing geese still to come (450 ms after
     // the leader): let them arrive before clearing the sky.
