@@ -47,7 +47,7 @@
 
       getCardSize() { return 9; }
 
-      getGridOptions() { return { columns: 6, min_columns: 6, rows: "auto" }; }
+      getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
 
       setConfig(config) {
         // The card's own check (card-base.js), made here too: HA shows its error card only for

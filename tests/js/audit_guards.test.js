@@ -182,3 +182,10 @@ test("the card says the integration's own version", () => {
   // Python's own constant, which test_init.py also holds to the manifest.
   assert.equal(fs.readFileSync(path.join(dir, "const.py"), "utf8").match(/^VERSION = "([^"]+)"/m)[1], version);
 });
+
+test("the card asks for a whole section, the loader and the card alike (half is 183 px on a phone)", () => {
+  const read = (file) => fs.readFileSync(path.join(__dirname, "../../src", file), "utf8")
+    .match(/getGridOptions\(\) \{\s*return (\{[^}]*\})/)[1];
+  assert.match(read("card-loader.js"), /\bcolumns: 12\b/);
+  assert.equal(read("card/card-base.js"), read("card-loader.js"));
+});
