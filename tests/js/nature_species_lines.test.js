@@ -85,7 +85,7 @@ function card({ id = "otter", stage = "adult", persona = null, babySet = null, m
 }
 const texts = (cells) => Array.from(cells, (c) => c.text); // a host-realm array (the card runs in a vm)
 
-test("SPECIES_LINES: the cell shape, the closed moves (idle only), 22 distinct lines", () => {
+test("SPECIES_LINES: the cell shape, the closed moves (idle only), 80 distinct lines", () => {
   assert.deepStrictEqual(Object.keys(SPECIES_LINES).sort(), ["company", "habit", "own"]);
   const seen = new Set();
   const walk = (level, keyed) => {
@@ -110,10 +110,15 @@ test("SPECIES_LINES: the cell shape, the closed moves (idle only), 22 distinct l
   walk("habit", SPECIES_LINES.habit);
   walk("company", SPECIES_LINES.company);
   walk("own", SPECIES_LINES.own);
-  assert.strictEqual(seen.size, 22);
+  assert.strictEqual(seen.size, 80);
   assert.deepStrictEqual(Object.keys(SPECIES_LINES.habit).sort(), [...NATURE_VALUES.habit].sort());
   assert.deepStrictEqual(Object.keys(SPECIES_LINES.company), ["solo"]);
-  assert.deepStrictEqual(Object.keys(SPECIES_LINES.own).sort(), ["firefly", "lunamoth"]);
+  // every ready species has idle lines of its own, and shares none of them (a builder's {home} line aside)
+  const ready = Object.keys(species).filter((id) => species[id].ready);
+  assert.deepStrictEqual(Object.keys(SPECIES_LINES.own).sort(), ready.sort());
+  const own = Object.values(SPECIES_LINES.own).flatMap((k) => k.idle.filter((c) => typeof c.text === "string").map((c) => c.text));
+  assert.strictEqual(new Set(own).size, own.length);
+  for (const [id, k] of Object.entries(SPECIES_LINES.own)) assert.ok(k.idle.length >= 2, id);
 });
 
 test("the lookup: own over company over habit, whole; the visit map of the plan", () => {
@@ -125,22 +130,18 @@ test("the lookup: own over company over habit, whole; the visit map of the plan"
   const n = (id) => nature(species[id]);
   const solo = Object.keys(species).filter((id) => n(id).company === "solo");
   assert.strictEqual(solo.length, 15);
-  for (const id of solo) assert.deepStrictEqual(visit[id], ["*peeks first, then waves*"], id);
+  for (const id of solo) assert.deepStrictEqual(visit[id], ["*peeks first, then says hi*"], id);
   assert.deepStrictEqual(visit.deer, ["*ears up*"]);
   assert.deepStrictEqual(visit.corgi, ["*sniffs the air*"]);
   assert.deepStrictEqual(visit.duckling, ["*sniffs the air*"]);
   for (const id of Object.keys(species).filter((x) => !solo.includes(x) && !["deer", "corgi", "duckling"].includes(x))) {
     assert.deepStrictEqual(visit[id], [], `${id} says the usual greeting`);
   }
-  // own wins whole: firefly and lunamoth glow; bird, treefrog and bat hum
-  for (const id of ["firefly", "lunamoth"]) {
-    const { c, s } = card({ id });
-    assert.deepStrictEqual(texts(c._natureCells(s, "idle")), ["*glows a little brighter*", "*flickers in a tiny loop*"], id);
-  }
-  for (const id of ["bird", "treefrog", "bat"]) {
-    const { c, s } = card({ id });
-    assert.deepStrictEqual(texts(c._natureCells(s, "idle")), ["*hums a little tune*", "*does a tiny twirl*"], id);
-  }
+  // own wins whole for its key: each kind idles in its own way; only the firefly glows
+  const idle = (id) => { const { c, s } = card({ id }); return texts(c._natureCells(s, "idle")); };
+  assert.deepStrictEqual(idle("firefly"), ["*glows a little brighter*", "*flickers in a tiny loop*"]);
+  assert.deepStrictEqual(idle("lunamoth"), ["*fans its long tails*", "*flutters in a slow loop*"]);
+  assert.deepStrictEqual(idle("bird"), ["*sings a little trill*", "*fluffs its feathers*"]);
   // find: hoarder and explorer only; link_host: builder only
   for (const id of Object.keys(species)) {
     const { c, s } = card({ id });
@@ -182,9 +183,9 @@ test("the {home} fill: the builders' words, a stage's words; a missing one drops
     }
   }
   const { c, s } = card({ id: "tarantula" });
-  assert.deepStrictEqual(texts(c._natureCells(s, "idle")), [`*fixes up the ${species.tarantula.words.home}*`, "*nudges a bit into place*"]);
+  assert.deepStrictEqual(texts(c._natureCells(s, "idle")), [`*fixes up the ${species.tarantula.words.home}*`, "*taps out a tiny rhythm*", "*waves two fuzzy legs*"]);
   s.species = { ...s.species, words: {} }; // no home word at all
-  assert.deepStrictEqual(texts(c._natureCells(s, "idle")), ["*nudges a bit into place*"]);
+  assert.deepStrictEqual(texts(c._natureCells(s, "idle")), ["*taps out a tiny rhythm*", "*waves two fuzzy legs*"]);
   assert.deepStrictEqual(plain(c._natureCells(s, "link_host")), []);
   // an empty pool draws nothing, whatever the dice
   dealt([]);
@@ -204,7 +205,7 @@ test("the cap: a species line for r < SPECIES_LINE_ODDS of the draws that reach 
     if (r < SPECIES_LINE_ODDS) {
       said++;
       assert.strictEqual(dice.calls, 2, "the roll, then the pick");
-      assert.ok(["*grooms*", "*smooths itself down*"].includes(out.text), out.text);
+      assert.ok(["*kneads the floor*", "*chases its own tail*"].includes(out.text), out.text);
       assert.strictEqual(out.baby, false);
     } else {
       assert.strictEqual(dice.calls, 1, "the roll alone");
@@ -214,9 +215,9 @@ test("the cap: a species line for r < SPECIES_LINE_ODDS of the draws that reach 
   assert.strictEqual(said, 25);
   // the pick takes the cell, with its move
   dealt([0.1, 0]);
-  assert.deepStrictEqual(plain(c._lines(s, "idle", "normal", undefined, { nature: "idle" })), { text: "*grooms*", baby: false, move: "rock" });
+  assert.deepStrictEqual(plain(c._lines(s, "idle", "normal", undefined, { nature: "idle" })), { text: "*kneads the floor*", baby: false, move: "rock" });
   dealt([0.1, 0.99]);
-  assert.deepStrictEqual(plain(c._lines(s, "idle", "normal", undefined, { nature: "idle" })), { text: "*smooths itself down*", baby: false, move: null });
+  assert.deepStrictEqual(plain(c._lines(s, "idle", "normal", undefined, { nature: "idle" })), { text: "*chases its own tail*", baby: false, move: null });
 });
 
 test("never for an egg, a baby or a child (baby talk on or off), a pet's persona coin that took the line, or a baby set", () => {
@@ -225,7 +226,7 @@ test("never for an egg, a baby or a child (baby talk on or off), a pet's persona
       const { c, s } = card({ id: "kitten", stage, babySet });
       dealt([0.0, 0.0], 0.0);
       const out = c._lines(s, "idle", "normal", undefined, { nature: "idle" });
-      assert.ok(!out.text.startsWith("*grooms") && out.text !== "*smooths itself down*", `${stage}/${babySet}: ${out.text}`);
+      assert.ok(!out.text.startsWith("*kneads") && out.text !== "*chases its own tail*", `${stage}/${babySet}: ${out.text}`);
       assert.strictEqual(out.move, null);
     }
   }
@@ -241,12 +242,12 @@ test("never for an egg, a baby or a child (baby talk on or off), a pet's persona
   assert.strictEqual(dice.calls, 2, "coin + pick, no roll");
   dealt([0.9, 0.1, 0]);
   const out = typed.c._lines(typed.s, "idle", "normal", undefined, { nature: "idle" });
-  assert.deepStrictEqual(plain(out), { text: "*grooms*", baby: false, move: "rock" });
+  assert.deepStrictEqual(plain(out), { text: "*kneads the floor*", baby: false, move: "rock" });
   assert.strictEqual(dice.calls, 3, "coin, roll, pick");
   // a persona with no list for the key: the roll is the first draw
   const other = card({ id: "kitten", persona: { wish: ["x"] } });
   dealt([0.1, 0]);
-  assert.strictEqual(other.c._lines(other.s, "idle", "normal", undefined, { nature: "idle" }).text, "*grooms*");
+  assert.strictEqual(other.c._lines(other.s, "idle", "normal", undefined, { nature: "idle" }).text, "*kneads the floor*");
   assert.strictEqual(dice.calls, 2);
 });
 
@@ -281,17 +282,17 @@ test("_idle: the idle key only, the line bare, then the move after the write; ca
     return t;
   };
   let t = run();
-  assert.deepStrictEqual(t.log.written, ["*grooms*"]);
+  assert.deepStrictEqual(t.log.written, ["*kneads the floor*"]);
   assert.deepStrictEqual(t.log.animated, [["rock", 600]]);
   t = run({ id: "owl" });
-  assert.deepStrictEqual(t.log.written, ["*watches closely*"]);
+  assert.deepStrictEqual(t.log.written, ["*turns its head right round*"]);
   assert.deepStrictEqual(t.log.looked, [1800]);
   assert.deepStrictEqual(t.log.animated, []);
-  t = run({ id: "fox" });
-  assert.deepStrictEqual(t.log.written, ["*sniffs around*"]);
+  t = run({ id: "bananaslug" });
+  assert.deepStrictEqual(t.log.written, ["*leaves a silvery trail*"]);
   assert.deepStrictEqual(t.log.wandered, [2200]);
   t = run({ id: "squirrel" });
-  assert.deepStrictEqual(t.log.written, ["*tucks something away*"]);
+  assert.deepStrictEqual(t.log.written, ["*buries a nut, just in case*"]);
   assert.deepStrictEqual(t.log.animated, [["munch", 1500]]);
   t = run({ id: "firefly", persona: { idle: ["x"] } });
   assert.deepStrictEqual(t.log.written, ["*glows a little brighter*"]);
@@ -300,25 +301,25 @@ test("_idle: the idle key only, the line bare, then the move after the write; ca
   assert.deepStrictEqual(t.log.animated, [["settle", 2500]]);
   // a cell with no move: line only
   t = run({ rolls: [0.1, 0.99] });
-  assert.deepStrictEqual(t.log.written, ["*smooths itself down*"]);
+  assert.deepStrictEqual(t.log.written, ["*chases its own tail*"]);
   assert.deepStrictEqual(t.log.animated, []);
   // calm: the line is said, the move is not
   t = run({ calmNow: true, id: "owl" });
-  assert.deepStrictEqual(t.log.written, ["*watches closely*"]);
+  assert.deepStrictEqual(t.log.written, ["*turns its head right round*"]);
   assert.deepStrictEqual(t.log.looked.concat(t.log.animated, t.log.wandered), []);
   // roll missed: the normal line, no move
   t = run({ rolls: [0.9] });
-  assert.notStrictEqual(t.log.written[0], "*grooms*");
+  assert.notStrictEqual(t.log.written[0], "*kneads the floor*");
   assert.deepStrictEqual(t.log.animated, []);
   // not on the bored and excited keys, a bodily mood (no _lines), a resting pet, a baby or a child
   for (const mood of ["bored", "excited"]) {
     t = run({ mood });
-    assert.ok(!t.log.written[0].startsWith("*grooms"), mood);
+    assert.ok(!t.log.written[0].startsWith("*kneads"), mood);
     assert.deepStrictEqual(t.log.animated, []);
   }
   for (const stage of ["baby", "child"]) {
     t = run({ stage });
-    assert.ok(!/^\*grooms|smooths/.test(t.log.written[0]), stage);
+    assert.ok(!/^\*kneads|chases its own/.test(t.log.written[0]), stage);
   }
   const bodily = card({ id: "kitten", mood: "hungry" });
   dealt([0, 0, 0.1], null); // delay, move, pick(lines): nothing after
@@ -333,7 +334,7 @@ test("_idle: the idle key only, the line bare, then the move after the write; ca
   const near = card({ id: "kitten", others: 1 });
   dealt([0, 0, 0, 0, 0, 0], null); // delay, move, neighbour roll, pick(others), pick(lines), pick(NEIGHBOUR_LINES)
   near.c._idle(near.s);
-  assert.ok(!near.log.written[0].startsWith("*grooms"), near.log.written[0]);
+  assert.ok(!near.log.written[0].startsWith("*kneads"), near.log.written[0]);
 });
 
 test("_idleMove plays the move _idle's branches played: classes and ms", () => {

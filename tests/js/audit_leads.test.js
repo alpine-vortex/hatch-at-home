@@ -53,7 +53,7 @@ test("furnishing: a save that landed without its answer is the player's own, bef
     await h.lose(["hideout", null]);
     if (when === "push during the wait") h.push();
     h.timeOut();
-    assert.equal(h.edit.note, when === "push during the wait" ? "Furnishings saved." : "Retry save", when);
+    assert.equal(h.edit.note, when === "push during the wait" ? "Furnishings saved." : "Not saved yet. Tap Save.", when);
     h.edit.draft = ["hideout", "cup"];
     if (when === "push after the timeout") h.push();
     assert.deepEqual(plain(h.edit.draft), ["hideout", "cup"], when);

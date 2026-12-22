@@ -183,7 +183,7 @@ class HatchPetCard extends HatchPetCardCozyRoom {
     if (!id || !SERVER_GAMES.has(kind) || g.finished) return;
     // A quick exit can race the opening or the last guess. Close only the
     // revision we just played, never a newer game opened on another screen.
-    let message = "couldn’t confirm. reopen to check";
+    let message = "couldn't confirm. open the game to check";
     try {
       const pending = g.pending && (await g.pending)?.response;
       const receipt = pending ? { session: pending.session, revision: pending.revision } : g.receipt;
@@ -192,7 +192,7 @@ class HatchPetCard extends HatchPetCardCozyRoom {
         const res = await this._gameRequest({ entity_id: id, game: kind, end: true, ...receipt, ...digShared(kind) });
         const reply = res?.response;
         if (reply?.result === "ok" && reply.ended) message = reply.parked ? GAME_COPY.parked : "maybe later!";
-        else if (reply?.result === "conflict") message = "game changed on another screen";
+        else if (reply?.result === "conflict") message = "another screen changed this game";
       }
     } catch (err) { /* no receipt, no promise */ }
     if (line && s.closingGame === closing && !s.game && s.ids?.["sensor.mood"] === id) this._write(s, message);

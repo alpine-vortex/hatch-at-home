@@ -1,7 +1,7 @@
 // The rest offer, R3 (docs/plan-2026-11-02-favourite-resting.md §6, tests 29 and 31):
 // node --test tests/js
 // After a person's first pick of the pet their card opens on, the settings sheet of that pet
-// asks "Let the others rest?". Card state only, read at each render; only its buttons answer.
+// asks "let the others rest?". Card state only, read at each render; only its buttons answer.
 // "rest them" is one `rest` call per other pet that can rest, then `rest_offer`; "not now" is
 // `rest_offer` alone. Never for "house", a shared screen, the late move or a move of the pick.
 const test = require("node:test");
@@ -111,11 +111,11 @@ test("29a: a first pick offers, under the toggle, with the approved copy and spo
   assert.strictEqual(c._restOffer?.device, "pip");
   assert.deepStrictEqual(types(calls), ["open_on"]);
   const html = row(c, a);
-  assert.match(html, /role="group" aria-label="Let the others rest\? Resting pets won't get any hungrier, and don't grow up until they're back\. Visit any time\."/);
-  assert.match(html, /<span>Let the others rest\?<\/span>/);
+  assert.match(html, /role="group" aria-label="let the others rest\? resting pets won't get hungrier or grow up\. visit any time\."/);
+  assert.match(html, /<span>let the others rest\?<\/span>/);
   assert.match(html, /<button class="bell restthem" aria-label="rest them">rest them<\/button>/);
   assert.match(html, /<button class="bell restnot" aria-label="not now">not now<\/button>/);
-  assert.match(html, /<div class="shellnote restoffernote">Resting pets won't get any hungrier, and don't grow up until they're back\. Visit any time\.<\/div>/);
+  assert.match(html, /<div class="shellnote restoffernote">resting pets won't get hungrier or grow up\. visit any time\.<\/div>/);
   // It is drawn right under the "♥ open on" row and before the house's (never under it).
   assert.match(src, /openRow\("openon", OPEN_ON_COPY\.mine, s\.mine\.open_on\)\n\s*\+ this\._restOfferRow\(s\)[^\n]*\n\s*\+ \(this\._hass\.user\?\.is_admin/);
   // The copy promises no refill, "content" or "no calls", and ranks nothing (§6.1, checklist).
@@ -358,7 +358,7 @@ test("29h: one failed rest still answers and says so once; all failed: no answer
     await c._answerRestOffer(c._slides[0], true, fakeButton());
     return { c, calls, replies, a: c._slides[0] };
   };
-  const failed = "hm, that didn't work. try again soon";
+  const failed = "hmm, that didn't work. try again soon";
   // One of two rejected.
   let { c, calls, a } = await setup((m) => (m.entity_id === "sensor.bo_life_stage" && m.type === "virtual_pet/rest" ? Promise.reject(new Error("egg")) : Promise.resolve()));
   assert.deepStrictEqual(types(calls), ["rest", "rest", "rest_offer"]);

@@ -49,7 +49,7 @@ const PondPlay = (({turn,side,done,miss}) => ({
   beaver: {
     start:"Which leak shall we mend first?",
     open:(route,layout)=>({phase:"seal",leak:route,bank:layout,fixed:0}),
-    play:r=>turn(r.phase==="pack" ? "I’ll brace it. Pack the edges." :
+    play:r=>turn(r.phase==="pack" ? "I'll brace it. Pack the edges." :
       r.leak ? "A narrow leak needs a plug." : "Bridge the wide gap.","Stick|Mud|Pack",i=>{
         if(r.phase==="pack")return i!==2 ? miss("Washed loose! Fit it again.",{phase:"seal"}) :
           r.fixed ? done() : {phase:"seal",fixed:1,leak:1-r.leak,bank:1-r.bank};

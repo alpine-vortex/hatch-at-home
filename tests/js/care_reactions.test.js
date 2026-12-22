@@ -224,7 +224,7 @@ function sceneCard({ registry, now = 0 } = {}) {
     setTimeout() {},
     calm: () => false,
     MINE: 4, MINE_MS: 3000, MINE_MATCH_MS: 10000,
-    REFUSALS: { full: "i'm full!", not_sick: "i feel fine!", not_sleepy: "not sleepy yet" },
+    REFUSALS: { full: "I'm full!", not_sick: "I feel fine!", not_sleepy: "not sleepy yet" },
   };
   const line = (name) => src.match(new RegExp(`\\nconst ${name} = [^\\n]*`))[0];
   const consts = ["SCENE_KIND_OF", "sceneKind", "SCENE_HOLD_MS", "SCENE_EXIT_MS", "SCENE_OWE_MS", "SPOILED_BY", "isYes"].map(line).join("");
@@ -342,7 +342,7 @@ test("an ok then a full for one feed: the push-away comes after the gate, once t
   self._care(s, [fed("feed", "full")]);
   assert.strictEqual(s.scene.result, "full");
   assert.strictEqual(s.scene.refuseAt, 1050); // te 900 is in bite 1 (650-1050): it finishes first
-  assert.strictEqual(log.reacted.length, 0); // the scene says "i'm full!" as its push-away starts
+  assert.strictEqual(log.reacted.length, 0); // the scene says "I'm full!" as its push-away starts
   assert.strictEqual(self._sceneOver(s, 1050 + 899), false);
   assert.strictEqual(self._sceneOver(s, 1050 + 900), true);
 });

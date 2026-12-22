@@ -12,7 +12,7 @@ const CRATE_COPY = {
   boards: "Crate Push",
   boardsAria: "Crate Push, three levels",
   pickBoard: "which board?",
-  pick: "base joy · costs 10 energy",
+  pick: "joy per win · costs 10 energy",
   level: { easy: "Easy +14", normal: "Normal +20", hard: "Hard +26" },
   levelAria: { easy: "Easy crates", normal: "Normal crates", hard: "Hard crates" },
   step: { left: "Push left", up: "Push up", down: "Push down", right: "Push right" },
@@ -22,17 +22,17 @@ const CRATE_COPY = {
   solved: "all crates home!",
   paid: "win saved!",
   found: "all crates home, and a neat find!",
-  changed: "that board moved on, here is the next one",
+  changed: "that board is over. here's the next one",
   enough: "that's plenty of crates for today",
   failed: "hmm, that didn't work",
   hint: "Show a hint",
-  stuck: (n) => `This one's stuck. Take back ${n === 1 ? "1 move" : `${n} moves`}.`,
-  notNeat: "No neat find for anyone this round. Hint again?",
-  hintUnknown: "Hmm, I can't see a way from here. Try taking back a few moves.",
-  hintNo: "No hint right now.",
+  stuck: (n) => `this one's stuck. take back ${n === 1 ? "1 move" : `${n} moves`}.`,
+  notNeat: "a hint costs everyone this round's neat find. hint anyway?",
+  hintUnknown: "hmm, I can't see a way from here. try taking back a few moves.",
+  hintNo: "no hint right now",
   back: "Back",
   practice: "Free practice",
-  practiceAria: "practice board, no pay",
+  practiceAria: "Free practice board, no reward",
   practiceDone: "nice! one more?",
 };
 const CRATE_CELLS = { ".": "floor", "#": "wall", "~": "water", P: "floor", p: "floor spot", b: "floor", n: "floor spot", B: "floor spot" };
@@ -127,7 +127,7 @@ class HatchPetCardCrate extends HatchPetCardBoard {
   // The line over Today's boards or the levels, which follows energy (called again when it crosses 15).
   _boardsPrompt(s) {
     const tired = this._pickerAvailability(s);
-    return s.game?.levels ? (tired ? "15 energy or practice" : CRATE_COPY.pick)
+    return s.game?.levels ? (tired ? "needs 15 energy. practice is free" : CRATE_COPY.pick)
       : tired ? "try free crate practice" : CRATE_COPY.pickBoard;
   }
 
@@ -232,16 +232,37 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     return res?.response;
   }
 
+  // The board's own line. The bubble is hidden while a board is open (style.js), so the same words sit in
+  // a strip on the board, at the end the pet is not on. It takes no taps; a move or its time clears it.
+  _crateSay(s, text, ms) {
+    this._write(s, text, ms);
+    const g = s.game;
+    const note = g?.el?.note;
+    if (!note) return;
+    note.textContent = text;
+    note.classList.toggle("top", Math.floor(g.st.pet / g.board.w) >= g.board.h / 2);
+    this._stop(s, { key: "crate.note" });
+    this._later(s, ms, () => { note.textContent = ""; }, { key: "crate.note" });
+  }
+
+  _crateHush(s) {
+    s.sayUntil = 0;
+    this._stop(s, { key: "crate.note" });
+    const note = s.game?.el?.note;
+    if (note) note.textContent = "";
+  }
+
   async _crateHint(s) {
     const g = s.game;
     const id = s.ids?.["sensor.mood"];
     if (g?.kind !== "crate" || !id || g.done || g.settling || g.crateLoading || g.busy) return;
     if (g.neatOpen && !g.hinted && !(g.confirmHintUntil > Date.now())) {
       g.confirmHintUntil = Date.now() + 6000;
-      this._write(s, CRATE_COPY.notNeat, 6000);
+      this._crateSay(s, CRATE_COPY.notNeat, 6000);
       return;
     }
     g.confirmHintUntil = 0;
+    this._crateHush(s);
     const sent = g.moves.join("");
     g.busy = true;
     g.lastAt = Date.now();
@@ -264,17 +285,17 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     if (reply?.result !== "ok") {
       const line = REFUSALS[reply?.result];
       if (reply?.result === "board_changed") crateStore(g.key, null);
-      this._write(s, typeof line === "string" ? line : CRATE_COPY.hintNo, 6000);
+      this._crateSay(s, typeof line === "string" ? line : CRATE_COPY.hintNo, 6000);
       return;
     }
     if (reply.kind === "step") g.hinted = true;
     if (reply.kind === "stuck") {
       g.hinted = true;
-      this._write(s, CRATE_COPY.stuck(reply.back), 6000);
+      this._crateSay(s, CRATE_COPY.stuck(reply.back), 6000);
       return;
     }
     if (reply.kind === "unknown") {
-      this._write(s, CRATE_COPY.hintUnknown, 6000);
+      this._crateSay(s, CRATE_COPY.hintUnknown, 6000);
       return;
     }
     if (reply.kind !== "step") return;
@@ -315,17 +336,17 @@ class HatchPetCardCrate extends HatchPetCardBoard {
       g.reward = this._rewardLine(BOARD_FIND[reply.disposition] ||
         (reply.found ? "neat find!" : reply.neat ? "neat win!" : CRATE_COPY.paid), reply);
       g.limit = g.next > 99;
-      g.prompt = g.limit ? g.reward + " Last round today." : g.reward;
+      g.prompt = g.limit ? g.reward + ". last round today" : g.reward;
     } else if (result === "board_changed" || result === "enough") {
       crateStore(g.key, null);
       g.settled = true;
       g.limit = result === "enough";
-      g.prompt = g.limit ? CRATE_COPY.enough : "round changed, try Next";
+      g.prompt = g.limit ? CRATE_COPY.enough : "that round is over. tap Next";
     } else {
       const line = REFUSALS[result];
-      g.prompt = typeof line === "string" ? line + ". Next retries." : "win unconfirmed. Next retries.";
+      g.prompt = typeof line === "string" ? line + ". tap Next to retry" : "couldn't save the win. tap Next to retry";
     }
-    this._write(s, g.prompt, 60000);
+    this._crateSay(s, g.prompt, 60000);
     this._crateDraw(s, false);
   }
 
@@ -357,7 +378,7 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     this._modeEnter(s, SHELL_MODES.crate, { from: s.buttons.play });
     if (g.done) {
       g.prompt = CRATE_COPY.solved;
-      this._write(s, g.prompt, 60000);
+      this._crateSay(s, g.prompt, 60000);
       s.sayUntil = Date.now() + 60000;
       this._crateSettle(s);
     } else if (g.moves.length < HATCH_CRATE_PUSH.MAX_MOVES) {
@@ -374,7 +395,7 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     const wrap = document.createElement("div");
     wrap.className = "hopb crate";
     wrap.dataset.world = s.worldKey || "";
-    wrap.innerHTML = `<div class="hgrid" tabindex="-1"><img class="hpiece" alt=""></div>`;
+    wrap.innerHTML = `<div class="hgrid" tabindex="-1"><img class="hpiece" alt=""></div><p class="cnote" role="status"></p>`;
     box.prepend(wrap);
     const grid = wrap.querySelector(".hgrid");
     grid.prepend(...[...g.board.grid.join("")].map((ch, i) => {
@@ -383,7 +404,8 @@ class HatchPetCardCrate extends HatchPetCardBoard {
       el.dataset.i = String(i);
       return el;
     }));
-    g.el = { wrap, grid, piece: grid.querySelector(".hpiece"), cells: [...grid.querySelectorAll(".hc")] };
+    g.el = { wrap, grid, piece: grid.querySelector(".hpiece"), cells: [...grid.querySelectorAll(".hc")],
+      note: wrap.querySelector(".cnote") };
     grid.addEventListener("click", (e) => this._crateTap(s, e));
     const mirror = () => { g.el.piece.src = s.pet.getAttribute("src") || ""; };
     mirror();
@@ -431,7 +453,7 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     const legal = new Set(HATCH_CRATE_PUSH.legalMoves(g.board, g.st));
     const keys = {};
     const atLimit = !g.done && g.moves.length >= HATCH_CRATE_PUSH.MAX_MOVES;
-    if (atLimit) this._write(s, BOARD_LIMIT, 60000);
+    if (atLimit) this._crateSay(s, BOARD_LIMIT, 60000);
     const ready = !g.busy && !g.settling && !g.crateLoading;
     for (const [name, letter] of CRATE_DIRS) keys[name] = { enabled: ready && !atLimit && !g.done && legal.has(letter), label: CRATE_COPY.step[name] };
     keys.undo = { enabled: ready && !g.done && g.moves.length > 0, label: CRATE_COPY.undo };
@@ -477,6 +499,7 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     g.confirmHintUntil = 0;
     const next = HATCH_CRATE_PUSH.apply(g.board, g.st, letter);
     if (!next) return;
+    this._crateHush(s);
     const placed = next.crates.find((cell) => !g.st.crates.includes(cell));
     const { grid, w } = g.board;
     const seated = placed !== undefined && "npB".includes(grid[Math.floor(placed / w)][placed % w]);
@@ -489,7 +512,7 @@ class HatchPetCardCrate extends HatchPetCardBoard {
       this._reactFrames(s, "praised", { inGame: true });
       this._chirp(s, seated ? "crateWin" : "win");
       g.prompt = g.practice ? CRATE_COPY.practiceDone : CRATE_COPY.solved;
-      this._write(s, g.prompt, 60000);
+      this._crateSay(s, g.prompt, 60000);
       s.sayUntil = Date.now() + 60000;
       if (!g.practice) this._crateSettle(s);
     } else this._chirp(s, seated ? "crateSeat" : "tap");
@@ -501,7 +524,7 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     const g = s.game;
     if (g.busy) return;
     g.confirmHintUntil = 0;
-    if (g.moves.length >= HATCH_CRATE_PUSH.MAX_MOVES) s.sayUntil = 0;
+    this._crateHush(s);
     g.moves = moves;
     g.st = HATCH_CRATE_PUSH.start(g.board);
     for (const m of moves) g.st = HATCH_CRATE_PUSH.apply(g.board, g.st, m);
@@ -532,9 +555,9 @@ class HatchPetCardCrate extends HatchPetCardBoard {
         typeof reply.id !== "string" || typeof reply.day !== "string") {
       g.limit = reply?.result === "enough";
       const line = REFUSALS[reply?.result];
-      const reason = g.limit ? "Last round today." : typeof line === "string" ? line : "Next retries.";
-      g.prompt = [g.reward, reason].filter(Boolean).join(" ");
-      this._write(s, g.prompt, 60000);
+      const reason = g.limit ? "last round today" : typeof line === "string" ? line : "tap Next to retry";
+      g.prompt = [g.reward, reason].filter(Boolean).join(". ");
+      this._crateSay(s, g.prompt, 60000);
       this._crateDraw(s, false);
       return;
     }

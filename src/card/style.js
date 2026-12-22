@@ -597,6 +597,12 @@ const STYLE = `
   .game .hopb.crate .hc.crate::after { content: ""; position: absolute; inset: 14%; background: #b9854b;
     border: 2px solid #3a2a1a; box-shadow: inset 0 0 0 3px rgba(255, 253, 245, .35); }
   .game .hopb.crate .hc { position: relative; }
+  /* The board's own line (_crateSay): the bubble is hidden while a board is open. */
+  .game .hopb.crate .cnote { position: absolute; z-index: 3; left: 4px; right: 4px; bottom: 4px; margin: 0; padding: 4px 6px;
+    border-radius: 4px; pointer-events: none; background: #352820; color: #ffefd0; font: 600 12px/1.2 system-ui;
+    text-align: center; }
+  .game .hopb.crate .cnote.top { top: 4px; bottom: auto; }
+  .game .hopb.crate .cnote:empty { display: none; }
   .game .hopb.crate .hc.spot.crate::after { background: #d9a85a; }
   /* The hint (slice 6a): the matching direction button and the cell the pet steps to. A still ring; the
      pulse is added only when motion is allowed (calm() in JS, the OS rule here). One shot, no loop. */

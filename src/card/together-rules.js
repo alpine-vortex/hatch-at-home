@@ -40,7 +40,7 @@ const WoodlandRules = (worlds => {
     }
     switch (r.phase) {
       case "choose": return {
-        bird: "Pick a twig or grass.", squirrel: "Pick your job. I’ll take the other!",
+        bird: "Pick a twig or grass.", squirrel: "Pick your job. I'll take the other!",
         deer: "Where shall we look for tracks?", bananaslug: "Loop home or zigzag to the cap?",
       }[r.id];
       case "prints": return r.miss ? "Bare ground! Follow the prints." : "Follow the hoofprints on the " + side(r.prints) + ".";
@@ -61,12 +61,12 @@ const WoodlandRules = (worlds => {
       case "cross": return r.miss ? "Too short! Cross to the other peg." : "Wrap the bare peg.";
       case "thread": return r.miss ? "It slipped! Try the first loop." : "Thread back through the first loop.";
       case "feather": return "It holds! Tuck in the feather.";
-      case "scale": return r.miss ? "Stuck! Lift the " + side(r.layout) + " scale." : "Lift the loose scale. I’ll hang the cap.";
+      case "scale": return r.miss ? "Stuck! Lift the " + side(r.layout) + " scale." : "Lift the loose scale. I'll hang the cap.";
       case "sort":
         if (r.route) return r.miss ? "Too damp! Hang it on the rack." : "Where can the cap dry?";
         return r.miss ? "Seeds slip through! Try the basket." : "Where will the seeds keep?";
       case "nook": if (r.first != null) return r.miss ? "Same nook! Pick the other." : "One more nook. Pick the other.";
-        return r.route ? "I opened the cone! Pick a nook." : "Pick a nook. I’ll cover the seeds.";
+        return r.route ? "I opened the cone! Pick a nook." : "Pick a nook. I'll cover the seeds.";
       case "toss": return {bird: "Caught it! Down it falls.", squirrel: "Back to you!",
         deer: "One ear follows the seed.", fox: "A feint, then a pounce!", bananaslug: "A silver ring around it!"}[r.id];
       case "done":

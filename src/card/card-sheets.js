@@ -150,7 +150,7 @@ class HatchPetCardSheets extends HatchPetCardStatus {
       if (code === "shell_locked") s.statusHtml = null; // its options moved on: draw them again
       if (s.picker) this._renderStatus(s, this._state(s, "sensor.last_care")?.attributes.log || []);
       this._pickerMarks(s);
-      this._pickerNote(s, SHELL_ERRORS[code] || "that didn't work, try later");
+      this._pickerNote(s, SHELL_ERRORS[code] || "hmm, that didn't work. try again soon");
     };
     if (!id) {
       failed("no_pet");
@@ -505,7 +505,7 @@ class HatchPetCardSheets extends HatchPetCardStatus {
       if (separate) {
         draft.done = true;
         draft.message = `egg added in ${result.name}'s shell. ${this._hasPetFilter()
-          ? "edit this card’s pet list to show it." : "use the shelf arrows to find it."}`;
+          ? "edit this card's pet list to show it." : "use the shelf arrows to find it."}`;
       } else {
         this._closeLay(s);
       }
@@ -524,19 +524,19 @@ class HatchPetCardSheets extends HatchPetCardStatus {
             }
           }
         } catch {
-          draft.message = "the egg wasn’t laid. check your Home Assistant permissions.";
+          draft.message = "the egg wasn't laid. check your Home Assistant permissions.";
         }
       } else {
         const messages = {
           admin_required: SETUP_COPY.layAdmin,
           bad_species: "the hatch choices changed. pick again.",
           egg_pending: "the new shell is still being added. check again in a moment.",
-          egg_setup: "check the new shell in Home Assistant’s integrations.",
-          not_now: "your companion can’t lay an egg right now.",
-          read_only: "this login can’t lay an egg.",
+          egg_setup: "check the new shell in Home Assistant's integrations.",
+          not_now: "your pet can't lay an egg right now.",
+          read_only: "this login can't lay an egg.",
           unknown_command: "update the Home Assistant integration to add a separate shell.",
         };
-        draft.message = messages[err?.code] || "couldn’t confirm the egg. try again.";
+        draft.message = messages[err?.code] || "couldn't confirm the egg. try again.";
       }
     } finally {
       s.layBusy = false;

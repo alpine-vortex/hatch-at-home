@@ -78,8 +78,8 @@ test("the copy is the plan's, with the name or without it", () => {
   assert.strictEqual(LEFTOVERS.cake, "leftover cake! still yummy ♪");
   assert.strictEqual(yourPartyLine(LEFTOVERS.look, "Bee"), "best party ever!! thank you, Bee ♥");
   assert.strictEqual(yourPartyLine(LEFTOVERS.look, ""), "best party ever!! thank you ♥");
-  assert.strictEqual(LEFTOVERS.dream, "i dreamed about your party! the balloons floated all the way to the moon ♪");
-  assert.strictEqual(LEFTOVERS.year, "a whole year till the next one! i'm counting ♪");
+  assert.strictEqual(LEFTOVERS.dream, "I dreamed about your party! the balloons floated all the way to the moon ♪");
+  assert.strictEqual(LEFTOVERS.year, "a whole year till the next one! I'm counting ♪");
   assert.doesNotMatch(LEFTOVERS.year, /\d/, "no number: the card never has the date");
 });
 

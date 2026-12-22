@@ -453,9 +453,9 @@ const TogetherScenes = (() => {
     function line() {
       if (state.round.phase === "done") {
         return {
-          saving: "Saving…", retry: "Retry save",
-          conflict: "Another turn saved.",
-          unsaved: "Couldn’t save.",
+          saving: "Saving…", retry: "Not saved yet. Tap Save.",
+          conflict: "Another screen saved first.",
+          unsaved: "Couldn't save.",
           local: "Saving unavailable.",
           saved: "Saved",
         }[state.status] || "";
@@ -615,7 +615,7 @@ const TogetherScenes = (() => {
         if (name.length > 7 && !name.includes(" ")) caption.className = "long-label";
         tap.append(caption);
         if (selected) {
-          tap.setAttribute("aria-label", name + ", favorite");
+          tap.setAttribute("aria-label", name + ", favourite");
           picture(tap, heart, 82, 15, 28);
         }
       });

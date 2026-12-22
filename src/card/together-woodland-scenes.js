@@ -193,7 +193,7 @@ const WoodlandScenes = (() => {
         const tap = dock(box, index, pos, garden ? 83 : 65,
           "pick" + (garden ? " bend" : "") + (selected ? " favorite" : ""));
         if (selected) {
-          tap.setAttribute("aria-label", tap.getAttribute("aria-label") + ", favorite");
+          tap.setAttribute("aria-label", tap.getAttribute("aria-label") + ", favourite");
           token(box, heart, pos+9, 41, 8).classList.add("front");
         }
         if (choices(r)) token(box, prop(i ? kit.alternate : kit.gift), pos, 57, 21, fox && i ? 70 : 0);

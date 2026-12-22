@@ -143,7 +143,7 @@ for (const layout of [0, 1]) for (const route of [0, 1]) {
   test(`hamster: stuffed cheeks change the first decision (layout ${layout}, route ${route})`, () => {
     const r = led("hamster", layout, route);
     assert.equal(r.load, 3);
-    assert.match(R.prompt(r), /Three seeds won’t fit\. Drop one/);
+    assert.match(R.prompt(r), /Three seeds won't fit\. Drop one/);
     assert.ok(R.step(r, "a").miss, "Short needs a drop first");
     assert.ok(R.step(r, "b").miss, "Bend needs a drop first");
     const two = R.step(r, "x");

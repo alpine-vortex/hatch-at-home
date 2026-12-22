@@ -27,7 +27,7 @@ const PlayCatalog = (() => {
     treefrog: ["chorus","Ripple chorus","Near|Far","Twin petals|Wide bloom","A landing on the leaf."],
     axolotl: ["scoop","Bubble scoop","Single|Cluster","Big bubble|Bubble trio","One bubble to pull it close."],
     pondturtle: ["ferry","Log ferry","Bow|Stern","Bow first|Stern first","Tipped off the log!"],
-    duckling: ["dabble","Bottoms up","Shallows|Deep","Shallow stems|Deep roots","What’s underneath?"],
+    duckling: ["dabble","Bottoms up","Shallows|Deep","Shallow stems|Deep roots","What's underneath?"],
     beaver: ["dam","Patch the dam","Brace|Seal","Branch brace|Mud seal","Wedged into the dam."],
     bat: ["echo","Echo map","Wide|Narrow","Wide echo|Narrow echo","A ping finds the star!"],
     lunamoth: ["decoy","Ribbon decoy","Left curl|Right curl","Left ribbon|Right ribbon","A star spins on a tail."],

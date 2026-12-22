@@ -865,7 +865,7 @@ async function shellChecks({ page, context, check, cur, evaluate, inject, inject
   // Each error line: the shell goes back to its pick and the picker stays open.
   await openPicker();
   const errors = [["no_pet", "can't find this pet"], ["shell_locked", "not grown into that one yet"],
-    ["invalid_format", "that didn't work, try later"], [null, "that didn't work, try later"],
+    ["invalid_format", "hmm, that didn't work. try again soon"], [null, "hmm, that didn't work. try again soon"],
     ["unknown_command", "can't change the shell here"]];
   const lines = [];
   for (const [code, line] of errors) {
@@ -2352,7 +2352,7 @@ async function main() {
     }
   });
   check("top10 1a: the phone question asks with \"yes ♥\" / \"not now\"; not now calls nothing; yes turns notify me on",
-    phoneAsk.yes.aria === "can i call your phone when i need you?" &&
+    phoneAsk.yes.aria === "can I call your phone when I need you?" &&
     JSON.stringify(phoneAsk.yes.labels) === JSON.stringify(["yes ♥", "not now"]) && phoneAsk.callsAfterNo === 0 &&
     phoneAsk.calls.length === 1 && phoneAsk.calls[0].type === "notify_me" && phoneAsk.calls[0].enabled === true,
     JSON.stringify(phoneAsk));
@@ -2855,11 +2855,11 @@ async function main() {
   });
   check("your birthday is picked in the box, and a tap on a picker stays there",
     bday.febDays === 29 && bday.febName === "Feb" && bday.wrap31 === "31" && bday.day14 === "14" &&
-    bday.stepperKeys.every((h) => h >= 44) && !bday.statusAfterPick && /Feb 14! i'll remember ♥$/.test(bday.reply), JSON.stringify(bday));
+    bday.stepperKeys.every((h) => h >= 44) && !bday.statusAfterPick && /Feb 14! I'll remember ♥$/.test(bday.reply), JSON.stringify(bday));
   check("a celebration takes the away note's place; yours is by name",
-    bday.queue.join("|") === "a|c|i'm 3 months old today! ♥" &&
+    bday.queue.join("|") === "a|c|I'm 3 months old today! ♥" &&
     /^happy birthday, \S+!! ♥$/.test(bday.yours[0]) &&
-    bday.yours[1] === "i'm 11 months old! friends from day one ♥", JSON.stringify(bday));
+    bday.yours[1] === "I'm 11 months old! friends from day one ♥", JSON.stringify(bday));
   check("its birthday brings confetti and a party hat",
     bday.confetti && /season_party_hat/.test(bday.hat) && /party hat on! ♪$/.test(bday.said), JSON.stringify(bday));
   check("your birthday can be forgotten, never shown on a shared screen",
@@ -3078,7 +3078,7 @@ async function main() {
       out.marked = picker().value === c.id;
       put({ raised: [a.id, c.id], pick: b.name });
       el._renderStatus(s, []);
-      out.outside = picker().selectedOptions[0].textContent === "set in home assistant"
+      out.outside = picker().selectedOptions[0].textContent === "set in Home Assistant"
         && !s.status.textContent.toLowerCase().includes(b.name.toLowerCase());
       pick(c.id);
       s.status.querySelector(".layback").click();
@@ -3108,7 +3108,7 @@ async function main() {
       fail = { code: "read_only" };
       await wait(700);
       s.status.querySelector(".laygo").click();
-      out.refused = await until(() => /this login can’t lay/.test(s.status.querySelector(".laymessage")?.textContent))
+      out.refused = await until(() => /this login can't lay/.test(s.status.querySelector(".laymessage")?.textContent))
         && s.laySheet;
       shut();
       fail = null;
@@ -3352,7 +3352,7 @@ async function main() {
     return out;
   });
   check("a failed save of a stashed kind is retried once, kept for this person and the pet stays quiet (UX 3 F6)",
-    waits.tries === 2 && waits.bubble === "snow!! ❄ i'll remember" && waits.stash === "fav_weather=snow", JSON.stringify(waits));
+    waits.tries === 2 && waits.bubble === "snow!! ❄ I'll remember" && waits.stash === "fav_weather=snow", JSON.stringify(waits));
   check("a failed save of a kind that is not stashed says it slipped away; a refused one (not_asked) says nothing",
     waits.dreamBubble === "hm, that one slipped away ♪" && waits.notAskedBubble === "ooh, the stars. ok! ★", JSON.stringify(waits));
   check("a kept answer is sent when the card next gets hass with a user, and cleared",
@@ -3588,7 +3588,7 @@ async function main() {
   });
   check("a favourite is kept through the answer command",
     kept.sent.length === 1 && kept.sent[0].type === "virtual_pet/answer" && kept.sent[0].question === "fav_weather" &&
-    kept.sent[0].answer === "snow" && kept.said === "snow!! ❄ i'll remember", JSON.stringify(kept));
+    kept.sent[0].answer === "snow" && kept.said === "snow!! ❄ I'll remember", JSON.stringify(kept));
   // The new lines: a dream someone picked, a guess, a zone, the season, coming home wet.
   const lines = await page.locator(CARD_SELECTOR).evaluate((el, me) => {
     const s = el._slides[el._index];
@@ -3656,8 +3656,8 @@ async function main() {
   check("the first look: welcome first, three lines at most, no closed wish",
     look.length === 3 && look[0].startsWith("welcome home") && look[1] === "brr, it looks cold out there!" &&
     !look.some((l) => /play a game/.test(l)), look.join(" | "));
-  check("the new private lines read right", lines[0] === "i dreamed about the sea, like you said! ♥" &&
-    lines[1] === "i dreamed about the sea..." && lines[2] === "oh, sunny after all! good guess though ♥" &&
+  check("the new private lines read right", lines[0] === "I dreamed about the sea, like you said! ♥" &&
+    lines[1] === "I dreamed about the sea..." && lines[2] === "oh, sunny after all! good guess though ♥" &&
     lines[3] === "back from the gym! so strong!" && lines[4] === "Thanksgiving in your favourite season! ♥" &&
     /rain/.test(lines[5]) && lines[7] === "it's wet out there! come get cozy ☂", lines.join(" | "));
   check("a friend coming home is cheered, and nobody else's arrival on a personal card",
@@ -4144,7 +4144,7 @@ async function main() {
       dig.berryHeld === "a berry!" && dig.berryPrompt === "keep banks these. dig risks them!", JSON.stringify([dig.berryHeld, dig.berryPrompt]));
     check("dig: only a confirmed park promises a save, and the resume is a greeting",
       dig.quitLine.join("|") === "closing…|closing…|maybe later!" &&
-        dig.closed === "ok! i'll keep our pile safe ♪" &&
+        dig.closed === "ok! I'll keep our pile safe ♪" &&
         dig.resume === "we're back! dig or keep ♪" && dig.greeted === true, JSON.stringify([dig.quitLine, dig.resume, dig.greeted]));
     check("dig: a berry is not a round (round 0, basket 1, 7 leaves), keep enabled after",
       dig.berry.round === 0 && dig.berry.basket === 1 && dig.berry.num === "7" && dig.berry.guess === "dig" &&
@@ -4307,7 +4307,7 @@ async function main() {
     check("dig: empty_basket with no word it is this person's says someone else is playing",
       !across.empty.live && across.empty.said === "oh! someone else is playing with me", JSON.stringify(across.empty));
     check("dig: no game while this person's dig is parked closes with the parked line",
-      !across.parked.live && across.parked.said === "ok! i'll keep our pile safe ♪", JSON.stringify(across.parked));
+      !across.parked.live && across.parked.said === "ok! I'll keep our pile safe ♪", JSON.stringify(across.parked));
     check("dig F16: a berry out of step from this person's other screen is adopted, said once",
       across.berryMine.live && across.berryMine.said === "oh! you dug there too ♪" &&
         across.berryMine.round === 1 && across.berryMine.basket === 4 && across.berryMine.wins === 0,
@@ -4380,7 +4380,7 @@ async function main() {
         return { live: !!s.game, said: s.bubble.textContent };
       });
       check("dig F16: the other screen's x closes this one quietly with the parked line",
-        !closed.live && closed.said === "ok! i'll keep our pile safe ♪",
+        !closed.live && closed.said === "ok! I'll keep our pile safe ♪",
         JSON.stringify(closed));
     }
 
@@ -4600,7 +4600,7 @@ async function main() {
     await page.waitForTimeout(1200);
     const said = await bubble();
     check("two viewers: after B advances, A's stale guess closes with the conflict line",
-      /^round 2\/5/.test(scoreB) && said === "game changed on another screen" &&
+      /^round 2\/5/.test(scoreB) && said === "another screen changed this game" &&
         (await cur().locator(".game").isHidden()), JSON.stringify({ scoreB, said }));
     await tab.close();
     await quietIdle(card, false);
@@ -5502,7 +5502,8 @@ async function main() {
         key: s.game.keys.hint.label, aria: el._modeButtons(s)[4].getAttribute("aria-label") }; });
     await key("hint").click();
     check("crate: first tap explains the shared cost before requesting a hint",
-      await card.evaluate((el) => !el.__hintAsks.length && el._slides[el._index].bubble.textContent.includes("No neat find")));
+      await card.evaluate((el) => !el.__hintAsks.length && el._slides[el._index].gameBox.querySelector(".cnote").textContent.includes("neat find. hint anyway?") &&
+        el._slides[el._index].gameBox.querySelector(".cnote").offsetHeight > 0));
     await key("hint").click();
     await page.waitForTimeout(150);
     let hs = await hinted();
@@ -5527,7 +5528,7 @@ async function main() {
     await card.evaluate((el) => { el.__hintReply = { result: "ok", kind: "stuck", back: 2 }; });
     await key("hint").click();
     await page.waitForTimeout(200);
-    check("crate: a stuck board says how far to take back", (await card.evaluate((el) => el._slides[el._index].bubble.textContent)).includes("Take back 2 moves."), "bubble text");
+    check("crate: a stuck board says how far to take back", (await card.evaluate((el) => el._slides[el._index].gameBox.querySelector(".cnote").textContent)).includes("take back 2 moves."), "bubble text");
     await card.evaluate((el) => { delete el._crateHintSend; delete el.__hintAsks; delete el.__hintReply; });
     // A tap on the cell next to the pet pushes; a tap far away does nothing.
     await cur().locator('.hc[data-i="14"]').click({ force: true });
@@ -5566,7 +5567,7 @@ async function main() {
     await page.waitForTimeout(300);
     await shot("crate-b2-levels-practice");
     const pa = await card.evaluate((el) => el._slides[el._index].gameBox.querySelector('.gpick [data-crate="practice"]')?.getAttribute("aria-label"));
-    check("crate: the Practice button says it is a practice board with no pay", pa === "practice board, no pay", String(pa));
+    check("crate: the Practice button says it is a practice board with no pay", pa === "Free practice board, no reward", String(pa));
     const asks0 = await card.evaluate((el) => el.__crateAsks.length);
     const settles0 = await card.evaluate((el) => el.__crateSettles.length); // the paid round above
     await cur().locator('.gpick [data-crate="practice"]').click();
@@ -7670,7 +7671,7 @@ async function main() {
     return { lines, queued: sent?.queued, ask: reply?.ask ?? null, asking: s.queue.some((q) => q.ask) };
   });
   check("2a: a look with two lines and a catch-up line sends queued: 3 and asks no question",
-    look.lines.length === 3 && look.lines.some((t) => t === "guess what! i'm a teen now!") &&
+    look.lines.length === 3 && look.lines.some((t) => t === "guess what! I'm a teen now!") &&
       look.queued === 3 && !look.ask && !look.asking, JSON.stringify(look));
   const caught = await card.evaluate((el, at) => {
     const s = el._slides[el._index];
@@ -7687,7 +7688,7 @@ async function main() {
     return { said, again, mark: el._seenRead(s.ids.device), at: new Date(at).getTime() };
   }, stageAt);
   check("2a: a stage_changed 40 s old is said once at the next look",
-    caught.said.filter((t) => /guess what! i'm a teen/.test(t)).length === 1 &&
+    caught.said.filter((t) => /guess what! I'm a teen/.test(t)).length === 1 &&
       !caught.again.some((t) => /guess what/.test(t)) && caught.mark?.said >= caught.at &&
       caught.mark?.seen > 0, JSON.stringify(caught));
   // Fold #12: the catch-up reads the viewer's own moments too (a bond line),
@@ -8856,7 +8857,7 @@ async function main() {
     s.queue = [];
     return out;
   });
-  check("the pet says it made you something", photoLine.join() === "i made you something! it's in your journal ♥",
+  check("the pet says it made you something", photoLine.join() === "I made you something! it's in your journal ♥",
     photoLine.join());
   await page.locator("hatch-pet-card .statusbtn").click();
   await page.waitForTimeout(400);
@@ -9138,7 +9139,7 @@ async function main() {
       lines.home[0]?.text === "you're home! yay yay ♥" && lines.bond[0]?.text === "yay, you! ♥" &&
       lines.miss === "oh! hi hi ♥" && /^night night, \S+ ♥$/.test(lines.tucked), JSON.stringify(lines));
     check("a baby's refusals and wish; an aimed wish keeps its words",
-      lines.refusal.join("|") === "tummy full!|too sleepy to play|i'm not sick!" && lines.wish === "wish... snack after lunch" &&
+      lines.refusal.join("|") === "tummy full!|too sleepy to play|I'm not sick!" && lines.wish === "wish... snack after lunch" &&
       lines.aimed === "will you bring me a snack after lunch?", JSON.stringify(lines));
     check("a refused snack says the full line once",
       lines.snackFull === 1 && lines.snackTotal === 1, JSON.stringify(lines));
@@ -9356,7 +9357,7 @@ async function main() {
       toggle.before === "false" && toggle.after === "true" && toggle.text === "on" && toggle.calls === 1 &&
       toggle.type === "virtual_pet/baby_talk" && toggle.enabled === true && toggle.cache === "on" &&
       toggle.note === "ok, baby talk for babies and kids ♥" &&
-      toggle.failed.pressed === "true" && toggle.failed.calls === 2 && toggle.failed.note === "hm, that didn't work. try again soon" &&
+      toggle.failed.pressed === "true" && toggle.failed.calls === 2 && toggle.failed.note === "hmm, that didn't work. try again soon" &&
       toggle.failed.cache === "on" && toggle.babyNote === "ok, baby talk for babies and kids ♥", JSON.stringify(toggle));
     await page.locator(CARD_SELECTOR).evaluate((el) => { // the switch, on, without the failed tap's note
       const s = el._slides[el._index];
@@ -10099,7 +10100,7 @@ async function main() {
     check("hellos by type: nameless on a shared screen and never a bond line; bond lines only with the viewer's own bond",
       helloBad.length === 0, helloBad.slice(0, 6).join(" | "));
 
-    // The reveal: "i'm a teen now!", then the type's line in a bubble of its
+    // The reveal: "I'm a teen now!", then the type's line in a bubble of its
     // own (with its catchphrase allowed); none for an adult or without a type.
     const reveal = await typeAs(async (el, s, t, types) => {
       t.pet("teen", null, 0);
@@ -10109,10 +10110,10 @@ async function main() {
       out.none = t.moment({ type: "stage_changed", stage: "teen", from: "child" });
       return out;
     }, TYPES);
-    check("a new teen says its type after \"i'm a teen now!\", in a bubble of its own; an adult or no type, none",
-      TYPES.every((type) => reveal[type].said === "i'm a teen now!" && reveal[type].queued.length === 1 &&
+    check("a new teen says its type after \"I'm a teen now!\", in a bubble of its own; an adult or no type, none",
+      TYPES.every((type) => reveal[type].said === "I'm a teen now!" && reveal[type].queued.length === 1 &&
         PERSONA[type].reveal.includes(reveal[type].queued[0].text) && reveal[type].queued[0].catch) &&
-      reveal.adult.queued.length === 0 && reveal.none.queued.length === 0 && reveal.none.said === "i'm a teen now!",
+      reveal.adult.queued.length === 0 && reveal.none.queued.length === 0 && reveal.none.said === "I'm a teen now!",
       JSON.stringify([reveal.plucky, reveal.adult, reveal.none]));
     await page.emulateMedia({ reducedMotion: null });
 
@@ -10129,7 +10130,7 @@ async function main() {
       revealLine = (await bubble()).trim();
     }
     await shot("07f-reveal-charming");
-    check("live, the reveal shows after the stage line, neither lost", stageLine.trim() === "i'm a teen now!" &&
+    check("live, the reveal shows after the stage line, neither lost", stageLine.trim() === "I'm a teen now!" &&
       PERSONA.charming.reveal.includes(revealLine), `${stageLine} -> ${revealLine}`);
 
     // Side by side, for the owner: a named hello, a shared-screen hello and a
@@ -10637,7 +10638,7 @@ async function main() {
       type("Fern");
       await save();
       out.sends = sent.length === 1 && sent[0].type === "virtual_pet/rename" && sent[0].entity_id === lifeId && sent[0].name === "Fern";
-      out.saved = closed() && s.bubble.textContent === "Fern! i like it ♥";
+      out.saved = closed() && s.bubble.textContent === "Fern! I like it ♥";
       sent.length = 0;
       // Enter submits; the same text twice is one rename.
       await reopen();
@@ -10674,7 +10675,7 @@ async function main() {
       await save();
       out.retryWaits = sent.length === 1 && isOpen();
       await until(() => sent.length === 2 && closed()); // the retry (NAME_RETRY_MS, 2 s), polled with a ceiling
-      out.retryOnce = sent.length === 2 && closed() && s.bubble.textContent === "Moss! i like it ♥";
+      out.retryOnce = sent.length === 2 && closed() && s.bubble.textContent === "Moss! I like it ♥";
       await reopen();
       calls = 0;
       sent.length = 0;
@@ -10774,7 +10775,7 @@ async function main() {
       answer = (msg) => ({ name: msg.name });
       type("Pip2");
       await save();
-      out.rowSave = !s.nameSheet && s.screen.classList.contains("show-status") && s.status.querySelector(".status-feedback")?.textContent === "Pip2! i like it ♥";
+      out.rowSave = !s.nameSheet && s.screen.classList.contains("show-status") && s.status.querySelector(".status-feedback")?.textContent === "Pip2! I like it ♥";
       out.rowBaby = await row("baby");
       out.rowChild = !(await row("child"));
       out.rowAdult = !(await row("adult"));
@@ -11798,7 +11799,7 @@ async function main() {
   const unarmed = "forget my data: your birthday, answers and settings for every pet; your bonds stay";
   check("an armed forget goes back to forget when its window closes, and after a failure",
     lapse.armed.text === "erase data" && lapse.lapsed.text === "forget" && lapse.lapsed.aria === unarmed &&
-    lapse.sent.join() === "virtual_pet/forget_me" && lapse.message === "hm, that didn't work. try again soon" &&
+    lapse.sent.join() === "virtual_pet/forget_me" && lapse.message === "hmm, that didn't work. try again soon" &&
     lapse.failed.text === "forget" && lapse.failed.aria === unarmed && lapse.inSheet, JSON.stringify(lapse));
   check("the first My data tap explains the erasure and that bonds stay",
     /birthday.*answers.*settings.*(?:all|every) pet.*bonds stay/i.test(lapse.armed.note || "") &&
@@ -12196,7 +12197,7 @@ async function main() {
     check("P3a: the bell and my day fall back to the services on unknown_command, and only then",
       fallback.ws.join() === "virtual_pet/notify_me,virtual_pet/my_day,virtual_pet/notify_me" &&
       fallback.svc.join() === "virtual_pet.notify_me:true,virtual_pet.my_day:true" &&
-      fallback.message === "hm, that didn't work. try again soon", JSON.stringify(fallback));
+      fallback.message === "hmm, that didn't work. try again soon", JSON.stringify(fallback));
     // Retries: a subscribe refused (HA still starting, the pet mid-reload) is
     // asked again after 2 s and 5 s (then 15 s, then every minute); the first
     // look goes ahead meanwhile. And a new socket ("ready") asks again at once.
@@ -14935,7 +14936,7 @@ async function main() {
     const sp = { solo: await speciesGreet("solo", "adult"), social: await speciesGreet("social", "adult"),
       soloTeen: await speciesGreet("solo", "teen"), soloChild: await speciesGreet("solo", "child") };
     check("species nature N2: a solo species greets with 'peeks first', a social watcher with 'ears up', the same classes and hold; nothing sent",
-      sp.solo.text?.includes("*peeks first, then waves*") && sp.social.text?.includes("*ears up*") && sp.soloTeen.text?.includes("*peeks first, then waves*") &&
+      sp.solo.text?.includes("*peeks first, then says hi*") && sp.social.text?.includes("*ears up*") && sp.soloTeen.text?.includes("*peeks first, then says hi*") &&
       sp.solo.classes === sp.social.classes && Math.abs(sp.solo.hold - sp.social.hold) <= 1 && !sp.solo.sent && !sp.social.sent &&
       !/\*(peeks|ears)/.test(sp.soloChild.text ?? "*"), JSON.stringify(sp)); // (the bubble may carry the pet's sound first)
   }
@@ -16552,7 +16553,7 @@ async function main() {
     // Sitter S2 (plan sitter-visits 6.1, owner decision D1): the sensors are still masked (mood asleep, asleep on), but the
     // channel's house.sitter reaches every card, a shared screen too. It draws the real mood (hungry, awake), the sitter and its
     // label, never the old sign, with the buttons on; sitter: null takes it away. The channel handler alone redraws it.
-    const sitterView = { mood: "hungry", key: "hungry", reason: "i'm hungry", reason_key: "hungry", flags: ["away", "hungry"],
+    const sitterView = { mood: "hungry", key: "hungry", reason: "I'm hungry", reason_key: "hungry", flags: ["away", "hungry"],
       asleep: false, lights_out: false, last: null };
     // One evaluate, so a real push of the house (sitter: null) cannot land between the injected view and the read.
     // The shared-screen switch makes the card ask its channel again (a new snapshot): turn it on and let that settle first.
@@ -17386,7 +17387,7 @@ async function main() {
       !sawBeam && !sawHop && sawBoth && calmEnd.left === 0, JSON.stringify([sawBeam, sawHop, sawBoth, calmEnd.left]));
 
     // Kindred pairs (2b): a mellow host and a sweet guest, every roll 0 (type lines, and
-    // the extra, mellow's first: "<guest>, we do cosy well ♥"). The extra is said and
+    // the extra, mellow's first: "<guest>, we do cozy well ♥"). The extra is said and
     // announced in the visit, never after it, nor after a swipe away and back.
     if (width === 420) {
       const kindred = (run) => card.evaluate(async (el, run) => {
@@ -17407,7 +17408,7 @@ async function main() {
         host.bubble.textContent = "";
         host.live.textContent = "";
         const nm = (s) => { const d = el._hass.devices[s.ids.device]; return d.name_by_user || d.name; };
-        const extra = `${nm(guest)}, we do cosy well ♥`;
+        const extra = `${nm(guest)}, we do cozy well ♥`;
         const real = Math.random;
         Math.random = () => 0;
         // A fresh bag (freshPick's hatch-bag- rings, daily-variety 1): random 0 picks the type's first hello each run.

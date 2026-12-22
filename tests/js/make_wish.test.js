@@ -27,7 +27,7 @@ test("the tap asks for a wish, and the candles go out a beat later", () => {
   assert.strictEqual(named(w, "_cakeSpent"), 1);
   assert.strictEqual(named(w, "_confetti"), 1);
   assert.deepStrictEqual(w.calls.filter((c) => c.name === "_chirp").map((c) => c.args[1]), ["candles"]);
-  assert.deepStrictEqual(said(w), ["make a wish, Bee! ... ok, blow! ♪", "yay!! i won't tell anyone your wish ♥"]);
+  assert.deepStrictEqual(said(w), ["make a wish, Bee! ... ok, blow! ♪", "yay!! I won't tell anyone your wish ♥"]);
 });
 
 test("candles already out: the tap does nothing", () => {

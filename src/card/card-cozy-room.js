@@ -266,10 +266,10 @@ function cozyNightCombo({ worldKey, scene, flags = [], fx = {} } = {}) {
   const music = !!(fx.music || flags.includes("dancing"));
   const tv = !!(fx.tv || flags.includes("watching_tv"));
   const lightsOff = fx.lights !== "on";
-  if (fire && rainy) return { id: "rain-hearth", line: "Rain on the glass, warm fire~" };
-  if (dark && fire && music) return { id: "fire-music", line: "Warm fire & soft tunes~" };
-  if (dark && fire && flags.includes("full_moon")) return { id: "moon-hearth", line: "Moonbeam & fireside~" };
-  if (dark && tv && lightsOff) return { id: "movie-night", line: "Cozy movie night in~" };
+  if (fire && rainy) return { id: "rain-hearth", line: "Rain on the glass, a warm fire." };
+  if (dark && fire && music) return { id: "fire-music", line: "A warm fire and soft tunes." };
+  if (dark && fire && flags.includes("full_moon")) return { id: "moon-hearth", line: "Moonlight by the fireside." };
+  if (dark && tv && lightsOff) return { id: "movie-night", line: "A cozy movie night in." };
   return null;
 }
 
@@ -376,7 +376,7 @@ class HatchPetCardCozyRoom extends HatchPetCardTogether {
       if (state.combo !== "none" && state.combo !== room.lastCombo) {
         this._cozyRoomMessage(s, state.comboLine);
       } else if (state.windDown && !room.wasWindDown) {
-        this._cozyRoomMessage(s, "Getting sleepy... almost bedtime~");
+        this._cozyRoomMessage(s, "Getting sleepy. Almost bedtime.");
       }
     }
     room.lastCombo = state.combo;
@@ -403,8 +403,8 @@ class HatchPetCardCozyRoom extends HatchPetCardTogether {
     const total = reduced ? 2400 : (snug ? 4400 : 3800);
     const backAt = snug ? 3900 : 3300;
     const note = line || (spot === "window"
-      ? "Hopped up onto the window seat~"
-      : snug ? "Tucking into the basket for a cozy rest~" : "Curled up in the hearth basket~");
+      ? "Up on the window seat."
+      : snug ? "Tucked into the basket for a cozy rest." : "Curled up in the hearth basket.");
     s.screen.dataset.cozyPhase = "approach";
     s.screen.classList.add(cls);
     this._moving?.(s, total);
@@ -430,12 +430,12 @@ class HatchPetCardCozyRoom extends HatchPetCardTogether {
     const dark = room.scene === "night" || room.scene === "dim";
     const golden = room.light?.dataset.window === "golden";
     if (hopping) {
-      if (snowy) return "Watching snowflakes at the window~";
-      if (rainy) return "Watching raindrops at the window~";
-      if (dark && flags.includes("full_moon")) return "Moon-watching at the window~";
-      if (dark) return "Peeking out at the quiet night~";
-      if (golden) return "Basking in the window sun~";
-      return "Perched on the window seat~";
+      if (snowy) return "Watching snowflakes at the window.";
+      if (rainy) return "Watching raindrops at the window.";
+      if (dark && flags.includes("full_moon")) return "Watching the moon at the window.";
+      if (dark) return "Peeking out at the quiet night.";
+      if (golden) return "Basking in the window sun.";
+      return "Settled on the window seat.";
     }
     if (snowy) return "Snowflakes drift past the pane.";
     if (rainy) return "Raindrops tap the glass.";
@@ -503,7 +503,7 @@ class HatchPetCardCozyRoom extends HatchPetCardTogether {
       case "hearth":
         this._cozyRoomPlayFx(s, "fx-hearth", reduced ? 900 : 1500, "flare");
         this._chirp?.(s, "cozyEmber");
-        this._cozyRoomMessage(s, room.windDown ? "Soft embers glow for bedtime~" : "The embers pop and glow.");
+        this._cozyRoomMessage(s, room.windDown ? "Soft embers glow for bedtime." : "The embers pop and glow.");
         if (awakeFree && !reduced) this._animate(s, s.pet, "settle", 1400);
         break;
       case "candle": {

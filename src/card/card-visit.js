@@ -34,12 +34,12 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     if (m.type === "stage_changed") {
       if (m.stage === "baby" || !m.stage) return null; // hatching says hello
       const a = /^[aeiou]/.test(m.stage) ? "an" : "a";
-      return this._lines(s, "catchup_stage", `guess what! i'm ${a} ${m.stage} now!`).text;
+      return this._lines(s, "catchup_stage", `guess what! I'm ${a} ${m.stage} now!`).text;
     }
     if (m.type === "trait_learned") {
       return this._lines(s, "catchup_trait", `I learned something: ${String(m.trait).replaceAll("_", " ")}!`).text;
     }
-    if (m.type === "hatched") return this._lines(s, "catchup_hatched", "hello! i hatched while you were away").text;
+    if (m.type === "hatched") return this._lines(s, "catchup_hatched", "hello! I hatched while you were away").text;
     // The rest say what they would have said then (nothing else happens).
     const said = [];
     this._moment(s, m, said);

@@ -132,12 +132,12 @@ class HatchPetCardTasting extends HatchPetCardHouseholdHop {
       case "uncertain": return "No reply yet. Retry serving.";
       case "result":
         switch (tasting.result.result) {
-          case "spoiled": return "Snack eaten. That rewarded a whine.";
+          case "spoiled": return "Snack eaten, but it was only whining.";
           case "ok":
-            if (tasting.result.recognized) return `They knew that ${label.toLowerCase()} biscuit!`;
+            if (tasting.result.recognized) return `Your pet knew that ${label.toLowerCase()} biscuit!`;
             return tasting.result.preferred ? "A favourite! That tail won't stop." : "Biscuit gone, one happy pup.";
-          case "busy": return "The kitchen is busy. Try again later.";
-          case "expired": return "That serving attempt expired.";
+          case "busy": return "The kitchen is busy. Try again soon.";
+          case "expired": return "That took too long. Start a new biscuit.";
           default: return REFUSALS[tasting.result.result] || "The biscuit can wait.";
         }
       default: return "";

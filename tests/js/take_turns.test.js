@@ -50,7 +50,7 @@ test("the row: three modes, a button here, plain text on a shared screen", () =>
   assert.match(off, /<button class="bell turns" data-mode="off" aria-label="take turns resting: off, change">off<\/button>/);
   assert.match(turnsRow("night", false), />every night<\/button>/);
   assert.match(turnsRow("choose", false), />when you choose<\/button>/);
-  assert.match(turnsRow("night", false), /Wake one to swap\./);
+  assert.match(turnsRow("night", false), /wake one to swap\./);
   const shared = turnsRow("choose", true);
   assert.doesNotMatch(shared, /<button/);
   assert.match(shared, /<span class="turnsro">when you choose<\/span>/);

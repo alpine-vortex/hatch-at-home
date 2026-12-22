@@ -75,7 +75,7 @@ class HatchPetCardMoment extends HatchPetCardVisit {
         if (m.stage === "baby") break; // hatching says hello
         say(m.stage === "adult"
           ? "all grown up! ♥" // the upbringing is on the status screen, not announced
-          : `i'm a ${m.stage} now!`, 4500, () => {
+          : `I'm a ${m.stage} now!`, 4500, () => {
           this._afterTurn(s, () => {
             this._animate(s, s.pet, "stretch", 1100);
             this._sparkle(s);
@@ -354,7 +354,7 @@ class HatchPetCardMoment extends HatchPetCardVisit {
         break;
       }
       case "bond_favourite":
-        if (!sharedScreen()) line(pick(["our favourite game! ♥", "i love playing this with you ♥"]), 4500, null, { perk: true });
+        if (!sharedScreen()) line(pick(["our favourite game! ♥", "I love playing this with you ♥"]), 4500, null, { perk: true });
         break;
       case "favourite_snack": // at most once a day (the server's); a holiday snack says its own
         if (!seasonNow(this._config)?.snack) {

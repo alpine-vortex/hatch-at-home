@@ -109,7 +109,7 @@ test("cozyRoomLightState derives fire, window, candle, wash and combo from room 
       wash: "tv",
       windDown: false,
       combo: "moon-hearth",
-      comboLine: "Moonbeam & fireside~",
+      comboLine: "Moonlight by the fireside.",
     },
   );
   assert.deepEqual(

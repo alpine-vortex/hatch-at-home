@@ -106,7 +106,7 @@ download, restart. HACS replaces the folder you copied.
   five seconds, silently. It shows once per browser, and again only after an update
   that asks for it. Reduced motion skips the fill.
 - The screen shows the pet, its scene and a speech bubble. The bubble says what's on
-  its mind, or why it refused something ("i'm full!").
+  its mind, or why it refused something ("I'm full!").
 - **Play** offers three short games, boards and activities for your world. It opens a picker that starts on the
   last game you picked. **Left or right:**
   the pet hides on one side and you guess with the arrows; a win cheers it up more than
@@ -410,7 +410,7 @@ download, restart. HACS replaces the folder you copied.
   hangs across the scene and its party hat is the costume, often with a burst of
   confetti; a red lantern, sparklers or a bell sits by the pet and glows at night;
   little lights drift across the night sky; snacks are sweet buns; and on 1 January the
-  first visit gets "happy new year!! ★" and a little treat.
+  first visit gets "happy New Year!! ★" and a little treat.
   **Spring** runs from 20 March to 20 May: a blossom garland, petals drifting down, a
   blossom lantern, a birdhouse or a watering can by the pet, blossom in the corner (both
   corners of the Terrarium), berries by the door in Hearth, butterflies by day, and a
@@ -513,7 +513,7 @@ up to four parts, in this order:
   younger and older readers.
 - Every tap answers straight away: the button sinks, a ring pops out, the pet perks up
   and phones give a tiny vibration. Then the real reaction follows (a food bowl, a
-  sparkle, or a refusal like "i'm full!"). If HA rejects the press, the button goes dull for a moment
+  sparkle, or a refusal like "I'm full!"). If HA rejects the press, the button goes dull for a moment
   and the pet says so.
 - **Care scenes.** Every care gets a reaction from the pet, not only a prop. Five play
   as a short scene that starts at your tap: *medicine* (it sniffs the pill, or doesn't,
@@ -526,7 +526,7 @@ up to four parts, in this order:
   hop and a sparkle) and the *lights* button, which tucks the pet in (it yawns, lies
   down, a blanket falls over it and the screen dims in steps) or, when it's asleep,
   wakes it (the screen brightens, the blanket comes off and it stretches). The scene
-  waits for Home Assistant's answer; if the pet refuses ("i'm full!") it pushes the
+  waits for Home Assistant's answer; if the pet refuses ("I'm full!") it pushes the
   bowl or blanket away, and if the call fails the scene just ends. A tap on the screen
   skips a medicine or clean scene. The blanket stays on a pet that is asleep with the
   lights out, even when the card is opened. The other buttons are shorter: scold (a flinch and
@@ -834,7 +834,7 @@ is loaded (a disabled pet's stays in its save until that pet is loaded again and
 pick has aged out). Your bond with each pet, its photos and its nickname
 for you stay. So does whether you get notifications: turn "notify me" off for that.
 So does a "forget my birthday": the pets still won't ask for it. So does your answer to
-"can i remember what you tell me?", yes or not now: the pets still won't ask whether to remember (your
+"can I remember what you tell me?", yes or not now: the pets still won't ask whether to remember (your
 memory itself goes). Messages already sent to your
 phone, and switch changes, stay in Home Assistant's history until it clears them.
 The pets start fresh with you, and they note again when you next come home. To
@@ -866,7 +866,7 @@ Tags are kept until you forget them, at most 120 (the oldest go first), and go w
 rest of memory. "work thing" and "something else" are never said back.
 
 Once you and a pet are close (bond level 4), it asks once, on your own screen and only
-where its option allows it: "can i remember what you tell me?". "yes" turns memory on,
+where its option allows it: "can I remember what you tell me?". "yes" turns memory on,
 as the settings row does; "not now" is kept as your answer. Either way no pet asks
 again, and the settings row still works. It isn't asked while baby talk is on.
 
@@ -992,7 +992,7 @@ and its misses as they were until it wakes. While it rests:
 
 Care still counts: a lot of play spends energy, so a pet may wake below a call
 level and ask at once, as it would anyway. A sick pet, or one with an old poop, asks
-about that on waking. Otherwise waking ("good stretch! i'm back ♪") brings no calls
+about that on waking. Otherwise waking ("good stretch! I'm back ♪") brings no calls
 for hours. Resting wins over the sitter: its needs are held, so the sitter has
 nothing to do, and resting carries on when someone comes home. Every pet may rest at once with take turns off (a holiday automation can flip
 the switches); nothing wakes it by itself, unless take turns is on (below). An egg can't rest, because it would never
@@ -1002,7 +1002,7 @@ The first time you pick which pet your card opens on, and you have other pets th
 can rest, the settings sheet asks whether to rest them. "rest them" switches resting
 on for the other pets on that card; "not now" leaves them as they are. It asks until
 you answer, then not again ("Forget my data" starts it fresh). Resting pets won't
-get any hungrier and don't grow up until they're back, and anyone can wake one from
+get hungrier or grow up, and anyone can wake one from
 its own settings.
 
 #### Taking turns
@@ -1080,7 +1080,7 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
     Not for an egg, a pet that is busy, or with reduced motion on.
 
   Its phone notifications come from the pet itself: its name is the title and
-  the words are its own, as on the card ("my tummy's rumbling!"). A baby or child
+  the words are its own, as on the card ("{sound}! my tummy's rumbling!"). A baby or child
   talks simply, with its kind's sound and food ("squeak! hungry!", "clams?
   clams!"); a teen or adult says its personality's line on about half the days
   ("a little clams, if you would ♪"). Tapping one opens the card on that pet,
@@ -1225,8 +1225,9 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
   only, like personality: it never changes a stat, a call or a care result. The status
   screen shows a one-line field note for the pet's own kind ("livelier at dusk · frisky
   in snow · pokes about"), at every stage except the egg. A teen or adult moves about
-  in its habit's way and says an action line of its habit now and then (a solitary pet
-  "peeks first" at a visitor), and its sunset and good-morning lines suit its time of
+  in its habit's way. Now and then it says an action line only its species has (a ball
+  python "*coils up neatly*") or one of its habit (a solitary pet "peeks first" at a
+  visitor), and its sunset and good-morning lines suit its time of
   day. When its sky is up in the house, a teen or adult that isn't resting reacts once
   a day with a short action line ("*listens to the pitter patter*") and a perk, or a
   settle for a slow one. Assist's status answer passes the same note along as

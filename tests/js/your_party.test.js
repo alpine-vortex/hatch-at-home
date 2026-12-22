@@ -44,8 +44,8 @@ test("the copy is the plan's, and the name goes in or the line goes without", ()
   vm.runInContext(`${grab(/\nconst PARTY_YOURS = \[[\s\S]*?\];\n/)}${grab(/\nfunction yourPartyLine\([\s\S]*?\n\}\n/)}this.api = { PARTY_YOURS, yourPartyLine };`, ctx);
   const { yourPartyLine } = ctx.api;
   assert.deepStrictEqual([...ctx.api.PARTY_YOURS], ["best day of the year! it's {n}'s birthday!", "make a wish, {n}! ♥",
-    "i saved you the biggest slice ♪", "party party party!! ♪", "you're the best, {n} ♥",
-    "this is the best party ever! ♪", "i can't stop hopping!! ♪", "one more slice? ♥"]);
+    "I saved you the biggest slice ♪", "party party party!! ♪", "you're the best, {n} ♥",
+    "this is the best party ever! ♪", "I can't stop hopping!! ♪", "one more slice? ♥"]);
   assert.strictEqual(yourPartyLine("make a wish, {n}! ♥", "Bee"), "make a wish, Bee! ♥");
   assert.strictEqual(yourPartyLine("best day of the year! it's {n}'s birthday!", "Bee"), "best day of the year! it's Bee's birthday!");
   for (const l of ctx.api.PARTY_YOURS) assert.ok(!/\{n\}/.test(yourPartyLine(l, "")), l);
@@ -83,7 +83,7 @@ test("4.1: the cake is a button that blows the candles out, once a day, with the
   assert.match(blow, /_patLean\(s, "l"/);
   assert.match(blow, /_confetti\(s\)[\s\S]*_chirp\(s, "candles"\)[\s\S]*PARTY_WISH, 4500/);
   assert.match(src, /const PARTY_WISH_ASK = "make a wish, \{n\}! \.\.\. ok, blow! ♪";/);
-  assert.match(src, /const PARTY_WISH = "yay!! i won't tell anyone your wish ♥";/);
+  assert.match(src, /const PARTY_WISH = "yay!! I won't tell anyone your wish ♥";/);
   assert.match(method("_cakeSpent"), /party_cake_lit[\s\S]*party_cake_out/);
 });
 

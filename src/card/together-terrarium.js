@@ -55,7 +55,7 @@ const TerrariumPlay = (({turn,side,done,miss}) => ({
       const target = (r.layout^r.pose)*2;
       return turn("Tilt toward the missing edge.","Left|Right",i=>{
         const tilt=Math.max(0,Math.min(2,r.tilt+(i?1:-1)));
-        return tilt===target ? {tilt,phase:"swap"} : miss("The outlines don’t meet.",{tilt});
+        return tilt===target ? {tilt,phase:"swap"} : miss("The outlines don't meet.",{tilt});
       });
     },
   },

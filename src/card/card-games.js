@@ -99,10 +99,10 @@ class HatchPetCardGames extends HatchPetCardCare {
       });
       if (current() && !this._owned(s)) {
         this._write(s, result === "ok" ? "thanks for staying ♥" :
-          "my care call has changed", 3500);
+          "I need something else now", 3500);
       }
     } catch {
-      if (current() && !this._owned(s)) this._write(s, "try Play again?", 3500);
+      if (current() && !this._owned(s)) this._write(s, "hmm, that didn't work. tap Play again", 3500);
     } finally {
       if (s.comfortPending === attempt) s.comfortPending = null;
     }
@@ -545,7 +545,7 @@ class HatchPetCardGames extends HatchPetCardCare {
         return;
       }
       this._pickerAvailability(s);
-      this._write(s, "need 15 energy. practice is free!");
+      this._write(s, "games need 15 energy. practice is free!");
       return;
     }
     try {
@@ -599,7 +599,7 @@ class HatchPetCardGames extends HatchPetCardCare {
       this._modeButtons(s)[info.basket ? 0 : 3].focus({ preventScroll: true });
       return;
     } else if (kind === "left_right") {
-      this._write(s, (g.prompt = "left or right? guess where i'll go!"));
+      this._write(s, (g.prompt = "left or right? guess where I'll go!"));
     } else {
       // Higher or Lower shows its number before the next guess.
       this._showNumber(s, info.number);
@@ -641,7 +641,7 @@ class HatchPetCardGames extends HatchPetCardCare {
   async _playCall(s, data) {
     const id = s.ids?.["sensor.mood"];
     if (!id) {
-      this._endGame(s, "waiting for my mood sensor");
+      this._endGame(s, "not ready yet. try again soon");
       return null;
     }
     const game = s.game;
@@ -659,7 +659,7 @@ class HatchPetCardGames extends HatchPetCardCare {
     game.finished = !!info?.done;
     if (info?.result === "conflict") {
       if (data.game === "dig" && info.yours) this._digAdopt(s, game, info);
-      else this._endGame(s, "game changed on another screen");
+      else this._endGame(s, "another screen changed this game");
       return null;
     }
     if (!info || info.result !== "ok") {
@@ -703,19 +703,19 @@ class HatchPetCardGames extends HatchPetCardCare {
     const slots = mode.slots.slice();
     slots[1] = {
       icon: "icon_mode_special", cap: "near", keys: ["n"],
-      aria: "Also predict a change of one or two. Same score either way",
+      aria: "Also guess that the next number is 1 or 2 away. Same score either way",
       enabled: () => !g.busy, on: () => !!g.near,
       act: () => {
         g.near = !g.near;
         g.tap = (g.tap || 0) + 1;
         g.lastAt = Date.now();
         this._modeSync(s);
-        g.prompt = g.near ? "1 or 2 away! higher or lower?" : "higher or lower?";
+        g.prompt = g.near ? "1 or 2 away, then! higher or lower?" : "higher or lower?";
         this._write(s, g.prompt, 60000);
       },
     };
     this._modeEnter(s, { ...mode, slots });
-    g.prompt = "higher or lower? near bets on 1 or 2 away";
+    g.prompt = "higher or lower? tap near if it's 1 or 2 away";
     return true;
   }
 
@@ -760,7 +760,7 @@ class HatchPetCardGames extends HatchPetCardCare {
         : info.correct ? (g.near ? `right direction! ${info.number}` : `yes! ${info.number}`) : `nope, ${info.number}!`);
     } else {
       s.pet.classList.add(`go-${info.went}`);
-      this._write(s, info.correct ? "yes! you found me" : `nope, i went ${info.went}!`);
+      this._write(s, info.correct ? "yes! you found me" : `nope, I went ${info.went}!`);
     }
     this._chirp(s, info.correct ? "tap" : "buzz"); // F14
     s.gameScore.textContent = `round ${info.round}/${info.rounds} · ${info.wins} right`;

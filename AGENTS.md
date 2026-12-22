@@ -92,6 +92,27 @@ while nobody watched. Existing player-facing privacy options (keep presence priv
 house words off sensors, remember me) keep working as built. Don't add privacy reviews,
 owner questions or limits beyond these two.
 
+## Voice and wording
+
+Who is talking decides how it reads. These rules win over the copy rules in older plans.
+
+- **The pet** (bubble, phone, questions, dreams): first person, "I" and never "i". Sentences
+  start lowercase; names, holidays and days of the week keep their capital ("happy New Year").
+  Short, warm, never nagging. A teen's or adult's personality (`PERSONA`) sets the tone; a baby's
+  misspellings ("hungy") are meant.
+- **The species** shows in its sound, food and home words, and in action lines (`*coils up
+  neatly*`, `SPECIES_LINES.own`: two or more idle lines per species). A new species needs its own. Say only what
+  that animal does: a line every species shares names no paws, ears, fluff or feet.
+- **Status and settings pages:** lowercase, notes too. The pet is "your pet", never "companion".
+- **Activities and boards** (instructions, buttons, screen-reader labels): plain sentences with a
+  capital. A short line the pet says on a board stays lowercase.
+- **Home Assistant screens** (`strings.json`, services, repairs): plain sentence case, no pet voice.
+- **One wording per message:** "hmm, that didn't work. try again soon", "Not saved yet. Tap Save.",
+  "Another screen saved first.", "medicine first, please", "answer my call first". Reuse these.
+- British spelling, except "cozy". Straight apostrophes.
+
+`tests/js/copy_voice.test.js` holds the "I", spelling and "companion" rules.
+
 ## Art runs stay local
 
 Image-model prompts, request logs, reference sheets and run scripts live only in the

@@ -40,7 +40,7 @@ test("missing mood never strands a game in thinking", async () => {
     slide.ids = {};
     await card._playCall(slide, { game });
     assert.equal(slide.game, null);
-    assert.match(lines[0], /mood/);
+    assert.match(lines[0], /not ready yet/);
     assert.equal(requests.length, 0);
   }
 });
@@ -74,7 +74,7 @@ test("an offline close, finished dig and obsolete reply never promise a save", a
       requests[0].resolve({ response: { result: "ok", ended: true, parked: true } });
     }
     await quit;
-    if (scenario === "offline") assert.match(lines.at(-1), /reopen/);
+    if (scenario === "offline") assert.match(lines.at(-1), /open the game to check/);
     assert.ok(!lines.includes("parked"));
   }
 });

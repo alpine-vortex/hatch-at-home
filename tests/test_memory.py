@@ -945,7 +945,7 @@ GUIDE_STRINGS = (
     "removing a pet",
     '"remember me" in settings',
     # M1b: the ask, the doors, "great".
-    '"can i remember what you tell me?"',
+    '"can I remember what you tell me?"',
     "**What the pets say from memory.**",
     "the card's own check",
     '"great" is kept only while memory is on',
