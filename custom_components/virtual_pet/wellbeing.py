@@ -211,6 +211,51 @@ def _number(
         return None
 
 
+async def _held_at(hass: HomeAssistant, entity_id: str, when: datetime) -> float | None:
+    """The last value the recorder has for the sensor from before `when`."""
+    if "recorder" not in hass.config.components:
+        return None
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+    from homeassistant.components.recorder.history import (  # noqa: PLC0415
+        state_changes_during_period,
+    )
+
+    try:
+        rows = await get_instance(hass).async_add_executor_job(
+            state_changes_during_period,
+            hass,
+            dt_util.as_utc(when - timedelta(days=1)),
+            dt_util.as_utc(when),
+            entity_id,
+            True,
+        )
+    except Exception:  # noqa: BLE001 - as _stats
+        LOGGER.debug("No history for %s", entity_id, exc_info=True)
+        return None
+    for state in reversed(rows.get(entity_id, [])):
+        try:
+            return float(state.state)
+        except ValueError:  # unavailable, unknown
+            continue
+    return None
+
+
+async def _last_night(
+    hass: HomeAssistant, entity_id: str, midnight: datetime
+) -> float | None:
+    """The sleep sensor's value, if it came in since midnight.
+
+    last_reported also moves when a phone sends an old night again, so it
+    can't tell; last_updated moves only with the value or an attribute. A
+    restart writes the restored value as if new, all three times with it, so a
+    value new since midnight must also differ from the one held then. The cost: a
+    night equal to the last one, to the minute, goes unnoticed."""
+    value = _number(hass, entity_id, midnight)
+    if value is None or hass.states.get(entity_id).last_changed < midnight:
+        return value  # nothing new, or the same value with new attributes
+    return None if await _held_at(hass, entity_id, midnight) == value else value
+
+
 async def _counter(
     hass: HomeAssistant, entity_id: str, daily: bool, now: datetime
 ) -> tuple[float | None, float | None, float | None, int]:
@@ -275,9 +320,9 @@ async def read_day(
             (state.attributes.get("unit_of_measurement") if state else None) or "min",
             1 / 60,
         )
-        if (minutes := _number(hass, found[0])) is not None:
-            day.sleep_hours = minutes * factor
         midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        if (minutes := await _last_night(hass, found[0], midnight)) is not None:
+            day.sleep_hours = minutes * factor
         nights = [
             v * factor
             for _, v in await _stats(

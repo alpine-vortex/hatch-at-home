@@ -896,6 +896,7 @@ class PetState:
             repaired = True
         for key, (default, low) in _INTS.items():
             kwargs[key] = _int(kwargs.get(key), default, low)
+        kwargs["treats_waiting"] = min(kwargs["treats_waiting"], R.CHORE_TREATS_WAITING)
         for key in ("sick", "asleep", "napping", "lights_out", "away", "resting"):
             kwargs[key] = kwargs.get(key) is True
         if not isinstance(kwargs.get("lights_before_away"), bool):
@@ -1001,8 +1002,9 @@ class PetState:
         }
         kwargs["hop_day"] = _hop_day(kwargs.get("hop_day"))
         kwargs["crate_day"] = _crate_day(kwargs.get("crate_day"))
+        low, high = R.TEMPERAMENT_RANGE  # trait_progress divides by it
         kwargs["temperament"] = {
-            t: float(f)
+            t: _clamp(float(f), low, high)
             for t, f in _mapping(kwargs.get("temperament")).items()
             if t in TRAITS and _num(f)
         }
@@ -1022,6 +1024,7 @@ class PetState:
         kwargs["bonds"] = bonds_from(kwargs.get("bonds"))
         kwargs["favourites"] = _str_map(kwargs.get("favourites"))
         kwargs["visit"] = _visit(kwargs.get("visit"))
+        kwargs["visit_replay"] = _visit(kwargs.get("visit_replay"))
         kwargs["after_rain"] = _after_rain(kwargs.get("after_rain"))
         kwargs["collection"] = collection_from(kwargs.get("collection"))
         kwargs["basket"] = basket_from(kwargs.get("basket"))
@@ -1626,8 +1629,12 @@ def _sleep(state: PetState, t: float, settings: Settings, events: list[Event]) -
             ):
                 _wake(state, events, "rested", t)
             return
-        if state.wake_at is None:
-            state.wake_at = next_wake(t, settings)
+        # Fixed at bedtime, so a wake time changed in the night is tomorrow's. A
+        # whole morning late, it was set while the clock ran ahead (an RTC before
+        # NTP; shift_times leaves it): this night's own instead.
+        morning = next_wake(t, settings)
+        if state.wake_at is None or state.wake_at - morning > 12 * 3600:
+            state.wake_at = morning
         if t >= state.wake_at:
             _wake(state, events, "morning", t)
         return
@@ -2314,6 +2321,7 @@ def sitter_round(state: PetState, now: float, settings: Settings) -> list[Event]
     did: list[str] = []
     if state.sick:
         state.sick = False
+        state.sick_unannounced = None  # cured first: nothing left to announce
         state.health = _clamp(state.health + R.MEDICINE_HEALTH)
         state.happiness = _clamp(state.happiness + R.MEDICINE_HAPPINESS)
         state.recent_misses = []
@@ -2931,6 +2939,7 @@ def _do_action(
         if not state.sick:
             return "not_sick"
         state.sick = False
+        state.sick_unannounced = None  # cured first: nothing left to announce
         state.health = _clamp(state.health + R.MEDICINE_HEALTH)
         state.happiness = _clamp(state.happiness + R.MEDICINE_HAPPINESS)
         state.recent_misses = []
@@ -3592,8 +3601,16 @@ def _crate_day(value: Any) -> dict[str, Any]:
     return {"day": day, "rounds": out, "neat": neat}
 
 
+def crate_today(state: PetState, today: str) -> str:
+    """Crate push's day: today, or the last paid one if that is ahead. A day
+    that went backwards (a timezone west, a clock set back, a restore) is the
+    same day, as Hop's is (pin_hop_day, Decided 19), so nothing pays twice."""
+    return max(state.crate_day.get("day", today), today)
+
+
 def crate_rounds(state: PetState, today: str) -> dict[str, int]:
-    """The rounds paid today per level (zeros on a new day or none yet)."""
+    """The rounds paid today (crate_today's) per level (zeros on a new day or
+    none yet)."""
     if state.crate_day.get("day") == today:
         return dict(state.crate_day["rounds"])
     return dict.fromkeys(CRATE_LEVELS, 0)

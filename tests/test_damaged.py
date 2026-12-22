@@ -143,6 +143,11 @@ DELETE = object()
         ("crate_day", {"day": "2026-10-26", "rounds": {"easy": "x"}, "neat": False}),
         ("crate_day", {"day": "2026-10-26", "rounds": {"easy": 1000}, "neat": False}),
         ("crate_day", {"day": "2026-10-26", "rounds": {}, "neat": 1}),
+        # Read later than the load: by the card's channel, the traits and a wake.
+        ("visit_replay", "x"),
+        ("visit_replay", {"day": "2026-10-25", "world": "hearth", "id": "owl"}),
+        ("temperament", {"night_owl": 0}),
+        ("treats_waiting", 10**6),
     ],
 )
 async def test_a_damaged_field_never_stops_a_pet_loading(
@@ -159,6 +164,21 @@ async def test_a_damaged_field_never_stops_a_pet_loading(
     await runs(hass, entry, freezer)
     assert hass.states.get("sensor.pip_life_stage").state != "egg"
     assert not welcomed(hass)
+    coordinator = entry.runtime_data
+    model.trait_progress(coordinator.state)
+    model.night_visit_replay(
+        coordinator.state, dt_util.utcnow().timestamp(), coordinator.world
+    )
+
+
+def test_a_damaged_count_or_factor_is_held_to_its_range(now: float) -> None:
+    data = damage(now, "treats_waiting", 10**12)["data"]
+    data["temperament"] = {"night_owl": 0, "social": 1e9, "chatty": 1.2}
+    pet = model.PetState.from_dict(data)
+    assert pet.treats_waiting == R.CHORE_TREATS_WAITING
+    low, high = R.TEMPERAMENT_RANGE
+    assert all(low <= f <= high for f in pet.temperament.values())
+    assert pet.temperament["night_owl"] == low
 
 
 async def test_a_root_that_isnt_a_pet_is_backed_up_and_repaired(
