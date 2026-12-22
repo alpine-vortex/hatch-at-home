@@ -172,8 +172,8 @@ function printTile(rows, paints) {
 // --d-face for the CSS too, or a fixed `ink`; `seen` mixes see-through plastic with
 // the backdrop first. A print's tile is --print-<key>, tiled at the grid's size.
 const PRINT_W = "rgba(255,255,255,.5)";
+// A world's plastic is banded, whatever world wears it: its face is the darkest band a caption sits on.
 const FINISHES = {
-  // A world's plastic is banded, whatever world wears it: the face is the darkest band a caption sits on.
   woodland: { face: () => "#d76a35" }, aqua: { face: () => "#168d9c" }, grove: { face: () => "#4e965c" },
   celestial: { face: () => "#6255bb" }, dune: { face: () => "#c39257" },
   clear: { seen: (c) => c, see: 0.34 }, glitter: {}, glow: { face: (c) => mixHex(c, "#d4f0b4", 0.48) },
