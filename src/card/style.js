@@ -224,7 +224,7 @@ const STYLE = `
   .finish-dune .body > .mould { --grain: linear-gradient(rgba(150,104,52,.32), rgba(150,104,52,.32));
     background: var(--grain) round(10%, var(--px)) round(82%, var(--px)) / var(--sq) var(--sq) no-repeat,
       var(--grain) round(90%, var(--px)) round(70%, var(--px)) / var(--sq) var(--sq) no-repeat,
-      linear-gradient(180deg, #ecc88f 0 round(down, 20%, var(--px)), var(--d-shell) 0 round(down, 74%, var(--px)),
+      linear-gradient(180deg, #ecc88f 0 round(down, 20%, var(--px)), var(--d-shell) 0 round(down, 70%, var(--px)),
         #cc9d62 0 round(down, 88%, var(--px)), #c39257 0); }
   }
   .finish-dune .toy .cap { background: #fbefd0; }
@@ -1988,6 +1988,19 @@ const STYLE = `
   .porthole .screen:has(> .askday.nopet) .bubble { top: 4%; left: 7%; }
   .screen .askday.nopet { bottom: 2%; } /* the chips and the bubble share the whole height */
   .porthole .screen .askday.nopet { bottom: 2%; }
+  /* Two rows of chips and a question in small print, where three rows would cover it: the seven days
+     four and three, the birthday's month and ok over its day and skip. */
+  .screen .askday.tight { gap: 3px; }
+  .screen .askday.tight button, .compact .screen .askday.tight button { min-height: 43px; font-size: 12px;
+    padding: 2px 4px; box-shadow: 0 2px 0 #3a2a1a; }
+  .screen .askday.tight button:active { transform: translateY(2px); box-shadow: none; }
+  .screen .askday.tight.wide button, .compact .screen .askday.tight.wide button {
+    flex: 0 0 calc((100% - 9px) / 4); min-width: 0; box-sizing: border-box; }
+  .compact .screen .askday.tight.wide button { padding: 2px 0; font-size: 11px; }
+  .screen .askday.tight.bdaybox { display: grid; grid: repeat(2, 43px) / auto-flow auto; }
+  .screen .askday.tight.bdaybox .stepper { box-shadow: 0 2px 0 #3a2a1a; box-sizing: border-box; justify-content: space-between; }
+  .screen .askday.tight.bdaybox .stepper button.stepb { min-height: 39px; padding: 0; box-shadow: none; font-size: 20px; }
+  .screen:has(> .askday.tight.nopet) .bubble { padding: 0 6px 0 34px; min-height: 22px; font-size: 11px; line-height: 1.05; }
   .screen:has(> .askday.nopet) .bubble::before { content: ""; position: absolute; left: 4px; top: 50%;
     width: 28px; height: 28px; margin-top: -14px; image-rendering: pixelated;
     background: var(--say-img, none) var(--say-at, 0 0) / var(--say-size, 75px) var(--say-size, 75px) no-repeat; }

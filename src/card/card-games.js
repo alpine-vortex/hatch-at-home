@@ -32,6 +32,7 @@ class HatchPetCardGames extends HatchPetCardCare {
     if (this._canComfortPlay(s)) {
       return this._comfortPlay(s, comfort);
     }
+    if (s.scene) this._sceneEnd(s); // a care scene leaves no bowl or crumbs behind the picker
     s.screen.querySelector(".flair")?.remove();
     // A beat before the picker (care reactions, ship A): the ball drops in from the pad, the pet
     // perks at it, 600 ms. The picker does not wait: it opens now and the beat plays over its fade.

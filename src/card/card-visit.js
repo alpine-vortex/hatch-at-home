@@ -591,12 +591,14 @@ class HatchPetCardVisit extends HatchPetCardLooks {
   // While it asks, the pet steps back (F8): up so its feet stand on the chips' top, smaller to fit
   // under the bubble, or, when the bubble and the chips leave no room, beside the bubble. Measured
   // once the chips and the line are on show; the CSS (--ask-dx/dy/f) does the move, in 2 steps.
-  _askPlace(s, box) {
+  // Chips that would still cover the question are packed into two rows (`tight`) and placed again.
+  _askPlace(s, box, tight = false) {
     const scr = s.screen;
     const pet = s.pet;
     if (!pet || pet.offsetParent !== scr || !scr.clientHeight) return;
     scr.style.removeProperty("--ask-bw");
     box.classList.remove("nopet");
+    box.classList.toggle("tight", tight);
     const k = Number(pet.style.scale) || 1;
     const W = scr.clientWidth;
     const petH = pet.offsetHeight * k;
@@ -624,6 +626,10 @@ class HatchPetCardVisit extends HatchPetCardLooks {
           scr.style.setProperty("--ask-bw", room(W - inset));
           this._headCrop(s, bubble, 14, 3);
           dx = 0;
+          if (!tight && bubble.offsetTop + bubble.offsetHeight > box.offsetTop) {
+            this._askPlace(s, box, true);
+            return;
+          }
         }
       }
     }

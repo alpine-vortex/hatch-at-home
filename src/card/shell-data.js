@@ -173,8 +173,10 @@ function printTile(rows, paints) {
 // the backdrop first. A print's tile is --print-<key>, tiled at the grid's size.
 const PRINT_W = "rgba(255,255,255,.5)";
 const FINISHES = {
-  woodland: {}, aqua: {}, grove: {}, celestial: {}, dune: {},
-  clear: { seen: (c) => c, see: 0.34 }, glitter: {}, glow: {},
+  // A world's plastic is banded, whatever world wears it: the face is the darkest band a caption sits on.
+  woodland: { face: () => "#d76a35" }, aqua: { face: () => "#168d9c" }, grove: { face: () => "#4e965c" },
+  celestial: { face: () => "#6255bb" }, dune: { face: () => "#c39257" },
+  clear: { seen: (c) => c, see: 0.34 }, glitter: {}, glow: { face: (c) => mixHex(c, "#d4f0b4", 0.48) },
   speckle: { face: (c) => mixHex(c, "#fff4e2", 0.62),
     tile: [["......d.......", ".........w....", "..w...........", "...........d..", "....d.........",
       "..........w...", "w.............", "......w....d..", "..d...........", "..........w..."],
