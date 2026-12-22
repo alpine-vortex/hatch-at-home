@@ -10,3 +10,10 @@ home-assistant-intents==2026.10.6
 # HA's test fixtures patch it, and nothing else holds it back: 10.0.0 broke every test. Keep in
 # step with HA's bluetooth manifest.
 habluetooth==7.1.2
+# What the real mobile_app integration imports, for the phone tests; keep in step with HA's
+# package_constraints.txt.
+ha-ffmpeg==3.2.2
+mutagen==1.48.1
+pymicro-vad==1.0.1
+pyspeex-noise==1.0.2
+PyTurboJPEG==1.8.3
