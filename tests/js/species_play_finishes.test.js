@@ -8,11 +8,12 @@ const root = path.resolve(__dirname, "../..");
 const frontend = path.join(root, "custom_components/virtual_pet/frontend");
 const parts = require("./card-source").split("\nconst TOGETHER_STYLE = ")[0];
 const sources = parts.slice(parts.indexOf("const PlayCatalog"));
+const page = {hidden:false, createElement: tag => new SceneNode(tag), createElementNS: (_, tag) => new SceneNode(tag)};
 const {TogetherScenes, TogetherEngine, WoodlandRules} = new Function(
   "BASE", "VERSION", "Image", "document", "spriteSrc", "calm", "crypto",
   sources + "\nreturn {TogetherScenes, TogetherEngine, WoodlandRules};",
 )("", "test", class extends SceneNode { constructor() { super("img"); } },
-  {createElement: tag => new SceneNode(tag), createElementNS: (_, tag) => new SceneNode(tag)},
+  page,
   (id, frame) => "/sprites/" + id + "/" + frame + ".png", () => true, webcrypto);
 
 function SceneNode(tag) {
@@ -36,6 +37,11 @@ SceneNode.prototype.replaceChildren = function (...nodes) {
   this.children = [];
   this.append(...nodes);
 };
+SceneNode.prototype.prepend = function (node) { this.children.unshift(node); };
+SceneNode.prototype.remove = function () {
+  if (this.parentElement) this.parentElement.children = this.parentElement.children.filter(node => node !== this);
+};
+SceneNode.prototype.isConnected = true;
 SceneNode.prototype.setAttribute = function (key, value) { this.attrs[key] = value; };
 SceneNode.prototype.querySelector = function (selector) {
   const match = selector[0] === "."
@@ -123,7 +129,7 @@ function solution(id, route, layout) {
   throw Error("No solution for " + id + " route " + route);
 }
 
-function mount(id, saved, send) {
+function mount(id, saved, send, options = {}) {
   const species = require(path.join(frontend, "sprites", id, "species.json"));
   const screen = new SceneNode("div");
   const panel = new SceneNode("section");
@@ -137,9 +143,10 @@ function mount(id, saved, send) {
     habitatHome:{spots:[{}, {id:"fixture-furnishing"}]},
   };
   const card = {
-    isConnected:true,
+    isConnected:true, timers:[],
     _activityReady:() => true, _owned:() => false, _patOn:() => true, _freeBody:() => true, _questionOn:() => false,
-    _drain:() => {}, _stop:() => {}, _later:(_s, _ms, fn, options) => {
+    _drain:() => {}, _stop:() => {}, _later:(_s, ms, fn, options) => {
+      card.timers.push({ms, ...options});
       if (options.key) return;
       card.onTossEnd = fn;
     },
@@ -159,7 +166,7 @@ function mount(id, saved, send) {
       }
     },
   };
-  const play = TogetherScenes.create(card, slide, id, {send, start:() => {}, message:() => {}});
+  const play = TogetherScenes.create(card, slide, id, {send, start:() => {}, message:() => {}, ...options});
   const slots = () => slide.activity.buttons();
   const move = key => slots().find(slot => slot?.keys.includes(key)).act();
   const leave = () => {
@@ -305,4 +312,55 @@ test("conflict keeps the local result visible and recalls the other screen's sav
   const shelf = play.layer.querySelector(".resting-keepsake");
   assert.equal(shelf.dataset.route, 1);
   assert.equal(shelf.dataset.stage, 3);
+});
+
+// docs/audit-2026-12-21.md row 14.
+test("only a finish that is saving or can be saved outlives a hidden tab, with its timers", async () => {
+  const replies = [null, {result:"ok", ...progress(2, 0)}];
+  const {play, card, move} = mount("gecko", progress(1, 1), async () => replies.shift());
+  try {
+    page.hidden = true;
+    assert.equal(play.keeps(), false);
+    assert.equal(play.available(), false);
+    page.hidden = false;
+    play.join();
+    assert.equal(play.keeps(), false, "an unfinished round");
+    solution("gecko", 0, 0).forEach(move);
+    page.hidden = true;
+    assert.equal(play.status, "saving");
+    assert.ok(play.keeps() && play.available());
+    assert.equal(card.timers.find(timer => timer.key === "woodland.save").hidden, "keep");
+    await new Promise(setImmediate);
+    assert.equal(play.status, "retry");
+    assert.ok(play.keeps() && play.available());
+    move("t");
+    assert.equal(play.round.phase, "toss");
+    assert.ok(play.keeps(), "a toss is still the finish");
+    assert.equal(card.timers.find(timer => timer.ms === 1300).hidden, "keep");
+    card.onTossEnd();
+    move("y");
+    await new Promise(setImmediate);
+    assert.equal(play.status, "saved");
+    assert.equal(play.keeps(), false);
+    assert.equal(play.available(), false);
+  } finally { page.hidden = false; }
+});
+
+// Row 16: a tap on Join while the pet is busy says why, and the next one starts.
+test("Join says to wait during a pet move instead of doing nothing", () => {
+  const {play, card} = mount("gecko", progress(0, 0), async () => null, {warm:true, date:() => "2026-12-21"});
+  const said = [];
+  let busy = "Give me a moment.";
+  card._togetherWait = (_s, asked) => { assert.equal(asked, play); return busy; };
+  card._write = (_s, line) => said.push(line);
+  assert.equal(play.visit(), true);
+  const join = play.offerButton;
+  assert.equal(join.textContent, "Join");
+  join.onclick({stopPropagation() {}});
+  assert.deepEqual(said, [busy]);
+  assert.equal(play.round, undefined);
+  busy = "";
+  join.onclick({stopPropagation() {}});
+  assert.equal(play.round.phase, "choose");
+  assert.equal(said.length, 1);
 });

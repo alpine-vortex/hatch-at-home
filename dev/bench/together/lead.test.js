@@ -120,6 +120,7 @@ for (const layout of [0, 1]) for (const route of [0, 1]) {
       const one = R.step(r, "abx"[first]);
       assert.equal(one.phase, "edit");
       assert.equal(one.lit[first], one.pattern[first], "the fixed end matches");
+      assert.equal(one.fixed, 1 << first, "only the fixed end has its tick");
       assert.notEqual(one.lit[2 - first], one.pattern[2 - first]);
       assert.ok(R.step(one, "abx"[first]).miss, "an already matched end is refused");
       const end = R.step(one, "abx"[2 - first]);
