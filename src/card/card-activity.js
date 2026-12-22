@@ -336,9 +336,9 @@ class HatchPetCardActivity extends HatchPetCardLink {
     activity.close?.(reason, s);
     this._activityAffordances(s);
     if (focused && s === this._slides?.[this._index] && reason !== "slide") {
-      const from = activity.from;
-      (from?.isConnected && !from.hidden && !from.disabled ? from : s.buttons.play)
-        ?.focus({ preventScroll: true });
+      // Play may still be off (the eight get their care state back after this): then the status button.
+      [activity.from, s.buttons.play, this._card?.querySelector(".statusbtn")]
+        .find((b) => b?.isConnected && !b.hidden && !b.disabled)?.focus({ preventScroll: true });
     }
   }
 
