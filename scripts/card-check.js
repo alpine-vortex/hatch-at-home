@@ -6851,11 +6851,13 @@ async function main() {
     s.openingDue = null; // a slot's opening (daily-variety 2) is its own; this checks the usual first move
     s.firstMoveAt = Date.now() - 1;
     el._write(s, "a line on show", 5000);
+    // The trait is handed over: a pet update since the check above replaces the injected ones.
+    const real = el._flair;
+    el._flair = (slide) => real.call(el, slide, "fireside");
     el._firstMove(s);
     const out = { planned, flair: !!s.screen.querySelector(".flair"), done: s.firstMoveAt === 0, said: s.bubble.textContent };
     s.screen.querySelector(".flair")?.remove();
     Object.assign(s, { flairUntil: 0, sayUntil: 0 });
-    const real = el._flair;
     el._flair = () => [];
     s.firstMoveAt = Date.now() - 1;
     el._firstMove(s);

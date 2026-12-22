@@ -797,7 +797,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
       s.ids = devices[i];
       this._subscribe(s); // its private channel (once: a no-op after that)
       const stage = this._state(s, "sensor.life_stage");
-      s.reloading = stageGone(this._hass.states, s.ids["sensor.life_stage"]); // reloading or restarting: no attributes (UX fix 4, F1)
+      s.reloading = GONE_STATES.has(stage?.state) || !!s.ids["sensor.life_stage"] && !stage; // reloading or restarting: no attributes (UX fix 4, F1)
       // A state with no world keeps the slide's last one (a reload must not move the pet home).
       s.worldKey = worlds[stage?.attributes.world] ? stage.attributes.world : (s.worldKey || Object.keys(worlds)[0]);
       s.world = worlds[s.worldKey];
