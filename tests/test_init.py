@@ -1323,8 +1323,8 @@ async def test_a_parked_berry_dig_is_the_person_who_parked_it(
     hass_storage[STORE_KEY] = hatched_pet(now, happiness=50.0, energy=90.0)
     await setup(hass)
     coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
-    ann = await hass.auth.async_create_user("Ann")
-    bob = await hass.auth.async_create_user("Bob")
+    ann = await hass.auth.async_create_user("Ann", group_ids=["system-users"])
+    bob = await hass.auth.async_create_user("Bob", group_ids=["system-users"])
 
     async def as_(user, **data: Any) -> dict[str, Any]:
         return await game(hass, user=user, game="dig", **data)

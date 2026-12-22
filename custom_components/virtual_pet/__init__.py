@@ -11,6 +11,11 @@ from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
 from homeassistant.components import persistent_notification, websocket_api
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
+from homeassistant.config_entries import (
+    SIGNAL_CONFIG_ENTRY_CHANGED,
+    ConfigEntry,
+    ConfigEntryChange,
+)
 from homeassistant.const import ATTR_ENTITY_ID, Platform
 from homeassistant.core import (
     Event,
@@ -20,12 +25,17 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import (
+    ServiceValidationError,
+    Unauthorized,
+    UnknownUser,
+)
 from homeassistant.helpers import (
     config_validation as cv,
     entity_registry as er,
     issue_registry as ir,
 )
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
@@ -367,6 +377,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     shells.register(hass)
     tasting.register(hass)
 
+    @callback
+    def phone_changed(_change: ConfigEntryChange, entry: ConfigEntry) -> None:
+        """A phone renamed, removed or turned off: its repair may be over."""
+        if entry.domain == "mobile_app":
+            notify.shared_name_over(hass)
+
+    async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, phone_changed)
+
     async def fast_forward(call: ServiceCall) -> ServiceResponse:
         entries: list[PetConfigEntry] = hass.config_entries.async_loaded_entries(DOMAIN)
         if entry_id := call.data.get(ATTR_CONFIG_ENTRY_ID):
@@ -514,6 +532,25 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             )
         return entry.runtime_data
 
+    async def playing(call: ServiceCall) -> PetCoordinator:
+        """The call's pet, for a login that may press its play button. Home
+        Assistant checks no entity permission for our own services. A call with
+        no user (an automation) isn't asked."""
+        pet = pet_of(call)
+        if (user_id := call.context.user_id) is None:
+            return pet
+        user = await hass.auth.async_get_user(user_id)
+        if user is None:
+            raise UnknownUser(context=call.context, permission=POLICY_CONTROL)
+        button = er.async_get(hass).async_get_entity_id(
+            "button", DOMAIN, f"{pet.pet_id}_play"
+        )
+        if not button or not user.permissions.check_entity(button, POLICY_CONTROL):
+            raise Unauthorized(
+                context=call.context, entity_id=button, permission=POLICY_CONTROL
+            )
+        return pet
+
     async def notify_me(call: ServiceCall) -> None:
         # Anyone signed in may opt themselves in or out; nobody else.
         user_id = call.context.user_id
@@ -553,12 +590,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await pet_of(call).async_set_shell(call.data[ATTR_FINISH])
 
     async def play_game(call: ServiceCall) -> ServiceResponse:
+        pet = await playing(call)
         kind = call.data[ATTR_GAME]
         guess = call.data.get(ATTR_GUESS)
         # Missing receipts from old cards fail closed, including on Left or Right.
         expected = (call.data.get("session", ""), call.data.get("revision", -1))
         if call.data[ATTR_END]:
-            return await pet_of(call).async_end_game(
+            return await pet.async_end_game(
                 kind, call.context, call.data["shared"], expected
             )
         if guess is not None and guess not in GAMES[kind]:
@@ -570,11 +608,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                     "guesses": " or ".join(GAMES[kind]),
                 },
             )
-        return await pet_of(call).async_play_game(
+        return await pet.async_play_game(
             guess, call.context, kind, call.data["shared"], expected
         )
 
     async def hop(call: ServiceCall) -> ServiceResponse:
+        # A settle pays and a paid round's hint spends its neat find, so both need
+        # what play_game does. A board only shows (it pins the day's, the same for
+        # everyone), and practice changes nothing.
         if call.data["game"] == "crate-push":
             if call.data["practice"]:
                 if call.data[ATTR_ACTION] == "hint":
@@ -585,7 +626,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                     )
                 return await pet_of(call).async_crate_practice_board(call.data["round"])
             if call.data[ATTR_ACTION] == "settle":
-                return await pet_of(call).async_crate_push_settle(
+                return await (await playing(call)).async_crate_push_settle(
                     call.data["level"],
                     call.data.get("round"),
                     call.data.get("id", ""),
@@ -593,7 +634,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                     call.context,
                 )
             if call.data[ATTR_ACTION] == "hint":
-                return await pet_of(call).async_crate_push_hint(
+                return await (await playing(call)).async_crate_push_hint(
                     call.data["level"],
                     call.data.get("round"),
                     call.data.get("id", ""),
@@ -605,7 +646,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         if call.data[ATTR_ACTION] == "settle":
             # A settle with no id or no moves is answered, not raised: no id
             # matches no board (board_changed), no moves is illegal at 0.
-            return await pet_of(call).async_hop_settle(
+            return await (await playing(call)).async_hop_settle(
                 call.data.get("id", ""),
                 call.data.get("moves", ""),
                 call.context,

@@ -158,8 +158,8 @@
         "data_description": {
           "heating": "A thermostat, switch or toggle that is on when the heating is. A thermostat counts while it is heating (or set to heat and below its target). Pick the one for the pet's room: many homes run the heating when nobody is cold.",
           "cooling": "A fan, thermostat, switch or toggle that is on when the room is being cooled. A thermostat counts while it is cooling or running its fan.",
-          "notice_robot": "Every vacuum in the house counts. One added later is noticed once these settings are saved again.",
-          "notice_doorbell": "Every doorbell in the house counts. One added later is noticed once these settings are saved again.",
+          "notice_robot": "Every vacuum in the house counts. One added later is noticed once the integration is reloaded (Settings → Devices & services → Hatch at Home → ⋮ → Reload).",
+          "notice_doorbell": "Every doorbell in the house counts. One added later is noticed once the integration is reloaded (Settings → Devices & services → Hatch at Home → ⋮ → Reload).",
           "appliances": "Machines that finish a cycle. A switch or sensor that reports power, a sensor that says running and finished, or a binary sensor that is on while it runs. When one finishes the pet says so, once.",
           "appliance_watts": "For power readings: at or below this many watts means the machine is not running. A cycle is seen after 10 minutes running, and over after about 3 minutes idle.",
           "chores": "To-do lists. Each item someone ticks off earns the pet a treat (up to 5 a day); it waits if the pet is asleep."
@@ -611,6 +611,10 @@
     "save_damaged_missing": {
       "title": "{pet}'s save file was damaged",
       "description": "{pet}'s save file is missing, so {pet} started again as an egg. No copy of the old file was left to restore."
+    },
+    "phones_share_name": {
+      "title": "Two people's phones have the same name",
+      "description": "More than one person here has a phone called {phones}. Home Assistant can send to only one of them, so the pets held back a message rather than risk sending it to somebody else's phone. Rename one of the phones: in the Home Assistant app on that phone, open the app's settings and change the device name. Messages go to both phones after that."
     },
     "people_damaged": {
       "title": "The pets' memories of people were damaged",
