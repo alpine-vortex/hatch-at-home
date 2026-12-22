@@ -108,6 +108,8 @@ class HatchPetCardBuild extends HatchPetCardBase {
       this._tapped(e.currentTarget);
       this._go(this._index + 1);
     });
+    // Escape also leaves a status opened by its chip or a tap, with the focus still outside it.
+    this._card.addEventListener("keydown", (e) => this._statusEscape(this._slides?.[this._index], e));
     let startX = null;
     let startY = 0;
     this._viewport.addEventListener("pointerdown", (e) => {
@@ -203,6 +205,30 @@ class HatchPetCardBuild extends HatchPetCardBase {
     wait.textContent = "Loading pet…";
     s.el.append(wait);
     s.wait = wait;
+  }
+
+  // Escape steps back one page, like the back link (UX fix 2, F4): a sheet or picker to
+  // where it came from, every world and finds to the journal, the journal to the status,
+  // and the status closes with focus on its chip. The status hears it first, then the card
+  // (the focus may still be on the chip or the screen that opened it).
+  _statusEscape(s, e) {
+    if (e.key !== "Escape" || e.defaultPrevented || !s?.screen?.classList.contains("show-status")) return;
+    e.preventDefault();
+    if (s.laySheet) {
+      s.status.querySelector(".layback")?.click();
+      return;
+    }
+    if (s.nameSheet) { // "keep", whichever control has the focus
+      this._nameKeep(s);
+      return;
+    }
+    const back = s.status.querySelector(".sback");
+    if (back && (s.settings || s.journal || s.finds || s.everyWorld || s.memoryPage)) {
+      back.click(); // back from the picker, the sheet (F8) or a journal page
+      return;
+    }
+    this._toggleStatus(s);
+    this._card.querySelector(".statusbtn")?.focus({ preventScroll: true });
   }
 
   _buildSlide(s = { el: document.createElement("div") }) {
@@ -388,28 +414,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
     s.status.addEventListener("click", (e) => {
       if (s.settings || s.journal || s.finds || s.everyWorld || s.memoryPage || s.nameSheet || s.laySheet) e.stopPropagation();
     });
-    // Escape steps back one page, like the back link (UX fix 2, F4): a sheet or picker to
-    // where it came from, every world and finds to the journal, the journal to the status,
-    // and the status closes with focus on its chip.
-    s.status.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      if (s.laySheet) {
-        s.status.querySelector(".layback")?.click();
-        return;
-      }
-      if (s.nameSheet) { // "keep", whichever control has the focus
-        this._nameKeep(s);
-        return;
-      }
-      const back = s.status.querySelector(".sback");
-      if (back && (s.settings || s.journal || s.finds || s.everyWorld || s.memoryPage)) {
-        back.click(); // back from the picker, the sheet (F8) or a journal page
-        return;
-      }
-      this._toggleStatus(s);
-      this._card.querySelector(".statusbtn")?.focus({ preventScroll: true });
-    });
+    s.status.addEventListener("keydown", (e) => this._statusEscape(s, e));
     q(".gpick").addEventListener("click", (e) => {
       const b = e.target.closest("button[data-game]");
       if (b) {

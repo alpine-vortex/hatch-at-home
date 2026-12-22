@@ -198,9 +198,11 @@ class HatchPetCardSheets extends HatchPetCardStatus {
 
   // Open the sheet, then ask the server for the ready worlds (an admin's command).
   _openAddShell(s) {
-    const sheet = s.addShell = { worlds: null, busy: false, done: null, note: "" };
+    // One still being added is shown as it is, not a fresh list that would add another.
+    const sheet = s.addShell = s.adding || { worlds: null, busy: false, done: null, note: "" };
     this._renderStatus(s, []);
     s.status.scrollTop = 0;
+    if (sheet.worlds) return;
     this._hass.callWS({ type: "virtual_pet/shell_worlds" }).then((reply) => {
       if (s.addShell !== sheet) return; // closed, or opened afresh
       sheet.worlds = Array.isArray(reply?.worlds) ? reply.worlds : [];
@@ -227,24 +229,30 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     const list = sheet.done || !sheet.worlds ? "" : worlds.map((w) => {
       const creatures = (w.creatures || []).join(", ").toLowerCase();
       const sub = `${w.used ? `${C.have} · ` : ""}${creatures}`;
-      return `<button class="bell addworld" data-world="${escape(w.id)}"${off} aria-label="${escape(C.aria(w.name, sub))}">
+      return `<button class="bell addworld" data-world="${escape(w.id)}" data-focus="world-${escape(w.id)}"${off} aria-label="${escape(C.aria(w.name, sub))}">
         <span class="wname">${escape(w.name)}</span><span class="shellnote">${escape(sub)}</span></button>`;
     }).join("");
     const message = sheet.done ? (this._hasPetFilter() ? C.doneFiltered : C.done)(escape(sheet.done)) : sheet.busy ? C.adding : !sheet.worlds ? C.loading : escape(sheet.note || "");
+    // In the band while there is a list, so it is in view from any world; the done line is the page's.
+    const say = `<div class="addmsg" role="status" aria-live="polite">${message}</div>`;
     const html = `
-      <div class="shead"><button class="sback aback" aria-label="back to settings">‹ settings</button></div>
+      <div class="shead"><button class="sback aback" aria-label="back to settings">‹ settings</button>${sheet.done ? "" : say}</div>
       <div class="sec">${C.heading}</div>
-      ${sheet.done ? "" : `<div class="shellnote">${C.help}</div>`}
-      <div class="addmsg" role="status" aria-live="polite">${message}</div>
+      ${sheet.done ? say : `<div class="shellnote">${C.help}</div>`}
       <div class="worldlist">${list}</div>`;
     if (!this._setStatus(s, html)) return;
-    s.status.querySelectorAll(".sec, .shead, .shellnote, .addmsg").forEach((h) => h.addEventListener("click", (e) => e.stopPropagation()));
+    s.status.querySelectorAll(".sec, .shead, .status > .shellnote, .addmsg").forEach((h) => h.addEventListener("click", (e) => e.stopPropagation()));
     s.status.querySelector(".aback").addEventListener("click", (e) => {
       e.stopPropagation();
       this._tapped(e.currentTarget);
       this._closeAddShell(s);
       this._renderStatus(s, this._state(s, "sensor.last_care")?.attributes.log || []);
-      s.status.querySelector(".addshell")?.focus({ preventScroll: true });
+      const link = s.status.querySelector(".addshell");
+      if (!link) return;
+      link.focus({ preventScroll: true });
+      const box = s.status.getBoundingClientRect(); // the link's place, halfway down, not the list's old scroll
+      const at = link.getBoundingClientRect();
+      s.status.scrollTop += (at.top + at.bottom - box.top - box.bottom) / 2;
     });
     s.status.querySelectorAll(".addworld").forEach((b) => b.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -255,25 +263,29 @@ class HatchPetCardSheets extends HatchPetCardStatus {
   }
 
   // One tap adds the egg. A retry of the same world reuses its request id, so a reply lost
-  // on the way back finds the shell the first try made instead of making two.
+  // on the way back finds the shell the first try made instead of making two. The card keeps
+  // each world's id until an egg answers it: leaving the sheet or trying another world doesn't
+  // forget it.
   async _addShell(s, world) {
     const sheet = s.addShell;
     if (!sheet || sheet.busy) return;
-    if (sheet.requestFor !== world) {
-      sheet.requestFor = world;
-      sheet.requestId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, "0")).join("");
+    const asked = (this._shellAsks ||= new Map());
+    if (!asked.has(world)) {
+      asked.set(world, Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, "0")).join(""));
     }
     sheet.busy = true;
+    s.adding = sheet;
     sheet.note = "";
     this._renderStatus(s, []);
     try {
-      const reply = await this._hass.callWS({ type: "virtual_pet/add_shell", world, request_id: sheet.requestId });
+      const reply = await this._hass.callWS({ type: "virtual_pet/add_shell", world, request_id: asked.get(world) });
       sheet.done = reply?.name || "the new egg";
-      sheet.requestFor = sheet.requestId = null;
+      asked.delete(world);
     } catch (err) {
       sheet.note = err?.code === "egg_pending" ? ADD_SHELL_COPY.pending : SETTINGS_AGAIN.failed;
     } finally {
       sheet.busy = false;
+      s.adding = null;
       if (s.addShell === sheet && s.settings) this._renderStatus(s, []);
     }
   }
@@ -797,22 +809,44 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     if (over > 0 && room > 0) s.status.scrollTop += Math.min(over, room);
   }
 
+  // A settings switch's call is out (`on`) or back. Kept by the button's class, since a redraw
+  // meanwhile draws a new button: _renderSettings puts the pending look (the handlers' guard
+  // against a second call, F3) on it. `s`: a switch that is one pet's, not one for them all.
+  _saving(cls, on, s = null) {
+    const out = (this._savesOut ||= new Set());
+    out[on ? "add" : "delete"](s ? `${cls} ${s.ids.device}` : cls);
+    for (const x of s ? [s] : this._slides || []) x.status?.querySelector(`.bell.${cls}`)?.classList.toggle("pending", on);
+  }
+
+  _savesPending(s) {
+    for (const key of this._savesOut || []) {
+      const [cls, device] = key.split(" ");
+      if (!device || device === s.ids?.device) s.status.querySelector(`.bell.${cls}`)?.classList.add("pending");
+    }
+  }
+
+  // The call failed, and the caller has put the state back: draw the sheet from it (the button
+  // on show may be a later one than the button tapped), then say so.
+  _saveFailed(s) {
+    s.statusHtml = null;
+    if (s.settings) this._renderStatus(s, this._state(s, "sensor.last_care")?.attributes.log || []);
+    this._statusMessage(s, SETTINGS_AGAIN.failed);
+  }
+
   // Resting (R1) is the household's, for this pet: a websocket command, so who flipped it
   // isn't recorded. The switch entity's state confirms it; the pet says so as it wakes.
   async _setResting(s, enabled, button) {
     const id = s.ids?.["sensor.life_stage"];
     if (!id) return;
-    button.classList.add("pending");
+    this._saving("resting", true, s);
     button.setAttribute("aria-pressed", String(enabled));
     button.textContent = enabled ? "on" : "off";
     try {
       await this._hass.callWS({ type: "virtual_pet/rest", entity_id: id, enabled });
     } catch (err) {
-      button.setAttribute("aria-pressed", String(!enabled));
-      button.textContent = !enabled ? "on" : "off";
-      this._statusMessage(s, SETTINGS_AGAIN.failed);
+      this._saveFailed(s);
     } finally {
-      button.classList.remove("pending");
+      this._saving("resting", false, s);
     }
   }
 
@@ -838,22 +872,18 @@ class HatchPetCardSheets extends HatchPetCardStatus {
   async _setTurns(s, mode, button) {
     const slides = this._slides || [];
     const before = slides.map((x) => x.house?.turns?.mode);
-    const show = (m) => {
-      button.setAttribute("data-mode", m);
-      button.setAttribute("aria-label", `${TURNS_COPY.label}: ${TURNS_COPY[m]}, change`);
-      button.textContent = TURNS_COPY[m];
-    };
-    button.classList.add("pending");
-    show(mode);
+    this._saving("turns", true);
+    button.setAttribute("data-mode", mode);
+    button.setAttribute("aria-label", `${TURNS_COPY.label}: ${TURNS_COPY[mode]}, change`);
+    button.textContent = TURNS_COPY[mode];
     for (const x of slides) if (x.house?.turns) x.house.turns.mode = mode;
     try {
       await this._hass.callWS({ type: "virtual_pet/turns", mode });
     } catch (err) {
       slides.forEach((x, i) => { if (x.house?.turns) x.house.turns.mode = before[i]; });
-      show(before[slides.indexOf(s)] || "off");
-      this._statusMessage(s, SETTINGS_AGAIN.failed);
+      this._saveFailed(s);
     } finally {
-      button.classList.remove("pending");
+      this._saving("turns", false);
     }
   }
 
@@ -864,15 +894,13 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     const id = s.ids?.["sensor.life_stage"];
     if (!id) return;
     const key = scope === "house" ? "house_open_on" : "open_on";
+    const cls = scope === "house" ? "openhouse" : "openon";
     const before = (this._slides || []).map((x) => x.mine?.[key]);
     // The server says if the person has a favourite on any pet, shown here or not (R3 audit).
     const hadFavourite = (this._slides || []).some((x) => x.mine?.has_open_on === true);
-    const show = (on) => {
-      button.setAttribute("aria-pressed", String(on));
-      button.textContent = on ? "on" : "off";
-    };
-    button.classList.add("pending");
-    show(enabled);
+    this._saving(cls, true);
+    button.setAttribute("aria-pressed", String(enabled));
+    button.textContent = enabled ? "on" : "off";
     for (const x of this._slides || []) { // at once, so a redraw before the push keeps it
       if (x.mine && (enabled || x === s)) x.mine[key] = enabled && x === s;
     }
@@ -891,10 +919,9 @@ class HatchPetCardSheets extends HatchPetCardStatus {
         this._openOnSync();
         this._renderShelf();
       }
-      show(!enabled);
-      this._statusMessage(s, SETTINGS_AGAIN.failed);
+      this._saveFailed(s);
     } finally {
-      button.classList.remove("pending");
+      this._saving(cls, false);
     }
     if (ok) this._offerRest(s, scope, enabled, before, hadFavourite); // after the call: a failure offers nothing
   }
@@ -967,7 +994,7 @@ class HatchPetCardSheets extends HatchPetCardStatus {
   async _setMyDay(s, enabled, button) {
     const id = s.ids?.["sensor.life_stage"];
     if (!id) return;
-    button.classList.add("pending");
+    this._saving("myday", true);
     button.setAttribute("aria-pressed", String(enabled));
     button.textContent = enabled ? "on" : "off";
     this._setMine("my_day", enabled); // at once, so a redraw before the push keeps it
@@ -977,11 +1004,9 @@ class HatchPetCardSheets extends HatchPetCardStatus {
       this._statusMessage(s, enabled ? SETTINGS_COPY.myDayOn : SETTINGS_COPY.myDayOff);
     } catch (err) {
       this._setMine("my_day", !enabled);
-      button.setAttribute("aria-pressed", String(!enabled));
-      button.textContent = !enabled ? "on" : "off";
-      this._statusMessage(s, SETTINGS_AGAIN.failed);
+      this._saveFailed(s);
     } finally {
-      button.classList.remove("pending");
+      this._saving("myday", false);
     }
   }
 
@@ -990,13 +1015,10 @@ class HatchPetCardSheets extends HatchPetCardStatus {
   async _setMemory(s, enabled, button) {
     const id = s.ids?.["sensor.life_stage"];
     if (!id || sharedScreen()) return;
-    const show = (on) => {
-      button.setAttribute("aria-pressed", String(on));
-      button.setAttribute("aria-label", `remember me: the pets keep what you tell them, ${on ? "on" : "off"}, change`);
-      button.textContent = on ? "on" : "off";
-    };
-    button.classList.add("pending");
-    show(enabled);
+    this._saving("memory", true);
+    button.setAttribute("aria-pressed", String(enabled));
+    button.setAttribute("aria-label", `remember me: the pets keep what you tell them, ${enabled ? "on" : "off"}, change`);
+    button.textContent = enabled ? "on" : "off";
     this._setMine("memory_on", enabled); // at once, so a redraw before the push keeps it
     try {
       await this._hass.callWS({ type: "virtual_pet/memory", entity_id: id, enabled, shared: false });
@@ -1004,10 +1026,9 @@ class HatchPetCardSheets extends HatchPetCardStatus {
       this._statusMessage(s, enabled ? SETTINGS_AGAIN.memoryOn : SETTINGS_AGAIN.memoryOff);
     } catch (err) {
       this._setMine("memory_on", !enabled);
-      show(!enabled);
-      this._statusMessage(s, SETTINGS_AGAIN.failed);
+      this._saveFailed(s);
     } finally {
-      button.classList.remove("pending");
+      this._saving("memory", false);
     }
   }
 
@@ -1017,7 +1038,7 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     const id = s.ids?.["sensor.life_stage"];
     const user = this._hass.user?.id;
     if (!id || !user) return;
-    button.classList.add("pending");
+    this._saving("babytalk", true);
     button.setAttribute("aria-pressed", String(enabled));
     button.textContent = enabled ? "on" : "off";
     setBabyTalk(user, enabled); // at once, so a re-render mid-call draws the new state
@@ -1037,11 +1058,9 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     } catch (err) {
       setBabyTalk(user, !enabled);
       this._setMine("baby_talk", !enabled);
-      button.setAttribute("aria-pressed", String(!enabled));
-      button.textContent = !enabled ? "on" : "off";
-      this._statusMessage(s, SETTINGS_AGAIN.failed);
+      this._saveFailed(s);
     } finally {
-      button.classList.remove("pending");
+      this._saving("babytalk", false);
     }
   }
 
@@ -1073,8 +1092,8 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     const id = s.ids?.["sensor.life_stage"];
     if (!id) return false;
     const button = s.status.querySelector(".bell.notify");
+    this._saving("notify", true, s);
     if (button) {
-      button.classList.add("pending");
       button.setAttribute("aria-pressed", String(enabled));
       button.textContent = enabled ? "on" : "off";
     }
@@ -1087,14 +1106,10 @@ class HatchPetCardSheets extends HatchPetCardStatus {
       return true;
     } catch (err) {
       if (s.mine) s.mine.notify_me = !enabled;
-      if (button) {
-        button.setAttribute("aria-pressed", String(!enabled));
-        button.textContent = !enabled ? "on" : "off";
-      }
-      this._statusMessage(s, SETTINGS_AGAIN.failed);
+      this._saveFailed(s);
       return false;
     } finally {
-      button?.classList.remove("pending");
+      this._saving("notify", false, s);
     }
   }
 }

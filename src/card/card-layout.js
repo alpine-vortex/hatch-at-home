@@ -661,6 +661,9 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     // The wake pill (plan take-turns): a resting pet on show wakes in one tap, no settings sheet.
     // Not on a shared screen (its switch is read-only there), nor asleep, sick or an egg (restLabel).
     const wakeable = !!rest && !sharedScreen() && this._state(s, "switch.resting")?.state === "on";
+    if (!wakeable && this.shadowRoot?.activeElement === s.wakepill) { // it goes: its focus stays on the card
+      this._card.querySelector(".statusbtn")?.focus({ preventScroll: true });
+    }
     s.wakepill.hidden = !wakeable;
     s.screen.classList.toggle("wakeable", wakeable); // the label moves left, clear of the pill
     if (wakeable) {

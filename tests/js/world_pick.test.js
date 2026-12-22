@@ -16,11 +16,12 @@ const grab = (re) => {
 const method = (name) => grab(new RegExp(`\\n  (?:async )?${name}\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}\\n`)).trim();
 
 function load() {
-  const ctx = { crypto: { getRandomValues: (a) => a.map((_, i) => i + 1) } };
+  let n = 0;
+  const ctx = { crypto: { getRandomValues: (a) => { n += 1; return a.map((_, i) => i + n); } } };
   vm.runInNewContext([
     grab(/\nconst SETTINGS_AGAIN = \{[\s\S]*?\n\};\n/),
     grab(/\nconst ADD_SHELL_COPY = \{[\s\S]*?\n\};\n/),
-    `class Card { ${method("_addShell")} }`,
+    `class Card { ${method("_openAddShell")} ${method("_addShell")} }`,
     "this.api = { ADD_SHELL_COPY, Card };",
   ].join("\n"), ctx);
   return ctx.api;
@@ -60,11 +61,35 @@ test("a retry of the same world reuses its request id; another world gets a new 
   await c._addShell(s, "pond");
   assert.strictEqual(c.calls[1].request_id, first);
   assert.notStrictEqual(s.addShell.note, ADD_SHELL_COPY.pending); // the general failure line
+  // Another world, then the sheet left and opened again: the first world's id is still its own.
+  await c._addShell(s, "tidepool");
+  assert.notStrictEqual(c.calls[2].request_id, first);
+  s.addShell = { worlds: [], busy: false, done: null, note: "" };
   fail = null;
-  s.addShell.requestFor = "pond";
   await c._addShell(s, "pond");
-  assert.strictEqual(c.calls[2].request_id, first);
+  assert.strictEqual(c.calls[3].request_id, first);
   assert.strictEqual(s.addShell.done, "Biscuit");
+  // Answered: the next pond is another shell.
+  s.addShell = { worlds: [], busy: false, done: null, note: "" };
+  await c._addShell(s, "pond");
+  assert.notStrictEqual(c.calls[4].request_id, first);
+});
+
+test("one still being added is shown again, not asked for twice", async () => {
+  const { Card } = load();
+  let answer;
+  const c = card(Card, () => new Promise((resolve) => { answer = resolve; }));
+  const s = { settings: true, status: {}, addShell: { worlds: [], busy: false, done: null, note: "" } };
+  const sheet = s.addShell;
+  const sent = c._addShell(s, "pond");
+  s.addShell = null; // "‹ settings"
+  c._openAddShell(s);
+  assert.strictEqual(s.addShell, sheet);
+  assert.strictEqual(c.calls.length, 1); // the worlds are known: nothing is asked again
+  answer({ name: "Biscuit" });
+  await sent;
+  assert.strictEqual(sheet.done, "Biscuit");
+  assert.strictEqual(s.adding, null);
 });
 
 test("the copy is quiet", () => {

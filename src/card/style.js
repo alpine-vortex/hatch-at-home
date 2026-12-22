@@ -512,6 +512,7 @@ const STYLE = `
   .bell.addworld .wname { font-size: 14px; }
   .bell.addworld .shellnote { margin: 0; }
   .addmsg:empty { display: none; }
+  .shead .addmsg { flex: 1; min-width: 0; padding-left: 8px; text-align: right; font-size: 12px; line-height: 1.1; }
   .screen.wakeable .awaylabel { left: 6%; right: auto; text-align: left; bottom: calc(4% + 4px); }
   /* In from the porthole's round corners. */
   .porthole .wakepill { right: 12%; bottom: 8%; }

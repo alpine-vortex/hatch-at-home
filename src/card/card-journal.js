@@ -185,8 +185,8 @@ class HatchPetCardJournal extends HatchPetCardSheets {
         `<span>${known ? escape(names[id]).toLowerCase() : "???"}</span></div>`;
     });
     // The family line, oldest first: each generation and its traits.
-    const line = (p) =>
-      `<div class="gen${p.current ? " now" : ""}">gen ${p.generation}${p.current ? " (now)" : ""} · ` +
+    const line = (p, at = "") =>
+      `<div class="gen${p.current ? " now" : ""}"${at}>gen ${p.generation}${p.current ? " (now)" : ""} · ` +
       `${escape(p.name)} · ${escape((names[p.species] || "egg").toLowerCase())}` +
       `${p.age_days != null ? ` · ${Math.round(p.age_days)} days` : ""}` +
       `${p.upbringing ? ` · ${escape(p.upbringing)}` : ""}` +
@@ -199,9 +199,11 @@ class HatchPetCardJournal extends HatchPetCardSheets {
     const record = attempts
       ? `<div class="gen">you two · ${attempts.finished + attempts.left} started · ${attempts.finished} finished · ${attempts.left} left early</div>`
       : "";
-    const lines = past.map(line);
-    // The rest, oldest first, above the newest four; opened for as long as the journal is.
-    const olderLink = older.length
+    const lines = past.map((p) => line(p));
+    // The rest, oldest first, above the newest four; opened for as long as the journal is, and
+    // then part of the page, so a redraw keeps the scroll and the focus (the first row's).
+    const olderLines = () => older.map((p, i) => line(p, i ? "" : ' tabindex="-1" data-focus="older"')).join("");
+    const olderLink = older.length && !s.olderOpen
       ? `<button class="jolder">older generations (${older.length})</button>` : "";
     const html = `
       ${this._pageBand("‹ status", `${heading} · gen ${stage.generation || 1}`, "journal", SAY_NOTE)}
@@ -212,7 +214,7 @@ class HatchPetCardJournal extends HatchPetCardSheets {
       <button class="wlink">every world ›</button>
       ${this._photoRow(s)}
       ${this._partyRow(s)}
-      <div class="jlist">${record}${olderLink}<div class="jmore"></div>${lines.join("")}${past.length < 2 ? "<div class=\"gt\">a week into adulthood, a pet can lay an egg</div>" : ""}${this._memories(stage.memories, now.name)}</div>`;
+      <div class="jlist">${record}${olderLink}<div class="jmore">${s.olderOpen ? olderLines() : ""}</div>${lines.join("")}${past.length < 2 ? "<div class=\"gt\">a week into adulthood, a pet can lay an egg</div>" : ""}${this._memories(stage.memories, now.name)}</div>`;
     const top = s.status.scrollTop;
     if (!this._setStatus(s, html)) {
       s.journalAt = null; // the page is already drawn: nothing to go back to
@@ -227,25 +229,16 @@ class HatchPetCardJournal extends HatchPetCardSheets {
     const keepArt = () => s.status.querySelectorAll(".kart img").forEach((img) =>
       img.addEventListener("error", () => img.remove(), { once: true })); // a missing piece is left out
     keepArt();
-    const showOlder = () => {
-      s.status.querySelector(".jmore").innerHTML = older.map(line).join("");
-      keepArt();
-      s.status.querySelector(".jolder")?.remove();
-      s.olderOpen = true;
-    };
-    const focusOlder = () => { // the button is gone: focus moves to the first revealed generation
-      const first = s.status.querySelector(".jmore .gen");
-      if (!first) return;
-      first.tabIndex = -1;
-      first.focus({ preventScroll: true });
-    };
     s.status.querySelector(".jolder")?.addEventListener("click", (e) => {
       e.stopPropagation(); // the screen behind would close the status
       this._tapped(e.currentTarget);
-      showOlder();
-      focusOlder();
+      s.status.querySelector(".jmore").innerHTML = olderLines();
+      keepArt();
+      s.status.querySelector(".jolder")?.remove();
+      s.olderOpen = true;
+      // the button is gone: focus moves to the first revealed generation
+      s.status.querySelector(".jmore .gen")?.focus({ preventScroll: true });
     });
-    if (older.length && s.olderOpen) showOlder();
     // Back from the finds or every world: the place the reading was left at, once, after the
     // older generations are open (the page has its full height). Only for the same pet and screen.
     const at = s.journalAt;

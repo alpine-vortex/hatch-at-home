@@ -418,6 +418,7 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       ${this._hass.user?.is_admin && !sharedScreen() ? `<div class="shellnote sharedprivacy">${SETUP_COPY.sharedPrivacy}</div>` : ""}
       <div class="shellnote buildnote">Hatch ${VERSION} · ${BUILD}</div>`;
     if (!this._setStatus(s, html)) return;
+    this._savesPending(s); // a call still out: its new button waits too
     s.status.querySelector(".scrollstep").addEventListener("click", (e) => {
       const button = e.currentTarget;
       const box = s.status;
@@ -613,7 +614,7 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       if (button.classList.contains("pending")) return; // a call is in flight (F3)
       this._tapped(button);
       const enabled = button.getAttribute("aria-pressed") !== "true";
-      button.classList.add("pending");
+      this._saving("bdayphone", true);
       button.setAttribute("aria-pressed", String(enabled)); // at once, so a second tap undoes it
       button.textContent = enabled ? "on" : "off";
       this._hass.callWS({ type: "virtual_pet/birthday_phone", entity_id: s.ids?.["sensor.life_stage"], enabled })
@@ -623,12 +624,8 @@ class HatchPetCardStatus extends HatchPetCardMoment {
           this._statusMessage(s, enabled ? SETTINGS_COPY.phoneOn : SETTINGS_COPY.phoneOff);
           this._renderStatus(s, this._state(s, "sensor.last_care")?.attributes.log || []);
         })
-        .catch(() => {
-          button.setAttribute("aria-pressed", String(!enabled));
-          button.textContent = !enabled ? "on" : "off";
-          this._statusMessage(s, SETTINGS_AGAIN.failed);
-        })
-        .finally(() => button.classList.remove("pending"));
+        .catch(() => this._saveFailed(s))
+        .finally(() => this._saving("bdayphone", false));
     });
     s.status.querySelector(".bell.babytalk")?.addEventListener("click", (e) => {
       e.stopPropagation();

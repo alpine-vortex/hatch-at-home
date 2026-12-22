@@ -23,7 +23,7 @@ function load() {
     grab(/\nconst TURNS_MODES = [^\n]*\n/),
     grab(/\nconst TURNS_COPY = \{[\s\S]*?\n\};\n/),
     grab(/\nfunction turnsRow\([\s\S]*?\n\}\n/),
-    `class Card { ${method("_setTurns")} }`,
+    `class Card { ${method("_saving")} ${method("_savesPending")} ${method("_saveFailed")} ${method("_setTurns")} }`,
     "this.api = { TURNS_MODES, TURNS_COPY, turnsRow, Card };",
   ].join("\n"), ctx);
   return ctx.api;
@@ -33,7 +33,8 @@ function fakeButton(mode) {
   const classes = new Set();
   const attrs = { "data-mode": mode };
   return {
-    classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) },
+    classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c),
+      toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) },
     setAttribute: (k, v) => { attrs[k] = v; },
     getAttribute: (k) => attrs[k],
     attrs,
@@ -91,14 +92,55 @@ test("a failed call puts the mode back and says so", async () => {
   const card = new Card();
   const a = { house: { turns: { mode: "night", pets: 3 } } };
   card._slides = [a];
-  let said = null;
+  const order = [];
   card._hass = { callWS: async () => { throw new Error("down"); } };
-  card._statusMessage = (_s, text) => { said = text; };
-  const button = fakeButton("night");
-  await card._setTurns(a, "choose", button);
+  card._state = () => undefined;
+  card._renderStatus = () => { order.push(`drawn ${a.house.turns.mode}`); };
+  card._statusMessage = () => { order.push("said"); };
+  a.settings = true;
+  a.statusHtml = "as tapped";
+  await card._setTurns(a, "choose", fakeButton("night"));
   assert.strictEqual(a.house.turns.mode, "night");
-  assert.strictEqual(button.textContent, "every night");
-  assert.ok(said);
+  assert.strictEqual(a.statusHtml, null); // drawn again even if the page's text is the same
+  assert.deepStrictEqual(order, ["drawn night", "said"]); // the real mode, then the line the redraw would replace
+});
+
+test("a button drawn while the call is out waits too, on every pet's sheet", async () => {
+  const { Card } = load();
+  const card = new Card();
+  let answer;
+  const slide = (device) => {
+    const s = { ids: { device }, house: { turns: { mode: "off", pets: 3 } }, button: fakeButton("off") };
+    s.status = { querySelector: (q) => (q === ".bell.turns" ? s.button : null) };
+    return s;
+  };
+  const [a, b] = card._slides = [slide("pip"), slide("bo")];
+  card._hass = { callWS: () => new Promise((resolve) => { answer = resolve; }) };
+  const sent = card._setTurns(a, "night", a.button);
+  a.button = fakeButton("night"); // a redraw
+  card._savesPending(a);
+  assert.ok(a.button.classes.has("pending"));
+  assert.ok(b.button.classes.has("pending"));
+  answer();
+  await sent;
+  assert.ok(!a.button.classes.has("pending"));
+  assert.ok(!b.button.classes.has("pending"));
+});
+
+test("a switch that is one pet's waits on that pet's sheet only", () => {
+  const { Card } = load();
+  const card = new Card();
+  const slide = (device) => {
+    const button = fakeButton("off");
+    return { ids: { device }, button, status: { querySelector: () => button } };
+  };
+  const [a, b] = card._slides = [slide("pip"), slide("bo")];
+  card._saving("resting", true, a);
+  card._savesPending(b);
+  assert.ok(a.button.classes.has("pending"));
+  assert.ok(!b.button.classes.has("pending"));
+  card._saving("resting", false, a);
+  assert.ok(!a.button.classes.has("pending"));
 });
 
 test("the sheet shows the row from three pets, or while it is on, under resting", () => {

@@ -40,6 +40,11 @@ function load() {
         },
         _statusMessage(s, text) { card.said.push(text); },
         _setMine(key, value) { for (const slide of this._slides) if (slide.mine) slide.mine[key] = value; },
+        _state() {},
+        drawn: 0,
+        _renderStatus() { card.drawn += 1; },
+        ${method("_saving")},
+        ${method("_saveFailed")},
         ${method("_setMemory")},
       };
       return card;
@@ -97,9 +102,11 @@ test("a failed call puts the switch back", async () => {
   const { makeCard, makeButton, SETTINGS_AGAIN } = load();
   const card = makeCard(true);
   const button = makeButton();
-  await card._setMemory({ ids: { "sensor.life_stage": "sensor.pip_life_stage" } }, true, button);
+  const s = { settings: true, ids: { "sensor.life_stage": "sensor.pip_life_stage" } };
+  await card._setMemory(s, true, button);
   assert.equal(card._slides[0].mine.memory_on, false);
-  assert.equal(button.textContent, "off");
+  assert.equal(s.statusHtml, null); // the sheet is drawn again, from the state put back
+  assert.equal(card.drawn, 1);
   assert.deepEqual(card.said, [SETTINGS_AGAIN.failed]);
 });
 

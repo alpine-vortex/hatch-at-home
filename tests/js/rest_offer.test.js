@@ -84,6 +84,8 @@ function load({ shared = false, user = "u1" } = {}) {
         ${method("_offerRest")},
         ${method("_answerRestOffer")},
         ${method("_restOfferRow")},
+        ${method("_saving")},
+        ${method("_saveFailed")},
         ${method("_setOpenOn")},
       };
     }`,
