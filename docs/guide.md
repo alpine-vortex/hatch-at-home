@@ -157,7 +157,8 @@ download, restart. HACS replaces the folder you copied.
     other route for a different keepsake. Three matching choices in the
     last five finishes mark a favorite with a heart. **Toss** plays with
     the world's toy. These games cost no energy and give no care credit,
-    joy or finds. If a save is uncertain, choose **Retry** before leaving.
+    joy or finds, except that a saved round can answer the day's play wish.
+    If a save is uncertain, choose **Retry** before leaving.
   - Pat near the top of your pet or lower down for different responses.
     After a high tap, tap high on the other side to accept the offered
     touch, or repeat on the same side for another head pat.
@@ -839,8 +840,8 @@ memory itself goes). Messages already sent to your
 phone, and switch changes, stay in Home Assistant's history until it clears them.
 The pets start fresh with you, and they note again when you next come home. To
 erase everyone's, an admin can stop Home Assistant and delete
-`.storage/virtual_pet.people` (and any `virtual_pet.people.damaged.*` copies, which hold
-everyone's records and memory too).
+`.storage/virtual_pet.people` (and any `virtual_pet.people.damaged.*` or
+`virtual_pet.people.corrupt.*` copies, which hold everyone's records and memory too).
 
 **Memory (off unless you turn it on).** With memory on, the pets keep a few
 things you told them for longer than a day, so they can bring them up later: the
@@ -955,7 +956,7 @@ Assistant and in the browser you press it on, but a copy in another browser stay
 until its day is over.
 
 With no pets left there's no card, so no "forget my data" button. An admin can
-delete `.storage/virtual_pet.people` (and any `virtual_pet.people.damaged.*` copies) then, with Home Assistant stopped.
+delete `.storage/virtual_pet.people` (and any `virtual_pet.people.damaged.*` or `virtual_pet.people.corrupt.*` copies) then, with Home Assistant stopped.
 
 If an entity named in these settings is later renamed or removed, Settings →
 **Repairs** says which ones. Submit the repair to make the pet forget them (nothing else
