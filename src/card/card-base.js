@@ -125,7 +125,7 @@ class HatchPetCardBase extends HTMLElement {
   _onHidden = () => {
     if (document.hidden) {
       for (const x of this._slides || []) {
-        if (x.together) this._togetherDrop(x);
+        if (x.together && !x.together.keeps()) this._togetherDrop(x);
         if (x.textStep) this._askTextEnd(x);
         this._stopTyping(x);
       }
@@ -139,6 +139,7 @@ class HatchPetCardBase extends HTMLElement {
       return;
     }
     audioWake();
+    for (const x of this._slides || []) if (x.activity) x.modeAt = Date.now(); // time out of view isn't idling
     this._dirView(this._slides?.[this._index]); // back in view: the ambience, and a first view's echo
     // Back after a long while (owner Q1): a new look, as a fresh page would have, a gift
     // waiting too (fresh-moment 1). The look waits for fresh states (RESUME_HOLD_MS at

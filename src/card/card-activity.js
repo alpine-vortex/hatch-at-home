@@ -223,6 +223,8 @@ class HatchPetCardActivity extends HatchPetCardLink {
     panel.innerHTML = '<header><strong></strong><p role="status"></p></header><div class="activity-body"></div>';
     if (options.heading) panel.querySelector("strong").setAttribute("aria-live", "polite");
     panel.addEventListener("click", (event) => event.stopPropagation());
+    // A press on the board counts as one on the shell: it restarts the idle clock.
+    for (const type of ["pointerdown", "keydown"]) panel.addEventListener(type, () => { s.modeAt = Date.now(); });
     const activity = s.activity = { ...options, panel, ref: s.house?.gameplay?.pet_ref, world: s.worldKey };
     s.screen.append(panel);
     if (!this._activityUpdate(s)) {
@@ -292,23 +294,31 @@ class HatchPetCardActivity extends HatchPetCardLink {
     };
     const mode = {
       id: activity.id, tint: "game", announce: title, slots,
-      exit: { slot: exitSlot, escape: true, status: "end", on: ["egg", "calling"] },
+      // Left alone it gives the care buttons back, as a game does. Not while the tab is hidden:
+      // _onHidden restarts the clock on the way back.
+      exit: {
+        slot: exitSlot, escape: true, status: "end", on: ["egg", "calling"],
+        idleMs: GAME_IDLE_MS, idleHold: () => document.hidden,
+      },
       onExit: (_, slide, reason) => this._activityClear(slide, activity, reason),
     };
     const entered = this._modeEnter(s, mode, { from: activity.from });
-    if (entered && focused && (!active?.isConnected || active.disabled ||
+    if (entered && focused && (active === panel && activity.focusWaits || !active?.isConnected || active.disabled ||
         !activity.holdCapFocus && active.getAttribute("aria-disabled") === "true")) this._activityFocus(s);
     this._syncStatusExit(s);
     return entered;
   }
 
+  // The first live button. With none (a reply is awaited) the panel holds the focus, never Leave:
+  // the next Enter would quit. _activityUpdate moves it on once a button is live.
   _activityFocus(s) {
     if (!s.activity) return;
     const controls = this._modeButtons(s);
     const exit = (s.activity.exitSlot ?? SHELL_SLOTS) - 1;
     const first = controls.find((b, i) => i !== exit && !b.disabled &&
       b.getAttribute("aria-disabled") !== "true");
-    (first || controls[exit] || s.activity.panel).focus({ preventScroll: true });
+    s.activity.focusWaits = !first;
+    (first || s.activity.panel).focus({ preventScroll: true });
   }
 
   _activityClose(s, reason = "leave") {

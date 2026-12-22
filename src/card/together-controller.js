@@ -89,11 +89,13 @@ const TogetherScenes = (() => {
       get round() { return session?.board; },
       get status() { return session?.status; },
       get view() { return E.read(s.house?.gameplay?.together); },
-      send, show, join, toss, visit, pat, touch };
+      send, show, join, toss, visit, pat, touch, keeps: () => keeps() };
     const scene = wild && (WorldScenes.kits[id] ? WorldScenes : WoodlandScenes).create(id, stage, {
       motion, part, actor, picture, token, dock, toy, maple, mushroom, layer, message, prop, later, poses, kit, stage,
     });
-    const available = () => card.isConnected && !document.hidden && card._activityReady(s) &&
+    // A finish that is saving, or can still be saved, outlives a hidden tab. An unfinished round ends.
+    const keeps = () => ["done", "toss"].includes(state.round?.phase) && ["saving", "retry"].includes(state.status);
+    const available = () => card.isConnected && (!document.hidden || keeps()) && card._activityReady(s) &&
       s.drawn === stage && s.speciesId === id && s.house?.gameplay?.pet_ref === ref &&
       !s.resting && !s.lightsOut && !s.scene && !s.visitor && !s.seasonVisit &&
       !s.linking && !s.habitatUse && !card._questionOn(s);
@@ -334,7 +336,11 @@ const TogetherScenes = (() => {
       }
       const item = suggestion ?? last ?? 0;
       const src = wild ? prop(item ? kit.alternate : kit.gift) : item ? (bird ? prop(kit.alternate) : mushroom) : prop(kit.gift);
-      const b = offer("Join", src, join);
+      const b = offer("Join", src, () => {
+        const busy = card._togetherWait(s, state);
+        if (busy) card._write(s, busy, 1600);
+        else join();
+      });
       if (!b.isConnected) {
         // No free corner: the player cannot use it, so it is not spent.
         clear();
@@ -516,16 +522,16 @@ const TogetherScenes = (() => {
       if (next.phase === "done") state.layout = R.replay(next).layout;
       if (state.status === "saving") {
         const current = session;
-        card._later(s, 8000, () => current.timeout(), {...group, key: "woodland.save"});
+        card._later(s, 8000, () => current.timeout(), {...group, hidden: "keep", key: "woodland.save"});
       }
       if (retry) refreshFinish();
       else card._activityUpdate(s);
-      if (next.phase === "toss") later(1300, () => {
+      if (next.phase === "toss") card._later(s, 1300, () => {
         if (state.round === next) {
           session.endToss();
           card._activityUpdate(s);
         }
-      });
+      }, {...group, hidden: "keep"});
     }
     const basket = BASE + "/ui/deco_item_basket.png";
     const icons = { Toss: maple };

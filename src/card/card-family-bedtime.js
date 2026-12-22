@@ -172,7 +172,6 @@ class HatchPetCardFamilyBedtime extends HatchPetCardHabitat {
         bedtime.note = bedtime.parent.asleep ? "Parent’s dozing. Dim the lamp."
           : "Your parent is here. Dim the lamp.";
         this._activityUpdate(s);
-        if (this.shadowRoot?.activeElement === this._modeButtons(s)[6]) this._activityFocus(s);
       }
     } else if (s.asleep || reply?.result === "pet_changed") {
       this._activityClose(s, "unavailable");

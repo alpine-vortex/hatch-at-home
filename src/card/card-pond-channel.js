@@ -185,10 +185,7 @@ class HatchPetCardPondChannel extends HatchPetCardFetch {
       Object.assign(round, layout === "wet"
         ? { layout, phase: "gates", gate: null, text: channelPrompt(true) }
         : { layout, phase: "stones", stone: 0, text: channelPrompt(false) });
-      const active = this.shadowRoot?.activeElement;
-      const hadFocus = active && active === this._modeButtons(s)[7];
       this._activityUpdate(s);
-      if (hadFocus) this._activityFocus(s);
     };
     this._later(s, POND_CHANNEL_WAIT_MS, () => pin("dry"), { key: POND_CHANNEL_WAIT_KEY });
     let reply;

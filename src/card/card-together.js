@@ -4,7 +4,7 @@ class HatchPetCardTogether extends HatchPetCardWorldPuzzles {
   _togetherFor(s) {
     if (s.droppingTogether) return null;
     const game = s.house?.gameplay, data = s.species?.together;
-    const eligible = !document.hidden && this.isConnected && game?.pet_ref &&
+    const eligible = (!document.hidden || s.together?.keeps()) && this.isConnected && game?.pet_ref &&
       TogetherEngine.read(game.together) && data?.art && data.pieces && data.poses?.[s.drawn] && data.version === 1 &&
       !s.egg && s.pat && data.activity === TogetherEngine.activities[s.speciesId] &&
       PlayCatalog.worldOf[s.speciesId] === s.worldKey && s === this._slides?.[this._index];

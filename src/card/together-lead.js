@@ -176,7 +176,8 @@ const PlayLead = (({turn,done,miss}) => {
           if (i === 1) return miss("Only the end marks changed.");
           if (r.lit[i] === r.pattern[i]) return miss("That end already matches.");
           const lit = r.lit.map((v, j) => j === i ? r.pattern[i] : v);
-          return lit[0] === r.pattern[0] && lit[2] === r.pattern[2] ? done({lit}) : {lit};
+          return lit[0] === r.pattern[0] && lit[2] === r.pattern[2] ? done({lit}) :
+            {lit, fixed:(r.fixed || 0) | 1 << i};
         });
       },
     },
