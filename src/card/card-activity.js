@@ -91,6 +91,9 @@ const ACTIVITY_STYLE = `
   .screen:has(> .game:is(.activity-picker-crowded, .activity-picker-paged):not([hidden])) .bubble { visibility: hidden; }
 `;
 const ACTIVITY_MARK_SAVE = { key: "activity.mark" };
+// An activity closed by itself, and its result was lost.
+const UNSAVED_LINES = { play: "our last game didn't save, sorry", furniture: "the new furniture didn't save, sorry" };
+const UNSAVED_MS = 12 * 3600 * 1000;
 
 function activityStyle() {
   return ACTIVITY_STYLE + FETCH_STYLE + POND_CHANNEL_STYLE + OUTING_STYLE +
@@ -296,10 +299,10 @@ class HatchPetCardActivity extends HatchPetCardLink {
     const mode = {
       id: activity.id, tint: "game", announce: title, slots,
       // Left alone it gives the care buttons back, as a game does. Not while the tab is hidden:
-      // _onHidden restarts the clock on the way back.
+      // _onHidden restarts the clock on the way back. A result not saved yet is tried once more first.
       exit: {
         slot: exitSlot, escape: true, status: "end", on: ["egg", "calling"],
-        idleMs: GAME_IDLE_MS, idleHold: () => document.hidden,
+        idleMs: GAME_IDLE_MS, idleHold: () => document.hidden || this._activityLastSave(s, activity),
       },
       onExit: (_, slide, reason) => this._activityClear(slide, activity, reason),
     };
@@ -326,10 +329,36 @@ class HatchPetCardActivity extends HatchPetCardLink {
     if (s.activity) this._modeExit(s, reason);
   }
 
+  // How the save of its result stands (as _statusExitMessage reads it).
+  _activitySave(s) {
+    return s.activity?.id === "species-play" ? s.together?.status : s.activity?.result?.save;
+  }
+
+  // Left alone with a save that failed: press its Save once more, and wait for the answer. True: wait.
+  // Never a first save: furniture nobody saved, or another screen's result, is not ours to decide.
+  _activityLastSave(s, activity) {
+    if (this._activitySave(s) === "saving" || s.habitatEdit?.activity === activity && s.habitatEdit.request) return true;
+    if (activity.lastSaveAt === s.modeAt) return false; // tried since the last press
+    const save = activity.buttons?.(s).find((item) => item?.retrySave && !item.disabled);
+    if (!save) return false;
+    activity.lastSaveAt = s.modeAt;
+    save.act();
+    return s.activity === activity;
+  }
+
+  // What closing now loses, for the pet to say until the next press (_say), or null.
+  _activityUnsaved(s) {
+    const edit = s.habitatEdit;
+    const text = edit && edit.activity === s.activity && !habitatSame(edit.draft, edit.base.slots) ? UNSAVED_LINES.furniture
+      : ["saving", "retry", "changed", "conflict", "unsaved"].includes(this._activitySave(s)) ? UNSAVED_LINES.play : null;
+    return text && { text, ref: s.activity.ref, at: Date.now() };
+  }
+
   _activityClear(s, activity, reason) {
     if (s.activity !== activity) return;
     const focused = activity.panel.contains(this.shadowRoot?.activeElement);
     this._closeStatusExit(s);
+    if (reason === "idle") s.unsaved = this._activityUnsaved(s);
     s.activity = null;
     this._stop(s, ACTIVITY_MARK_SAVE);
     activity.panel.remove();

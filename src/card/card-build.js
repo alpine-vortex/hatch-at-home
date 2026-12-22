@@ -340,6 +340,8 @@ class HatchPetCardBuild extends HatchPetCardBase {
       e.stopPropagation();
       this._backlight(s);
     });
+    // Somebody is here: what an activity lost was on the bubble to read (_activityUnsaved).
+    for (const type of ["pointerdown", "keydown"]) slide.addEventListener(type, () => { s.unsaved = null; }, true);
     slide.querySelectorAll("img").forEach((img) => {
       const tries = new Map(); // src -> retries so far, so art that is truly missing is let go
       img.addEventListener("load", () => tries.delete(img.getAttribute("src")));

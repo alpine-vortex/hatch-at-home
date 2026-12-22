@@ -853,6 +853,10 @@ class HatchPetCardLayout extends HatchPetCardBuild {
       // The number and its unit stay together: big text never leaves "min" alone on a line.
       return minutes < 60 ? `hatching in about ${minutes}\u00a0min` : `hatching in about ${Math.round(minutes / 60)}\u00a0h`;
     }
+    // Its needs come first, then what an activity that closed by itself lost.
+    const lost = s.unsaved;
+    if (lost && lost.ref === s.house?.gameplay?.pet_ref && Date.now() - lost.at < UNSAVED_MS &&
+        !s.calling && !s.sick && !s.asleep) return lost.text;
     // The server's sentence, or baby talk keyed by which sentence it is (an
     // older integration sends no key: the sentence as it is).
     const reason = mood?.attributes.reason || "";

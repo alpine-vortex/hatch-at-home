@@ -232,8 +232,8 @@ class HatchPetCardMode extends HatchPetCardActions {
         return;
       }
     }
-    if (!exit.idleMs || exit.idleHold?.(s)) return;
     const at = exit.idleAt ? exit.idleAt(s) : s.modeAt;
-    if (at && now - at >= exit.idleMs) this._modeExit(s, "idle");
+    if (!exit.idleMs || !at || now - at < exit.idleMs || exit.idleHold?.(s)) return; // held only once it is due
+    this._modeExit(s, "idle");
   }
 }
