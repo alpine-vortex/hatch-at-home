@@ -16,8 +16,8 @@ next build overwrites a hand edit and says so. A new part goes in `manifest.txt`
   rebuilds on save; HA still needs a restart).
 - Console stacks and card-check failures point at the built file:
   `node scripts/build-card.js --where <line>` gives the part and line.
-- Release form: `node scripts/build-card.js --min` (terser mangle only, needs
-  `npm install --no-save terser@5.44.0`) writes the minified card plus `.br`/`.gz` beside
+- Release form: `node scripts/build-card.js --min` (terser mangle only, then
+  the CSS strings lose their comments; needs `npm install --no-save terser@5.44.0`) writes the minified card plus `.br`/`.gz` beside
   it; HA's static handler serves those to clients that accept them. Only release.yml and
   CI use it (`HATCH_CARD_MIN=1` makes any `ensureBuilt` build it). A plain build deletes
   the siblings. `--where` is for the plain build only.

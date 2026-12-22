@@ -3,7 +3,7 @@
 // custom_components/virtual_pet/frontend/hatch-pet-card.js (gitignored; unminified).
 //
 //   node scripts/build-card.js            build if the join differs; check every part
-//   node scripts/build-card.js --min      release build: terser mangle only, plus .br and .gz beside it
+//   node scripts/build-card.js --min      release build: terser mangle only, no CSS comments, plus .br and .gz beside it
 //   node scripts/build-card.js --where N  the part and line for line N of the BUILT file
 //                                         (plain build only: a --min file has other line numbers)
 //   node scripts/build-card.js --watch    rebuild on every change under src/card/
@@ -77,6 +77,11 @@ function check(text = join()) {
 // terser is not a repo dependency (there is no package.json): CI and a local --min run do
 // `npm install --no-save terser@${TERSER}`, like playwright. Sync, through its CLI.
 const TERSER = "5.44.0";
+// terser drops the code's own comments; what is left sits in the CSS strings (about 40 kB no
+// browser needs). A match never passes an unescaped backtick or a ${, so it stays inside one
+// template literal's text.
+const CSS_COMMENT = /\/\*(?:\\[\s\S]|\$(?!\{)|[^\\`$])*?\*\//g;
+const stripCssComments = (min) => min.replace(CSS_COMMENT, "");
 function minify(text) {
   let bin;
   try {
@@ -87,7 +92,7 @@ function minify(text) {
   const out = execFileSync(process.execPath, [bin, "--mangle", "--ecma", "2020"], {
     input: text, maxBuffer: 64 << 20, stdio: ["pipe", "pipe", "inherit"],
   }).toString("utf8");
-  return out.endsWith("\n") ? out : out + "\n";
+  return stripCssComments(out.endsWith("\n") ? out : out + "\n");
 }
 
 const ENCODINGS = [
@@ -187,7 +192,7 @@ function where(n) {
   throw new Error(`build-card: line ${n} is past the end of the card (${at} lines)`);
 }
 
-module.exports = { HEADER, OUT, SRC, join, minify, check, ensureBuilt, where };
+module.exports = { HEADER, OUT, SRC, join, minify, stripCssComments, check, ensureBuilt, where };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

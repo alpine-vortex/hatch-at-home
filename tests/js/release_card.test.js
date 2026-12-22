@@ -6,6 +6,7 @@ const path = require("node:path");
 const zlib = require("node:zlib");
 const { createHash } = require("node:crypto");
 const { checkReleaseCard, checkReleaseLoader } = require("../../scripts/check-release-card");
+const { stripCssComments } = require("../../scripts/build-card");
 
 const CARD = Buffer.from(`/* ${"a".repeat(101_000)} */\ncustomElements.define("hatch-pet-card", class extends HTMLElement {});\n`);
 const ENCODINGS = [
@@ -66,3 +67,14 @@ for (const { suffix, compress, oversizedBytes } of ENCODINGS) {
     assert.throws(() => checkReleaseCard(file), /over its \d+-byte limit/);
   });
 }
+
+test("the release build drops CSS comments and never leaves the template literal they are in", () => {
+  const strip = (s) => stripCssComments(s);
+  assert.equal(strip("const S=`a{b:c}\\n/* one * two / $5 */d{e:f}/**/`;"), "const S=`a{b:c}\\nd{e:f}`;");
+  assert.equal(strip("`/* \\`rotate\\` is one property */.x{}`"), "`.x{}`"); // escaped backticks are text
+  for (const kept of [
+    'accept="image/*";const a=`b*/`', // an opening in one string, a close in another
+    "`/* ${x} */`", // code inside the comment
+    "a/b*c;d*/e/.source",
+  ]) assert.equal(strip(kept), kept);
+});
