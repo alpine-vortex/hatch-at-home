@@ -8,13 +8,11 @@
 
 - [ ] Let past pets visit — a retired or departed pet pays a visit to the current one [someday]
 
-- [ ] Decide what an idle activity does with an unsaved result [owner] — G2 in docs/audit-2026-12-22.md
-
-- [ ] Decide whether the old image prompts under `art/` go [owner] — T7 in docs/audit-2026-12-22.md
-
 - [ ] Wish a corrected birthday on the card too, not only the phone — "Known and left" in docs/audit-2026-12-22.md
 
 - [ ] Don't offer Crate Push's retry to a read-only login — "Known and left" in docs/audit-2026-12-22.md
+
+- [ ] Decide whether the other 89 old image prompts under `art/` go too [owner] — T7 in docs/audit-2026-12-22.md
 
 ### Review fixes (2026-12-19)
 
@@ -85,7 +83,7 @@ The old limits were 800,000 / 200,000 / 250,000 B. Moving all species code would
 
 ## Done
 
-- [x] Audit 0.57.7 and fix what it found, 35 of 37 findings — docs/audit-2026-12-22.md (2026-12-22)
+- [x] Audit 0.57.7 and fix what it found, 37 findings — docs/audit-2026-12-22.md (2026-12-22)
 - [x] Grow each mood's resting pool past 6 lines so none repeats within 3 days — docs/plan-2026-12-05-daily-variety.md, known limits (2026-12-21)
 - [x] Settle the 5 leads of docs/audit-2026-12-21.md: 4 real and fixed, the lay sheet as planned (2026-12-21)
 - [x] Fix the UX8 F2 card-check flake (visitor facing, shard 4/5) — cause in docs/ci-flakes.md (2026-12-21)
