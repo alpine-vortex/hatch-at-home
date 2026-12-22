@@ -1223,7 +1223,9 @@ class HatchPetCardTick extends HatchPetCardSitter {
       }
       return;
     }
-    const moved = this._togetherPat?.(s, step, spot, reacting) || this._patMove(s, step, spot, reacting, still);
+    // In Hearth's window seat or basket the pet keeps its place: a soft pat, no actor in the room's middle.
+    const seated = !!s.cozyVisit;
+    const moved = seated ? "" : this._togetherPat?.(s, step, spot, reacting) || this._patMove(s, step, spot, reacting, still);
     const sleepyOrSick = ["sleepy", "sick"].includes(s.moodState);
     // The tenth and the body's third pat have a line of their own; sleepy and sick keep their one line (it's news).
     const milestone = !sleepyOrSick && (step.flop ? "flop" : step.n === 3 && spot.zone === "body" ? "ticklish" : null);
@@ -1252,7 +1254,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
       this._patSay(s, PAT_SPOT);
       if (!still && !reacting) {
         this._animate(s, s.pet, "greethop", 1400);
-        this._bondHearts(s);
+        if (!seated) this._bondHearts(s); // they rise from the pet's usual place
       }
       return;
     }

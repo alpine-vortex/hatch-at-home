@@ -88,9 +88,10 @@ const COZY_ROOM_STYLE = `
   }
   .cozy-light[data-winddown="on"] .cozy-winddown { opacity: 1; }
 
-  /* Tactile room hotspots & one-shot micro-fx */
+  /* Tactile room hotspots & one-shot micro-fx. The layer has no z-index of its own, so its
+     parts sit among the screen's: the spots over the pat target (2), the basket under it. */
   .cozy-room {
-    position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden;
+    position: absolute; inset: 0; pointer-events: none; overflow: hidden;
   }
   .cozy-room[hidden], .screen.show-status > .cozy-room, .slide.away-slide .cozy-room,
   .screen.fetching > .cozy-room, .screen.habitat-using > .cozy-room,
@@ -98,7 +99,7 @@ const COZY_ROOM_STYLE = `
     display: none;
   }
   .cozy-room .cozy-spot {
-    position: absolute; min-width: 44px; min-height: 44px; padding: 0; border: 0;
+    position: absolute; z-index: 3; min-width: 44px; min-height: 44px; padding: 0; border: 0;
     background: transparent; cursor: pointer; pointer-events: auto;
     border-radius: 8px; -webkit-tap-highlight-color: transparent;
   }
@@ -108,12 +109,14 @@ const COZY_ROOM_STYLE = `
   }
   .cozy-spot-window { left: 6%; top: 5%; width: 34%; height: 34%; }
   .cozy-spot-plant { left: 45%; top: 5%; width: 20%; height: 30%; }
-  .cozy-spot-basket { right: max(46px, 22%); top: max(calc(5% + 44px), 40%); width: 18%; height: 18%; }
+  /* The pet stands in front of the basket: a tap on the pet is a pat, so the basket takes the
+     room between the pet and the fireplace (and all of it from the keyboard). */
+  .cozy-room .cozy-spot-basket { z-index: 1; right: max(44px, 16%); top: max(calc(5% + 44px), 40%); width: 24%; height: 18%; }
   .cozy-spot-candle { right: 0; top: 6%; width: 16%; height: 22%; }
-  .cozy-spot-hearth { right: 0; top: max(calc(6% + 44px), 34%); width: 20%; height: 26%; }
+  .cozy-spot-hearth { right: 0; top: max(calc(6% + 44px), 34%); width: 16%; height: 26%; }
 
   /* Tiny pixel micro-effects (pure CSS shapes, zero extra assets) */
-  .cozy-fx { position: absolute; inset: 0; pointer-events: none; }
+  .cozy-fx { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
   .cozy-fx i { position: absolute; display: block; opacity: 0; }
 
   .cozy-fx.fx-hearth i {
@@ -153,7 +156,7 @@ const COZY_ROOM_STYLE = `
   .cozy-fx.fx-plant i:nth-child(2) { left: 56%; top: 16%; }
 
   .cozy-note {
-    position: absolute; left: 50%; bottom: 2%; translate: -50% 0; z-index: 4;
+    position: absolute; left: 50%; bottom: 2%; translate: -50% 0; z-index: 3;
     width: max-content; max-width: 88%; margin: 0; padding: 2px 6px;
     border: 1px solid #33261d; border-radius: 4px; background: #fff3d1; color: #281e16;
     font-size: 12px; line-height: 1.15; text-align: center; pointer-events: none;
@@ -161,31 +164,32 @@ const COZY_ROOM_STYLE = `
   .cozy-note:empty { padding: 0; border: 0; }
   ha-card.bigtext .cozy-note { font-size: 14px; }
 
+  /* The pet's place and size for a visit are \`translate\` and \`scale\`, never \`transform\`, so a
+     reaction's keyframe plays on top of them (AGENTS.md "Motion on the card"). !important: the
+     species scale (--k) is inline. */
   /* Pet trotting over to curl up in the woven hearth basket (right-back) */
   .screen.cozy-basket > .pet {
     translate: 36% -58%;
-    transform: scale(.66);
-    transition: translate .38s ease-out, transform .38s ease-out;
+    scale: calc(var(--k, 1) * .66) !important;
+    transition: translate .38s ease-out, rotate .2s ease-out, scale .38s ease-out;
   }
   .screen.cozy-basket[data-cozy-phase="curl"] > .pet {
-    transform: scale(.68, .62) translateY(5%);
-  }
-  .screen.cozy-basket[data-cozy-phase="back"] > .pet {
-    translate: 0 0;
-    transform: none;
+    translate: 36% calc(-58% + var(--k, 1) * 3.1%);
+    scale: calc(var(--k, 1) * .68) calc(var(--k, 1) * .62) !important;
   }
   /* Pet hopping up onto the cushioned bay window seat (top-left) */
   .screen.cozy-window > .pet {
     translate: -56% -78%;
-    transform: scale(.58);
-    transition: translate .42s ease-out, transform .42s ease-out;
+    scale: calc(var(--k, 1) * .58) !important;
+    transition: translate .42s ease-out, rotate .2s ease-out, scale .42s ease-out;
   }
   .screen.cozy-window[data-cozy-phase="look"] > .pet {
-    transform: scale(.59, .61) translateY(-2%);
+    translate: -56% calc(-78% - var(--k, 1) * 1.2%);
+    scale: calc(var(--k, 1) * .59) calc(var(--k, 1) * .61) !important;
   }
-  .screen.cozy-window[data-cozy-phase="back"] > .pet {
+  .screen:is(.cozy-basket, .cozy-window)[data-cozy-phase="back"] > .pet {
     translate: 0 0;
-    transform: none;
+    scale: var(--k, 1) !important;
   }
   .screen:is(.cozy-basket, .cozy-window) > :is(.perch, .ghost) { visibility: hidden; }
 

@@ -273,3 +273,32 @@ test("wind-down ritual, autonomous cozy idle and soft foley chirps work together
   s.cozyRoom.buttons.basket.click();
   assert.deepEqual(chirps, ["cozyEmber", "cozyCandle", "cozyWindow", "cozyFluff"]);
 });
+
+test("a visit holds the pet by translate and scale, so a reaction's transform plays on top", () => {
+  const css = source.replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules = [...css.matchAll(/(\.screen[^{}]*cozy-(?:basket|window)[^{}]*> \.pet)\s*\{([^{}]*)\}/g)]
+    .filter((m) => /translate:/.test(m[2]));
+  assert.equal(rules.length, 5);
+  for (const [, selector, body] of rules) {
+    assert.doesNotMatch(body, /transform/, selector);
+    assert.match(body, /scale:[^;]*var\(--k, 1\)[^;]*!important/, selector); // the species scale is inline
+  }
+});
+
+test("the pet's pat target is over the basket and under the other spots", () => {
+  const style = fs.readFileSync(path.join(__dirname, "../../src/card/style.js"), "utf8");
+  const z = (css, selector) => {
+    const at = css.indexOf(`${selector} {`);
+    assert.notEqual(at, -1, selector);
+    return Number(css.slice(at, css.indexOf("}", at)).match(/z-index: (\d+)/)?.[1]);
+  };
+  const pat = z(style, "  .screen .pat");
+  assert.ok(z(source, ".cozy-room .cozy-spot-basket") < pat);
+  assert.ok(z(source, ".cozy-room .cozy-spot") > pat);
+  assert.ok(Number.isNaN(z(source, "  .cozy-room"))); // a z-index here would lift the basket with it
+});
+
+test("a pat during a visit adds no actor and no body move from the ladder", () => {
+  const tick = fs.readFileSync(path.join(__dirname, "../../src/card/card-tick.js"), "utf8");
+  assert.match(tick, /const seated = !!s\.cozyVisit;\s*const moved = seated \? "" : this\._togetherPat/);
+});
