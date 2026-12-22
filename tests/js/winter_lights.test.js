@@ -74,7 +74,7 @@ test("named days add their lines; same-day festivals add both", () => {
   assert.deepStrictEqual(dated(2026, 12, 3), []);
   assert.deepStrictEqual(dated(2026, 12, 24), ["Christmas Eve! ♪", "merry Christmas! ♥"]);
   assert.deepStrictEqual(dated(2026, 12, 25), ["merry Christmas! ♥"]); // no "Christmas Eve!" on the day
-  assert.deepStrictEqual(dated(2026, 12, 31), ["happy new year soon!", "new year's eve! ♪"]);
+  assert.deepStrictEqual(dated(2026, 12, 31), ["happy New Year soon!", "New Year's Eve! ♪"]);
   assert.deepStrictEqual(dated(2026, 12, 12), ["happy Hanukkah! ♥", "the lights are glowing ♪"]); // day 8
   assert.deepStrictEqual(dated(2026, 12, 13), []);
   assert.deepStrictEqual(dated(2027, 12, 25), ["merry Christmas! ♥", "happy Hanukkah! ♥", "the lights are glowing ♪"]);

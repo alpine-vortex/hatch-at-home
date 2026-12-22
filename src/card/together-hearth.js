@@ -1,6 +1,6 @@
 const HearthPlay = (({turn,side,done,miss}) => ({
   kitten: {
-    start:"What’s under the quilt?",
+    start:"What's under the quilt?",
     open:(route,layout)=>({phase:"tease",fold:layout,hidden:route,paw:1-layout}),
     play:r=>{
       if(r.phase==="tease")return turn(r.hidden ? "Lift the quilt or slide the lump." : "Tuck the mouse in or slide it.",
@@ -17,7 +17,7 @@ const HearthPlay = (({turn,side,done,miss}) => ({
         "Wiggle|Still|Slide",i=>{
           if(i===2)return {fold:1-r.fold};
           if(!near)return miss("Out of reach. Slide it closer.");
-          if(i!==r.hidden)return miss(r.hidden ? "Too wiggly! Hold still." : "One wiggle and I’ll pounce!");
+          if(i!==r.hidden)return miss(r.hidden ? "Too wiggly! Hold still." : "One wiggle and I'll pounce!");
           return done({ending:r.hidden ? "curl" : "catch"});
         });
     },

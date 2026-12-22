@@ -657,7 +657,7 @@ async function run(browser) {
         await play(page, ["ArrowLeft", "ArrowLeft"]);
       }
       const prompt = root.locator(".activity-panel header p");
-      await prompt.filter({ hasText: "Newer result saved." }).waitFor();
+      await prompt.filter({ hasText: "Another screen saved first." }).waitFor();
       assert.deepEqual(requests, [
         { screen: "second", mark: 1, previous: null },
         { screen: "first", mark: 0, previous: null },

@@ -171,12 +171,12 @@ class HatchPetCardTogether extends HatchPetCardWorldPuzzles {
 
   _togetherWait(s, play, picker = false) {
     if (play?.available() && this._freeBody(s, { status: false, picker })) return "";
-    if (s.sick) return "Medicine first.";
-    if (s.calling) return this._canComfortPlay(s) ? "Tap Play to keep me company." : "Answer my care call first.";
+    if (s.sick) return "Medicine first, please.";
+    if (s.calling) return this._canComfortPlay(s) ? "Tap Play to keep me company." : "Answer my call first.";
     if (s.asleep || s.lightsOut || s.resting || s.moodState === "sleepy") return "Let me rest a little.";
-    if (s.moodState === "hungry") return "Feed me first?";
+    if (s.moodState === "hungry") return "Can you feed me first?";
     if (s.moodState === "dirty") return "Can you clean up first?";
-    if (s.visitor || s.seasonVisit) return "I’m with a visitor.";
+    if (s.visitor || s.seasonVisit) return "I'm with a visitor.";
     return "Give me a moment.";
   }
 

@@ -67,12 +67,12 @@ test("the old sign is never drawn; the resting label wins over the sitter's own"
 test("the settings row: a switch at home, its state only on a shared screen", () => {
   const own = restRow(true, false, "Pip");
   assert.match(own, /<button class="bell resting"[^>]*aria-pressed="true"[^>]*>on<\/button>/);
-  assert.match(own, /Pip won't get any hungrier, and doesn't grow up until it's back\. Visit any time\./);
+  assert.match(own, /Pip won't get hungrier or grow up while resting\. visit any time\./);
   const shared = restRow(false, true, "Pip");
   assert.doesNotMatch(shared, /<button/);
   assert.match(shared, /<span class="restro">off<\/span>/);
-  assert.match(shared, /Visit any time\./);
-  assert.match(restRow(true, true, "<b>"), /&#60;b&#62; won't get any hungrier/); // the name is escaped
+  assert.match(shared, /visit any time\./);
+  assert.match(restRow(true, true, "<b>"), /&#60;b&#62; won't get hungrier/); // the name is escaped
 });
 
 test("rest_ended has a moment case and a class; the row calls the websocket", () => {

@@ -859,7 +859,7 @@ class HatchPetCardLayout extends HatchPetCardBuild {
     const key = mood?.attributes.reason_key;
     if (!key) return reason;
     if (key === "call_happiness" && Number.isFinite(s.house?.gameplay?.comfort_call)) {
-      return "company? Tap Play.";
+      return "keep me company? tap Play";
     }
     const mine = this._moodOwn(s, key);
     // In turns by day (turnPick), salted with the pet's birth (hatched_on) and the key: the

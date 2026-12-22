@@ -151,7 +151,7 @@ class HatchPetCardHouseholdHop extends HatchPetCardFamilyBedtime {
       this._stop(s, { key: HOUSEHOLD_HOP_TIMEOUT });
       game.pending = null;
       game.accessing = false;
-      game.failure = "Couldn’t open the board.";
+      game.failure = "Couldn't open the board.";
       this._activityUpdate(s);
     };
     this._later(s, 7000, failed, { key: HOUSEHOLD_HOP_TIMEOUT });
@@ -173,7 +173,7 @@ class HatchPetCardHouseholdHop extends HatchPetCardFamilyBedtime {
       game.accessing = false;
       if (s.householdHopRetry?.ref === game.ref && game.canEdit) {
         game.retry = s.householdHopRetry.request;
-        game.failure = "The reply didn’t arrive. Retry this turn.";
+        game.failure = "The reply didn't arrive. Retry this turn.";
       } else s.householdHopRetry = null;
       this._activityUpdate(s);
       this._activityFocus(s);
@@ -201,7 +201,7 @@ class HatchPetCardHouseholdHop extends HatchPetCardFamilyBedtime {
       if (!this._householdHopCurrent(s, game) || game.pending !== attempt) return;
       this._stop(s, { key: HOUSEHOLD_HOP_TIMEOUT });
       game.pending = null;
-      game.failure = "The reply didn’t arrive. Retry this turn.";
+      game.failure = "The reply didn't arrive. Retry this turn.";
       this._activityUpdate(s);
       this._activityFocus(s);
     };

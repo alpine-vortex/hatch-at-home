@@ -54,7 +54,7 @@ const PlayLead = (({turn,done,miss}) => {
     ballpython: {
       said:"I curl over what you find.",
       play:(r, plain) => r.phase === "coax" ?
-        turn("It’s curled on it. Coax it out.", "Flick|Bask", i => i === r.route ? done() : miss("Use the sense you skipped.")) :
+        turn("It's curled on it. Coax it out.", "Flick|Bask", i => i === r.route ? done() : miss("Use the sense you skipped.")) :
         after(plain(r), n => r.phase === "hollows" && n.phase === "done" ? {phase:"coax"} : n),
     },
     // ---- Hearth
@@ -63,7 +63,7 @@ const PlayLead = (({turn,done,miss}) => {
       play:(r, plain) => {
         const t = plain(r);
         return r.phase !== "lure" ? t :
-          {...t, act:i => i === r.paw ? miss("I’m sitting there! Try the other fold.") : t.act(i)};
+          {...t, act:i => i === r.paw ? miss("I'm sitting there! Try the other fold.") : t.act(i)};
       },
     },
     bunny: {
@@ -86,7 +86,7 @@ const PlayLead = (({turn,done,miss}) => {
       said:"My cheeks are stuffed with three.",
       open:() => ({load:3}),
       play:(r, plain) => r.phase === "pipe" && r.load === 3 ?
-        turn("Three seeds won’t fit. Drop one.", "Short|Bend|Drop",
+        turn("Three seeds won't fit. Drop one.", "Short|Bend|Drop",
           i => i === 2 ? {load:2} : miss("Cheeks full! Drop one.")) : plain(r),
     },
     ferret: {
@@ -145,7 +145,7 @@ const PlayLead = (({turn,done,miss}) => {
       said:"I brace the edges first.",
       open:() => ({phase:"pack"}),
       play:(r, plain) => {
-        if (r.phase === "pack") return turn("I’ll hold it. Brace the edge first.", "Stick|Mud|Pack",
+        if (r.phase === "pack") return turn("I'll hold it. Brace the edge first.", "Stick|Mud|Pack",
           i => i === 2 ? {phase:"seal"} : miss("Brace the edge first."));
         return after(plain(r), n => n.phase === "pack" ?
           (r.fixed ? done() : {phase:"pack", fixed:1, leak:1 - r.leak, bank:1 - r.bank}) : n);

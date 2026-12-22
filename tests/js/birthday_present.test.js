@@ -25,7 +25,7 @@ test("on your party day: the wrapped present first, then the find with confetti"
   await w.card._giftTake(w.slide);
   const q = queued(w);
   assert.deepStrictEqual(q.map((a) => [a[1], a[2], a[3].type]), [
-    ["happy birthday, Bee! i got you something ♥", 3000, "gift"],
+    ["happy birthday, Bee! I got you something ♥", 3000, "gift"],
     ["made this for you ♥", 5000, "gift"],
   ]);
   q[0][3].then();
@@ -43,7 +43,7 @@ test("any other day: the gift as it always was", async () => {
 });
 
 test("the art is the plan's, beside the finds' size", () => {
-  assert.match(src, /const PARTY_PRESENT = "happy birthday, \{n\}! i got you something ♥";/);
+  assert.match(src, /const PARTY_PRESENT = "happy birthday, \{n\}! I got you something ♥";/);
   const fs = require("fs");
   const png = fs.readFileSync(`${__dirname}/../../custom_components/virtual_pet/frontend/ui/party_present.png`);
   assert.deepStrictEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [64, 64], "a find's 64 x 64");

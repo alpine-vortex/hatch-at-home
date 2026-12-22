@@ -154,9 +154,9 @@ class HatchPetCardActivity extends HatchPetCardLink {
 
   _activityMarkLine(round, saved) {
     if (round.save === "saving") return "Saving…";
-    if (round.save === "changed") return "Newer result saved. Replay or replace.";
-    if (round.save === "retry") return "Retry save";
-    if (round.save === "unsaved") return "Couldn’t save.";
+    if (round.save === "changed") return "Another screen saved first. Replay or replace.";
+    if (round.save === "retry") return "Not saved yet. Tap Save.";
+    if (round.save === "unsaved") return "Couldn't save.";
     return saved;
   }
 
@@ -203,7 +203,7 @@ class HatchPetCardActivity extends HatchPetCardLink {
     if (!b) return;
     const ready = this._activityReady(s);
     b.setAttribute("aria-disabled", String(!ready));
-    b.textContent = ready ? b.dataset.label : s.sick ? "medicine first" : s.calling ? "care first" : "not ready";
+    b.textContent = ready ? b.dataset.label : s.sick ? "Medicine first" : s.calling ? "Care first" : "Not ready";
     b.setAttribute("aria-label", ready ? b.dataset.label : b.dataset.label + ", " + b.textContent);
   }
 

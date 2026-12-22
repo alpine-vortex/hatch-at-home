@@ -359,7 +359,7 @@ test("R51: the shell pick's race rejects at 10000 unless the call finishes; the 
   await play(w, 9990);
   assert.deepStrictEqual([w.notes(), w.slide.shellPending], [[], "gold"]);
   await play(w, 10);
-  assert.deepStrictEqual([w.notes(), w.slide.shellPending], [[[10000, "that didn't work, try later"]], undefined]);
+  assert.deepStrictEqual([w.notes(), w.slide.shellPending], [[[10000, "hmm, that didn't work. try again soon"]], undefined]);
 });
 
 test("R51 + R52: a call that finishes at 1000 clears the race; shellPending clears and redraws at +5000", async () => {
@@ -457,7 +457,7 @@ test("D: disconnect while the shell race is pending, reconnect, 10 s: the race s
   await play(w, 500);
   w.reconnect();
   await play(w, 9000);
-  assert.deepStrictEqual([w.notes(), w.slide.shellPending], [[[10000, "that didn't work, try later"]], undefined]);
+  assert.deepStrictEqual([w.notes(), w.slide.shellPending], [[[10000, "hmm, that didn't work. try again soon"]], undefined]);
 });
 
 test("D: disconnect during the rename retry: the retry still fires, the save finishes on a detached slide", async () => {

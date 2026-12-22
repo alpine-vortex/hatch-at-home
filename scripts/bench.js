@@ -179,7 +179,7 @@ const PRESETS = {
     // turn (it is the one that must not flash). `at` is ms into the animation. A new key is a row here.
     const WEATHER_LOOKS = {
       snow: { current: { snow: true }, line: "brr, it's snowing ~", frames: [500, 1300, 2200] },
-      fog: { current: { fog: true }, line: "i can't see far ~", frames: [600, 1400, 2200] },
+      fog: { current: { fog: true }, line: "I can't see far ~", frames: [600, 1400, 2200] },
       storm: { current: { storm: true }, line: "that sounds loud!", frames: [300, 700, 1200, 1800, 2600] },
       wind: { current: { wind: true }, line: "whoosh ~", frames: [300, 900, 1500] },
     };
@@ -451,7 +451,7 @@ const PRESETS = {
     out.push({ name: "ui/woodland-praise-starry", group: "ui", label: "praise, starry", ...starry, say: "I'll take a bow for that ★" });
     // Fresh-expand E4: a dream morning's wake line, and a clean's extra bubble mid-pop.
     out.push({ name: "ui/woodland-wake-dream", group: "ui", label: "wake, a dream day", world: "woodland", view: "card",
-      say: "*yawn* i had the best dream" });
+      say: "*yawn* I had the best dream" });
     out.push({ name: "ui/woodland-bubble-pop", group: "ui", label: "clean, a bubble pops", world: "woodland", view: "card",
       bubblePop: true });
     // Sitter S2: a visit, by day and at night (the full set is the `sitter` preset).

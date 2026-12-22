@@ -115,7 +115,7 @@ test("Today's boards and the levels have a Back, and the level prompt follows en
   t.card._pickerSay = (s, g, line) => { g.said = line; };
   t.card._crateLevels(t.s);
   assert.match(pick.innerHTML, /data-picker-back="boards"/);
-  assert.strictEqual(t.s.game.said, "15 energy or practice");
+  assert.strictEqual(t.s.game.said, "needs 15 energy. practice is free");
   e.v = 15;
   assert.strictEqual(t.card._boardsPrompt(t.s), ctx.CRATE.pick, "at 15 the level line is the pay line");
   t.s.game.levels = false;

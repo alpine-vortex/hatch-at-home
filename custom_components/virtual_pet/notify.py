@@ -34,13 +34,13 @@ from .const import FRONTEND_URL, LOGGER
 CALLS = {
     "hunger": (
         "I'm hungry!",
-        "my tummy's rumbling!",
+        "{sound}! my tummy's rumbling!",
         "could I have some {food}?",
     ),
     "happiness": (
         "play with me?",
         "I'm up for a game!",
-        "I'd love some playtime!",
+        "{sound}! I'd love some playtime!",
     ),
     "energy": (
         "so sleepy. lights out?",
@@ -49,7 +49,7 @@ CALLS = {
     ),
     "dirty": (
         "I need a clean-up!",
-        "I could use a wash!",
+        "{sound}! I could use a wash!",
         "I'm a bit messy. bath time?",
     ),
     "sick": (
@@ -105,7 +105,7 @@ PERSONA_CALLS = {
         "sick": "feeling my age. medicine?",
     },
     "fancy": {
-        "hunger": "a little {food}, if you would ♪",
+        "hunger": "some {food}, if you would ♪",
         "happiness": "shall we play a game?",
         "energy": "time to retire. lights out?",
         "dirty": "I simply must freshen up!",

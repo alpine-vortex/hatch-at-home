@@ -2,13 +2,13 @@
 const BEE_FRAMES = [1, 2].map((n) => `${BASE}/ui/catch_decoy_${n}.png?v=${VERSION}`);
 
 const REFUSALS = {
-  full: "i'm full!",
-  not_needed: "i'm fine, thanks!",
+  full: "I'm full!",
+  not_needed: "I'm fine, thanks!",
   asleep: "shh... sleeping",
   too_tired: "too tired to play",
   already_clean: "it's already clean!",
-  not_sick: "i'm not sick!",
-  unfair: "hey, i didn't do anything!",
+  not_sick: "I'm not sick!",
+  unfair: "hey, I didn't do anything!",
   spoiled: "hehe, whining works",
   no_game: "let's start over",
   egg: "...",
@@ -246,7 +246,7 @@ const PERSONA = {
     visit: ["oh, hi there... ♪", "mm, a visitor... nice"], // a world visitor's greet (gaps-seams 4b)
     link_host: [(n) => `oh hey, ${n}... ♪`, (n) => `${n}... come sit a while ♥`],
     link_guest: [(n) => `mm, hi, ${n}... ♪`],
-    link_kindred: [(n) => `${n}, we do cosy well ♥`, "mm, a nap with you sounds nice ♪"],
+    link_kindred: [(n) => `${n}, we do cozy well ♥`, "mm, a nap with you sounds nice ♪"],
   },
   sweet: {
     reveal: ["I think I'm the sweet kind ♥", "sweet, that's me ♥"],
@@ -283,12 +283,12 @@ const PERSONA = {
     fell_asleep: ["big day! night night", "phew! night night", "all hopped out... zzz"],
     wish_granted: ["my wish!! yes yes!", "wish come true! woo!", "my wish! hup hup! ♥"],
     favourite_snack: [(food) => `${food}! power snack!!`, (food) => `${food}! yes!`, (food) => `${food}! hup hup!`],
-    idle: ["*hops in place*", "hup! hup!", "*jogs on the spot*"],
+    idle: ["*hops in place*", "hup! hup!", "*wiggles on the spot*"],
     idle_bored: ["*bounces around*", "*does a little spin*"],
     idle_excited: ["wheee! hup hup!", "woo! yes!", "*bounce bounce*"],
     mood_content: ["full of beans", "ready for anything", "all charged up! hup!", "feeling zippy today!", "bouncy and good ♪", "got a spring in my step!"],
     mood_excited: ["that was great!", "woo! so much fun!", "boing! that was the best!", "can't stop hopping! hup!", "zoom! whee! yes!", "my bounce has a bounce!"],
-    mood_cozy: ["cozy... but ready to hop!", "warm paws, happy hops", "warm and wiggly!", "resting my hops a bit", "cozy, but my feet tap ♪", "toasty toes, ready to go!"],
+    mood_cozy: ["cozy... but ready to hop!", "warm all over, happy hops", "warm and wiggly!", "resting my hops a bit", "cozy, with a bounce in it ♪", "toasty and ready to go!"],
     mood_bored: ["need to hop about!", "so... much... sitting", "got hops to spare!", "wiggly! need a game!", "my bounce needs a job!", "itching for a zoom!"],
     today: ["today was a hoppy one!", "what a zippy day! hup!", "today went boing boing! ♪"], // the evening's line about its day (fresh-moment 4)
     visit: ["a visitor! hup hup, hi!", "hiya, friend! *bounce*"], // a world visitor's greet (gaps-seams 4b)
@@ -350,12 +350,12 @@ const PERSONA = {
     hello_shared: ["oh, how lovely! hello ♥", "welcome, darlings ♥"],
     hello_warm: [(n) => `${n}, darling! ♥`, (n) => `${n}! come see my corner ♥`],
     hello_hearts: [(n) => `${n}! you brighten my day ♥`, (n) => `${n}! darling, it's you ♥`],
-    good_morning: ["morning! what a pretty day", "morning! time to fluff up ♥", "good morning, darling ♥"],
+    good_morning: ["morning! what a pretty day", "morning! time to look lovely ♥", "good morning, darling ♥"],
     sunset: ["pink and gold, my colours", "what a pretty sky ♥", "ooh, so elegant tonight"],
     fell_asleep: ["beauty sleep time ♥", "night night, darlings ♥", "off to my silk pillow ♥"],
     wish_granted: ["a wish, granted! lovely ♥", "my wish! how divine ♥", "a wish come true, darling ♥"],
     favourite_snack: [(food) => `${food}, how elegant ♥`, (food) => `${food}! simply divine ♥`, (food) => `ooh, ${food}! fancy ♥`],
-    idle: ["*fluffs up*", "*admires its reflection*", "la la, lovely ♪"],
+    idle: ["*shows its best side*", "*admires its reflection*", "la la, lovely ♪"],
     idle_bored: ["*picks a pretty spot*", "*rearranges a ribbon*"],
     idle_excited: ["oh, how lovely!", "divine! ♥", "*twirls prettily*"],
     mood_content: ["looking my best", "all pretty and calm ♥", "simply lovely today ♥", "feeling rather elegant", "every ribbon in place ♥", "my colours are just right ♥"],
@@ -390,7 +390,7 @@ const PERSONA = {
     visit: ["a visitor! what an honour", "do come in, friend ♥"], // a world visitor's greet (gaps-seams 4b)
     link_host: [(n) => `ah, ${n}! a delight ♥`, (n) => `${n}! what an honour ♥`],
     link_guest: [(n) => `${n}! how splendid ♥`],
-    link_kindred: [(n) => `${n}! two of a kind, you and i ♥`, "such a grand pair we make ♥"],
+    link_kindred: [(n) => `${n}! two of a kind, you and I ♥`, "such a grand pair we make ♥"],
   },
   plucky: {
     reveal: ["I'm the plucky kind! hmph ♥", "plucky, that's me! ♥"],
@@ -404,7 +404,7 @@ const PERSONA = {
     wish_granted: ["my wish! heck yes! ♥", "a wish come true! hah ♥", "wish granted! nice ♥"],
     favourite_snack: [(food) => `${food}! now we're talking`, (food) => `${food}! that's the stuff`, (food) => `${food}! fuel up ♥`],
     idle: ["*stands guard*", "*looks around, alert*", "all clear ♪"],
-    idle_bored: ["*kicks a pebble*", "*paces a little*"],
+    idle_bored: ["*nudges a pebble*", "*paces a little*"],
     idle_excited: ["hah! nailed it!", "yes! heck yes!", "hah! go team!"],
     mood_content: ["all under control", "all clear here", "all systems go!", "on duty and doing fine", "nothing I can't handle", "standing tall, doing great"],
     mood_excited: ["hah! that was great", "heck yes, that was fun", "mission fun: complete!", "hah! crushed it!", "all fired up! ♥", "now that's what I call fun!"],

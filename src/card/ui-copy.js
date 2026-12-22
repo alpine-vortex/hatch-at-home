@@ -9,9 +9,9 @@ const goHA = (path) => {
 // Approved lines the scan's nag words ("again", "forgot...") would refuse: a retry, "just us",
 // and the two that say a forget worked. Not nagging, so unscanned.
 const SETTINGS_AGAIN = {
-  failed: "hm, that didn't work. try again soon",
+  failed: "hmm, that didn't work. try again soon",
   sharedOff: "just us again ♥",
-  forgotBirthday: "ok, forgotten. i won't ask ♪",
+  forgotBirthday: "ok, forgotten. I won't ask ♪",
   forgotMe: "forgotten. we'll start fresh ♥",
   askAgain: "ask me again", // the favourites' button (memory plan M0-c, label DRAFT)
   // Memory's switch (memory plan M1a; first-mate copy 2026-11-02, exact). Here with the
@@ -200,30 +200,30 @@ const QUESTIONS = {
     label: (a) => (a === "later" ? "maybe later" : a) },
   how_day: { q: "how was your day?", answers: {
     great: ["yay!! that makes me so happy ♥", "a great day! that makes me glow ♥"],
-    ok: ["ok days are good days too ♥", "i'm glad you're here now ♥"],
-    tough: ["aww... come here *snuggle* ♥", "i'm here for you ♥ *cuddle*"] } },
+    ok: ["ok days are good days too ♥", "I'm glad you're here now ♥"],
+    tough: ["aww... come here *snuggle* ♥", "I'm here for you ♥ *cuddle*"] } },
   slept: { q: "did you sleep well?", answers: {
     great: ["yay! ♥ good morning!", "me too! ♥"],
     ok: ["a cozy morning then ♥"],
     "not really": ["aww, take it easy today ♥", "a slow morning then... *yawn* ♥"] } },
   fav_weather: { q: "what's your favourite weather?", keep: true, answers: {
-    sun: ["sunny days! me too ☀"], rain: ["ooh, rain is so cozy ☂"], snow: ["snow!! ❄ i'll remember"],
+    sun: ["sunny days! me too ☀"], rain: ["ooh, rain is so cozy ☂"], snow: ["snow!! ❄ I'll remember"],
     storms: ["storms! so exciting!"] } },
   fav_season: { q: "what's your favourite season?", keep: true, answers: {
     spring: ["spring! flowers everywhere ♪"], summer: ["summer! all that sunshine ☀"],
     autumn: ["autumn! crunchy leaves ♪"], winter: ["winter! snuggle season ❄"] } },
   // Asked once ever, after a missed call, of someone with the HA app (top10 1a; the
   // server decides). "yes" turns on "notify me" for this pet (_ask).
-  phone: { q: "can i call your phone when i need you?", answers: {
-    yes: ["yay! i'll ring you ♥"], "not now": ["ok! you can say yes in settings ♥"] },
+  phone: { q: "can I call your phone when I need you?", answers: {
+    yes: ["yay! I'll ring you ♥"], "not now": ["ok! you can say yes in settings ♥"] },
   label: (a) => (a === "yes" ? "yes ♥" : a) },
   // The one-time memory ask (memory plan M1b), at bond level 4, once; the server decides.
   // The card says "shown" when it is on screen (_ask). Kept, never stashed (not in
   // STASHED_QUESTIONS): a failed send leaves nothing on this device. "yes" turns memory on.
   memory: { q: MEMORY_ASK.q, keep: true, answers: { yes: [MEMORY_ASK.yesReply], not_now: [MEMORY_ASK.notNowReply] },
     label: (a) => (a === "yes" ? MEMORY_ASK.yes : MEMORY_ASK.notNow) },
-  dream: { q: "what should i dream about tonight?", keep: true, answers: {
-    stars: ["ooh, the stars. ok! ★"], sea: ["the sea it is! ♪"], snacks: ["snacks!! yum, ok!"], you: ["you! ♥ i'd like that"] } },
+  dream: { q: "what should I dream about tonight?", keep: true, answers: {
+    stars: ["ooh, the stars. ok! ★"], sea: ["the sea it is! ♪"], snacks: ["snacks!! yum, ok!"], you: ["you! ♥ I'd like that"] } },
   guess: { q: "rain or sun tomorrow?", keep: true, answers: {
     rain: ["rain! we'll see ☂"], sun: ["sun! we'll see ☀"] } },
   // Theirs, kept privately on the server ("skip" sticks; forgotten on the status screen).
@@ -249,12 +249,12 @@ const QUESTIONS = {
     value: (box, a) => (a === "skip" ? "skip"
       : `${box.querySelector(".bmonth").dataset.v.padStart(2, "0")}-${box.querySelector(".bday").dataset.v.padStart(2, "0")}`),
     reply: (a) => (a === "skip" ? "ok! ♥"
-      : `${MONTHS[Number(a.slice(0, 2)) - 1]} ${Number(a.slice(3))}! i'll remember ♥`) },
+      : `${MONTHS[Number(a.slice(0, 2)) - 1]} ${Number(a.slice(3))}! I'll remember ♥`) },
   // The pet's own, from a close friend (the server checks it asked).
-  catchphrase: { q: "what should i say at the end of things?", keep: true,
+  catchphrase: { q: "what should I say at the end of things?", keep: true,
     answers: { hehe: null, yay: null, "and stuff": null, "la la": null, keep: null },
     label: (a, s, mine) => (a === "keep" ? `keep "${mine}"` : a),
-    reply: (a, s, mine) => (a === "keep" ? `ok! i'll keep saying "${mine}" ♥` : `ok! i'll say "${a}"! ♥`) },
+    reply: (a, s, mine) => (a === "keep" ? `ok! I'll keep saying "${mine}" ♥` : `ok! I'll say "${a}"! ♥`) },
 };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const stepBtn = (which, dir) => `<button type="button" class="stepb" data-step="${which}" data-dir="${dir}" ` +
@@ -265,24 +265,24 @@ const PARTY = { key: "party", costumes: [{ art: "hat", sink: 7, width: 56 }],
 // Your own party day (birthday plan 3.3): idle lines from the pet, `{n}` the name (none: the line
 // goes without it; "{n}'s" becomes "your"). The first look says the first. Outside the fresh-expand
 // block, like BIRTHDAY_SOON.
-const PARTY_YOURS = ["best day of the year! it's {n}'s birthday!", "make a wish, {n}! ♥", "i saved you the biggest slice ♪",
-  "party party party!! ♪", "you're the best, {n} ♥", "this is the best party ever! ♪", "i can't stop hopping!! ♪",
+const PARTY_YOURS = ["best day of the year! it's {n}'s birthday!", "make a wish, {n}! ♥", "I saved you the biggest slice ♪",
+  "party party party!! ♪", "you're the best, {n} ♥", "this is the best party ever! ♪", "I can't stop hopping!! ♪",
   "one more slice? ♥"];
 // Make a wish (plan 8.1): the cake tap asks (`{n}` through yourPartyLine), the candles go out a beat later.
 const PARTY_WISH_ASK = "make a wish, {n}! ... ok, blow! ♪";
 const WISH_BEAT_MS = 2600;
-const PARTY_WISH = "yay!! i won't tell anyone your wish ♥"; // the candles blown out (plans 4.1, 8.1)
+const PARTY_WISH = "yay!! I won't tell anyone your wish ♥"; // the candles blown out (plans 4.1, 8.1)
 const PARTY_CAKE = "birthday cake for breakfast! ♪"; // the feed scene on party day (plan 4.2)
 // A present on your party day (plan 8.3): the wrapped box's line (`{n}` through yourPartyLine), its time.
-const PARTY_PRESENT = "happy birthday, {n}! i got you something ♥";
+const PARTY_PRESENT = "happy birthday, {n}! I got you something ♥";
 const PRESENT_OPEN_MS = 3000;
 const PARTY_BOTH = "it's your birthday AND mine!!"; // its own birthday the same day (plan 3.4)
 // The day after your party (plan 7.4): the first look's thanks (`{n}` as PARTY_YOURS, through
 // yourPartyLine) and the feed scene's leftover slice, each once.
 // The party dream (plan 8.2) and the year to go (no number: the card never has the date).
 const LEFTOVERS = { look: "best party ever!! thank you, {n} ♥", cake: "leftover cake! still yummy ♪",
-  dream: "i dreamed about your party! the balloons floated all the way to the moon ♪",
-  year: "a whole year till the next one! i'm counting ♪" };
+  dream: "I dreamed about your party! the balloons floated all the way to the moon ♪",
+  year: "a whole year till the next one! I'm counting ♪" };
 // A balloon popped (plan 7.1). The last line is never the third pop's (the bunch is empty then).
 const PARTY_POP = ["pop! ♪", "eek! that was loud!", "one more! one more!"];
 // Where each balloon pops, in % of the bunch's art (blue on top first, then yellow, then pink), and the puff's life.
@@ -301,7 +301,7 @@ const PARTY_GUEST_GAP_MS = 3600000; // between two guests
 const PARTY_GUEST_LINES = ["party time, {v}! ♪", "cake for {v}! ♪", "{v} has a party hat! ♥"];
 // A stranger pet (plan 7.5): another species, never the household's. `{v}` its short name, lower case;
 // `{a}` the same with "a" or "an".
-const PARTY_PET_LINES = ["{a} came to the party! ♪", "hi, {v}! i love your hat ♥", "a new friend! hello, {v} ♪"];
+const PARTY_PET_LINES = ["{a} came to the party! ♪", "hi, {v}! I love your hat ♥", "a new friend! hello, {v} ♪"];
 // Which side a guest comes from: a flyer from the left (over the cake, clear of the balloons), a walker
 // from the right (in front of the balloons' strings, clear of the cake). Either way it faces the pet.
 const PARTY_GUEST_LTR = (v) => !v.walk;
@@ -328,15 +328,15 @@ const SEASON_ICONS = { spring: "♪", summer: "☀", autumn: "♥", winter: "❄
 // Outside the fresh-expand block on purpose: the scan there bans digits and "?".
 const BIRTHDAY_SOON = {
   5: ["psst {n}... your birthday is in 5 days! ♪", "5 more sleeps till your birthday!",
-    "5 days till your birthday, {n}! i'm counting on my toes"],
-  4: ["4 days to your birthday, {n}! i'm planning things ♪", "4 more sleeps! i'm making you a card (it's mostly scribbles)",
+    "5 days till your birthday, {n}! I'm counting down"],
+  4: ["4 days to your birthday, {n}! I'm planning things ♪", "4 more sleeps! I'm making you a card (it's mostly scribbles)",
     "only 4 days, {n}! what cake do you like best?", "shh... it's a secret plan. 4 days! 🤫"],
-  3: ["3 more sleeps! i'm practising the song ♪", "3 days! do you like cake? i like cake",
+  3: ["3 more sleeps! I'm practising the song ♪", "3 days! do you like cake? I like cake",
     "3 days to go, {n}! la la la ♪"],
-  2: ["2 days to go, {n}! i can't sit still!", "2 more sleeps! i'm blowing up balloons",
-    "just 2 days, {n}! i'm practising my party hop", "the day after tomorrow!! ♥"],
-  1: ["tomorrow's your birthday, {n}!! ♥", "one more sleep!! i'm so excited!!",
-    "tomorrow!! i can't wait, {n}! ♪"],
+  2: ["2 days to go, {n}! I can't sit still!", "2 more sleeps! I'm blowing up balloons",
+    "just 2 days, {n}! I'm practising my party hop", "the day after tomorrow!! ♥"],
+  1: ["tomorrow's your birthday, {n}!! ♥", "one more sleep!! I'm so excited!!",
+    "tomorrow!! I can't wait, {n}! ♪"],
 };
 const BIRTHDAY_SOON_IDLE_MAX = 2; // idle lines a device says for one count, besides the look's note
 const BIRTHDAY_SOON_EVERY_MS = [90000, 150000];
@@ -357,8 +357,8 @@ const partyKeepsakeLine = (name, year) => `${name ? `${name}'s` : "the"} birthda
 const PARTY_PRINT = "birthday party ♪";
 // What the pet tells only you (virtual_pet.visit's notes), each once.
 const NOTES = {
-  pet_birthday: (n) => (n.years ? `it's my birthday!! i'm ${n.years} today! ♥` : `i'm ${months(n.months)} old today! ♥`),
-  birthday_friends: (n) => `i'm ${months(n.months)} old! friends from day one ♥`,
+  pet_birthday: (n) => (n.years ? `it's my birthday!! I'm ${n.years} today! ♥` : `I'm ${months(n.months)} old today! ♥`),
+  birthday_friends: (n) => `I'm ${months(n.months)} old! friends from day one ♥`,
   // The template (_note puts the name in): one a day per pet, in turns.
   birthday_soon: (n, device) => turnPick(BIRTHDAY_SOON[n.days], `${device}|bdaysoon|${n.days}`),
   your_birthday: (n) => (n.quiet ? "happy birthday ♥" : "happy birthday!! ♥"), // _note adds the name
@@ -367,7 +367,7 @@ const NOTES = {
   friends_for: (n) => (n.months === 12 && Object.hasOwn(MEMORY_TAG_DOORS.door11, n.tag || "") && MEMORY_TAG_DOORS.door11[n.tag]) || (n.months % 12 === 0
     ? `we've been friends for ${n.months === 12 ? "a whole year" : `${n.months / 12} years`}!! ♥`
     : `we've been friends for ${n.months === 1 ? "a month" : `${n.months} months`}! ♥`),
-  tucked_in: () => pick(["thanks for tucking me in last night ♥", "i slept so well after you tucked me in ♥"]),
+  tucked_in: () => pick(["thanks for tucking me in last night ♥", "I slept so well after you tucked me in ♥"]),
   steps: (n) => `wow, ${n.steps.toLocaleString()} steps! you've been busy!`,
   more_than_usual: () => pick(["you've walked way more than usual today!", "so many steps! you've been on the go!"]),
   best_day: () => "your most active day in weeks!! ♥",
@@ -378,8 +378,8 @@ const NOTES = {
   rain_walk: () => pick(["you walked in the rain! so brave! ☂", "rain or not, look at all those steps! ☂"]),
   snow_walk: () => "a walk in the snow! ❄ so brave!",
   dream: (n) => n.pick === "you"
-    ? (n.yours ? "i dreamed about you, like you said! ♥" : DREAM_FRIENDS)
-    : `i dreamed about ${{ stars: "the stars", sea: "the sea", snacks: "snacks" }[n.pick] || n.pick}${n.yours ? ", like you said! ♥" : "..."}`,
+    ? (n.yours ? "I dreamed about you, like you said! ♥" : DREAM_FRIENDS)
+    : `I dreamed about ${{ stars: "the stars", sea: "the sea", snacks: "snacks" }[n.pick] || n.pick}${n.yours ? ", like you said! ♥" : "..."}`,
   guess: (n) => n.outcome === "right"
     ? (n.guess === "rain" ? "you were right!! it rained ☂" : "you were right!! sunny ☀")
     : n.outcome === "wrong"
@@ -405,7 +405,7 @@ const NOTES = {
   door10: (n) => tagDoor("door10", n.tag),
   early_alarm: () => "early start tomorrow! sleep well ♥",
   up_early: () => "mmh... you're up before the sun... zzz ♥",
-  photo: () => "i made you something! it's in your journal ♥",
+  photo: () => "I made you something! it's in your journal ♥",
 };
 const tagDoor = (door, tag) => (Object.hasOwn(MEMORY_TAG_DOORS[door], tag || "") ? MEMORY_TAG_DOORS[door][tag] : null);
 const MEMORY_DREAM_LABEL = { stars: "the stars", sea: "the sea", snacks: "snacks", you: "you" }; // door 4's {pick}
@@ -674,7 +674,7 @@ const MOMENT_CLASS = {
   tv_on: FLAVOUR, music_on: FLAVOUR, // public: no line (the channel's watching/listening says it)
   found: FLAVOUR, // a find went in the basket: the away note's "found <a find>" (V8); no line
   rest_started: FLAVOUR, // the resting switch on (R1): no line
-  rest_ended: BEAT, // ... and off: "good stretch! i'm back ♪" (REST_LINES.back)
+  rest_ended: BEAT, // ... and off: "good stretch! I'm back ♪" (REST_LINES.back)
 };
 // Resting (plan favourite-resting §4.3-§4.4, R1): the small label under the pet, the
 // settings row's helper. The label shows only when the pet is up and about: asleep, sick and
@@ -690,9 +690,9 @@ const SITTER_NOTE = Object.freeze({
 });
 // A card that knows the sitter is in but not how Pip is (no channel, privacy off: the mood sensor says "away").
 const SITTER_BLIND = Object.freeze({ blind: true });
-const REST_DAYDREAM_ODDS = 0.25; // a resting pet's hello is "i was just daydreaming" this often
-const REST_HELP = (name) => `${name} won't get any hungrier, and doesn't grow up until it's back. Visit any time.`;
-const WAKE_PILL = { text: "wake ☀", aria: (name) => `wake ${name}`, failed: "hm, i'm a bit sleepy. try once more?" };
+const REST_DAYDREAM_ODDS = 0.25; // a resting pet's hello is "I was just daydreaming" this often
+const REST_HELP = (name) => `${name} won't get hungrier or grow up while resting. visit any time.`;
+const WAKE_PILL = { text: "wake ☀", aria: (name) => `wake ${name}`, failed: "hm, I'm a bit sleepy. try once more?" };
 function restLabel(flags, { asleep = false, egg = false } = {}) {
   if (!Array.isArray(flags) || !flags.includes("resting") || asleep || egg) return "";
   return flags.includes("sick") ? "" : REST_LABEL;
@@ -707,10 +707,10 @@ const OPEN_ON_COPY = {
 // FM approved 2026-11-03): the whole of its copy. The helper is REST_HELP in the plural, so
 // it promises no refill, no "content" and no "no calls" (owner R1-1).
 const REST_OFFER_COPY = {
-  title: "Let the others rest?",
+  title: "let the others rest?",
   rest: "rest them",
   notNow: "not now",
-  help: "Resting pets won't get any hungrier, and don't grow up until they're back. Visit any time.",
+  help: "resting pets won't get hungrier or grow up. visit any time.",
 };
 // The settings row: a switch on a personal screen; on a shared one its state only (decided).
 function restRow(on, shared, name) {
@@ -724,17 +724,17 @@ function restRow(on, shared, name) {
 const ADD_SHELL_COPY = {
   link: "add a shell ›",
   heading: "a new shell",
-  help: "Pick its world. A new egg joins the shelf.",
+  help: "pick its world. a new egg joins the shelf.",
   loading: "finding the worlds…",
   have: "you have one",
   adding: "adding the new shell…",
   done: (name) => `${name} is on the shelf ♥ swipe to say hi.`,
-  doneFiltered: (name) => `${name} is in the house ♥ edit this card’s pet list to show it.`,
+  doneFiltered: (name) => `${name} is in the house ♥ edit this card's pet list to show it.`,
   pending: "nearly there. give it a moment.",
   // The lay sheet's separate shell (W3): its world, the parent's next one first.
   layWorld: "the separate shell hatches in",
   laySurprise: "a creature of that world, as a surprise.",
-  filtered: "edit this card’s pet list to show it.",
+  filtered: "edit this card's pet list to show it.",
   aria: (world, creatures) => `${world}: ${creatures}`,
 };
 // Take turns resting (docs/plan-2026-12-19-take-turns.md): the household's, one row under
@@ -746,8 +746,8 @@ const TURNS_COPY = {
   off: "off",
   night: "every night",
   choose: "when you choose",
-  help: "Two pets are up at a time and the others rest. Wake one to swap.",
-  helpOff: "Keep two pets up at a time and let the others rest, swapping every night or when you choose.",
+  help: "two pets are up at a time and the others rest. wake one to swap.",
+  helpOff: "two pets stay up and the others rest. they swap every night, or when you choose.",
 };
 function turnsRow(mode, shared) {
   const m = TURNS_MODES.includes(mode) ? mode : "off";
@@ -1020,6 +1020,6 @@ const LAY_FINE = {
   kept: (activity) => `journal keeps: ${activity}.`,
   startsOver: "the egg starts with an empty room and new activities.",
   startsOverBare: "the egg starts with new activities.",
-  separateKeeps: "your companion keeps its room and activities.",
-  separateKeepsBare: "your companion keeps its activities.",
+  separateKeeps: "your pet keeps its room and activities.",
+  separateKeepsBare: "your pet keeps its activities.",
 };

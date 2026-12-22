@@ -43,8 +43,8 @@ test("an idle line is never the one just said", () => {
 });
 
 test("the name goes in, or the line goes without it", () => {
-  assert.strictEqual(birthdaySoonLine("2 days to go, {n}! i can't sit still!", "Bee"), "2 days to go, Bee! i can't sit still!");
-  assert.strictEqual(birthdaySoonLine("2 days to go, {n}! i can't sit still!", ""), "2 days to go! i can't sit still!");
+  assert.strictEqual(birthdaySoonLine("2 days to go, {n}! I can't sit still!", "Bee"), "2 days to go, Bee! I can't sit still!");
+  assert.strictEqual(birthdaySoonLine("2 days to go, {n}! I can't sit still!", ""), "2 days to go! I can't sit still!");
   assert.strictEqual(birthdaySoonLine("psst {n}... your birthday is in 5 days! ♪", ""), "psst... your birthday is in 5 days! ♪");
   assert.strictEqual(birthdaySoonLine("tomorrow's your birthday, {n}!! ♥", null), "tomorrow's your birthday!! ♥");
   for (const list of Object.values(BIRTHDAY_SOON)) for (const l of list) assert.ok(!birthdaySoonLine(l, "").includes("{n}"), l);

@@ -34,7 +34,7 @@ const PERSONA_FRESH = {
     reply_ok: ["ok is nice too ♥"],
     reply_tough: ["*sits close* I'm here ♥"],
     dream_stars: ["I dreamed a star tucked me in ★"], dream_sea: ["I dreamed a seal gave me a hug ♥"],
-    dream_snacks: ["I dreamed I shared cake with friends ♥"], dream_you: ["I dreamed we held paws all night ♥"],
+    dream_snacks: ["I dreamed I shared cake with friends ♥"], dream_you: ["I dreamed we cuddled all night ♥"],
     bigday_am: ["sending you a big hug for today ♥"], bigday_pm: ["a hug for after your big day ♥"],
     soft: ["I saved you a hug today ♥", "a softer day for you, I hope ♥"],
     afternoon: ["an afternoon hello, just for you ♥", "a little afternoon hug for you ♥"],
@@ -46,12 +46,12 @@ const PERSONA_FRESH = {
     praise: ["yes! *happy hop*", "woo! I'm good! hup!"],
     game_win: ["woo! what a game! hup!"],
     game_lose: ["phew! rematch soon! hup"],
-    reply_great: ["woo! great day! high five! hup"],
+    reply_great: ["woo! great day! hooray! hup"],
     reply_ok: ["ok! more hops tomorrow, then!"],
     reply_tough: ["*hops over softly* I'm here ♥"],
     dream_stars: ["I bounced right up to the stars!"], dream_sea: ["I surfed a giant wave! wheee!"],
     dream_snacks: ["I dreamed of a snack race! I won!"], dream_you: ["we raced in my dream! you won! ♥"],
-    bigday_am: ["big day! hup hup, go go! ♥"], bigday_pm: ["big day over! rest those paws ♥"],
+    bigday_am: ["big day! hup hup, go go! ♥"], bigday_pm: ["big day over! put your feet up ♥"],
     soft: ["*gentle hop* morning, pal ♥", "let's have an easy day, pal ♥"],
     afternoon: ["afternoon zoomies! ♪", "halfway through the day! hup!"],
     thought: ["today feels extra hoppy! hup!", "big bouncy day ahead! woo!", "I've got so many hops today!",
@@ -90,7 +90,7 @@ const PERSONA_FRESH = {
       "hm. no hurry today, friend.", "today, I'll mind the little things."],
   },
   fancy: {
-    pat: ["how very kind ♥", "mind the fluff! ♥ hehe"],
+    pat: ["how very kind ♥", "mind the ribbons! ♥ hehe"],
     praise: ["oh, you flatter me ♥", "I do try, darling ♥"],
     game_win: ["you play beautifully ♥"],
     game_lose: ["a lovely little game ♥"],
@@ -172,7 +172,7 @@ const VISIT_FRIENDS = {
 // S-a (E4): a morning's wake line, in turns; the last one only on a day with a dream
 // (on another day its turn says the first).
 const WAKE_LINES = ["*yaaawn*", "*yawn* ...morning already ♪", "*stretch* mm, cozy night ♪", "*yaaawn* ...hi, day ♪",
-  "*blink blink* morning ♪", "*yawn* i had the best dream"];
+  "*blink blink* morning ♪", "*yawn* I had the best dream"];
 // S-b: lights out after a visitor seen here today (by its name), else after today's sunset.
 const NIGHT_VISITOR = [(v) => `night, little ${v} ♪`, (v) => `sweet dreams, ${v} ♪`];
 const NIGHT_SUNSET = "night... what a nice sunset ♥";
@@ -192,9 +192,9 @@ const CURED_LINES = ["feeling much better today ♪", "I feel all better today �
 // type yet says the generic one.
 const GAME_PICK_LINES = {
   dig: "ooh, berry dig today ♪",
-  left_right: "i'm extra sneaky today ♪",
-  higher_lower: "i feel lucky today ♪",
-  generic: "i picked a game for us ♪",
+  left_right: "I'm extra sneaky today ♪",
+  higher_lower: "I feel lucky today ♪",
+  generic: "I picked a game for us ♪",
 };
 const LUCKY_LINE = "my lucky number! ★"; // G-b, over higher or lower's number
 const DIG_WATCH = (v) => `the ${v} is watching ♪`; // D-a, a dig on a day it came by
@@ -285,20 +285,20 @@ const DREAM_CALLBACK = {
 const BIG_DAY = {
   q: "anything big this week?",
   which: "which day? ♪",
-  yes: ["ooh! i'll cheer for you ♥"],
+  yes: ["ooh! I'll cheer for you ♥"],
   no: ["a cozy week, then ♪"],
   what: "what is it?",
   how: "how did the big day go?",
   howText: (it) => `how did ${it} go?`,
-  kept: "ok! i'll remember ♥",
+  kept: "ok! I'll remember ♥",
   amText: [(it) => `good luck with ${it}! ♥`, (it) => `it's ${it} day! go go ♥`, (it) => `cheering you on: ${it} ♥`],
-  am: ["good luck today! ♥", "big day! i'm cheering for you ♥", "you've got this today ♥"],
+  am: ["good luck today! ♥", "big day! I'm cheering for you ♥", "you've got this today ♥"],
   pmText: [(it) => `hugs after ${it} ♥`, (it) => `${it} is done. rest up ♥`, (it) => `hugs, however ${it} went`],
-  pm: ["big day done. come rest ♥", "however it went, i'm here ♥", "i saved you a cozy spot ♥"],
+  pm: ["big day done. come rest ♥", "however it went, I'm here ♥", "I saved you a cozy spot ♥"],
 };
 // E13: the morning after a tough day, on the answerer's own screen, once. It names nothing.
-const SOFT_MORNING = ["hope today's a softer one ♥", "i'm right here today ♥", "a gentle day to you ♥",
-  "i saved you a cozy spot ♥"];
+const SOFT_MORNING = ["hope today's a softer one ♥", "I'm right here today ♥", "a gentle day to you ♥",
+  "I saved you a cozy spot ♥"];
 // F4: the favourite visitor (B7d): its question, the reply, and its greet on that
 // person's own screen, 1 visit in 2 (over a friend's line, E3).
 const FAVV_LINES = {
@@ -316,28 +316,28 @@ const WEEKEND = {
   yes: ["ooh, fun! ♪"],
   no: ["a restful one, then ♥"],
   monText: [(it) => `back from ${it}! ♥`, (it) => `hope ${it} was fun ♥`],
-  mon: ["welcome back from the weekend ♪", "i saved you a Monday hug ♥"],
+  mon: ["welcome back from the weekend ♪", "I saved you a Monday hug ♥"],
 };
 // F6 game (B7d): tomorrow's pick, and the picker's line the day after.
 const GAME_TOMORROW = {
   q: "what should we play tomorrow?",
-  reply: "ok! i'll get ready ♪",
+  reply: "ok! I'll get ready ♪",
   day: ["let's play your pick today ♪", "ready for your game ♪"],
 };
 // F7 trick (B7d): "yes" and it shows a trick it hadn't learned, 3 to 5 days on.
 const TRICK_ASK = {
-  q: "should i learn a new trick?",
-  yes: ["ok! i'll practise ♪"],
+  q: "should I learn a new trick?",
+  yes: ["ok! I'll practise ♪"],
   later: ["ok! another time ♪"],
-  shown: ["i learned it! look ♪", "you said i should! ta-da ♪"],
+  shown: ["I learned it! look ♪", "you said I should! ta-da ♪"],
 };
 // Memory (docs/plan-2026-11-02-memory.md M1b; copy APPROVED by the first mate 2026-11-02,
 // Q2). The one-time ask at bond level 4, its two buttons and their replies.
 const MEMORY_ASK = {
-  q: "can i remember what you tell me?",
+  q: "can I remember what you tell me?",
   yes: "yes",
   notNow: "not now",
-  yesReply: "ok! i'll keep it safe ♥",
+  yesReply: "ok! I'll keep it safe ♥",
   notNowReply: "ok, no rush ♥",
 };
 // The doors (plan section 6), on the person's own screen only, while memory is on: door 2
@@ -346,7 +346,7 @@ const MEMORY_DOORS = {
   door2: "yesterday was a great one! ♥",
   door4: (pick) => `dreaming of ${pick} lately, hehe`,
   door5: (pick) => `you like to say ${pick}! ♥`,
-  door12: (pick) => `${pick} is your pick, i'm ready!`,
+  door12: (pick) => `${pick} is your pick, I'm ready!`,
 };
 // Memory's big-day tags (plan M2, section 6a; copy APPROVED by the first mate 2026-11-03).
 // The chips inside the big day's and weekend's text step: the prompt, the eight labels
@@ -454,11 +454,11 @@ const SETUP_COPY = {
   layPrompt: "pick who hatches", // N2
   laySurprise: "surprise me", // N3
   layRetire: "retire & replace",
-  layRetireNote: "your companion retires to the journal.",
+  layRetireNote: "your pet retires to the journal.",
   layReplaceNote: "the egg takes its place.",
   layReplaceShort: "egg takes this shell",
   laySeparate: "hatch in a separate shell",
-  laySeparateNote: "keep your companion and add a new egg.",
+  laySeparateNote: "keep your pet and add a new egg.",
   laySeparateShort: "keep both",
   layAdmin: "Home Assistant admin required.",
   layBack: "cancel",
@@ -466,7 +466,7 @@ const SETUP_COPY = {
   layLaterAria: "not now: move lay an egg to Status",
   layLaterSaid: "the egg can wait! it's in Status ♪", // the chip's ✕: where it went
   layLink: "lay an egg ›", // the status page's way back to the sheet
-  layOutside: "set in home assistant", // N25
+  layOutside: "set in Home Assistant", // N25
   eggSurprise: "surprise", // N7
   eggComing: (creature) => `a ${creature.toLowerCase()} is coming`, // C15'
   // S3: naming the new generation (N12, the field's aria-label, is built where it is drawn).
@@ -475,7 +475,7 @@ const SETUP_COPY = {
   nameKeep: (name) => `keep ${name}`, // N10
   nameRow: "name", // N11
   nameChange: "change", // N11
-  nameSaved: (name) => `${name}! i like it ♥`, // N13
+  nameSaved: (name) => `${name}! I like it ♥`, // N13
   nameBad: "keep it short, and not blank", // N14 (plan §13)
   nameTaken: "another pet here has that name", // N15
   nameNotNow: "only a new egg or baby can be named", // N16
@@ -491,13 +491,13 @@ const SETUP_COPY = {
 // sheet closes after a change. Scanned like the rest.
 const SETTINGS_COPY = {
   backToStatus: "‹ status", // F16: the sheet's back button (the picker keeps "‹ settings")
-  notifyOn: "i'll ping your phone! ♪",
+  notifyOn: "I'll ping your phone! ♪",
   notifyOff: "no phone pings, ok ♪",
-  myDayOff: "ok, i won't peek",
+  myDayOff: "ok, I won't peek",
   sharedOn: "shh, nothing personal here now",
   cantKeep: "this screen can't keep that, sorry",
   cantKeepSounds: "this screen can't keep sounds, sorry",
-  myDayOn: "i'll notice your good days! ♥",
+  myDayOn: "I'll notice your good days! ♥",
   phoneOn: "your phone will hear it on the day ♥",
   phoneOff: "just here, then ♪",
   babyTalkOn: "ok, baby talk for babies and kids ♥",
@@ -506,9 +506,9 @@ const SETTINGS_REACT = {
   monoOn: "ooh, all green! like the old days ♪",
   monoOff: "colours back! ♪",
   effectsOff: "nice and crisp ♪",
-  shell: "new shell! i look so nice ♥",
-  sharedOn: "ok! i'll keep our secrets ♥",
-  notifyOn: "i'll ring if i need you ♥",
+  shell: "new shell! I look so nice ♥",
+  sharedOn: "ok! I'll keep our secrets ♥",
+  notifyOn: "I'll ring if I need you ♥",
 };
 // Status UX fix 2 (review 2, F12/F14; copy APPROVED by the first mate 2026-11-02, owner
 // delegated): an egg's hatching row, and the pet's word on a journal tile. Scanned like the rest.
@@ -532,7 +532,7 @@ const TALK_COPY = {
 // copy): a parked dig kept, a resumed one, a tap on an empty basket's keep, and the card
 // closing an idle dig (F8, F12, Q8). Scanned like the rest.
 const GAME_COPY = {
-  parked: "ok! i'll keep our pile safe ♪", // F8, a ✕ that parks the dig
+  parked: "ok! I'll keep our pile safe ♪", // F8, a ✕ that parks the dig
   back: "we're back! dig or keep ♪", // F8, a dig carried on
   empty: "dig first! the basket's empty", // F12, keep on an empty basket
   idle: "let's dig another time ♪", // Q8, the card closes a dig left idle
@@ -543,8 +543,8 @@ const GAME_COPY = {
 // Scanned like the rest: a resting pet is content, never sad or parked.
 const RESTING_IDLE = ["just pottering about ♪", "comfy here! ☁", "having a lazy day, hehe", "this is a good spot ♪"];
 const REST_LINES = {
-  visit: "oh! hi ♥ i was just daydreaming",
-  back: ["good stretch! i'm back ♪", "that was a nice rest!"],
+  visit: "oh! hi ♥ I was just daydreaming",
+  back: ["good stretch! I'm back ♪", "that was a nice rest!"],
 };
 // Species nature, N1 (docs/plan-2026-11-02-species-nature.md section 5.2-5.3): the body's own
 // reaction to its sky, once a day, and the sunset and morning lines by clock. Action lines
@@ -573,8 +573,8 @@ const CLOCK_LINES = {
 // Care reactions B1 (plan-2026-11-02-care-reactions.md 14, approved): a meal's 1-in-4 extra at
 // its end, said bare in place of the meal line. tummy goes with the heart; burp only when heavy.
 const FEED_LINES = {
-  lick: ["*licks its lips*"],
-  tummy: ["*pats its tummy*"],
+  lick: ["*savours the last bite*"],
+  tummy: ["*happy, full tummy*"],
   burp: ["*burp* ...pardon me"],
 };
 // Care reactions B2 (plan 14; "*gotcha!*" and "*pounce!*" approved, the smug row struck by the FM):
@@ -621,10 +621,48 @@ const SPECIES_LINES = {
     },
     performer: { idle: [{ text: "*hums a little tune*", move: "perk" }, { text: "*does a tiny twirl*" }] },
   },
-  company: { solo: { visit: [{ text: "*peeks first, then waves*" }] } },
+  company: { solo: { visit: [{ text: "*peeks first, then says hi*" }] } },
   own: {
+    // Woodland
+    bird: { idle: [{ text: "*sings a little trill*", move: "perk" }, { text: "*fluffs its feathers*" }] },
+    squirrel: { idle: [{ text: "*buries a nut, just in case*", move: "munch" }, { text: "*flicks its bushy tail*" }] },
+    deer: { idle: [{ text: "*flicks one ear*", move: "look" }, { text: "*steps about softly*" }] },
+    fox: { idle: [{ text: "*pounces on a shadow*", move: "perk" }, { text: "*curls up in its own tail*" }] },
+    bananaslug: { idle: [{ text: "*leaves a silvery trail*", move: "wander" }, { text: "*stretches out its eyestalks*" }] },
+    // Terrarium
+    gecko: { idle: [{ text: "*licks its own eye*", move: "rock" }, { text: "*wiggles the tip of its tail*" }] },
+    tarantula: { idle: [{ text: (home) => home && `*fixes up the ${home}*`, move: "settle" }, { text: "*taps out a tiny rhythm*" },
+      { text: "*waves two fuzzy legs*" }] },
+    tortoise: { idle: [{ text: "*tucks in its head a while*", move: "settle" }, { text: "*chews very, very slowly*" }] },
+    beardeddragon: { idle: [{ text: "*puffs up its beard*", move: "perk" }, { text: "*waves one arm slowly*" }] },
+    ballpython: { idle: [{ text: "*coils up neatly*", move: "settle" }, { text: "*tastes the air*" }] },
+    // Hearth
+    kitten: { idle: [{ text: "*kneads the floor*", move: "rock" }, { text: "*chases its own tail*" }] },
+    bunny: { idle: [{ text: "*washes its long ears*", move: "rock" }, { text: "*twitches its nose*" }] },
+    corgi: { idle: [{ text: "*herds a speck of dust*", move: "wander" }, { text: "*wiggles its whole bottom*" }] },
+    hamster: { idle: [{ text: "*stuffs its cheeks*", move: "munch" }, { text: "*tidies its whiskers*" }] },
+    ferret: { idle: [{ text: "*hides something shiny*", move: "munch" }, { text: "*does a wiggly dance*" }] },
+    // Tidepool
+    otter: { idle: [{ text: "*rolls over for a rinse*", move: "rock" }, { text: "*juggles a pebble*" }] },
+    octopus: { idle: [{ text: "*squeezes into a corner*", move: "wander" }, { text: "*changes colour, just a bit*" }] },
+    seal: { idle: [{ text: "*curves up like a banana*", move: "settle" }, { text: "*claps its flippers*" }] },
+    hermitcrab: { idle: [{ text: "*peeks out of its shell*", move: "look" }, { text: "*tries its shell on straighter*" }] },
+    puffin: { idle: [{ text: (home) => home && `*fixes up the ${home}*`, move: "settle" }, { text: "*shows off its bright bill*" },
+      { text: "*shuffles its orange feet*" }] },
+    // Pond
+    treefrog: { idle: [{ text: "*puffs up its throat*", move: "perk" }, { text: "*sticks to the wall*" }] },
+    axolotl: { idle: [{ text: "*drifts, watching*", move: "look" }, { text: "*flutters its frilly gills*" }] },
+    pondturtle: { idle: [{ text: "*stretches its neck out*", move: "settle" }, { text: "*pulls in, then pops out*" }] },
+    duckling: { idle: [{ text: "*waddles in a circle*", move: "wander" }, { text: "*shakes its tail feathers*" }] },
+    beaver: { idle: [{ text: (home) => home && `*fixes up the ${home}*`, move: "settle" }, { text: "*gnaws on a twig*" },
+      { text: "*slaps its flat tail*" }] },
+    // Night Sky
+    bat: { idle: [{ text: "*stretches its wings*", move: "perk" }, { text: "*dangles upside down*" }] },
+    lunamoth: { idle: [{ text: "*fans its long tails*", move: "perk" }, { text: "*flutters in a slow loop*" }] },
+    owl: { idle: [{ text: "*turns its head right round*", move: "look" }, { text: "*blinks one eye at a time*" }] },
     firefly: { idle: [{ text: "*glows a little brighter*", move: "perk" }, { text: "*flickers in a tiny loop*" }] },
-    lunamoth: { idle: [{ text: "*glows a little brighter*", move: "perk" }, { text: "*flickers in a tiny loop*" }] },
+    opossum: { idle: [{ text: (home) => home && `*fixes up the ${home}*`, move: "settle" }, { text: "*plays dead, then peeks*" },
+      { text: "*curls its tail round a twig*" }] },
   },
 };
 // SITTER_LINES (sitter plan 9, S3a; APPROVED 2026-11-04 by the first mate): Pip's lines about the
@@ -635,7 +673,7 @@ const SITTER_LINES = {
   feed: ["yum! thank you, sitter"],
   play: ["that was fun!"],
   clean: ["all tidy!"],
-  medicine: ["i feel better"],
+  medicine: ["I feel better"],
   leave: ["bye, sitter!"],
 };
 // The "things you told me" page (memory plan M3a, section 9a; APPROVED by the first mate
@@ -651,7 +689,7 @@ const MEMORY_PAGE = {
   loading: "looking…",
   failed: "couldn't look just now. try later",
   empty: "nothing kept yet",
-  since: (day) => `i've kept these since ${day}`,
+  since: (day) => `I've kept these since ${day}`,
   h_fav: "favourites",
   h_days: "days you told me about",
   h_picks: "things you picked",
@@ -665,7 +703,7 @@ const MEMORY_PAGE = {
   pick_guess: (value, day) => `guess · ${value} · ${day}`,
   pick_great: (day) => `a great day · ${day}`,
   pattern: (weekday, label) => `${weekday}s: you often mention ${label}`,
-  weekdays: ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
+  weekdays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
   forget: "forget this",
   forget_sure: "sure? tap once more to forget",
   forget_pattern_sure: "sure? this forgets those days",
@@ -680,7 +718,7 @@ const MEMORY_PAGE = {
 const QUIRK_LINES = {
   sleepyhead: ["*yawn* mm... cozy", "nap nap..."],
   chatterbox: ["blah blah ♪", "and then... and then! ♪"],
-  fidget: ["*wiggle wiggle*", "*taps its feet* ♪"],
+  fidget: ["*wiggle wiggle*", "*wriggles about* ♪"],
   showoff: ["look look! ta-da ♪", "watch me! ★"],
 };
 
@@ -705,13 +743,13 @@ const AFTERNOON_LINES = {
 // month's first day, its 15th, early January (2-14), December from the 8th. No hemisphere's season.
 const DAY_THOUGHTS = {
   days: [
-    ["sundays feel extra cozy ♪", "a slow sunday sort of day"],
-    ["a fresh monday, a fresh start ♪", "mondays are for new things ♪"],
-    ["tuesdays are underrated ♪", "a tidy little tuesday ♪"],
-    ["midweek already! ♪", "wednesday, the middle bit ♪"],
-    ["thursday feels nearly there ♪"],
-    ["fridays feel bouncy! ♪", "friday! a happy sort of day"],
-    ["saturday! no plans, just fun ♪", "saturdays are for lazing ♪"],
+    ["Sundays feel extra cozy ♪", "a slow Sunday sort of day"],
+    ["a fresh Monday, a fresh start ♪", "Mondays are for new things ♪"],
+    ["Tuesdays are underrated ♪", "a tidy little Tuesday ♪"],
+    ["midweek already! ♪", "Wednesday, the middle bit ♪"],
+    ["Thursday feels nearly there ♪"],
+    ["Fridays feel bouncy! ♪", "Friday! a happy sort of day"],
+    ["Saturday! no plans, just fun ♪", "Saturdays are for lazing ♪"],
   ],
   year: {
     month_start: ["a brand new month! ♪", "new month, new pages ♪"],

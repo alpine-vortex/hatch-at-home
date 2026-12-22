@@ -134,7 +134,7 @@
       // (set below with the house; `noChannel: true` leaves it out, the card's degraded fallback).
       const visit = i === 0 && !!shot.sitter;
       if (visit) {
-        const reason = pet.reason || (mood === "hungry" ? "i'm hungry" : "i'm fine");
+        const reason = pet.reason || (mood === "hungry" ? "I'm hungry" : "I'm fine");
         const reasonKey = pet.reason_key || (mood === "hungry" ? "hungry" : "content");
         shot.sitterView = { mood, key: mood, reason, reason_key: reasonKey, flags: ["away", ...flags], asleep: mood === "asleep",
           lights_out: false, last: null };

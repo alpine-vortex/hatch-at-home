@@ -123,8 +123,8 @@ class HatchPetCardShoreCrab extends HatchPetCardOuting {
       const button = document.createElement("button");
       button.className = "shore-crab-invite";
       button.type = "button";
-      button.setAttribute("aria-label", "Open the shore crab’s shell invitation");
-      button.title = "The shore crab’s invitation";
+      button.setAttribute("aria-label", "Open the shore crab's shell invitation");
+      button.title = "The shore crab's invitation";
       const shell = document.createElement("img");
       shell.src = this._shoreCrabArt("find_tidepool_scallopshell");
       shell.alt = "";

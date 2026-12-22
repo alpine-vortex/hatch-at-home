@@ -80,7 +80,7 @@ test("crate: shared warning precedes a hint, locks position, and releases after 
   card._crateKey(s, "right");
   await card._crateHint(s);
   assert.equal(sent, 0);
-  assert.match(card.line, /anyone/);
+  assert.match(card.line, /everyone/);
   const request = card._crateHint(s);
   assert.equal(sent, 1);
   for (const key of ["right", "hint", "undo", "restart"]) {
@@ -94,7 +94,7 @@ test("crate: shared warning precedes a hint, locks position, and releases after 
   wait.resolve({ result: "ok", kind: "stuck", back: 1 });
   await Promise.resolve();
   assert.equal(s.game.hinted, false);
-  assert.match(card.line, /No hint/);
+  assert.match(card.line, /no hint/);
 });
 
 test("crate: retry confirms payment before Next, refusal leaves the reward in view", async () => {
@@ -104,11 +104,11 @@ test("crate: retry confirms payment before Next, refusal leaves the reward in vi
   g.moves = ["r", "r"];
   card._crateSend = async () => { throw Error("offline"); };
   await card._crateSettle(s);
-  assert.match(card.line, /unconfirmed/);
+  assert.match(card.line, /couldn't save the win/);
   card._crateSend = async () => ({ result: "ok", next_round: 2, disposition: "collection", found: true });
   await card._crateNext(s);
   assert.ok(g.settled);
-  for (const [result, reason] of [["too_tired", /tired/], ["asleep", /sleeping/], [null, /retries/], ["enough", /Last round/]]) {
+  for (const [result, reason] of [["too_tired", /tired/], ["asleep", /sleeping/], [null, /tap Next to retry/], ["enough", /last round/]]) {
     card._crateFetch = async () => { if (!result) throw Error("offline"); return { result }; };
     await card._crateNext(s);
     assert.equal(s.game, g);
@@ -173,7 +173,7 @@ test("local play only sends a wish for the active day", async () => {
   assert.equal(calls[0].activity, "channel");
 });
 
-test("a refused local result offers Replay, a lost reply offers Retry save", async () => {
+test("a refused local result offers Replay, a lost reply offers Save again", async () => {
   const { card, s } = setup();
   s.ids["sensor.life_stage"] = "sensor.stage";
   s.activity = { id: "pond-channel" };
@@ -187,7 +187,7 @@ test("a refused local result offers Replay, a lost reply offers Retry save", asy
       throw Object.assign(new Error(), { code: result });
     } };
     await card._finishActivityMark(s, "channel", round);
-    assert.equal(card._activityMarkLine(round, "done"), retry ? "Retry save" : "Couldn’t save.", result);
+    assert.equal(card._activityMarkLine(round, "done"), retry ? "Not saved yet. Tap Save." : "Couldn't save.", result);
     const [action] = card._activityMarkControls(s, "channel", round, {});
     assert.equal(action.cap, retry ? "Save" : "Replay");
     assert.ok(!action.disabled);

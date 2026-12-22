@@ -23,7 +23,7 @@ const LINK_AFTER_MS = [600000, 1500000]; // the infrared link: 10-25 min after t
 // untouched wall tablet. Later links keep LINK_AFTER_MS.
 // An idle line about a neighbour on the shelf (gaps-seams 5b), 1 in 6 idle lines.
 const NEIGHBOUR_ODDS = 1 / 6;
-const NEIGHBOUR_LINES = [(n) => `wonder what ${n} is up to ♪`, (n) => `*waves toward ${n}*`, (n) => `i hope ${n} is having a nice day`];
+const NEIGHBOUR_LINES = [(n) => `wonder what ${n} is up to ♪`, (n) => `*waves toward ${n}*`, (n) => `I hope ${n} is having a nice day`];
 const LINK_FIRST_MS = [60000, 180000];
 const LINK_TOUCHED_MS = 300000;
 // A link already today on this browser (oncePerDay's `hatch-link-<pair>-<day>` keys).
@@ -178,7 +178,7 @@ const SEASONS = [
       { on: [[12, 24]], lines: ["Christmas Eve! ♪", "merry Christmas! ♥"] },
       { on: [[12, 25]], lines: ["merry Christmas! ♥"] },
       { on: (y) => hanukkahDays(y), lines: ["happy Hanukkah! ♥", "the lights are glowing ♪"] },
-      { on: [[12, 31]], lines: ["happy new year soon!", "new year's eve! ♪"] },
+      { on: [[12, 31]], lines: ["happy New Year soon!", "New Year's Eve! ♪"] },
     ],
     treat: [12, 21],
     treatLine: "so many lights! ♥",
@@ -208,10 +208,10 @@ const SEASONS = [
     worlds: {
       "*": { lantern: "ground", corners: [], dayFlyers: false, sweets: false },
     },
-    lines: ["happy new year! ♪", "a whole new year to play ♪", "sparkle sparkle ★", "fresh start! ♪",
+    lines: ["happy New Year! ♪", "a whole new year to play ♪", "sparkle sparkle ★", "fresh start! ♪",
       "look how sparkly I am!", "cheers to us! ♥"],
     treat: [1, 1],
-    treatLine: "happy new year!! ★",
+    treatLine: "happy New Year!! ★",
     treatSay: "a sweet bun to start ♪",
     costumes: [
       { art: "ui/season_party_hat", sink: 7, width: 56 },
@@ -266,7 +266,7 @@ const SEASONS = [
       hearth: { sweets: true }, // lemonade by the door
       terrarium: { corners: ["left", "right"] },
     },
-    lines: ["happy summer! ☀", "hello, sunshine ☀", "a cool breeze, ahh~", "sand between my toes ♪",
+    lines: ["happy summer! ☀", "hello, sunshine ☀", "a cool breeze, ahh~", "warm sand, mmm ♪",
       "long sunny days ♥", "splish splash ♪", "look at my summer hat!"],
     treat: [6, 21],
     treatLine: "sunshine all day! ☀ ♥",

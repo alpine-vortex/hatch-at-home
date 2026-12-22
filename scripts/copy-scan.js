@@ -19,11 +19,11 @@ const FILL = {
   season: "spring", // 6, as long as every season's name
   home: "vivarium", // 8, the longest words.home of the 30 species
   day: "Wwwwwww", // 7, the memory page's short date ("30 Sept"): its digits are a date, not a count
-  weekday: "wednesday",
+  weekday: "Wednesday",
   label: "something else", // the longest MEMORY_TAG_CHIPS label
   plabel: "lesson", // the longest label a weekday pattern can have (match, show, lesson)
   // The longest row a memory page "forget this" names: a pattern's.
-  row: "wednesdays: you often mention lesson",
+  row: "Wednesdays: you often mention lesson",
   bit: "felt the first warm day", // the longest of _dayBits' fixed bits (the card cuts a longer one)
 };
 // Each table: the fill its functions take, and the keys (at any depth) that may ask.

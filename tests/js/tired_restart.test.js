@@ -30,6 +30,6 @@ test("from the picker, too tired keeps the picker open", async () => {
   w.slide.game = { picking: true, prompt: "what shall we play?" };
   await w.card._pickGame(w.slide, "higher_lower");
   assert.ok(!w.calls.some((c) => c.name === "_endGame"));
-  assert.ok(w.calls.some((c) => c.name === "_write" && c.args[1] === "need 15 energy. practice is free!"));
+  assert.ok(w.calls.some((c) => c.name === "_write" && c.args[1] === "games need 15 energy. practice is free!"));
   assert.strictEqual(w.slide.game.picking, true);
 });

@@ -705,7 +705,7 @@ class HatchPetCardStatus extends HatchPetCardMoment {
         })
         .catch((err) => {
           redrawStatus(); // "forget" again, not "sure?"
-          this._statusMessage(s, err?.code === "erase_pending" ? "some pets didn’t save. reload them and try again" : SETTINGS_AGAIN.failed);
+          this._statusMessage(s, err?.code === "erase_pending" ? "some pets didn't save. reload them and try again" : SETTINGS_AGAIN.failed);
         });
     });
     // "ask me again": two taps, then the favourite is dropped on the server and the pet

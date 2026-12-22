@@ -554,7 +554,7 @@
         },
         "birthday": {
           "name": "Birthday",
-          "description": "The day, as MM-DD (29 February is fine). Setting it means the pet won't be told to leave the question alone."
+          "description": "The day, as MM-DD (29 February is fine). If this person asked the pet to stop asking, setting it here clears that."
         },
         "birthday_phone": {
           "name": "Birthday on the phone",

@@ -13,7 +13,7 @@ const TidepoolPlay = (({turn,side,done,miss}) => ({
     start:"Who steadies the jar?",
     open:(route,layout)=>({phase:"lid",role:route,aligned:false,base:layout}),
     play:r=>turn(r.aligned ? "Marks match. Lift the tab!" :
-      r.role ? "I’ll grip. Give it a turn." : "Hold still while I turn.",
+      r.role ? "I'll grip. Give it a turn." : "Hold still while I turn.",
       "Hold|Turn|Lift",i=>{
         if (i===2) {
           if(!r.aligned) return miss("Line up both marks first.");

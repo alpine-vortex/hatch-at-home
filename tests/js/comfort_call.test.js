@@ -67,6 +67,6 @@ test("a delayed response cannot speak for the next pet or block its own call", a
   assert.equal(requests.length, 2);
   replies[1].reject(Error("lost connection"));
   await next;
-  assert.equal(lines.at(-1), "try Play again?");
+  assert.equal(lines.at(-1), "hmm, that didn't work. tap Play again");
   assert.equal(slide.comfortPending, null);
 });

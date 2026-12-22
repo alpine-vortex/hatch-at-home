@@ -115,7 +115,7 @@ test("the rows read the shared fixture's fields, newest first", () => {
     { list: "great", day: "2026-11-02" }, { list: "guess", day: "2026-11-01" },
     { list: "game", day: "2026-10-31" }, { list: "dream", day: "2026-10-30" },
   ]);
-  assert.deepStrictEqual(plain(rows.patterns.map((r) => r.text)), ["saturdays: you often mention match"]);
+  assert.deepStrictEqual(plain(rows.patterns.map((r) => r.text)), ["Saturdays: you often mention match"]);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(rows.patterns[0].key)), { list: "pattern", tag: "match", weekday: 5 });
   // A favourite with no told day, or not in mine, has no row; nothing the server didn't send.
   assert.deepStrictEqual(plain(makeCard(FIXTURE)._memoryRows(slide({ mine: { fav_weather: "snow" } }),

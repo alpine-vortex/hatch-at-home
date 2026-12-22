@@ -78,7 +78,7 @@ test("the Status round entry is disabled whenever the body cannot start a round;
   assert.match(busy, /data-focus="species-play" aria-disabled="true"/);
   assert.match(busy, /data-focus="body-pat">Body pat/);
   slide.moodState = "hungry";
-  assert.equal(card._togetherWait(slide, play), "Feed me first?");
+  assert.equal(card._togetherWait(slide, play), "Can you feed me first?");
   slide.moodState = "dirty";
   assert.equal(card._togetherWait(slide, play), "Can you clean up first?");
   slide.busy = false;

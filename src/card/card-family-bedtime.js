@@ -56,7 +56,7 @@ class HatchPetCardFamilyBedtime extends HatchPetCardHabitat {
       (n) => n.toString(16).padStart(2, "0")).join("");
     const bedtime = {
       ref, entity, requestId, pose: "ready", ready: false,
-      note: "Waiting for your parent…",
+      note: "Waiting for your pet's parent…",
     };
     this._tapped(from, s, { perk: false });
     const opened = this._activityOpen(s, {
@@ -128,13 +128,13 @@ class HatchPetCardFamilyBedtime extends HatchPetCardHabitat {
       bedtime.request = null;
       bedtime.tucking = false;
       bedtime.retryInvite = action === "invite";
-      bedtime.note = action === "invite" ? "The invitation got lost. Try again?" : "Could not dim the lamp. Try again?";
+      bedtime.note = action === "invite" ? "The invitation didn't arrive. Try again?" : "Couldn't dim the lamp. Try again?";
       if (s.asleep) this._activityClose(s, "unavailable");
       else this._activityUpdate(s);
     };
     bedtime.retryInvite = false;
     bedtime.tucking = action === "tuck";
-    bedtime.note = bedtime.tucking ? "Dimming the lamp…" : "Waiting for your parent…";
+    bedtime.note = bedtime.tucking ? "Dimming the lamp…" : "Waiting for your pet's parent…";
     this._activityUpdate(s);
     const waiting = { group: FAMILY_BEDTIME_TIMERS, key: "family-bedtime.request" };
     this._later(s, 8000, failed, waiting);
@@ -169,8 +169,8 @@ class HatchPetCardFamilyBedtime extends HatchPetCardHabitat {
       if (action === "tuck") this._familyBedtimeSettle(s, bedtime);
       else {
         bedtime.ready = true;
-        bedtime.note = bedtime.parent.asleep ? "Parent’s dozing. Dim the lamp."
-          : "Your parent is here. Dim the lamp.";
+        bedtime.note = bedtime.parent.asleep ? "The parent is dozing. Dim the lamp."
+          : "The parent is here. Dim the lamp.";
         this._activityUpdate(s);
       }
     } else if (s.asleep || reply?.result === "pet_changed") {
@@ -181,8 +181,8 @@ class HatchPetCardFamilyBedtime extends HatchPetCardHabitat {
         bedtime.parent = null;
         bedtime.ready = false;
       }
-      bedtime.note = refused ? "Your pet isn’t sleepy yet."
-        : reply?.result === "completed" ? "You’ve already had your first bedtime together."
+      bedtime.note = refused ? "Your pet isn't sleepy yet."
+        : reply?.result === "completed" ? "Their first bedtime together is done."
           : "Bedtime together is unavailable right now.";
       this._activityUpdate(s);
     }
@@ -190,7 +190,7 @@ class HatchPetCardFamilyBedtime extends HatchPetCardHabitat {
 
   _familyBedtimeSettle(s, bedtime) {
     bedtime.pose = "parent";
-    bedtime.note = "Your parent curls up…";
+    bedtime.note = "The parent curls up…";
     this._activityUpdate(s);
     const options = { group: FAMILY_BEDTIME_TIMERS, hidden: "keep" };
     this._later(s, 650, () => {

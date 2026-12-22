@@ -78,10 +78,10 @@ const flush = () => new Promise((r) => setImmediate(r));
 test("the ask has the approved words, keeps its answer and is never stashed", () => {
   const { QUESTIONS, STASHED_QUESTIONS } = load();
   const q = QUESTIONS.memory;
-  assert.equal(q.q, "can i remember what you tell me?");
+  assert.equal(q.q, "can I remember what you tell me?");
   assert.deepEqual(Object.keys(q.answers), ["yes", "not_now"]); // the server's answers
   assert.deepEqual(Object.keys(q.answers).map((a) => q.label(a)), ["yes", "not now"]);
-  assert.deepEqual(plain(q.answers), { yes: ["ok! i'll keep it safe ♥"], not_now: ["ok, no rush ♥"] });
+  assert.deepEqual(plain(q.answers), { yes: ["ok! I'll keep it safe ♥"], not_now: ["ok, no rush ♥"] });
   assert.equal(q.keep, true);
   assert.ok(!STASHED_QUESTIONS.includes("memory"));
 });
@@ -151,8 +151,8 @@ test("each door says its approved line by its pick's label; an unknown pick says
   assert.equal(NOTES.door4({ pick: "stars" }), "dreaming of the stars lately, hehe");
   assert.equal(NOTES.door4({ pick: "you" }), "dreaming of you lately, hehe");
   assert.equal(NOTES.door5({ pick: "sun" }), "you like to say sun! ♥");
-  assert.equal(NOTES.door12({ pick: "dig" }), "berry dig is your pick, i'm ready!");
-  assert.equal(NOTES.door12({ pick: "higher_lower" }), "higher or lower is your pick, i'm ready!");
+  assert.equal(NOTES.door12({ pick: "dig" }), "berry dig is your pick, I'm ready!");
+  assert.equal(NOTES.door12({ pick: "higher_lower" }), "higher or lower is your pick, I'm ready!");
   for (const kind of ["door4", "door5", "door12"]) assert.ok(!NOTES[kind]({ pick: "<b>x</b>" }), kind);
 });
 

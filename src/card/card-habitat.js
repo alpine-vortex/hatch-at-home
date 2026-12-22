@@ -21,7 +21,7 @@ const HABITAT_WORLDS = {
     warmstone: ["Basking stone", "Stone", "Resting on the warm stone.", "settle"],
     shadescreen: ["Sun shelter", "Shade", "Trying the shade you set.", "settle"],
   } },
-  hearth: { hint: "Finish your pet’s room activity to unlock the snack mat.", props: {
+  hearth: { hint: "Finish your pet's room activity to unlock the snack mat.", props: {
     braidedrug: ["Braided hearth rug", "Rug", "Curling up on the braided rug.", "settle"],
     snackmat: ["Fireside snack mat", "Mat", "Checking the snack mat.", "inspect"],
   } },
@@ -426,7 +426,7 @@ class HatchPetCardHabitat extends HatchPetCardShoreCrab {
       if (!current()) return;
       edit.request = null;
       edit.retrySave = !forbidden;
-      edit.note = forbidden ? "Try a screen with editing access." : "Retry save";
+      edit.note = forbidden ? "This login can't change the room." : "Not saved yet. Tap Save.";
       this._habitatSync(s); // the save may have landed: its push came while the answer was awaited
       this._activityUpdate(s);
     };
@@ -473,7 +473,7 @@ class HatchPetCardHabitat extends HatchPetCardShoreCrab {
     edit.draft = [...edit.base.slots];
     edit.request = null;
     edit.note = reply.result === "changed" ? "Another screen saved first. Choose a spot and item."
-      : reply.result === "illegal" ? "Placement unavailable. Choose a spot and item." : "Furnishings saved.";
+      : reply.result === "illegal" ? "That doesn't fit there. Choose a spot and item." : "Furnishings saved.";
     s.habitatReceipt = { ref: edit.ref, layout: edit.base };
     this._habitatSync(s);
     this._activityUpdate(s);

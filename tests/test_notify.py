@@ -92,16 +92,18 @@ def test_a_baby_talks_simply_and_a_teen_in_its_personality():
         notify.call_line("hunger", "Pip", day + timedelta(days=i), teen)
         for i in range(60)
     ]
-    own = days.count("a little clams, if you would ♪")
+    own = days.count("some clams, if you would ♪")
     assert 15 <= own <= 45, own  # about half the days its personality's line
-    assert set(days) - {"a little clams, if you would ♪"} <= {
-        line.format(food="clams") for line in notify.CALLS["hunger"]
+    assert set(days) - {"some clams, if you would ♪"} <= {
+        line.format(food="clams", sound="squeak") for line in notify.CALLS["hunger"]
     }
     assert notify.call_line("hunger", "Pip", day, teen) == notify.call_line(
         "hunger", "Pip", day, teen
     )
     plain = notify.call_line("hunger", "Pip", day, notify.Voice())
-    assert plain in {line.format(food="food") for line in notify.CALLS["hunger"]}
+    assert plain in {
+        line.format(food="food", sound="eep") for line in notify.CALLS["hunger"]
+    }
 
 
 def test_a_call_reads_the_same_all_day_and_differently_over_three():
@@ -264,7 +266,9 @@ def test_each_pet_talks_its_own_way_and_a_friend_is_still_named():
                 assert friend == f"{body}, sunbeam{text[len(body) :]}", friend
                 seen.setdefault(style, set()).add(text)
     assert seen["plain"] == {
-        notify.CALLS[r][n].format(food="food") for r in notify.CALLS for n in range(3)
+        notify.CALLS[r][n].format(food="food", sound="eep")
+        for r in notify.CALLS
+        for n in range(3)
     }
     for style in ("bubbly", "soft", "stretchy"):
         assert seen[style] != seen["plain"], style

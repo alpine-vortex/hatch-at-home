@@ -19,11 +19,11 @@ const WorldScenes = (() => {
   kit("bunny",spool,roll,fern,"pond_cattailfluff","Slide hay","Lift tuft","tilt","leap","hurdle","One roll, two jumps!");
   kit("corgi","hearth_button","hearth_knittedheart",ribbon,drop,"Open towel","Tap spray","lean","turn","circle","Two little strays off the rug.");
   kit("hamster",seed,"woodland_acorn",seed,dust,"Roll crumb","Clear dust","puff","turn","pipe","A delivery for the other tray!");
-  kit("ferret",sock,"hearth_button",sock,ribbon,"Lift cloth","Tap tunnel","leap","dive","sleeve","A sock’s gone missing.");
+  kit("ferret",sock,"hearth_button",sock,ribbon,"Lift cloth","Tap tunnel","leap","dive","sleeve","A sock's gone missing.");
   kit("otter",stone,pearl,leaf,dust,"Unroll kelp","Tap glint","tuck","roll","balance","A shell with a hidden pattern.");
   kit("octopus","tidepool_bottle","hearth_button",pearl,stone,"Press ring","Stir sand","coil","stamp","jar","Hold the jar for me?");
   kit("seal",glass,drop,pearl,drop,"Tap bead","Tap spray","fan","tap","wake","My whiskers found a wake.");
-  kit("hermitcrab","woodland_snailshell",shell,seed,shell,"Shift crumb","Brush rim","peek","pluck","knock","Two neighbors need a better fit.");
+  kit("hermitcrab","woodland_snailshell",shell,seed,shell,"Shift crumb","Brush rim","peek","pluck","knock","Two neighbours need a better fit.");
   kit("puffin","tidepool_gullfeather","tidepool_periwinkle",pearl,drop,"Tap glint","Tap spray","tap","tilt","ledge","Four spaces for three fish.");
   kit("treefrog","pond_lilyflower","pond_lilycrown",drop,"pond_frogbit","Tap mark","Touch splash","puff","leap","land","A bud between two voices.");
   kit("axolotl",drop,pearl,glass,dust,"Pull curl","Send mote","fan","float","pull","Can we scoop the striped bubble?");

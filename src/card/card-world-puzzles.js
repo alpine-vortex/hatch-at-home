@@ -40,7 +40,7 @@ const HEARTH_NESTS = {
       [["Open corner", "kitten_washcloth", "Open"], ["Tucked edge", "kitten_paw_dimple", "Tuck"]]],
     points: [[36, 73], [49, 79], [69, 72], [54, 72]], motion: "knead",
     lines: ["The kitten tests the open corner.", "The kitten sinks into the folded edge."] },
-  bunny: { title: "Make a hay den", prompts: ["What goes under the bunny’s feet?", "Put the hay inside or by the door?"],
+  bunny: { title: "Make a hay den", prompts: ["What goes under the bunny's feet?", "Put the hay inside or by the door?"],
     choices: [[["Roll", "bunny_cardboard_roll"], ["Mat", "bunny_landing_mat"]],
       [["Inside", "bunny_hay_sprig"], ["Doorstep", "bunny_hay_sprig", "Door"]]],
     points: [[69, 65], [46, 82], [65, 70], [83, 83]], motion: "nose",

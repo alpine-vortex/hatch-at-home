@@ -34,7 +34,7 @@ async function receive() {
     for (const slot of slots) {
       await page.locator('.dock[data-slot="' + slot + '"]').tap();
     }
-    if (scenario === "retry") await page.getByRole("button",{name:"Retry save",exact:true}).tap();
+    if (scenario === "retry") await page.getByRole("button",{name:"Retry saving",exact:true}).tap();
     await page.waitForFunction(() => slide.together.status === "saved");
     assert.equal(await page.locator(".together-game header p").textContent(), "Saved");
     await page.getByRole("button",{name:"Leave activity"}).tap();
