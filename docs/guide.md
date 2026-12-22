@@ -40,8 +40,8 @@ The egg decides which of that world's creatures hatches. See `docs/design-worlds
 4. Settings → Devices & services → Add integration → search **Hatch at Home**,
    then name your pet and pick its world: Woodland, Terrarium, Hearth, Tidepool, Pond
    or Night Sky (five creatures each). Add the integration again for each extra pet device.
-5. **Add the card:** edit a dashboard → Add card → **Hatch at Home pet shelf** (see *Add the
-   card* below). The egg hatches in about half an hour.
+5. **Add the card:** edit a dashboard → Add card → **By card** → **Hatch at Home pet shelf**
+   (see *Add the card* below). The egg hatches in about half an hour.
 
 ### Add the card
 
@@ -49,8 +49,9 @@ The integration loads the card on every dashboard by itself; there's no resource
 to add and no Advanced mode needed. After installing or updating, restart HA and
 reload the browser page. On a phone or wall tablet, pull to refresh.
 
-Edit a dashboard → Add card → search **Hatch at Home pet shelf**. With no settings
-it shows every pet. To show only some, pick them in the card's editor. In YAML:
+Edit a dashboard → Add card → open the **By card** tab → search **Hatch at Home pet
+shelf**. The dialog can open on **By entity**, where that search finds nothing. With no
+settings it shows every pet. To show only some, pick them in the card's editor. In YAML:
 
 ```yaml
 type: custom:hatch-pet-card
@@ -729,7 +730,8 @@ Settings → Devices & services → **Hatch at Home** → the gear (⚙) next to
 dialog is titled **"What the pet notices"** and opens a menu of seven pages, one topic
 each: Bedtime, People and privacy, Weather and air, The pet's room, The house helps,
 Moon and sky, and Phone notifications. Pick a page, change what you like and
-submit; you come back to the menu. Every field is optional except the ones with
+submit. That saves the page and closes the dialog; for another page, open the gear
+again. Every field is optional except the ones with
 defaults, and anything left empty is ignored. Saving applies the changes straight
 away. Each pet has its own settings.
 

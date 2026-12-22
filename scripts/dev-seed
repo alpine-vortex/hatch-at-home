@@ -144,6 +144,16 @@ class Ha:
             await asyncio.sleep(2)
         sys.exit(f"HA did not come up; see {self.conf}/ha.log")
 
+    async def wait_running(self, api) -> None:
+        """HTTP answers while HA is still starting, and a stop then skips the delayed saves."""
+        state = None
+        for _ in range(150):
+            state = (await api.call("GET", "/api/config")).get("state")
+            if state == "RUNNING":
+                return
+            await asyncio.sleep(1)
+        sys.exit(f"HA did not finish starting (state {state}); see {self.conf}/ha.log")
+
 
 async def token(s, base, form) -> str:
     async with s.post(base + "/auth/token", data={"client_id": CLIENT, **form}) as r:
@@ -281,6 +291,7 @@ async def seed(ha: Ha, s: aiohttp.ClientSession, wanted: list, lead: float) -> d
     access = await sign_in(s, ha.base)
     api = Api(s, ha.base, access)
     await api.connect(access)
+    await ha.wait_running(api)
 
     entries = []
     for name, world, _ in PETS:
@@ -362,7 +373,9 @@ def write_memory(conf: Path, user: str) -> dict:
 
     path = conf / ".storage" / P.STORE_KEY
     doc = json.loads(path.read_text())
-    mem = doc["data"]["people"][user]["memory"]
+    mem = doc["data"]["people"].get(user, {}).get("memory")
+    if mem is None:
+        sys.exit("seed failed: HA stopped without saving the dev user's memory switch")
     today = house_now().date()
     d = lambda n: (today + dt.timedelta(days=n)).isoformat()  # noqa: E731
     wanted = [
@@ -389,6 +402,7 @@ async def proof(ha: Ha, s, wanted: list) -> None:
     access = await sign_in(s, ha.base)
     api = Api(s, ha.base, access)
     await api.connect(access)
+    await ha.wait_running(api)
     if "rain" in wanted:
         await api.call(
             "POST", "/api/services/input_number/set_value",
@@ -398,6 +412,8 @@ async def proof(ha: Ha, s, wanted: list) -> None:
     ids = await pet_ids(api)
     states = {x["entity_id"]: x for x in await api.call("GET", "/api/states")}
     names = [n for n, _, _ in PETS] + [FIXTURE_PETS[w][0] for w in wanted if w in FIXTURE_PETS]
+    if gone := [n for n in names if n not in ids]:
+        sys.exit(f"seed failed: no {', '.join(gone)} after the restart")
     for name in names:
         mine = ids[name]
         life = states[mine.find("life_stage")]
@@ -426,6 +442,14 @@ async def proof(ha: Ha, s, wanted: list) -> None:
     )
     print("memory_get (Pip):", json.dumps(view))
     await ws_close(api)
+    lost = [f"{name} has no state" for name in names
+            if states[ids[name].find("life_stage")]["state"] in ("unavailable", "unknown")]
+    lost += [f"{name}'s finish is not {finish}" for name, _, finish in PETS
+             if states[ids[name].find("life_stage")]["attributes"].get("shell_finish") != finish]
+    if len(view["tags"]) != 4 or not all(view["picks"].get(k) for k in ("game", "dream", "great")):
+        lost.append("Pip's memory entries are missing")
+    if lost:
+        sys.exit("seed failed: " + "; ".join(lost))
 
 
 async def main() -> None:
@@ -476,7 +500,6 @@ async def main() -> None:
         async with aiohttp.ClientSession() as s:
             ha.start()
             await ha.wait_up(s)
-            await asyncio.sleep(10)  # the pets load after the HTTP server
             await proof(ha, s, wanted)
     finally:
         if not a.keep:
