@@ -289,11 +289,12 @@ class HatchPetCardStatus extends HatchPetCardMoment {
   }
 
   // Where the sheet's Scroll button goes: the first row the box cuts off, whole under the sticky
-  // header, with the heading above it or, for a cut note, the row it explains.
+  // header, with the heading above it or, for a cut note, the row it explains. A row has 10 px of
+  // blank under its pill, so one cut by 8 or less still shows whole.
   _settingsNext(box, head) {
     const foot = box.getBoundingClientRect().bottom;
     const band = head.getBoundingClientRect().bottom;
-    let next = [...box.children].find((el) => el !== head && el.getBoundingClientRect().bottom > foot + 1);
+    let next = [...box.children].find((el) => el !== head && el.getBoundingClientRect().bottom > foot + (el.matches(".srow") ? 8 : 1));
     while (next?.matches(".shellnote") || next?.previousElementSibling?.matches(".sec, .ssub")) next = next.previousElementSibling;
     const by = next ? next.getBoundingClientRect().top - band - 2 : 0;
     // A block taller than the box would stay put: a page less a little overlap instead.

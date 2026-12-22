@@ -1745,7 +1745,7 @@ const STYLE = `
   .srow .bell[aria-label^="Sure"] { color: #e9e2c6; } /* armed: one more tap does it */
   .srow .bell[aria-label^="Sure"]::before { background: #2f3a24; }
   .srow .bell[aria-disabled="true"] { padding-right: 0; opacity: .7; }
-  .srow .bell[aria-disabled="true"]::before { content: none; }
+  .srow .bell[aria-disabled="true"]::before { border-color: transparent; background: none; } /* kept for the focus ring */
   :is(.srow .bell, .puse:not([aria-disabled="true"])):active::before { translate: 0 1px; }
   /* The focus ring hugs the pill, inside the sheet's edge. */
   .srow .bell:focus-visible, .puse:focus-visible, .shead :is(.sback, .scrollstep):focus-visible { outline: none; box-shadow: none; }
@@ -1809,7 +1809,7 @@ const STYLE = `
      field in the sheet's own ink, and the error line under it. 16px in the field so a phone's
      browser doesn't zoom in on it. */
   .namego { margin-left: auto; flex: none; }
-  .nameback { min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nameback { margin-left: -6px; padding: 0 6px; min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nameinput { box-sizing: border-box; width: 100%; min-height: 44px; margin-top: 4px; padding: 3px 10px;
     border: 2px solid #2f3a24; border-radius: 10px; background: transparent; color: inherit;
     font: 400 16px 'Tiny5', monospace; }

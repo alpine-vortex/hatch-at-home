@@ -30,10 +30,17 @@ test("the first cut row comes up whole under the header", () => {
 });
 
 test("a cut row brings its heading and sub-heading; a cut note brings its row", () => {
-  const a = sheet([["row", 44], ["sec", 20], ["ssub", 20], ["row", 44]]);
+  const a = sheet([["row", 44], ["sec", 20], ["ssub", 24], ["srow", 44]]);
   assert.equal(next(a.box, a.head), under(a, a.kids[1]));
   const b = sheet([["row", 44], ["row", 44], ["shellnote", 40], ["row", 44]]);
   assert.equal(next(b.box, b.head), under(b, b.kids[1]));
+});
+
+test("a row cut only in the blank under its pill counts as seen", () => {
+  const seen = sheet([["srow", 84], ["srow", 44], ["srow", 44]]); // the second ends 8 px past the foot
+  assert.equal(next(seen.box, seen.head), under(seen, seen.kids[2]));
+  const cut = sheet([["srow", 85], ["srow", 44], ["srow", 44]]);
+  assert.equal(next(cut.box, cut.head), under(cut, cut.kids[1]));
 });
 
 test("a block taller than the box still moves the page", () => {
