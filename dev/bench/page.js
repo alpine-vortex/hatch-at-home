@@ -1323,7 +1323,15 @@
     if (shot.costume) await dress(card, cur, shot.costume);
     if (shot.partyDay) await partyDayShot(card, cur, shot.partyDay);
     if (["status", "settings", "picker", "addshell"].includes(shot.view)) root.querySelector(".statusbtn").click();
-    if (["settings", "picker", "addshell"].includes(shot.view)) root.querySelector(".gear").click();
+    if (["settings", "picker", "addshell"].includes(shot.view)) {
+      root.querySelector(".gear").click();
+      // The sheet opens folded (UX audit 2026-12-23, U8). A shot shows every section open, as the
+      // sheet was before, unless it names one: `fold: "screen" | "you" | "pet" | "shared"`, or
+      // "none" for the sheet as it opens.
+      cur.fold = shot.fold === "none" ? null : shot.fold || "all";
+      cur.statusHtml = null;
+      card._renderStatus(cur, card._state(cur, "sensor.last_care")?.attributes.log || []);
+    }
     // A new shell's sheet (plan world-pick): the worlds as shell_worlds answers; `addWorld` taps one.
     if (shot.view === "addshell") {
       root.querySelector(".addshell").click();

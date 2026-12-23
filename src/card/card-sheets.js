@@ -186,6 +186,7 @@ class HatchPetCardSheets extends HatchPetCardStatus {
       e.stopPropagation(); // the screen behind would close the status
       this._tapped(e.currentTarget);
       s.settings = true;
+      s.fold = null; // every section shut: the sheet opens as its headings (U8)
       s.addShell = null; // the settings sheet opens on itself
       this._renderStatus(s, this._state(s, "sensor.last_care")?.attributes.log || []);
       s.status.scrollTop = 0; // a new view starts at its top
@@ -1089,6 +1090,16 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     }
   }
 
+  // The note under "notify me" while it is on with no phone to reach (U2): put in or taken out in
+  // place, as the switch is (the sheet's own draw writes it from `s.noPhone` too).
+  _notifyNote(s) {
+    const row = s.status.querySelector(".bell.notify")?.closest(".row");
+    if (!row) return;
+    const note = row.nextElementSibling?.classList.contains("nophone") ? row.nextElementSibling : null;
+    if (s.noPhone && !note) row.insertAdjacentHTML("afterend", `<div class="shellnote nophone">${NO_PHONE_NOTE}</div>`);
+    if (!s.noPhone) note?.remove();
+  }
+
   // Phone notifications are per user: this only changes them for whoever is signed in.
   async _setNotify(s, enabled) {
     const id = s.ids?.["sensor.life_stage"];
@@ -1102,9 +1113,14 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     // At once, so a redraw before the push keeps it (this pet's, not every pet's).
     if (s.mine) s.mine.notify_me = enabled;
     try {
-      await this._callOwn("notify_me", { entity_id: id, enabled });
-      this._statusMessage(s, enabled ? SETTINGS_COPY.notifyOn : SETTINGS_COPY.notifyOff);
-      this._settingsChanged(s, enabled ? "notifyOn" : null);
+      const reply = await this._callOwn("notify_me", { entity_id: id, enabled });
+      // The server says whether this person has a phone in the Home Assistant app (U2). Without one
+      // nothing would arrive, so the pet says that and the row keeps a note. An older server says
+      // nothing: as before.
+      s.noPhone = enabled && reply?.phone === false;
+      this._notifyNote(s);
+      this._statusMessage(s, !enabled ? SETTINGS_COPY.notifyOff : s.noPhone ? SETTINGS_COPY.notifyNoPhone : SETTINGS_COPY.notifyOn);
+      this._settingsChanged(s, enabled && !s.noPhone ? "notifyOn" : null);
       return true;
     } catch (err) {
       if (s.mine) s.mine.notify_me = !enabled;

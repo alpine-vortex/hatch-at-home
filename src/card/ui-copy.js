@@ -6,6 +6,17 @@ const goHA = (path) => {
   history.pushState(null, "", path);
   window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
 };
+// What a settings switch does, shown under its row (UX audit 2026-12-23, U9: only its hidden label
+// said so). Page text, lowercase, and short: one line at 300 px, since each line makes the sheet longer.
+const SWITCH_NOTES = {
+  bigtext: "larger words on these pages",
+  myday: "steps, sleep, alarm and trips",
+  bdayphone: "a message on the day",
+  babytalk: "simpler words for young pets",
+};
+// The note under "notify me" while it is on and the signed-in person has no phone in the Home Assistant
+// app (UX audit 2026-12-23, U2). Page text, like the sheet's other notes: lowercase, not a bubble line.
+const NO_PHONE_NOTE = "no phone found yet. sign in to the Home Assistant app on it";
 // Approved lines the scan's nag words ("again", "forgot...") would refuse: a retry, "just us",
 // and the two that say a forget worked. Not nagging, so unscanned.
 const SETTINGS_AGAIN = {
