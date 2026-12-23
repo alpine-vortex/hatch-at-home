@@ -1,8 +1,7 @@
 # The pet recognises what you did, 2026-12-23 (plan)
 
-Status (2026-12-23): draft, waiting on the owner. Nothing is built. Every line of copy
-here is a draft. Three questions for the owner are in "Owner questions"; each has the
-default this plan uses.
+Status (2026-12-23): the owner answered the three questions the same day, yes to each
+("Owner answers"). Nothing is built yet. Every line of copy here is a draft.
 
 ## Why
 
@@ -154,7 +153,7 @@ comes from `care_log[].by`, which the last-care sensor already shows. One a look
 away note's own slot. The existing "keep presence private" option is about presence and
 is not touched.
 
-**D5. Rituals (server, medium; needs the owner's yes, question 3).** HANDOFF.md lists
+**D5. Rituals (server, medium; owner: yes, answer 3).** HANDOFF.md lists
 "learning household routines" under "Not chosen (don't start unasked)". This slice is
 that, in its smallest form:
 
@@ -172,7 +171,7 @@ What changes from `plan-2026-11-02-memory.md`, rule by rule. Everything not list
 per person, fixed-list values, the page, every erase path, never on an entity or in
 Assist (an LLM agent may be a cloud service, so that one is the privacy bar itself).
 
-**M1. On by default (R2; needs the owner's yes, question 1).** Today memory is off until
+**M1. On by default (R2; owner: yes, answer 1).** Today memory is off until
 a person answers the one ask at bond level 4. Change: memory is on for a person unless
 they turned it off.
 
@@ -201,7 +200,7 @@ so no list of bad days ever exists (the reason the 11-02 plan kept none).
 - "great" to slept, and a weekend "yes" without words: one warm line the next day.
 - An "ok" day gets nothing.
 
-**M4. Your own words (R5; needs the owner's yes, question 2).** A typed big day ("piano
+**M4. Your own words (R5; owner: yes, answer 2).** A typed big day ("piano
 recital") is held in memory only until the event closes, so the week-later and
 year-later lines can say only the tag: "thinking of the show you told me about". Change:
 with memory on, keep the words with the tagged day (40 characters at most), and use them
@@ -221,15 +220,15 @@ stay out of the scanned tables, as the copy scan requires.
 "3 of the last 5"), the 120-tag cap, and the `work_thing` and `something_else` tags
 reaching no door.
 
-## Owner questions
+## Owner answers (2026-12-23)
 
-1. **Memory on by default (M1).** Default here: yes. People who said "not now" stay off;
-   everyone else gets one line from the pet and the same off switch.
-2. **Keep typed words with a tagged day (M4).** Default here: yes. It is the largest
-   single gain in how specific a line can be, and the pet already says the words back
-   the same week ("how did the piano recital go?").
-3. **Rituals (D5).** Default here: yes, in the positive-only form above. It reverses a
-   "not chosen" in HANDOFF.md.
+1. **Memory on by default (M1): yes.** People who said "not now" stay off; everyone else
+   gets one line from the pet and the same off switch. Accounts with baby talk on are
+   included.
+2. **Keep typed words with a tagged day (M4): yes.** Own screen only, 40 characters at
+   most, removable on the "things you told me" page.
+3. **Rituals (D5): yes, positive only.** This reverses the "not chosen: learning household
+   routines" in HANDOFF.md.
 
 ## Order and size
 
@@ -242,9 +241,9 @@ reaching no door.
 | D4 | the household form, by name | S-M | D1 |
 | M2 | doors wait | S | D1 (`knows`) |
 | M3 | answers that got no reply | S-M | nothing |
-| M1 | memory on by default | M | question 1 |
-| M4 | your own words | M | question 2 |
-| D5 | rituals | M | question 3 |
+| M1 | memory on by default | M | D1 |
+| M4 | your own words | M | D1 |
+| D5 | rituals | M | D1 |
 | M5 | counts as words | with D3 and D5 | nothing |
 
 ## Tests
@@ -268,7 +267,7 @@ reaching no door.
 `docs/features.md` (a "Deeds" row; the Memory row), `docs/guide.md` "Privacy: what the
 pets remember" (the default, the words, backups), a status line at the head of
 `plan-2026-11-02-memory.md` pointing here for the rules that changed, and HANDOFF.md's
-"Not chosen" list if question 3 is yes.
+"Not chosen" list (answer 3).
 
 ## Not in this plan
 
