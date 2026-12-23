@@ -1480,6 +1480,44 @@ async def test_moments_reach_the_card_but_not_from_fast_forward(
     assert misses.attributes["discipline_misses"] == 0
 
 
+async def test_a_fast_forward_lives_through_a_seasons_first_day_quietly(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """docs/ci-flakes.md 2026-12-23: a pet made and fast-forwarded by a test said
+    "first day of winter!" at its next real tick, in whatever was being read."""
+    freezer.move_to("2026-12-22 20:00:00+00:00")
+    config = await setup(hass)  # a new pet, as a test makes one: an egg
+    coordinator = config.runtime_data
+    assert model.life_stage(coordinator.state) == "egg"
+    assert "season" not in coordinator.state.firsts  # an egg notices nothing
+    await hass.services.async_call(DOMAIN, "fast_forward", {"hours": 1}, blocking=True)
+    assert model.life_stage(coordinator.state) != "egg"
+    assert coordinator.state.firsts["season"] == "winter-2026"
+    assert "season_winter" in [m["kind"] for m in coordinator.state.memories]
+    for _ in range(3):
+        await settle(hass, freezer, model.R.TICK_MINUTES * 60)
+    moments = hass.states.get("sensor.pip_last_care").attributes["moments"]
+    assert all(m["type"] != "season_start" for m in moments)
+
+
+async def test_without_a_fast_forward_the_seasons_first_day_is_a_moment(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to("2026-12-22 20:00:00+00:00")
+    hass_storage[STORE_KEY] = hatched_pet(dt_util.utcnow().timestamp())
+    await setup(hass)
+    for _ in range(3):
+        await settle(hass, freezer, model.R.TICK_MINUTES * 60)
+    moments = hass.states.get("sensor.pip_last_care").attributes["moments"]
+    assert [m.get("season") for m in moments if m["type"] == "season_start"] == [
+        "winter"
+    ]
+
+
 async def test_notification_buttons_care_for_the_pet_and_clear_the_call(
     hass: HomeAssistant,
     now: float,

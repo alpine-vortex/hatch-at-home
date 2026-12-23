@@ -861,8 +861,14 @@ erase everyone's, an admin can stop Home Assistant and delete
 **What the pets notice you doing.** Each pet keeps, with your bond, a short list of
 things you did with it, to say one back to you later that day or on a following day,
 on your own screen: you cured it ("you made me better yesterday ♥"), your care granted
-its wish, a new best of yours at a game, a first game of a kind, a round number of
-games together, a tidy board, the shell you picked. It also counts days in a row for
+its wish, you came when it called, a new best of yours at a game, a round number of
+games together, a tidy board, a finished outing, the tenth pat in a row ("you patted me
+till I flopped ♪"), the shell, the name or the furnishings you picked. And firsts: your
+first game of a kind, first tuck-in, first outing and first species play with each
+generation of the pet (a household that was here before this was kept hears no "our
+first" until the next generation). The pats, the outing, species play, the name and the
+furnishings are things only the card sees, so the card tells the pet, and never from a
+shared screen. It also counts days in a row for
 three things (tucking it in, a meal from you, the day's board) and says so at three and
 at seven ("three nights you've tucked me in ♥"); a run that ends says nothing. And it
 keeps the part of the day (morning, afternoon, evening or night) of your first look on
@@ -871,7 +877,12 @@ each of your last 14 days with one, to say "my morning person ♥" now and then,
 kinds and dates, no words of yours; it is in that pet's save (so in backups), never on a
 sensor, a notification or Assist, and "forget my data" erases it on every pet that is
 loaded. On someone else's own screen, a pet may say by first name that you gave it its
-medicine or looked after it, as the status page's care log already shows.
+medicine or looked after it, as the status page's care log already shows, and that you
+tucked it in last night or made today's wish come true ("Sam tucked me in last night
+♥"). Whose care it was is told by account, not by display name, so a renamed person
+never hears their own care by their old name; the account is kept with the care log's
+row in the pet's save and is on no sensor. When your first name is also the reader's,
+the pet says more of your name.
 
 **Memory (on unless you turn it off).** With memory on, the pets keep a few
 things you told them for longer than a day, so they can bring them up later: the
@@ -1666,7 +1677,9 @@ then make one automation from it for each thing.
 Developer Tools → Actions → **Hatch at Home: Fast forward**, with `hours: 6`. The
 pet lives those hours instantly at normal rates, with nobody caring for it, so
 unanswered calls become care misses. Tick "return response" to see the
-events. Admin only.
+events. On a season's first three days it also spends the season's start: the
+journal keeps it, and the pet does not say "first day of winter!" afterwards.
+Admin only.
 
 ## Recorder
 

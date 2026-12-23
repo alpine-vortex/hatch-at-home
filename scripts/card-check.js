@@ -17773,6 +17773,22 @@ async function main() {
     const seedPage = seedBasket && { visitors: { [seedW.visitors[0].id]: today, [leaver.id]: today },
       finds: { [wFinds[0].id]: today, [wFinds[1].id]: today, [leftId]: today,
         [(seedW.finds.find((f) => f.gift_only) || {}).id || "nogift"]: today, laterfind: today } };
+    // Deeds (docs/plan-2026-12-23-deeds-and-memory.md, "Tests"): every visit note the card gets
+    // from here on, with the lines it queued for it. The page lives through the restart.
+    // On the class, not the element: the dashboard makes the card anew when HA comes back, and
+    // that card's own first look may be the one that hears the deed.
+    await card.evaluate((el) => {
+      const proto = Object.getPrototypeOf(el);
+      const real = proto._note;
+      window.__visitNotes = [];
+      window.__visitNotesOff = () => { delete proto._note; delete window.__visitNotes; };
+      proto._note = function (sl, note, ...rest) {
+        const out = real.call(this, sl, note, ...rest);
+        window.__visitNotes.push({ note, queue: (sl.queue || []).map((q) => q.text) });
+        return out;
+      };
+    });
+    const yesterday = new Date(Date.parse(`${today}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);
     let before = null;
     const downAt = Date.now();
     const token2 = await bounce(fresh, entryId, (data) => {
@@ -17785,9 +17801,13 @@ async function main() {
       }
       // Level 8, one point short of 9 with today's care still to earn: the
       // old-card check's care press makes a real bond_up (8b).
-      const { gift: _was, ...bond } = data.bonds?.[me] || {}; // no gift but the seeded one
+      // And a deed (deeds D1): dev's medicine cured it yesterday, not said yet. The pet's other
+      // once-only lines for dev count as said, so the look has room for it (two notes a look).
+      const { gift: _was, tucked_at: _tuck, ...bond } = data.bonds?.[me] || {}; // no gift but the seeded one
       data.bonds = { ...(data.bonds || {}), [me]: { ...bond, points: 144, nickname: "sunbeam",
-        day: today, today: 0, visited: true } };
+        day: today, today: 0, visited: true,
+        deeds: [{ day: yesterday, at: Math.floor(Date.now() / 1000) - 86400, kind: "cured" }],
+        noted: { ...(bond.noted || {}), photo: String(data.generation ?? 1), dream: today, birthday: today, friends: today } } };
       data.wish = { kind: "play", day: today, granted: false, for: me, for_name: USER.name };
     });
     unseed = () => bounce(token2, entryId, (data) => {
@@ -17874,6 +17894,48 @@ async function main() {
       seeded && sharedWish.mine === null && /play a game together/.test(sharedWish.wish || "") &&
       sharedWish.look.some((t) => /play a game today|a game today would be fun|playing mood today/.test(t)) &&
       !/sunbeam|with you|with me/.test(sharedSaid), JSON.stringify(sharedWish));
+    // Deeds, end to end: the real server lists the note kinds and beats this card names; its
+    // visit makes the seeded deed's note for this card (which sent `knows`), once, and the card
+    // queues the healer's line. An asleep pet's look is not counted: the deed waits, unsaid.
+    const root = path.join(__dirname, "..");
+    const cardKnows = JSON.parse(/const VISIT_KNOWS = (\[[^\]]*\]);/.exec(fs.readFileSync(path.join(root, "src", "card", "ui-copy.js"), "utf8"))[1]);
+    const beatKinds = [.../\nDEED_BEATS: [^=]*= \{([\s\S]*?)\n\}/.exec(fs.readFileSync(path.join(root, "custom_components", "virtual_pet", "model.py"), "utf8"))[1]
+      .matchAll(/"([a-z]+)": \(/g)].map((m) => m[1]);
+    const deeds = await card.evaluate(async (el, e) => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const s = el._slides.find((x) => x.ids?.["sensor.life_stage"] === e);
+      const asleep = el._hass.states[s.ids?.["binary_sensor.asleep"]]?.state === "on";
+      const got = () => window.__visitNotes.filter((n) => n.note?.kind === "deed");
+      let forced = false;
+      if (!got().length) { // the card's own look since the restart has not said it: look now
+        forced = true;
+        s.queue = [];
+        s.visitedAt = 0;
+        el._visit(s);
+        for (let i = 0; i < (asleep ? 30 : 100) && !got().length; i++) await wait(100);
+      }
+      const first = got().length;
+      // A second look at once: the server counts one an hour, and a said deed is spent.
+      s.visitedAt = 0;
+      el._visit(s);
+      await wait(1500);
+      const out = { asleep, forced, first, lookAgoMs: Date.now() - (s.visitedAt || 0), notes: [...window.__visitNotes], knows: s.mine?.visit_knows, beats: s.mine?.deed_beats,
+        others: s.mine?.others_care, log: (el._state(s, "sensor.last_care")?.attributes?.log || []).map((x) => Object.keys(x).sort().join()) };
+      window.__visitNotesOff();
+      return out;
+    }, seedPet);
+    const deedNotes = deeds.notes.filter((n) => n.note?.kind === "deed");
+    check("deeds: the server lists the note kinds this card names (visit_knows) and the beats it takes (deed_beats)",
+      JSON.stringify(deeds.knows) === JSON.stringify(cardKnows) && JSON.stringify(deeds.beats) === JSON.stringify(beatKinds) && beatKinds.length > 0,
+      JSON.stringify({ server: deeds.knows, card: cardKnows, beats: deeds.beats, model: beatKinds }));
+    check("deeds: a seeded cure from yesterday is said to the healer at their look, once, with the healer's line (asleep: kept for the morning)",
+      seeded && (deeds.asleep ? deedNotes.length === 0
+        : deedNotes.length === 1 && deedNotes[0].note.deed === "cured" && deedNotes[0].note.when === "yesterday" &&
+          deedNotes[0].queue.some((t) => ["you made me better yesterday ♥", "all better, thanks to you ♥"].includes(t))),
+      JSON.stringify({ asleep: deeds.asleep, forced: deeds.forced, first: deeds.first, lookAgoMs: deeds.lookAgoMs, notes: deeds.notes }));
+    check("deeds D4: the private view lists others' care rows as a list, and no care row on the sensor carries an account (who)",
+      Array.isArray(deeds.others) && deeds.log.every((keys) => !keys.split(",").includes("who")),
+      JSON.stringify({ others: deeds.others, log: deeds.log.slice(0, 3) }));
   } else {
     check("P3a: HA restart and the seeded bond can run (set HA_CONFIG and HA_START with HA_URL)", false,
       "no HA_CONFIG/HA_START: the restart and the seeded second login didn't run");

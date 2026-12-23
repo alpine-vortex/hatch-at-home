@@ -1,7 +1,7 @@
 # The pet recognises what you did, 2026-12-23 (plan)
 
 Status (2026-12-23): the owner answered the three questions the same day, yes to each
-("Owner answers"). Built on this branch: D0, D1, D2, the first half of D3, D4, D5 and M1 to M5 ("Build log"). Left, in TODO.md: the rest of D3, two names in D4, and a card-check section. Lines not yet built are
+("Owner answers"). Built on this branch: D0 to D5 and M1 to M5, with card-check's deed checks ("Build log"). Nothing is left in TODO.md. Lines not yet built are
 drafts.
 
 ## Why
@@ -534,4 +534,23 @@ known limit and the two names D4 left out.
 - Tests: `tests/test_deeds.py` ("D3, the second half", 6), `tests/js/deed_lines.test.js`
   (3 more), `tests/js/touch.test.js` (the flop's beat). Bench: 12 more `deeds` shots,
   Chromium and Firefox.
+
+### Card-check and the season-start race (2026-12-23)
+
+- **Card-check.** The deed checks are in the `restart` section, not a section of their
+  own: that section already stops HA and seeds dev's bond in the store, and a second
+  restart would cost every shard that needed it. It seeds a cure dated yesterday and
+  marks the pet's other once-only lines for dev as said, so the look has room. Three
+  checks: the real server's `visit_knows` and `deed_beats` equal the card's and the
+  model's lists; the real visit makes the deed's note once and the card queues the
+  healer's line (an asleep pet's look is not counted, so at night the check is that the
+  deed waits); and no care row on the sensor carries `who`. The notes are watched on the
+  card class, since the dashboard can make the card anew when HA comes back.
+- **The season-start race** (`docs/ci-flakes.md`, 2026-12-23). Cause, now held by a test:
+  a pet made by card-check is an egg, which notices no season; the 1 h fast-forward
+  hatches it; its next real tick, within 5 minutes, said "first day of winter!" in
+  whatever check was reading the bubble. Only on a season's first three days. Fix: the
+  debug fast-forward spends the season's start as it does every event of its hours
+  (the journal keeps it, no moment is made). Both places card-check makes a pet
+  fast-forward it at once, and a new generation carries the mark.
 

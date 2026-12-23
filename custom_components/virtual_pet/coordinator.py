@@ -5189,6 +5189,13 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         now = self._now()
         self._advance(now)
         events = model.fast_forward(self.state, now, hours, self.settings, self.rng)
+        # A season's first days are lived through as well: its once-a-season
+        # start is spent here, simulated as every event of these hours is (the
+        # journal keeps it, no moment is made). Otherwise the next real tick
+        # says it at whatever a test is reading then (docs/ci-flakes.md,
+        # 2026-12-23).
+        if start := P.season_start(dt_util.now().date(), self.hass.config.latitude):
+            events += model.season_start(self.state, *start, now)
         self._fire(events, simulated=True)
         self._pick_favourite()
         self._save()
