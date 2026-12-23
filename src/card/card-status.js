@@ -301,6 +301,16 @@ class HatchPetCardStatus extends HatchPetCardMoment {
     return box.scrollTop + (by > 8 ? by : Math.max(1, box.clientHeight - head.offsetHeight - 16));
   }
 
+  // The folded sections' rows are in the page and not shown: everything from a shut heading to the
+  // next heading gets `fold` (the build note at the foot always shows). U8.
+  _settingsFold(s) {
+    let shut = false;
+    for (const el of s.status.children || []) {
+      if (el.matches(".secfold")) shut = el.getAttribute("aria-expanded") !== "true";
+      else if (!el.matches(".shead, .buildnote")) el.classList.toggle("fold", shut);
+    }
+  }
+
   // The settings sheet, in the status box like the journal: the viewer's own
   // switches (none on a shared screen), then this browser's.
   _renderSettings(s) {
@@ -318,6 +328,15 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       ? memoryRow(memoryOn, confirmArmed(s, "memory_off")) : "";
     const row = (iconName, label, value) =>
       `<div class="row srow"><span>${label}</span>${value}</div>`;
+    // The sheet folds (UX audit 2026-12-23, U8): each heading is a button and one section is open at
+    // a time. `s.fold` is the open one's key, or null for none: the gear sets that, so the sheet opens
+    // as its headings. "all", and a sheet drawn without the gear (undefined: a test's or the bench's
+    // own render), shows every section's rows at once. _settingsFold hides the rest.
+    const unfolded = (key) => s.fold === undefined || s.fold === "all" || s.fold === key;
+    const sec = (key, label) =>
+      `<button class="sec secfold" data-sec="${key}" data-focus="sec-${key}" aria-expanded="${unfolded(key)}">${label}</button>`;
+    // What a switch does, under its row (U9): it was told to a screen reader only.
+    const swnote = (key) => `<div class="shellnote swnote">${SWITCH_NOTES[key]}</div>`;
     // A two-tap "forget", armed or not (confirmTap).
     const forgetButton = (cls, key, aria) => {
       const sure = confirmArmed(s, key);
@@ -368,14 +387,14 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       ? turnsRow(turnsView.mode, sharedScreen()) : "";
     const shellRows = !hasShell && !notices && !bedtime && !resting && !turns ? ""
       : sharedScreen()
-        ? `<div class="sec">for the pet</div>
+        ? `${sec("pet", "for the pet")}
       ${notices}
       ${bedtime}
       ${resting}
       ${turns}
       ${hasShell ? `${row(null, "shell", `<span class="shellro">${shellSwatch}${shellName}</span>`)}
       <div class="shellnote">ask a grown-up to change it</div>` : ""}`
-        : `<div class="sec">for ${escape(this._linkName(s))}</div>
+        : `${sec("pet", `for ${escape(this._linkName(s))}`)}
       ${notices}
       ${bedtime}
       ${resting}
@@ -400,7 +419,7 @@ class HatchPetCardStatus extends HatchPetCardMoment {
     const html = `
       <div class="shead"><button class="sback">${SETTINGS_COPY.backToStatus}</button>
         <button class="scrollstep" hidden></button>${SAY_NOTE}</div>
-      <div class="sec">this screen</div>
+      ${sec("screen", "this screen")}
       <div class="ssub">sound</div>
       ${row(null, "sounds here", `<span><button class="bell sound" aria-label="sounds here" aria-pressed="${soundsOn()}">${soundsOn() ? "on" : "off"}</button></span>`)}
       ${s.species?.voice ? (soundsOn()
@@ -412,26 +431,42 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       ${row(null, "holiday names", `<span><button class="bell named" aria-label="holiday names" aria-pressed="${namedHolidays()}">${namedHolidays() ? "on" : "off"}</button></span>`)}
       ${row(null, "mono screen", `<span><button class="bell mono" aria-label="mono screen: ${monoOn() ? "on" : "off"}, change" aria-pressed="${monoOn()}">${monoOn() ? "on" : "off"}</button></span>`)}
       ${row(null, "big text", `<span><button class="bell bigtext" aria-label="big text: larger words on this screen's pages" aria-pressed="${bigOn()}">${bigOn() ? "on" : "off"}</button></span>`)}
-      ${sharedScreen() ? "" : `<div class="sec">for you</div>`}
+      ${swnote("bigtext")}
+      ${sharedScreen() ? "" : sec("you", "for you")}
       ${sharedScreen() ? "" : row(null, "notify me", `<span><button class="bell notify" aria-label="notify me" aria-pressed="${notifying}">${notifying ? "on" : "off"}</button></span>`)}
+      ${!sharedScreen() && notifying && s.noPhone ? `<div class="shellnote nophone">${NO_PHONE_NOTE}</div>` : ""}
       ${bond && myDay === undefined ? row(null, "my day", `<span>…</span>`) : ""}
-      ${bond && myDay !== undefined ? row(null, "my day", `<span><button class="bell myday" aria-label="my day: let the pet notice your steps, sleep, alarm and trips" aria-pressed="${!!myDay}">${myDay ? "on" : "off"}</button></span>`) : ""}
+      ${bond && myDay !== undefined ? row(null, "my day", `<span><button class="bell myday" aria-label="my day: let the pet notice your steps, sleep, alarm and trips" aria-pressed="${!!myDay}">${myDay ? "on" : "off"}</button></span>`) + swnote("myday") : ""}
       ${memory}
       ${birthdayKept && !sharedScreen() ? row(null, "my birthday", forgetButton("forgetbday", "forget_birthday", "forget my birthday")) +
-        row(null, "birthday on my phone", `<span><button class="bell bdayphone" aria-label="birthday on my phone: a happy birthday message on your phone on the day" aria-pressed="${!!birthdayPhone}">${birthdayPhone ? "on" : "off"}</button></span>`) : ""}
-      ${sharedScreen() ? "" : row(null, "baby talk", `<span><button class="bell babytalk" aria-label="baby talk: simpler words while a pet is a baby or child" aria-pressed="${babyTalk(this._hass.user?.id)}">${babyTalk(this._hass.user?.id) ? "on" : "off"}</button></span>`)}
+        row(null, "birthday on my phone", `<span><button class="bell bdayphone" aria-label="birthday on my phone: a happy birthday message on your phone on the day" aria-pressed="${!!birthdayPhone}">${birthdayPhone ? "on" : "off"}</button></span>`) + swnote("bdayphone") : ""}
+      ${sharedScreen() ? "" : row(null, "baby talk", `<span><button class="bell babytalk" aria-label="baby talk: simpler words while a pet is a baby or child" aria-pressed="${babyTalk(this._hass.user?.id)}">${babyTalk(this._hass.user?.id) ? "on" : "off"}</button></span>`) + swnote("babytalk")}
       ${favRows}
       ${openOn}
       ${this._hass.user?.is_admin === true && !sharedScreen() ? `<button class="wlink addshell">${ADD_SHELL_COPY.link}</button>` : ""}
       ${sharedScreen() ? "" : row(null, "my data", forgetButton("forgetme", "forget_me", "forget my data: your birthday, answers and settings for every pet; your bonds stay"))}
       ${shellRows}
-      <div class="sec">shared screen</div>
+      ${sec("shared", "shared screen")}
       ${row(null, "shared screen", `<span><button class="bell shared" aria-label="shared screen: nothing personal on this device" aria-pressed="${sharedScreen()}">${sharedScreen() ? "on" : "off"}</button></span>`)}
       <div class="shellnote sharednote">a family tablet? give it its own login, and we'll make friends ♥</div>
       ${this._hass.user?.is_admin && !sharedScreen() ? `<div class="shellnote sharedprivacy">${SETUP_COPY.sharedPrivacy}</div>` : ""}
       <div class="shellnote buildnote">Hatch ${VERSION} · ${BUILD}</div>`;
     if (!this._setStatus(s, html)) return;
+    this._settingsFold(s);
     this._savesPending(s); // a call still out: its new button waits too
+    // A heading opens its section and shuts the one that was open; a tap on the open one shuts it.
+    s.status.querySelectorAll(".secfold").forEach((heading) => heading.addEventListener("click", (e) => {
+      e.stopPropagation(); // the screen behind would close the status
+      const key = e.currentTarget.dataset.sec;
+      this._tapped(e.currentTarget);
+      s.fold = s.fold === key ? null : key;
+      this._renderStatus(s, this._state(s, "sensor.last_care")?.attributes.log || []);
+      // The opened heading goes to the top, under the sticky band, so its rows are what shows.
+      const now = s.status.querySelector(`.secfold[data-sec="${key}"]`);
+      const band = s.status.querySelector(".shead");
+      if (now && band && s.fold === key) s.status.scrollTop += now.getBoundingClientRect().top - band.getBoundingClientRect().bottom - 2;
+      this._statusCue(s);
+    }));
     s.status.querySelector(".scrollstep").addEventListener("click", (e) => {
       const button = e.currentTarget;
       const box = s.status;

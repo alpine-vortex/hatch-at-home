@@ -1045,6 +1045,19 @@ const PRESETS = {
         }
       }
     }
+    // The sheet folds (UX audit 2026-12-23, U8): as it opens, four headings, then one section open
+    // with its heading under the back row. The shots above keep every section open (`fold` unset).
+    const fold = (name, label, extra) => out.push({ name: `settings/fold/${name}`, group: "settings-fold", label,
+      world: "woodland", view: "settings", mine: true, ...extra });
+    for (const width of [420, 330, 300]) {
+      fold(`${width}-closed`, `${width}: as it opens`, { width, fold: "none" });
+      for (const key of ["screen", "you", "pet", "shared"]) {
+        fold(`${width}-${key}`, `${width}: ${key} open`, { width, fold: key, scroll: `.secfold[data-sec="${key}"]` });
+      }
+    }
+    fold("330-closed-mono", "330 mono: as it opens", { width: 330, fold: "none", mono: true });
+    fold("330-closed-night", "330 night: as it opens", { width: 330, fold: "none", scene: "night" });
+    fold("300-you-big", "300 big text: you open", { width: 300, fold: "you", bigText: true, scroll: '.secfold[data-sec="you"]' });
     return out;
   },
   // The shell picker at both card widths: an egg (the show-offs locked, on its

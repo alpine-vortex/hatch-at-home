@@ -361,6 +361,26 @@ async function reloadFor(p, sel, timeout = 60000) {
 // locked tiles, the live preview and every way out of it, saving and a reload, a
 // second pet, a shared screen, an older server and each error line. Every test ends
 // on the world's own shell and checks it.
+// The settings sheet opens folded: four headings, one section open at a time (UX audit 2026-12-23,
+// U8; its own checks are "settings fold" in main). The checks written for the long sheet open every
+// section after the gear, on whichever card is on the page.
+async function unfoldSettings(page) {
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll("hatch-pet-card")) {
+      for (const s of el._slides || []) {
+        if (!s.settings || s.fold === "all") continue;
+        s.fold = "all";
+        s.statusHtml = null;
+        el._renderStatus(s, el._state(s, "sensor.last_care")?.attributes.log || []);
+      }
+    }
+  });
+}
+async function openGear(page, slide) {
+  await slide.locator(".status .gear").click();
+  await unfoldSettings(page);
+}
+
 async function shellChecks({ page, context, check, cur, evaluate, inject, injectUntil, shot, after }) {
   const card = page.locator(CARD_SELECTOR);
   // The pet on show: its name, stage, world and life stage sensor.
@@ -396,7 +416,7 @@ async function shellChecks({ page, context, check, cur, evaluate, inject, inject
     if (!(await statusUp())) await page.locator("hatch-pet-card .statusbtn").click();
     await page.waitForTimeout(250);
     if (await cur().locator(".status .pback").count()) await cur().locator(".status .pback").click();
-    if (await cur().locator(".status .gear").count()) await cur().locator(".status .gear").click();
+    if (await cur().locator(".status .gear").count()) await openGear(page, cur());
     await page.waitForTimeout(250);
   };
   const openPicker = async () => {
@@ -559,7 +579,7 @@ async function shellChecks({ page, context, check, cur, evaluate, inject, inject
             hit: !note.hidden && b.bottom > a.top && b.top < a.bottom };
         });
         if (!tap?.shown || tap.hit) boxIssues.push(`${width} friends note: ${JSON.stringify(tap)}`);
-        await cur().locator(".status .gear").click(); await page.waitForTimeout(250);
+        await openGear(page, cur()); await page.waitForTimeout(250);
       }
       if (view === "settings") {
         // Tab from the back row visits the buttons in page order.
@@ -920,7 +940,7 @@ async function bigTextChecks({ page, check, cur, shot }) {
       if (!s.screen.classList.contains("show-status")) el._toggleStatus(s);
     });
     await page.waitForTimeout(300);
-    if (await cur().locator(".status .gear").count()) await cur().locator(".status .gear").click();
+    if (await cur().locator(".status .gear").count()) await openGear(page, cur());
     await page.waitForTimeout(300);
   };
   await card.evaluate((el) => { localStorage.removeItem("hatch-big-text"); el._card.classList.remove("bigtext"); });
@@ -1045,7 +1065,7 @@ async function monoChecks({ page, context, check, cur, evaluate, shot, errors })
   await card.evaluate((el) => { localStorage.removeItem("hatch-mono"); el._card.classList.remove("mono"); });
   await card.evaluate((el) => el._toggleStatus(el._slides[el._index]));
   await page.waitForTimeout(400);
-  await cur().locator(".status .gear").click();
+  await openGear(page, cur());
   await page.waitForTimeout(300);
   const off = await look();
   check("mono screen: a row in this screen, off by default",
@@ -1140,7 +1160,7 @@ async function monoChecks({ page, context, check, cur, evaluate, shot, errors })
   const opened = await tab.locator(CARD_SELECTOR).first().evaluate((el) => el._card.classList.contains("mono"));
   await card.evaluate((el) => el._toggleStatus(el._slides[el._index]));
   await page.waitForTimeout(400);
-  await cur().locator(".status .gear").click();
+  await openGear(page, cur());
   await page.waitForTimeout(300);
   await tap();
   await tab.waitForTimeout(500);
@@ -1571,7 +1591,7 @@ async function main() {
   // The gear opens the settings sheet in the same screen: the status stays up, the
   // switches are there and the stats are not, and focus lands on its back row.
   const statusRows = /weight/.test(await cur().locator(".status").innerText()) && !await cur().locator(".status .bell:not(.namechange)").count(); // the first day's name row has its own "change" (S3)
-  await cur().locator(".status .gear").click();
+  await openGear(page, cur());
   await page.waitForTimeout(300);
   const sheet = await page.locator(CARD_SELECTOR).evaluate((el) => {
     const s = el._slides[el._index];
@@ -1584,6 +1604,51 @@ async function main() {
     statusRows && sheet.open && sheet.back && sheet.sound && !sheet.stats, JSON.stringify(sheet));
   check("the settings sheet no longer holds misses and whines (on status now, top10 4a)", !sheet.pet0, JSON.stringify(sheet));
   check("the gear moves focus to the sheet's back row", sheet.focus === "sback", sheet.focus);
+  // settings fold (UX audit 2026-12-23, U8 and U9): the sheet opens as its headings; one section is
+  // open at a time; what a switch does is written under it. Every section is put back open after.
+  {
+    const fold = await page.locator(CARD_SELECTOR).evaluate(async (el) => {
+      const s = el._slides[el._index];
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const draw = () => { s.statusHtml = null; el._renderStatus(s, el._state(s, "sensor.last_care")?.attributes.log || []); };
+      const tall = (e) => Math.round(e.getBoundingClientRect().height);
+      const heads = () => [...s.status.querySelectorAll(".secfold")].map((h) => `${h.dataset.sec}:${h.getAttribute("aria-expanded")}:${tall(h)}`);
+      const rows = () => [...s.status.querySelectorAll(".srow")].filter((r) => tall(r) > 0).length;
+      const press = async (key) => { s.status.querySelector(`.secfold[data-sec="${key}"]`).click(); await wait(60); };
+      const under = (key) => { const h = s.status.querySelector(`.secfold[data-sec="${key}"]`).getBoundingClientRect();
+        return Math.round(h.top - s.status.querySelector(".shead").getBoundingClientRect().bottom); };
+      const out = { all: s.status.querySelectorAll(".srow").length };
+      s.fold = null; // as the gear leaves it
+      draw();
+      out.closed = { heads: heads(), rows: rows(), build: tall(s.status.querySelector(".buildnote")) > 0, fits: s.status.scrollHeight };
+      await press("you");
+      out.you = { heads: heads(), rows: rows(), notify: tall(s.status.querySelector(".bell.notify")) > 0,
+        sound: tall(s.status.querySelector(".bell.sound")) > 0, under: under("you"), fold: s.fold };
+      await press("screen");
+      out.screen = { heads: heads(), notify: tall(s.status.querySelector(".bell.notify")) > 0,
+        sound: tall(s.status.querySelector(".bell.sound")) > 0, under: under("screen") };
+      await press("screen");
+      out.shut = { heads: heads(), rows: rows(), fold: s.fold };
+      out.notes = Object.fromEntries([...s.status.querySelectorAll(".swnote")].map((n) => [n.previousElementSibling?.querySelector(".bell")?.className.replace("bell ", "") || "?", n.textContent]));
+      s.fold = "all";
+      draw();
+      out.back = rows();
+      return out;
+    });
+    const shutAll = (list) => list.length >= 3 && list.every((h) => /:false:44$/.test(h));
+    check("settings fold: the sheet opens as its headings, each 44 px, with no row showing and the build note at its foot",
+      shutAll(fold.closed.heads) && fold.closed.rows === 0 && fold.closed.build && fold.all > 6, JSON.stringify(fold.closed));
+    check("settings fold: a heading opens its section under the back row and shuts the one that was open",
+      fold.you.fold === "you" && fold.you.notify && !fold.you.sound && fold.you.heads.filter((h) => h.includes(":true:")).join() === "you:true:44" &&
+        Math.abs(fold.you.under - 2) <= 2 && fold.screen.sound && !fold.screen.notify &&
+        fold.screen.heads.filter((h) => h.includes(":true:")).join() === "screen:true:44" && Math.abs(fold.screen.under - 2) <= 2,
+      JSON.stringify({ you: fold.you, screen: fold.screen }));
+    check("settings fold: a tap on the open heading shuts it, and every row is still there for the checks below",
+      fold.shut.fold === null && shutAll(fold.shut.heads) && fold.shut.rows === 0 && fold.back === fold.all, JSON.stringify({ shut: fold.shut, back: fold.back, all: fold.all }));
+    check("settings fold: what a switch does is written under it (big text, and my day and baby talk where they show)",
+      fold.notes.bigtext === "larger words on these pages" && (fold.notes.babytalk ?? "simpler words for young pets") === "simpler words for young pets" &&
+        (fold.notes.myday ?? "steps, sleep, alarm and trips") === "steps, sleep, alarm and trips", JSON.stringify(fold.notes));
+  }
   // top10 2b: "notices" in the pet's group lists the kinds the server sends (never an
   // entity), "just the clock" with none; an admin gets "connect more ›" (never on a
   // shared screen), which opens the integration's page in HA.
@@ -1773,7 +1838,7 @@ async function main() {
     await page.waitForTimeout(300);
     const escaped = { gear: await cur().locator(".screen.show-status .gear").count(), sback: await cur().locator(".status .sback").count() };
     check("settings UX F8: Escape on the sheet goes back to the status", escaped.gear === 1 && escaped.sback === 0, JSON.stringify(escaped));
-    await cur().locator(".status .gear").click();
+    await openGear(page, cur());
     await page.waitForTimeout(250);
     const react = await card.evaluate(async (el) => {
       const s = el._slides[el._index];
@@ -1790,6 +1855,9 @@ async function main() {
         Date.prototype.getHours = real;
         el._toggleStatus(s);
         s.status.querySelector(".gear")?.click();
+        s.fold = "all"; // the sheet folds (U8): the checks below read rows of every section
+        s.statusHtml = null;
+        el._renderStatus(s, el._state(s, "sensor.last_care")?.attributes.log || []);
         return said;
       };
       s.settings = true;
@@ -1855,7 +1923,7 @@ async function main() {
   check("the sheet's back row returns to the status, focus on the gear",
     back.open && back.stats && back.focus === "gear", JSON.stringify(back));
   // The Status chip closes the sheet too, and opens on the status next time.
-  await cur().locator(".status .gear").click();
+  await openGear(page, cur());
   await page.waitForTimeout(300);
   await page.locator("hatch-pet-card .statusbtn").click();
   await page.waitForTimeout(300);
@@ -2187,7 +2255,7 @@ async function main() {
     await bondRow.count() ? await bondRow.innerText() : "no row");
   await shot("04c-bond-status");
   // "My day" is each person's own switch, in the settings sheet.
-  await cur().locator(".status .gear").click();
+  await openGear(page, cur());
   await page.waitForTimeout(300);
   await cur().locator(".bell.myday").click();
   await page.waitForTimeout(1200);
@@ -13022,7 +13090,7 @@ async function main() {
   // The "screen effects here" row: on by default, per browser.
   await card.evaluate((el) => el._toggleStatus(el._slides[el._index]));
   await page.waitForTimeout(400);
-  await cur().locator(".status .gear").click(); // the row lives in the settings sheet
+  await openGear(page, cur()); // the row lives in the settings sheet
   await page.waitForTimeout(300);
   const fxRow = async () => ({ pressed: await cur().locator(".bell.lcdfx").getAttribute("aria-pressed"),
     stored: await evaluate(() => localStorage.getItem("hatch-lcd")),
@@ -13116,7 +13184,7 @@ async function main() {
     await page.locator("hatch-pet-card .statusbtn").click();
     await page.waitForTimeout(400);
     const gearBox = await cur().locator(".status .gear").boundingBox();
-    await cur().locator(".status .gear").click();
+    await openGear(page, cur());
     await page.waitForTimeout(300);
     await cur().locator(".bell.shared").scrollIntoViewIfNeeded();
     const sheetAt = await card.evaluate((el) => {
@@ -16006,7 +16074,7 @@ async function main() {
     if (!s.screen.classList.contains("show-status")) el._toggleStatus(s);
   });
   await page.waitForTimeout(300);
-  if (!await cur().locator(".status .sback").count()) await cur().locator(".status .gear").click();
+  if (!await cur().locator(".status .sback").count()) await openGear(page, cur());
   await page.waitForTimeout(300);
   await cur().locator(".bell.named").scrollIntoViewIfNeeded();
   const onRow = await named();

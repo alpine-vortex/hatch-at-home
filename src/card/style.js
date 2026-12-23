@@ -1716,6 +1716,19 @@ const STYLE = `
   .scrollstep:focus-visible::before { outline: 2px solid #2f3a24; }
   .sec { margin-top: 4px; padding-bottom: 2px; border-bottom: 2px dotted #2f3a24;
     font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
+  /* The settings sheet folds (UX audit 2026-12-23, U8): a heading is a button the full width, 44 px
+     to tap, its words and rule where the plain heading's were, a mark at its right that turns when
+     the section is open. A shut section's rows are in the page and not shown. */
+  .secfold { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box;
+    width: 100%; min-height: 44px; border: 0; border-bottom: 2px dotted #2f3a24; border-radius: 0;
+    background: none; padding: 0 2px 0 0; color: inherit; font: inherit; font-size: 11px; letter-spacing: 1px;
+    text-align: left; text-transform: uppercase; cursor: pointer; }
+  .secfold::after { content: "›"; font-size: 15px; line-height: 1; letter-spacing: 0; transition: rotate .15s ease-out; }
+  .secfold[aria-expanded="true"]::after { rotate: 90deg; }
+  .secfold:focus-visible { outline: 2px solid #2f3a24; outline-offset: -2px; }
+  .status:has(.scrollstep) .sec.secfold { margin-top: 0; }
+  .status:has(.scrollstep) .sec.secfold + .ssub { align-self: flex-start; margin-top: 6px; padding-bottom: 0; } /* under the button, not on its line */
+  .screen .status > .fold { display: none !important; }
   /* The pet's shell: a swatch and its name; on a shared screen dimmed and dashed. */
   .sw { display: inline-block; flex: none; box-sizing: border-box; width: 26px; height: 20px;
     border: 2px solid #2f3a24; image-rendering: pixelated; }

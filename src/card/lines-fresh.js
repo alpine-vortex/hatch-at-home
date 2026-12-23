@@ -606,6 +606,8 @@ const SETTINGS_COPY = {
   backToStatus: "‹ status", // F16: the sheet's back button (the picker keeps "‹ settings")
   notifyOn: "I'll ping your phone! ♪",
   notifyOff: "no phone pings, ok ♪",
+  // UX audit 2026-12-23, U2: "notify me" is on and this person has no phone in the Home Assistant app.
+  notifyNoPhone: "I can't find your phone yet", // the row's note says what to do (NO_PHONE_NOTE)
   myDayOff: "ok, I won't peek",
   sharedOn: "shh, nothing personal here now",
   cantKeep: "this screen can't keep that, sorry",

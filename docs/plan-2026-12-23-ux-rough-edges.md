@@ -219,14 +219,29 @@ restart. The guide says so.
 
 ## Slice 6: the settings sheet
 
-**U8 and U9** are one change, because showing each switch's explanation makes the sheet
-longer. See "Open questions", 1, for the layout. Either way:
+**U8. The sheet folds** (the owner's pick, "Open questions" 1, A). Each of the four headings
+("this screen", "for you", "for Pip", "shared screen"; three on a shared screen) is a button,
+44 px high, with a mark that turns when it is open. The gear opens the sheet with every
+section shut. A tap opens a section with its heading under the back row and shuts the one
+that was open; a tap on the open one shuts it. The rows of a shut section stay in the page
+and take no room (`_settingsFold`, the `fold` class), so a redraw, a pending save and the
+Scroll button work as before. "sound" and "look" sit under the heading, not on its line.
+- `s.fold` holds the open section's key, or null. "all", and a sheet drawn without the gear,
+  shows every section: the bench (`fold` unset) and card-check (`openGear`) use that for the
+  checks written for the long sheet.
+- Measured, Chromium and Firefox, at 300, 330 and 420 px: the sheet opens 250 px long (it
+  was 883), which is 1.7, 1.5 and 1.2 windows. The longest section open, "for you", makes it
+  598 px; its own rows are 392 px. Every control is 44 px or more.
+- Not reached: "about two screens at most", as the question put it. A section's rows are
+  44 px each and "for you" has seven or more, so it is 2.6 windows at 300 px and 1.9 at 420.
 
-- Each of "my day", "baby talk", "big text" and "birthday on my phone" gets its explanation
-  as a `.shellnote` line under its row, the text its `aria-label` has now. The label stays.
-- Tests: `tests/js/settings_notes.test.js` (each row's note is in the page's HTML and matches
-  its label); bench `--preset settings`, `settings-shared`, `settings-s7`, `bigtext` at 300,
-  330 and 420 px with the page's scroll height in the JSON.
+**U9. What a switch does.** "big text", "my day", "birthday on my phone" and "baby talk" get
+a line under the row (`SWITCH_NOTES`, the `swnote` class). Each is one line at 300 px, as a
+second line makes the sheet longer: "larger words on these pages", "steps, sleep, alarm and
+trips", "a message on the day", "simpler words for young pets". The spoken labels stay.
+- Tests: `tests/js/settings_fold.test.js` (the fold rule, the four headings, the gear, the
+  notes and their place); card-check's "settings fold" rows; bench `--preset settings` gains
+  18 folded shots at 420, 330 and 300 px, mono, night and big text.
 
 ## Open questions
 
@@ -280,6 +295,9 @@ sections; 2 is A, two steps.** The options are kept here as they were asked.
 - **Slice 5** (2026-12-23). U2, U3, U13, U14, U19, U20 and U24 as above. Two changes from
   the first plan: U3 asks only when there is something to erase, and a declined erase keeps
   what was typed on the page; U14 uses the pet's own debounce and no new timer.
+
+- **Slice 6** (2026-12-23). U8 and U9 as above, with U2's card half (the line and the note
+  under "notify me"). Seen on the bench in both engines.
 
 ## After the last slice
 
