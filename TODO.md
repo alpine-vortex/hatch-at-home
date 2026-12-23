@@ -23,7 +23,7 @@ From docs/audit-2026-12-23-ux.md; each slice is in docs/plan-2026-12-23-ux-rough
 - [x] Fix today's boards: a lost Hop win, opening, labels — slice 4: U11, U21, U15 (2026-12-23)
 - [x] Fix the server and Home Assistant screens — slice 5: U2, U3, U13, U14, U19, U20, U24 (2026-12-23)
 - [x] Shorten the settings sheet and show what each switch does — slice 6: U8, U9 (2026-12-23)
-- [ ] Run ci-gate on the branch and add the audit's Fixed table — after slice 6
+- [x] Run ci-gate on the branch and add the audit's Fixed table — after slice 6 (2026-12-23)
 
 ### Review fixes (2026-12-19)
 
