@@ -1856,11 +1856,15 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         self, person: str | None, game: str, now: float, events: list[model.Event]
     ) -> None:
         """A finished game's deeds, after its bond is counted: this person's
-        first game of this kind with the pet, or a new best of theirs."""
+        first game of this kind with the pet, a round number of games together,
+        or a new best of theirs."""
         if person is None or self.state is None:
             return
-        if model.bond_of(self.state, person).get("games", {}).get(game) == 1:
+        games = model.bond_of(self.state, person).get("games", {})
+        if games.get(game) == 1:
             self._deed(person, "first", now, game)
+        if (total := sum(games.values())) in R.DEED_MILESTONES:
+            self._deed(person, "milestone", now, f"g{total}")
         if any(e["type"] == "bond_record" and e.get("game") == game for e in events):
             self._deed(person, "best", now, game)
 
@@ -3584,10 +3588,14 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         self._save()
         self._publish()
 
-    async def async_set_shell(self, finish: str | None) -> None:
+    async def async_set_shell(
+        self, finish: str | None, person: str | None = None
+    ) -> None:
         """Dress the pet in a shell finish (R.SHELL_FINISHES), or its world's
-        own (None). A show-off it hasn't grown into yet is refused. Nobody is
-        recorded as the one who picked it."""
+        own (None). A show-off it hasn't grown into yet is refused. `person`
+        (the card's picker, never the service) is who picked it: kept only as
+        a deed on their own bond, for the pet to say back to them (plan deeds
+        D3); never on a sensor, the bus or the logbook."""
         assert self.state is not None
         if finish is not None and not model.shell_unlocked(self.state, finish):
             raise ServiceValidationError(
@@ -3598,6 +3606,8 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                     "stage": R.SHELL_UNLOCKS[finish],
                 },
             )
+        if person is not None and finish != self.state.shell_finish:
+            self._deed(person, "chose", self._now(), "shell")
         self.state.shell_finish = finish
         self._save()
         self._publish()
@@ -4366,6 +4376,8 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                 self._game_deeds(person, "hop", now, [])
                 if person:
                     events += model.favourite_game(state, person, "hop", day)
+            if info["tidy"]:
+                self._deed(person, "tidy", now, "hop")
             self._actor = person
             try:
                 self._fire(events)
@@ -4556,6 +4568,8 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             )
             events += self._bond(person, "game", "crate-push")
             self._game_deeds(person, "crate-push", now, [])
+            if info["neat"]:
+                self._deed(person, "tidy", now, "crate-push")
             if person:
                 events += model.favourite_game(state, person, "crate-push", day)
             self._actor = person

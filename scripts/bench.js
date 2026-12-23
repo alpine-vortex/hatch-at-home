@@ -874,6 +874,10 @@ const PRESETS = {
       shot(`first-${game}`, `a first: ${game}`, { deed: "first", what: game });
     }
     shot("first-dig-other", "a first, the other day", { deed: "first", what: "dig", when: "other" });
+    for (const n of ["g10", "g25", "g50", "g100"]) shot(`milestone-${n}`, `games together: ${n}`, { deed: "milestone", what: n });
+    shot("chose-shell", "the shell you picked", { deed: "chose", what: "shell" });
+    shot("tidy-hop", "a tidy hop", { deed: "tidy", what: "hop" });
+    shot("tidy-crate-other", "neat crates, the other day", { deed: "tidy", what: "crate-push", when: "other" });
     const long = { deed: "first", what: "crate-push" };
     shot("300-long", "300: the longest line", long, { width: 300 });
     shot("420-long", "420: the longest line", long, { width: 420 });

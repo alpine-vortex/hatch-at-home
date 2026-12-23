@@ -16,6 +16,7 @@ from pytest_homeassistant_custom_component.common import async_fire_time_changed
 from custom_components.virtual_pet import model, rates as R
 from custom_components.virtual_pet.const import DOMAIN
 
+from .test_hop_settle import tidy_list
 from .test_init import STORE_KEY, game, hatched_pet, setup
 
 DAY = "2026-12-23"
@@ -130,7 +131,7 @@ def test_a_said_deed_is_kept_a_month() -> None:
 
 def test_a_damaged_deed_is_dropped_alone_and_a_later_kind_is_kept_unsaid() -> None:
     good = {"day": DAY, "at": 1.0, "kind": "cured", "said": NEXT}
-    later = {"day": DAY, "at": 2.0, "kind": "chose", "what": "crate-push"}
+    later = {"day": DAY, "at": 2.0, "kind": "ritual", "what": "crate-push"}
     loaded = model._bond(
         {
             "points": 3,
@@ -304,3 +305,129 @@ async def test_later_the_same_day_the_one_who_did_it_hears_so(
     assert await look(hass, me.id, knows=["deed"]) == []
     await next_morning(hass, freezer)
     assert await look(hass, me.id, knows=["deed"]) == []
+
+
+# --- D3: milestones, tidy boards, the shell you picked -------------------------
+
+
+def test_a_deed_that_could_come_daily_keeps_its_gap() -> None:
+    pet, bond = pet_with((DAY, "tidy", "hop"), (DAY, "wish", "play"))
+    day = dt_util.parse_date(DAY)
+    # Said the next day, so they are kept (an unsaid deed goes after 3 days, and
+    # one the person never heard is no reason to hold the next back).
+    for deed in bond["deeds"]:
+        model.deed_said(bond, model.deed_key(deed), NEXT)
+    for kind, what in (("tidy", "hop"), ("wish", "play")):
+        gap = R.DEED_GAP_DAYS[kind]
+        early = (day + timedelta(days=gap - 1)).isoformat()
+        assert not model.add_deed(pet, "u1", kind, 1.0, early, what)
+        # Another thing of the same kind is its own deed.
+        assert model.add_deed(pet, "u1", kind, 1.0, early, "other")
+    late = (day + timedelta(days=R.DEED_GAP_DAYS["tidy"])).isoformat()
+    assert model.add_deed(pet, "u1", "tidy", 2.0, late, "hop")
+    # A deed with no gap is one a day, every day.
+    assert model.add_deed(pet, "u1", "best", 3.0, late, "dig")
+    after = (day + timedelta(days=R.DEED_GAP_DAYS["tidy"] + 1)).isoformat()
+    assert model.add_deed(pet, "u1", "best", 4.0, after, "dig")
+
+
+async def test_the_tenth_game_together_is_a_milestone(
+    hass: HomeAssistant, now: float, hass_storage: dict[str, Any]
+) -> None:
+    me = await hass.auth.async_create_user("Me", group_ids=["system-admin"])
+    hass_storage[STORE_KEY] = hatched_pet(
+        now,
+        bonds={
+            me.id: {
+                "points": 0,
+                "games": {"left_right": 4, "dig": 5},
+                "best": {"left_right": 99},
+            }
+        },
+    )
+    await setup(hass)
+    await game(hass, user=me)
+    for _ in range(5):
+        await game(hass, user=me, guess="left")
+    coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+    deeds = coordinator.state.bonds[me.id]["deeds"]
+    assert [(d["kind"], d["what"]) for d in deeds] == [("milestone", "g10")]
+    assert model.deed_note(deeds[0], NEXT) == {
+        "kind": "deed",
+        "deed": "milestone",
+        "when": "yesterday",
+        "what": "g10",
+    }
+
+
+async def test_a_tidy_hop_and_a_first_hop_are_the_solvers_deeds(
+    hass: HomeAssistant, now: float, hass_storage: dict[str, Any]
+) -> None:
+    me = await hass.auth.async_create_user("Me", group_ids=["system-admin"])
+    hass_storage[STORE_KEY] = hatched_pet(now)
+    await setup(hass)
+    mine = Context(user_id=me.id)
+    board = await hass.services.async_call(
+        DOMAIN,
+        "hop",
+        {"entity_id": "sensor.pip_mood", "action": "board"},
+        blocking=True,
+        return_response=True,
+        context=mine,
+    )
+    reply = await hass.services.async_call(
+        DOMAIN,
+        "hop",
+        {
+            "entity_id": "sensor.pip_mood",
+            "action": "settle",
+            "id": board["id"],
+            "moves": tidy_list(board),
+        },
+        blocking=True,
+        return_response=True,
+        context=mine,
+    )
+    assert reply["tidy"] is True and reply["paid"] is True
+    coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+    deeds = coordinator.state.bonds[me.id]["deeds"]
+    assert {(d["kind"], d["what"]) for d in deeds} == {
+        ("first", "hop"),
+        ("tidy", "hop"),
+    }
+
+
+async def test_the_shell_you_picked_on_the_card_is_yours_and_a_service_call_is_nobodys(
+    hass: HomeAssistant,
+    now: float,
+    hass_storage: dict[str, Any],
+    hass_ws_client: Any,
+    hass_admin_user: Any,
+) -> None:
+    hass_storage[STORE_KEY] = hatched_pet(now)
+    await setup(hass)
+    coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+    await hass.services.async_call(
+        DOMAIN,
+        "set_shell",
+        {"entity_id": "sensor.pip_mood", "finish": "stripes"},
+        blocking=True,
+        context=Context(user_id=hass_admin_user.id),
+    )
+    assert all("deeds" not in bond for bond in coordinator.state.bonds.values())
+    client = await hass_ws_client(hass)
+    for finish in ("stripes", "hearts", "hearts"):  # the same again is no choice
+        await client.send_json_auto_id(
+            {
+                "type": f"{DOMAIN}/set_shell",
+                "entity_id": "sensor.pip_mood",
+                "finish": finish,
+            }
+        )
+        assert (await client.receive_json())["success"]
+    assert coordinator.state.shell_finish == "hearts"
+    deeds = coordinator.state.bonds[hass_admin_user.id]["deeds"]
+    assert [(d["kind"], d["what"]) for d in deeds] == [("chose", "shell")]
+    # Still on no sensor: who picked it is theirs alone.
+    states = json.dumps([s.attributes for s in hass.states.async_all()], default=str)
+    assert "chose" not in states and "deeds" not in states

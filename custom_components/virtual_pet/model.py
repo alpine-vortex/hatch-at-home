@@ -323,7 +323,7 @@ def _iso_day(v: Any) -> bool:
 # Deeds (docs/plan-2026-12-23-deeds-and-memory.md): the things one person did that
 # the pet says back to them later, rarest first (the order they are said in). A
 # kind this version doesn't know is kept and never said (a later version's).
-DEED_KINDS = ("first", "cured", "wish", "best")
+DEED_KINDS = ("first", "milestone", "cured", "wish", "best", "chose", "tidy")
 _DEED_WORD = re.compile(r"[a-z0-9_-]{1,32}")
 
 
@@ -4771,13 +4771,21 @@ def add_deed(
 ) -> bool:
     """Something this person did that the pet will say back to them later (plan
     deeds, "The record"). One a day per kind and thing: a second is the same
-    deed. Never for an automation or the sitter: the caller has a person."""
+    deed; a kind in DEED_GAP_DAYS is kept only that long after its last. Never
+    for an automation or the sitter: the caller has a person."""
     bond = bond_of(state, user)
     deeds = _live_deeds(bond.get("deeds") or [], today)
     deed: dict[str, Any] = {"day": today, "at": now, "kind": kind}
     if what:
         deed["what"] = what
     added = all(deed_key(d) != deed_key(deed) for d in deeds)
+    if added and (gap := R.DEED_GAP_DAYS.get(kind)):
+        day = date.fromisoformat(today)
+        added = all(
+            (day - date.fromisoformat(d["day"])).days >= gap
+            for d in deeds
+            if d["kind"] == kind and d.get("what") == deed.get("what")
+        )
     if added:
         deeds.append(deed)
     bond["deeds"] = deeds[-R.DEEDS_CAP :]

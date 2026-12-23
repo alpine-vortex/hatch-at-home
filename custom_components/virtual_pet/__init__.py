@@ -1487,8 +1487,10 @@ async def websocket_set_shell(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
 ) -> None:
     """Dress the pet in a shell finish, or its world's own (null). The card's
-    only way to: a websocket command, so who picked it isn't recorded (the
-    set_shell service is, and stays for automations)."""
+    only way to: a websocket command, so who picked it is in no logbook (the
+    set_shell service is, and stays for automations). The picker is on a
+    person's own screen only, so the person is passed on for a deed on their
+    own bond (plan deeds D3)."""
     entity = er.async_get(hass).async_get(msg["entity_id"])
     pet: PetCoordinator | None = (
         hass.data[DOMAIN]["pets"].get(entity.config_entry_id) if entity else None
@@ -1497,7 +1499,10 @@ async def websocket_set_shell(
         connection.send_error(msg["id"], "no_pet", "No pet owns that entity")
         return
     try:
-        await pet.async_set_shell(msg["finish"])
+        user = connection.user
+        await pet.async_set_shell(
+            msg["finish"], None if user.system_generated else user.id
+        )
     except ServiceValidationError:
         connection.send_error(msg["id"], "shell_locked", "Not grown into that yet")
         return

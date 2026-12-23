@@ -1,7 +1,7 @@
 # The pet recognises what you did, 2026-12-23 (plan)
 
 Status (2026-12-23): the owner answered the three questions the same day, yes to each
-("Owner answers"). Built on this branch: D0, D1 and D2 ("Build log"). Lines not yet built are
+("Owner answers"). Built on this branch: D0, D1, D2 and the first half of D3 ("Build log"). Lines not yet built are
 drafts.
 
 ## Why
@@ -313,3 +313,21 @@ cannot pin an invitation.
 - The one who granted today's wish hears the deed's line in place of the public evening
   line ("I got my ... today"), if that line is not said yet.
 - The 3-day wait and "the other day" shipped with D1.
+
+### D3, first half (2026-12-23)
+
+- Built: `milestone` (a person's 10th, 25th, 50th and 100th finished game with the pet,
+  `DEED_MILESTONES`), `tidy` (a tidy Hop, a neat Crate Push) and `chose` for the shell
+  finish picked on the card.
+- `DEED_GAP_DAYS`: a granted wish of one kind is kept at most every 4 days and a tidy
+  board every 7, so a line that could come daily does not ("What makes a recognition
+  line good", rule 7). The gap is measured against deeds still kept: one that was never
+  said is gone after 3 days and holds nothing back.
+- `async_set_shell` said "nobody is recorded as the one who picked it". The card's
+  websocket command now passes its user, kept only as a deed on that person's own bond.
+  The `set_shell` service (automations) still records nobody. The picker is not offered
+  on a shared screen, so the user is the person.
+- Not built: `chose` for the name. The name sheet has no shared-screen guard, so a name
+  typed on a family tablet would be credited to whoever is signed in there.
+- Still to do in D3: `outing`, `answered`, `flop`, per-generation firsts and the firsts
+  with no counter (a tuck, a species-play finish, an outing).

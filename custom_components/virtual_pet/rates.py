@@ -573,6 +573,10 @@ DEED_WAIT_DAYS = 3  # an unsaid deed waits this many days for a look, then goes
 DEED_KEEP_DAYS = 30  # a said one is kept this long
 DEEDS_PER_DAY = 2  # deed lines one person hears from one pet in a day
 DEED_LATER_HOURS = 3.0  # the same day, a deed is said only this long after it
+# A deed that could come every day is kept only this many days after the last of its
+# kind and thing, so its line stays worth hearing (a granted wish, a tidy board).
+DEED_GAP_DAYS = {"wish": 4, "tidy": 7}
+DEED_MILESTONES = (10, 25, 50, 100)  # a person's finished games with one pet
 CATCHPHRASE_LEVEL = 7  # "what should I say at the end of things?"
 BIRTHDAY_QUIET_BELOW = 30.0  # happiness: below it, a quiet "happy birthday ♥"
 BIRTHDAY_LINE_LEASE_SECONDS = 12

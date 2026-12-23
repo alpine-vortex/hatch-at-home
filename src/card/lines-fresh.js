@@ -209,6 +209,22 @@ const DEED_LINES = {
     dig: { t: ["your berry dig best today! wow ♪"], y: ["your berry dig best yesterday! wow ♪"], o: ["I keep thinking of your berry dig best ♪"] },
     generic: { t: ["you beat your best today! wow ♪"], y: ["you beat your best yesterday! wow ♪"], o: ["you beat your best the other day! wow ♪"] },
   },
+  milestone: {
+    g10: ["that was our tenth game together ♪"],
+    g25: ["twenty-five games together! wow ♥"],
+    g50: ["fifty games together! I love them ♥"],
+    g100: ["a hundred games together!! ♥"],
+    generic: ["so many games together ♥"],
+  },
+  chose: {
+    shell: ["I love the shell you picked ♥", "this shell! you picked well ♥"],
+    generic: ["I love what you picked for me ♥"],
+  },
+  tidy: {
+    hop: { t: ["today's hop, so tidy ♪"], y: ["yesterday's hop, so tidy ♪"], o: ["that tidy hop the other day ♪"] },
+    "crate-push": { t: ["today's crates, so neat ♪"], y: ["yesterday's crates, so neat ♪"], o: ["those neat crates the other day ♪"] },
+    generic: ["so tidy! I saw ♪"],
+  },
   first: {
     left_right: ["our first left or right! I loved it ♪"],
     higher_lower: ["our first higher or lower! so fun ♪"],
