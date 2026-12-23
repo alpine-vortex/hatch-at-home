@@ -31,8 +31,8 @@ test("the note reads the list in turns by the device, not one fixed string", () 
   // Door 6's line (memory plan M1b) only when the note says told; else the turn's.
   assert.match(src, /fav_weather: \(n, device\) => \(n\.told && MEMORY_TOLD\[n\.weather\]\) \|\| turnPick\(FAV_WEATHER_LINES\[n\.weather\], `\$\{device\}\|favweather`\)/);
   // The device reaches the note's line through noteLine (the one place NOTES is called).
-  assert.match(src, /let line = noteLine\(note, s\.ids\?\.device\);/);
-  assert.match(src, /const line = NOTES\[note\.kind\]\(note, device\);/);
+  assert.match(src, /let line = noteLine\(note, s\.ids\?\.device, this\._hass\.user\?\.name\);/);
+  assert.match(src, /const line = NOTES\[note\.kind\]\(note, device, me\);/);
   for (const w of WEATHERS) assert.ok(TABLE[w].includes(NOTE({ weather: w }, "dev1")), w);
 });
 

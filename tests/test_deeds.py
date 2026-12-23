@@ -278,6 +278,7 @@ async def test_a_new_best_is_a_deed_and_forget_my_data_clears_them(
         "memory_default",
         "sleep_wish",
         "ritual",
+        "named",
     ]
     await coordinator.async_forget_games(me.id)
     assert "deeds" not in bond and bond["games"] == {"left_right": 5}

@@ -376,18 +376,34 @@ function ritualLine(n, device) {
 // Deeds D4 (NAMED_CARE): the care rows that count, and how many by one person make "cared".
 const NAMED_CARE_ACTIONS = new Set(["feed", "snack", "play", "game", "clean", "medicine"]);
 const NAMED_CARE_ROWS = 3;
+// The name a named line says: the first name, or the whole name (cut the same) when the
+// viewer's own first name is the same, so "Sam" is never the other Sam to a Sam.
+const namedName = (by, me = "") => {
+  const whole = by.trim().replace(/\s+/g, " ");
+  const first = (n) => n.trim().split(/\s+/)[0];
+  return short(first(whole).toLowerCase() === first(me).toLowerCase() ? whole : first(whole), 12);
+};
 // A visit note's line, or null: only for a kind NOTES itself holds (an own key, so a kind such
 // as "constructor" or one a later server adds says nothing) and only a string.
-function noteLine(note, device) {
+// `me`: the viewer's display name, for a line that names someone else.
+function noteLine(note, device, me = "") {
   if (!note || !Object.hasOwn(NOTES, note.kind ?? "")) return null;
-  const line = NOTES[note.kind](note, device);
+  const line = NOTES[note.kind](note, device, me);
   return typeof line === "string" && line ? line : null;
+}
+// The `named` note (deeds D4): what someone else did, with their name. A `what` with no line
+// here, or no name, says nothing; never on a shared screen (no names there).
+const NAMED_NOTES = ["tuck", "wish"];
+function namedLine(n, me) {
+  if (sharedScreen() || !NAMED_NOTES.includes(n.what) || typeof n.name !== "string" || !n.name.trim()) return null;
+  return NAMED_CARE[n.what](namedName(n.name, me));
 }
 // The note kinds this card names to the server's visit (`knows`): the server makes them only
 // for a card that says so. Each has a line in NOTES; the server lists the same in `visit_knows`.
-const VISIT_KNOWS = ["deed", "memory_default", "sleep_wish", "ritual"];
+const VISIT_KNOWS = ["deed", "memory_default", "sleep_wish", "ritual", "named"];
 const NOTES = {
   deed: (n, device) => deedLine(n, device),
+  named: (n, device, me) => namedLine(n, me),
   memory_default: () => MEMORY_DEFAULT_LINE,
   // Their usual part of the day, or a look well before it (the plan's D5).
   ritual: (n, device) => ritualLine(n, device),

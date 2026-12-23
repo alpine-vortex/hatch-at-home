@@ -117,7 +117,8 @@ async def test_each_person_hears_only_their_own_bond(
         "memory_on": False,  # memory plan M1a: two booleans, nothing kept
         "memory_allowed": True,
         # Deeds D1: the note kinds this server's visit takes in `knows`.
-        "visit_knows": ["deed", "memory_default", "sleep_wish", "ritual"],
+        "visit_knows": ["deed", "memory_default", "sleep_wish", "ritual", "named"],
+        "others_care": [],
         "open_on": False,  # favourite §5.3: their card doesn't open on it
         "rest_offer": False,  # favourite §6.4: not answered yet
         "has_open_on": False,  # favourite R3 audit: a favourite on any pet, none yet
@@ -241,7 +242,13 @@ async def test_pushes_go_to_their_person_only(
     moment = next(e["moment"] for e in events if "moment" in e)
     assert moment == {"type": "bond_up", "level": 2, "at": moment["at"]}
     assert [e["mine"]["bond"] for e in events if "mine" in e] == [{"level": 2}]
-    assert await pushed(theirs_client) == []
+    # Theirs hears no moment of mine. Their own view changes in one place: the
+    # public care row is now listed as someone else's (deeds D4).
+    theirs = await pushed(theirs_client)
+    assert [set(e) for e in theirs] == [{"mine"}]
+    assert theirs[0]["mine"]["bond"] is None
+    log = hass.states.get("sensor.pip_last_care").attributes["log"]
+    assert theirs[0]["mine"]["others_care"] == [log[0]["at"]]
     # My own switches, each pushed when it changes.
     entity = {"entity_id": "sensor.pip_life_stage"}
     for kind in ("notify_me", "my_day", "baby_talk", "birthday_phone"):
@@ -260,6 +267,9 @@ async def test_pushes_go_to_their_person_only(
     (event,) = await pushed(mine_client)
     assert event["mine"]["my_day"] is False and event["mine"]["baby_talk"] is False
     assert me not in hass.data[DOMAIN]["people"].data["people"]
+    # My account is off my care row, so theirs no longer lists it.
+    theirs = await pushed(theirs_client)
+    assert [e["mine"]["others_care"] for e in theirs] == [[]]
     # The tick pushes too: today's wish aimed at me, to me alone...
     coordinator.state.wish = {
         "kind": "bath",

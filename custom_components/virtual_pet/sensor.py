@@ -397,7 +397,8 @@ class LastCareSensor(PetEntity, SensorEntity):
         return {
             "log": [
                 {
-                    **entry,
+                    # `who` (the account, deeds D4) stays in the save.
+                    **{k: v for k, v in entry.items() if k != "who"},
                     **(
                         {"action": entry["action"].removeprefix("sitter_")}
                         if private and entry.get("action") in model.SITTER_ACTIONS

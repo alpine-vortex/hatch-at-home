@@ -66,15 +66,18 @@ class HatchPetCardVisit extends HatchPetCardLooks {
   // Deeds D4: the household hears who did it. Someone else's care since this screen last looked
   // (the last-care log's `by`, which the status page shows), as one line with their first name:
   // their medicine, else NAMED_CARE_ROWS acts of care by one person. null: on a shared screen
-  // (no names there), when it was the viewer's own, or once it was said here today.
+  // (no names there), when it was the viewer's own, or once it was said here today. Whose a row
+  // is: the server's own list of the rows another account wrote (`others_care` in the private
+  // view), since a display name can change or be shared; the name decides only on an older server.
   _namedCare(s, since) {
     if (sharedScreen()) return null;
     const me = this._hass.user?.name?.trim() || "";
+    const others = Array.isArray(s.mine?.others_care) ? new Set(s.mine.others_care) : null;
     const rows = (this._state(s, "sensor.last_care")?.attributes?.log || []).filter((e) =>
       new Date(e.at).getTime() > since && ["ok", "won", "lost"].includes(e.result) && NAMED_CARE_ACTIONS.has(e.action) &&
-      typeof e.by === "string" && e.by.trim() && e.by.trim() !== me);
+      typeof e.by === "string" && e.by.trim() && (others ? others.has(e.at) : e.by.trim() !== me));
     if (!rows.length) return null;
-    const first = (by) => short(by.trim().split(/\s+/)[0], 12);
+    const first = (by) => namedName(by, me);
     const device = s.ids?.device;
     const cure = rows.find((e) => e.action === "medicine" && e.result === "ok"); // newest first
     if (cure) return oncePerDay(`named-${device}`) ? NAMED_CARE.medicine(first(cure.by)) : null;
@@ -474,7 +477,7 @@ class HatchPetCardVisit extends HatchPetCardLooks {
       this._queue(s, turnPick(DREAM_TAIL, `${device}|dreamtail`), 4000, { personal: true });
       return;
     }
-    let line = noteLine(note, s.ids?.device);
+    let line = noteLine(note, s.ids?.device, this._hass.user?.name);
     if (!line) return;
     if (note.kind === "deed" && note.deed === "cured" && s.queue) {
       // Deeds D1: the healer hears it was them. The plain day-after line would say the same

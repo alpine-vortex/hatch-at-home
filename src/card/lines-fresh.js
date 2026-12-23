@@ -202,8 +202,11 @@ const RITUAL_LINES = {
 // note's place. Never on a shared screen (no names there) and never to the one who did it
 // (their own deed line says it). The name is the last-care sensor's `by`, which the status page
 // already shows. `cared`: a few acts of care by one person; `medicine`: one is enough.
+// `tuck` and `wish`: the server's `named` visit note (last night's tuck, today's granted wish).
 const NAMED_CARE = {
   medicine: (name) => `${name} gave me my medicine ♥`,
+  tuck: (name) => `${name} tucked me in last night ♥`,
+  wish: (name) => `${name} made my wish come true ♥`,
   cared: [(name) => `${name} took good care of me ♪`, (name) => `${name} looked after me ♥`,
     (name) => `I had a lovely time with ${name} ♪`],
 };

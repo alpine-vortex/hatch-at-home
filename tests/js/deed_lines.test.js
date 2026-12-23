@@ -141,7 +141,7 @@ test("D5: a line for each part of the day and for an early look; nothing for any
 
 // Found by the 2026-12-23 audit: a note's kind is looked up as an own key only.
 test("a visit note says a line only for a kind the card holds, and only a string", () => {
-  const fn = src.match(/\nfunction noteLine\(note, device\) \{[\s\S]*?\n\}/)[0];
+  const fn = src.match(/\nfunction noteLine\(note, device, me = ""\) \{[\s\S]*?\n\}/)[0];
   const ctx = {};
   vm.runInNewContext(`const NOTES = { hello: () => "hi ♥", empty: () => "", odd: () => ({ text: "x" }), dev: (n, device) => device };
     ${fn}\nthis.noteLine = noteLine;`, ctx);

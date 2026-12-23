@@ -475,7 +475,34 @@ tests, over the whole branch against main.
   cross a calendar week. Now "a whole week of meals from you ♥".
 - Card, rejected: "lines must not start with a capital I". The voice rule is the reverse
   ("I", never "i"), and `tests/js/copy_voice.test.js` holds it.
-- Card, kept as a known limit: D4 tells the viewer's own care from someone else's by
-  display name, which is all the care log holds. A person renamed since the row was
-  written can hear their old name once, and two people with the same first name read
-  alike. A stable id on the log would put user ids on a sensor, so it stays as it is.
+- Card, kept as a known limit at the time: D4 told the viewer's own care from someone
+  else's by display name. Fixed the same day ("D4, the names", below).
+
+### D4, the names (2026-12-23)
+
+The owner asked for every item left after the audit to be fixed. This closes the audit's
+known limit and the two names D4 left out.
+
+- **Whose care it was, by account.** A care-log row written by a person keeps `who` (the
+  account id) in the save. It is stripped from the last-care sensor and redacted in
+  diagnostics, so no id is on a sensor. Each person's private view (`_mine`) lists
+  `others_care`: the sensor times of the rows another account wrote. The card names only
+  those rows; the display name decides only when the server sends no list (an older one).
+  A renamed person no longer hears their old name, two accounts with one display name are
+  told apart, and a row from before the upgrade is nobody's. A shared screen's game row is
+  not signed. "Forget my data" takes the account off the person's rows; the row and its
+  shown name stay as before.
+- One person's care now changes the other people's private view (the list grows), so
+  their card gets one small push. It carries only the public row's time.
+- **A shared first name** is said with more of the name: Sam Jones hears "Sam Carter", cut
+  to the same 12 characters.
+- **A tuck and a granted wish by name.** A tuck writes no care-log row, and a new row
+  would make every card play a care reaction over the goodnight. So these two go through
+  the visit: a `named` note (`{what: "tuck" | "wish", name}`), made only for a card that
+  names the kind, once each by this pet. The tuck is last night's by someone else, in the
+  hours its own thanks is said; the wish is today's, 3 hours after someone else granted it
+  (`wish.who`, set where the wish's bond points are given, on no sensor). The name is the
+  account's display name, which the care log already shows; an account that is gone is
+  not named. Lines: `NAMED_CARE.tuck`, `NAMED_CARE.wish`.
+- Tests: `tests/test_named.py` (6), `tests/js/named_care.test.js` (10).
+

@@ -1886,11 +1886,21 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         """Bond points for whoever did something (never for automations)."""
         if user is None or self.state is None:
             return []
+        if kind == "wish":
+            self._wish_by(user)
         events = model.add_bond(
             self.state, user, kind, self._today(self._now())[0], self.rng, game
         )
         self._save()
         return events
+
+    def _wish_by(self, person: str) -> None:
+        """Who granted today's wish, by account (its `by` is a display name):
+        read by `_named` for the others' line (deeds D4), on no sensor. Called
+        where the wish's bond points are given, so only ever a person."""
+        wish = self.state.wish if self.state else None
+        if wish and wish.get("granted"):
+            wish.setdefault("who", person)
 
     def photos(self, user: str) -> list[dict[str, Any]]:
         """One person's photos from this device's pets, oldest first: theirs
@@ -2413,6 +2423,47 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             return None
         return zone.get("name")
 
+    async def _named(
+        self, user: str, now: float, today: str, hour: int
+    ) -> tuple[str, str, Any, dict[str, Any]] | None:
+        """What someone else did, for this person to hear with the name (deeds
+        D4, "the household hears who did it"): last night's tuck, in the hours
+        its own thanks is said, else today's wish, a few hours after it was
+        granted. Once each by this pet (the bond's `noted`). The name is the
+        account's display name, as the care log shows; an account that is gone
+        is not named. Private: the visit's reply only."""
+        state = self.state
+        assert state is not None
+        noted = model.bond_of(state, user).get("noted", {})
+        low, high = R.TUCK_IN_THANKS_HOURS
+        tucks = [
+            (bond["tucked_at"], who)
+            for who, bond in state.bonds.items()
+            if who != user
+            and isinstance(bond.get("tucked_at"), (int, float))
+            and low * 3600 <= now - bond["tucked_at"] <= high * 3600
+        ]
+        if tucks and hour < 12:
+            at, who = max(tucks)
+            if noted.get("tucked_by") != at and (name := await self._who_id(who)):
+                note = {"kind": "named", "what": "tuck", "name": name}
+                return ("pet", "tucked_by", at, note)
+        wish = state.wish or {}
+        who = wish.get("who")
+        at = wish.get("at")
+        if (
+            wish.get("granted")
+            and wish.get("day") == today
+            and who not in (None, user)
+            and isinstance(at, (int, float))
+            and now - at >= R.DEED_LATER_HOURS * 3600
+            and noted.get("wish_by") != today
+            and (name := await self._who_id(who))
+        ):
+            note = {"kind": "named", "what": "wish", "name": name}
+            return ("pet", "wish_by", today, note)
+        return None
+
     async def _notes(
         self,
         user: str,
@@ -2525,6 +2576,9 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         ):
             wish = {"kind": "sleep_wish", "slept": mood["answer"]}
             out.append(("mood", "sleep_wish", today, wish))
+        # Someone else's tuck or granted wish, by name (deeds D4): one a look.
+        if "named" in knows and (named := await self._named(user, now, today, hour)):
+            out.append(named)
         guess = person.get("guess") or {}
         if guess.get("day") and (
             guess["day"] < today
@@ -3772,7 +3826,10 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             # only for a card that names them.
             # The card sends the field only after reading this, so a newer
             # cached card never sends an older server a field it refuses.
-            "visit_knows": ["deed", "memory_default", "sleep_wish", "ritual"],
+            "visit_knows": ["deed", "memory_default", "sleep_wish", "ritual", "named"],
+            # Deeds D4: the last-care rows someone else wrote, by account, so
+            # the card never says a person's own care back to them by name.
+            "others_care": self.others_care(user),
             "birthday_phone": bool(person.get("birthday_phone")),
             "birthday_kept": bool(person.get("birthday")),
             # The countdown (plan 1.2): recomputed each tick, so the day's turn
@@ -4176,6 +4233,31 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         self._publish()
         return result
 
+    def _sign(self, person: str | None, now: float) -> None:
+        """Whose rows these are, by account: the rows just written (`at` is now)
+        that carry a name get `who`. A display name can change, and two people
+        can share one (deeds D4). Never on a sensor: _mine reads it. The caller
+        saves."""
+        if person is None or self.state is None:
+            return
+        for row in self.state.care_log:  # newest first
+            if row.get("at") != now:
+                break
+            if row.get("by") is not None:
+                row.setdefault("who", person)
+
+    def others_care(self, user: str) -> list[str]:
+        """The care-log rows another person wrote, as the last-care sensor's
+        `at` strings: what the card may say back by name (deeds D4). A row from
+        before `who` was kept is nobody's here."""
+        if self.state is None:
+            return []
+        return [
+            dt_util.utc_from_timestamp(row["at"]).isoformat()
+            for row in self.state.care_log
+            if row.get("who") not in (None, user) and row.get("by") is not None
+        ]
+
     def _apply_care_action(
         self,
         action: str,
@@ -4192,6 +4274,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         result, events = model.apply_action(
             state, action, now, self.rng, by, self.settings
         )
+        self._sign(person, now)
         if result == model.OK:
             day, hour = self._today(now)
             if any(e["type"] == "recovered" for e in events):
@@ -4216,6 +4299,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                 granted = model.grant_wish(state, "snack", now, day, hour, by)
                 events += granted
                 if granted and person is not None:
+                    self._wish_by(person)
                     events += model.add_bond(state, person, "wish", day, self.rng)
         return result, events
 
@@ -4251,6 +4335,11 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             if user in self.state.bonds:
                 for key in ("deeds", "runs", "looks", "part_said", "early_said"):
                     self.state.bonds[user].pop(key, None)  # rituals too (D5)
+            # Their account on a care row or today's wish (D4): the row and its
+            # shown name stay, as they always have.
+            for row in (*self.state.care_log, self.state.wish or {}):
+                if row.get("who") == user:
+                    del row["who"]
             # Retrying after failed I/O must write even if memory is already clean.
             await self.async_save_now()
 
@@ -4316,6 +4405,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                 )
                 if not events and info["result"] != model.OK:
                     return info
+            self._sign(player, now)  # a shared screen's row is nobody's
             for event in list(events):
                 if (
                     event["type"] == "game_finished"

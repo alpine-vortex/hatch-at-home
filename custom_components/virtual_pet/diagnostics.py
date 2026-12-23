@@ -84,6 +84,7 @@ REDACT_PEOPLE = {
 
 REDACT_STATE = {
     "by",
+    "who",  # deeds D4: the account behind a care-log row or a granted wish
     "notify_users",
     "bonds",
     "user",
