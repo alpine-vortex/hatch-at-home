@@ -41,6 +41,7 @@ const COPY_TABLES = {
   CRUMB_LINE: { fill: "visitor" },
   TOGETHER_RECALL: {}, // deeds D0: the keepsake from the last species play
   DEED_LINES: {}, // deeds D1: what one person did, said back to them later
+  MEMORY_DEFAULT_LINE: {}, // deeds M1: memory came on by default
   CURED_LINES: {},
   GAME_PICK_LINES: {},
   LUCKY_LINE: {},

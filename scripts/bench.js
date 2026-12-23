@@ -885,6 +885,11 @@ const PRESETS = {
     shot("330-porthole", "330: porthole", long, { shell: { shape: "porthole" } });
     shot("330-mono", "330: mono", long, { mono: true });
     shot("330-child", "330: a child", { deed: "wish", what: "praise" }, { species: "axolotl", stage: "child", world: "pond" });
+    // Memory on by default (the plan's M1): the pet's one line about it, also a visit note.
+    for (const [name, label, extra] of [["memory-default", "memory came on", {}], ["memory-default-300-bigtext", "memory came on: 300, big text", { width: 300, bigText: true }]]) {
+      out.push({ name: `deeds/${name}`, group: "deeds", label, species: "fox", stage: "adult", world: "woodland", width: 330,
+        visitNote: { kind: "memory_default" }, ...extra });
+    }
     return out;
   },
   // The "things you told me" page (memory plan M3a, section 9) on the status sheet: the link,

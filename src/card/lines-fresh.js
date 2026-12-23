@@ -221,7 +221,7 @@ const DEED_LINES = {
     generic: ["I love what you picked for me ♥"],
   },
   tidy: {
-    hop: { t: ["today's hop, so tidy ♪"], y: ["yesterday's hop, so tidy ♪"], o: ["that tidy hop the other day ♪"] },
+    hop: { t: ["today's hop, so tidy ♪"], y: ["yesterday's hop was so tidy ♪"], o: ["that tidy hop the other day ♪"] },
     "crate-push": { t: ["today's crates, so neat ♪"], y: ["yesterday's crates, so neat ♪"], o: ["those neat crates the other day ♪"] },
     generic: ["so tidy! I saw ♪"],
   },
@@ -390,6 +390,9 @@ const MEMORY_ASK = {
 };
 // The doors (plan section 6), on the person's own screen only, while memory is on: door 2
 // the morning after a "great" day; 4, 5 and 12 a repeated pick ({pick}: its label).
+// Memory on by default (plan deeds M1): said once, the first look after it came on. The
+// settings row "remember me" turns it off.
+const MEMORY_DEFAULT_LINE = "I'll remember what you tell me ♥";
 const MEMORY_DOORS = {
   door2: "yesterday was a great one! ♥",
   door4: (pick) => `dreaming of ${pick} lately, hehe`,

@@ -2148,17 +2148,23 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         async with self.people.lock(user):
             # Read again under the lock: a "forget my data" may have run while
             # the auth lookup above was awaited, and must not be undone here.
+            # Memory is on unless they turned it off (plan deeds M1): a counted look
+            # from someone who has never chosen turns it on, where this pet allows
+            # it. Only the card's own screens call visit (a shared one does not).
+            if self.memory_allowed and self.people.default_memory(
+                user, self._today(now)[0]
+            ):
+                self.people.save()
             person = self.people.data["people"].get(user, {})
             # At most NOTES_PER_VISIT, and no more than the look has room for
             # (FIRST_LOOK_LINES, minus what the card already queued).
             room = min(R.NOTES_PER_VISIT, max(0, R.LOOK_LINES - queued))
-            deeds = "deed" in knows
             if birthday_delivery:
                 found = await self._notes(
-                    user, now, birthday_delivery=True, deeds=deeds
+                    user, now, birthday_delivery=True, knows=knows
                 )
             else:
-                found = await self._notes(user, now, deeds=deeds)
+                found = await self._notes(user, now, knows=knows)
             if not self._current():
                 # A reload or a removal while it waited: nothing said, nothing
                 # saved (its store would write over the new pet's, or bring a
@@ -2395,7 +2401,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         user: str,
         now: float,
         birthday_delivery: bool = False,
-        deeds: bool = False,
+        knows: Collection[str] = (),
     ) -> list[tuple[str, str, str, dict[str, Any]]]:
         """Private lines for one person, best first: (scope, kind, key, note).
         "pet" lines are this pet's own (said once each by this pet); "person"
@@ -2474,8 +2480,8 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         ):
             out.append(("pet", "tucked", tucked, {"kind": "tucked_in"}))
         # A deed (plan deeds D1): one a look, and only for a card that says it
-        # knows the note (`deeds`), so an older cached card can't spend it unseen.
-        if deeds and (deed := model.deed_due(bond, today, now)):
+        # knows the note (`knows`), so an older cached card can't spend it unseen.
+        if "deed" in knows and (deed := model.deed_due(bond, today, now)):
             out.append(
                 (
                     "deed",
@@ -2585,6 +2591,18 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         # lines go first and the door waits (unmarked) for a later one.
         if mem is not None and (door := P.memory_door(mem, today, hour)):
             out.append(("memory", door[0], today, door[1]))
+        # Memory came on by default (plan deeds M1): the pet says so once, while it
+        # is still on, after everything else (it waits, unmarked, for a look with
+        # room), and only to a card that says it knows the note (`knows`), so an
+        # older cached card can't spend it unseen.
+        since = person.get("memory_default")
+        if (
+            since
+            and "memory_default" in knows
+            and mem is not None
+            and not self.people.said(user, "memory_default", since)
+        ):
+            out.append(("person", "memory_default", since, {"kind": "memory_default"}))
         return out
 
     def _tomorrows_alarm(self, user: str, local: datetime) -> int | None:
@@ -3058,6 +3076,8 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             person = self.people.person(user)
             person["memory_asked"] = True
             person.pop("memory_chosen_days", None)
+            # Their own choice now: the "it came on" line is not owed (deeds M1).
+            person.pop("memory_default", None)
             if enabled:
                 if self.people.set_memory(user, True, self._today(self._now())[0]):
                     self.people.save()
@@ -3692,10 +3712,11 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             # it; never what is kept (only a memory command fetches that).
             "memory_on": self.people.memory_on(user),
             "memory_allowed": self.memory_allowed,
-            # Deeds D1: this server's visit takes `knows` and makes deed notes.
+            # Deeds D1: this server's visit takes `knows`, and makes these notes
+            # only for a card that names them.
             # The card sends the field only after reading this, so a newer
             # cached card never sends an older server a field it refuses.
-            "visit_knows": ["deed"],
+            "visit_knows": ["deed", "memory_default"],
             "birthday_phone": bool(person.get("birthday_phone")),
             "birthday_kept": bool(person.get("birthday")),
             # The countdown (plan 1.2): recomputed each tick, so the day's turn

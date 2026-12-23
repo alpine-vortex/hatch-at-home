@@ -87,7 +87,14 @@ test("a kind or a shape this card does not know says nothing", () => {
 
 test("the card names the note kinds it knows only to a server that takes them", () => {
   const visit = src.match(/\n  _visit\(s\) \{[\s\S]*?\n  \}\n/)[0];
-  assert.match(visit, /s\.mine\?\.visit_knows[\s\S]*?data\.knows = \["deed"\]/);
+  assert.match(visit, /Array\.isArray\(s\.mine\?\.visit_knows\) \? VISIT_KNOWS\.filter[\s\S]*?if \(knows\.length\) data\.knows = knows/);
   const init = fs.readFileSync(path.join(ROOT, "custom_components/virtual_pet/__init__.py"), "utf8");
   assert.match(init, /vol\.Optional\("knows", default=list\)/);
+  // The card's list is the server's, and each kind has a line.
+  const coordinator = fs.readFileSync(path.join(ROOT, "custom_components/virtual_pet/coordinator.py"), "utf8");
+  const served = JSON.parse(coordinator.match(/"visit_knows": (\[[^\]]*\])/)[1]);
+  const named = JSON.parse(src.match(/const VISIT_KNOWS = (\[[^\]]*\]);/)[1]);
+  assert.deepStrictEqual(named, served);
+  const notes = src.match(/\nconst NOTES = \{[\s\S]*?\n\};/)[0];
+  for (const kind of named) assert.match(notes, new RegExp(`\\n  ${kind}: `), kind);
 });

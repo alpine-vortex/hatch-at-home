@@ -453,7 +453,7 @@ up to four parts, in this order:
     voice). Babble waits for "sounds here": with that off its row reads "needs sounds"
     and can't be switched. *look*: screen effects here, holiday names, mono screen and
     big text. These are saved in this browser only.
-  - **for you**: notify me, my day, remember me (memory, off until you turn it on; see
+  - **for you**: notify me, my day, remember me (memory, on until you turn it off; see
     Privacy), my birthday, birthday on my phone, baby talk, your
     remembered favourites (each with "ask me again"), "♥ open on <pet>" and my data.
     These follow your login. A shared screen doesn't show this part.
@@ -786,7 +786,7 @@ Who is home decides whether the pet is with you or has a sitter over. The privac
 | The sitter comes after | 2 h | With nobody home this long, a sitter looks after your pet. It still gets older and hungry, and the sitter feeds it and tidies up at set times. | 2 h |
 | The sitter calms a fussy pet | on | On: if the pet was fussing for attention when the sitter arrived (not a real need), the sitter settles it. Off: the fussing waits for you. | on |
 | Keep presence private | on | On: sensors, Assist and the mood show your pet napping when nobody is home, and the pet never names anyone. The card still shows the sitter. For a wall tablet, also turn on "shared screen" in the card's settings. Turn it off to see "with the sitter" on the mood sensor and in Assist. | default |
-| Pets may remember what people tell them | on | Each person may turn memory on for themselves (see "Memory" under Privacy below); this pet then keeps their picks and tags, dates and fixed choices only, until they forget them. Off: this pet keeps, says and asks nothing from memory. (If you turn it off on only some pets, the pet with it off may use the day's one question slot first, and the others then don't ask that day.) Off on every pet, or removing a pet when no other pet allows it, erases everyone's memory. Per pet. | default |
+| Pets may remember what people tell them | on | Memory is on for each person unless they turn it off, on their own screen (see "Memory" under Privacy below); this pet then keeps their picks and tags, dates and fixed choices only, until they forget them. Off: this pet keeps, says and asks nothing from memory. (If you turn it off on only some pets, the pet with it off may use the day's one question slot first, and the others then don't ask that day.) Off on every pet, or removing a pet when no other pet allows it, erases everyone's memory; turned back on, it stays off for anyone it had already come on for until they switch it on. Per pet. | default |
 | Keep house words off sensors | off | Off: a news headline (`virtual_pet.share_news`) and a Custom house moment's own words (`virtual_pet.react`) sit on the pet's last-care sensor for a while, like its other moments, where any dashboard or template can read them. On: the open cards say them live, shared screens too, and they're kept nowhere: not on a sensor, not for a card opened later. The `virtual_pet_news` event keeps its headline either way (it's your automation's own words); `virtual_pet_house_moment` never carries the words while this is on. Per pet. | default |
 
 While the sitter is here the pet lives on as at home: it gets older and hungry, and
@@ -846,27 +846,30 @@ that, for you only, at once; tonight's dream pick goes with "forget my data" on 
 is loaded (a disabled pet's stays in its save until that pet is loaded again and the
 pick has aged out). Your bond with each pet, its photos and its nickname
 for you stay. So does whether you get notifications: turn "notify me" off for that.
-So does a "forget my birthday": the pets still won't ask for it. So does your answer to
-"can I remember what you tell me?", yes or not now: the pets still won't ask whether to remember (your
-memory itself goes). Messages already sent to your
+So does a "forget my birthday": the pets still won't ask for it. So does the mark that
+memory was chosen for you (it came on, or you switched it): your memory itself goes, and
+memory stays off until you turn it on. Messages already sent to your
 phone, and switch changes, stay in Home Assistant's history until it clears them.
 The pets start fresh with you, and they note again when you next come home. To
 erase everyone's, an admin can stop Home Assistant and delete
 `.storage/virtual_pet.people` (and any `virtual_pet.people.damaged.*` or
 `virtual_pet.people.corrupt.*` copies, which hold everyone's records and memory too).
 
-**Memory (off unless you turn it on).** With memory on, the pets keep a few
+**Memory (on unless you turn it off).** With memory on, the pets keep a few
 things you told them for longer than a day, so they can bring them up later: the
 picks you made (tonight's dream, a game, a rain-or-sun guess, a great day) and which
 kind of big day or weekend you said was coming, each with its date. Only choices from fixed
 lists and dates: never typed words, never anyone's name, no times or places, and no
 tough days. It is per person and one switch for every pet, kept in the people store,
-until you forget it. Turn it on with "remember me" in settings (the gear on the status
-screen; your own screen only, and only where the pet's option allows it, or while it is
-on, so you can always turn it off). Turning it off
-(two taps), or "forget my data", erases it at once. "Forget my data" keeps the pets'
-record that they asked whether to remember (a yes-or-no and up to seven dates the question
-was offered, nothing you told them), so they don't ask again.
+until you forget it. It comes on by itself the first time a pet greets you on your own
+screen (where the pet's option allows it), and the pet tells you once: "I'll remember what
+you tell me ♥". It does not come on for someone who once answered "not now", or who has
+ever used the switch: they keep what they chose. The switch is "remember me" in settings
+(the gear on the status screen; your own screen only, and only where the pet's option
+allows it, or while it is on, so you can always turn it off). Turning it off
+(two taps), or "forget my data", erases it at once, and it does not come back on by itself.
+"Forget my data" keeps the pets' record that the choice was made (a yes-or-no and, from
+older versions, up to seven dates a question was offered; nothing you told them).
 
 **Tags.** With memory on, the box under "what is it?" (after a "yes" to "anything big
 this week?" or "anything fun this weekend?") also asks "what kind of day is it?", with
@@ -878,10 +881,9 @@ on another screen, or this pet's option off) is just left out, and the big day s
 Tags are kept until you forget them, at most 120 (the oldest go first), and go with the
 rest of memory. "work thing" and "something else" are never said back.
 
-Once you and a pet are close (bond level 4), it asks once, on your own screen and only
-where its option allows it: "can I remember what you tell me?". "yes" turns memory on,
-as the settings row does; "not now" is kept as your answer. Either way no pet asks
-again, and the settings row still works. It isn't asked while baby talk is on.
+Older versions kept memory off and had a close pet ask once, "can I remember what you
+tell me?". It is no longer asked where memory comes on by itself. A "not now" given then
+still stands, and the settings row still works.
 
 **What the pets say from memory.** Only on your own screen, only while memory is on and
 that pet allows it, one a look and after the pet's other news: the day after you
@@ -928,11 +930,11 @@ Things to know:
   card's "shared screen" switch keeps memory off a wall tablet, but it is the
   browser's own setting, not a lock: a tablet whose setting was cleared counts as
   personal.
-- With children in the house: each person turns memory on only for themselves, on
-  their own login, so a child with their own account can turn it on for their account;
-  a parent can't turn it on for them, and they can't for a parent. Only picks and dates
-  are kept for anyone. The pets won't ask a person with baby talk on whether to
-  remember. An admin can turn memory off for the house (below).
+- With children in the house: memory comes on for each account by itself, a child's
+  too, with baby talk on or off. Each person switches it only for themselves, on their
+  own login; a parent can't switch it for a child, and a child can't for a parent. Only
+  picks and dates are kept for anyone. An admin can turn memory off for the house
+  (below).
 - If someone turns on debug logging for `homeassistant.components.websocket_api`, Home
   Assistant logs every message, the picks sent to the pets and what the "things you told
   me" page shows included.

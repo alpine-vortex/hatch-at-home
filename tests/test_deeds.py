@@ -273,7 +273,7 @@ async def test_a_new_best_is_a_deed_and_forget_my_data_clears_them(
     coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
     bond = coordinator.state.bonds[me.id]
     assert [(d["kind"], d["what"]) for d in bond["deeds"]] == [("best", "left_right")]
-    assert coordinator._mine(me.id)["visit_knows"] == ["deed"]
+    assert coordinator._mine(me.id)["visit_knows"] == ["deed", "memory_default"]
     await coordinator.async_forget_games(me.id)
     assert "deeds" not in bond and bond["games"] == {"left_right": 5}
 

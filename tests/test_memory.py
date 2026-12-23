@@ -929,7 +929,9 @@ def test_the_store_is_the_only_place_memory_is_kept() -> None:
 
 
 GUIDE_STRINGS = (
-    "**Memory (off unless you turn it on).**",
+    "**Memory (on unless you turn it off).**",
+    "I'll remember what you tell me ♥",
+    "it does not come back on by itself",
     "never typed words",
     "Home Assistant's backups",
     "a shared login",
@@ -940,12 +942,13 @@ GUIDE_STRINGS = (
     "disabled pet's option still counts",
     "kept in each pet's own save, not the people store",
     'goes with "forget my data" on every pet that is loaded',
-    "the pets still won't ask whether to remember",
+    "memory stays off until you turn it on",
     "and memory",
     "removing a pet",
     '"remember me" in settings',
     # M1b: the ask, the doors, "great".
     '"can I remember what you tell me?"',
+    "no longer asked",
     "**What the pets say from memory.**",
     "the card's own check",
     '"great" is kept only while memory is on',
@@ -956,7 +959,7 @@ GUIDE_STRINGS = (
     '"work thing" and "something else" are never said back',
     "a week after that day",
     "not for an exam",
-    "between 11:00 and 20:00",
+    "on one of the next two days",
     "friends for a whole year",
     'They say "you told me", never that the day happened, and never count.',
     "maybe a match tomorrow! go you ♥",
@@ -2800,3 +2803,155 @@ async def test_follow_up_pruning_does_not_consume_user_sweep_and_failures_retry(
     await hass.async_block_till_done()
     assert people._users_pruned == "2026-11-06"
     assert "memory" not in saved_people(hass_storage)["gone"]
+
+
+# --- Deeds plan M1: memory is on unless a person turned it off --------------------
+# docs/plan-2026-12-23-deeds-and-memory.md, "M1" (owner, 2026-12-23).
+
+DEFAULT_DAY = "2026-12-23"
+
+
+async def first_look(hass: HomeAssistant, user: str, *knows: str) -> list[str]:
+    """A counted look from `user`: the kinds of the notes the visit returns."""
+    hass.config_entries.async_entries(DOMAIN)[0].runtime_data._visits.clear()
+    data: dict[str, Any] = {"entity_id": "sensor.pip_mood"}
+    if knows:
+        data["knows"] = list(knows)
+    reply = await hass.services.async_call(
+        DOMAIN,
+        "visit",
+        data,
+        blocking=True,
+        return_response=True,
+        context=Context(user_id=user),
+    )
+    assert reply["counted"]
+    return [n["kind"] for n in reply["notes"]]
+
+
+async def test_memory_comes_on_at_a_first_look_and_the_pet_says_so_once(
+    hass: HomeAssistant, hass_storage: dict[str, Any], freezer: Any
+) -> None:
+    freezer.move_to(f"{DEFAULT_DAY} 15:00:00+00:00")
+    ada, _ = await a_user(hass)
+    pet = await start(hass, hass_storage, {})
+    assert not pet.people.memory_on(ada.id)
+    assert "memory_default" in await first_look(hass, ada.id, "memory_default")
+    record = pet.people.data["people"][ada.id]
+    assert record["memory"] == {"on": True, "since": DEFAULT_DAY}
+    assert record["memory_asked"] is True
+    assert record["memory_default"] == DEFAULT_DAY
+    assert pet._mine(ada.id)["memory_on"] is True
+    # Said once: not on the next look, nor the next day's.
+    assert "memory_default" not in await first_look(hass, ada.id, "memory_default")
+    freezer.move_to("2026-12-24 15:00:00+00:00")
+    assert "memory_default" not in await first_look(hass, ada.id, "memory_default")
+    assert record["memory"]["since"] == DEFAULT_DAY  # turned on once, not again
+
+
+async def test_the_line_waits_for_a_card_that_can_say_it(
+    hass: HomeAssistant, hass_storage: dict[str, Any], freezer: Any
+) -> None:
+    """An older cached card names no kinds: memory still comes on, and the line
+    is neither sent nor spent until a card that knows it looks."""
+    freezer.move_to(f"{DEFAULT_DAY} 15:00:00+00:00")
+    ada, _ = await a_user(hass)
+    pet = await start(hass, hass_storage, {})
+    assert "memory_default" not in await first_look(hass, ada.id)
+    assert pet.people.memory_on(ada.id)
+    assert "memory_default" not in await first_look(hass, ada.id, "deed")
+    freezer.move_to("2026-12-25 15:00:00+00:00")
+    assert "memory_default" in await first_look(hass, ada.id, "memory_default")
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        {"memory_asked": True},  # "not now" to the old ask, or the row turned off
+        {"memory_asked": True, "birthday_skipped": True},
+    ],
+)
+async def test_someone_who_chose_off_stays_off(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    freezer: Any,
+    record: dict[str, Any],
+) -> None:
+    freezer.move_to(f"{DEFAULT_DAY} 15:00:00+00:00")
+    ada, _ = await a_user(hass)
+    pet = await start(hass, hass_storage, {ada.id: dict(record)})
+    assert "memory_default" not in await first_look(hass, ada.id, "memory_default")
+    assert not pet.people.memory_on(ada.id)
+    assert "memory_default" not in pet.people.data["people"][ada.id]
+
+
+async def test_memory_someone_turned_on_is_left_as_it_is(
+    hass: HomeAssistant, hass_storage: dict[str, Any], freezer: Any
+) -> None:
+    freezer.move_to(f"{DEFAULT_DAY} 15:00:00+00:00")
+    ada, _ = await a_user(hass)
+    kept = {"memory": full_memory(), "memory_asked": True}
+    pet = await start(hass, hass_storage, {ada.id: copy.deepcopy(kept)})
+    before = copy.deepcopy(pet.people.memory(ada.id))
+    assert "memory_default" not in await first_look(hass, ada.id, "memory_default")
+    assert pet.people.memory(ada.id)["since"] == before["since"]
+    assert "memory_default" not in pet.people.data["people"][ada.id]
+
+
+async def test_off_by_the_row_or_forget_my_data_stays_off(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    hass_ws_client: Any,
+    freezer: Any,
+) -> None:
+    """Off is a choice the next look keeps: the row erases memory and it does not
+    come back; "forget my data" leaves only the content-free mark of that choice."""
+    freezer.move_to(f"{DEFAULT_DAY} 15:00:00+00:00")
+    ada, token = await a_user(hass)
+    pet = await start(hass, hass_storage, {})
+    await first_look(hass, ada.id)
+    assert pet.people.memory_on(ada.id)
+    client = await hass_ws_client(hass, token)
+    assert (await switch(client, False, shared=False))["success"]
+    assert not pet.people.memory_on(ada.id)
+    freezer.move_to("2026-12-24 15:00:00+00:00")
+    assert "memory_default" not in await first_look(hass, ada.id, "memory_default")
+    assert not pet.people.memory_on(ada.id)
+    # Back on by their own tap: the "it came on" line is not owed.
+    assert (await switch(client, True, shared=False))["success"]
+    assert "memory_default" not in await first_look(hass, ada.id, "memory_default")
+    assert pet.people.memory_on(ada.id)
+    assert (await ws(client, "forget_me"))["success"]
+    assert pet.people.data["people"][ada.id] == {"memory_asked": True}
+    freezer.move_to("2026-12-25 15:00:00+00:00")
+    assert "memory_default" not in await first_look(hass, ada.id, "memory_default")
+    assert not pet.people.memory_on(ada.id)
+
+
+async def test_a_pet_that_may_not_remember_turns_nothing_on(
+    hass: HomeAssistant, hass_storage: dict[str, Any], freezer: Any
+) -> None:
+    freezer.move_to(f"{DEFAULT_DAY} 15:00:00+00:00")
+    ada, _ = await a_user(hass)
+    pet = await start(hass, hass_storage, {}, **{CONF_MEMORY: False})
+    assert "memory_default" not in await first_look(hass, ada.id, "memory_default")
+    record = pet.people.data["people"].get(ada.id, {})
+    assert "memory" not in record and "memory_asked" not in record
+
+
+async def test_baby_talk_does_not_hold_memory_back(
+    hass: HomeAssistant, hass_storage: dict[str, Any], freezer: Any
+) -> None:
+    """The old ask skipped an account with baby talk on; the default does not
+    (owner, 2026-12-23)."""
+    freezer.move_to(f"{DEFAULT_DAY} 15:00:00+00:00")
+    ada, _ = await a_user(hass)
+    pet = await start(hass, hass_storage, {ada.id: {"baby_talk": True}})
+    await first_look(hass, ada.id)
+    assert pet.people.memory_on(ada.id)
+
+
+def test_the_day_memory_came_on_loads_only_as_a_day() -> None:
+    assert P._person({"memory_default": "2026-12-23"})["memory_default"] == "2026-12-23"
+    for bad in ("20261223", "yesterday", 5, None, ["2026-12-23"]):
+        assert "memory_default" not in P._person({"memory_default": bad})

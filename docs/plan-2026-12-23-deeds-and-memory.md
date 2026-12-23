@@ -1,7 +1,7 @@
 # The pet recognises what you did, 2026-12-23 (plan)
 
 Status (2026-12-23): the owner answered the three questions the same day, yes to each
-("Owner answers"). Built on this branch: D0, D1, D2, the first half of D3 and M2 ("Build log"). Lines not yet built are
+("Owner answers"). Built on this branch: D0, D1, D2, the first half of D3, M2 and M1 ("Build log"). Lines not yet built are
 drafts.
 
 ## Why
@@ -346,3 +346,28 @@ cannot pin an invitation.
 - Not built: the `knows` gate for doors. Every card since the doors shipped knows their
   note kinds, so there is no card left for it to protect.
 - Six tests in `tests/test_memory.py` pinned the old hours; they now pin these rules.
+
+### M1 (2026-12-23)
+
+- `People.default_memory`: a person with no `memory` and no `memory_asked` gets an empty
+  memory at their first counted look on a pet whose option allows it, under the person's
+  lock. It sets `memory_asked` (the choice is made) and `memory_default` (the day, for the
+  pet's one line). There is no upgrade pass: the first look is the upgrade, so a person
+  who never opens the card is never touched, and only the card's own screens call the
+  visit.
+- The line is a visit note, `{"kind": "memory_default"}`, last in the look and said once.
+  It goes only to a card that names it in `knows` (`visit_knows` now lists `deed` and
+  `memory_default`; the card's list is `VISIT_KNOWS`), so an older cached card cannot
+  spend it unseen.
+- Off stays off. "not now" to the old ask and any use of the settings row already set
+  `memory_asked`. "Forget my data" keeps that mark as before, so a person memory came on
+  for stays off after it. A person with a record but no mark (no look yet under this
+  version) who erases their data is treated as new at their next look, as they were for
+  the ask.
+- Using the row drops `memory_default`: the line is owed only while the default stands.
+- The ask at bond level 4 is not removed, but it can no longer come where memory is
+  allowed: every look marks `memory_asked` first. The baby-talk hold went with it.
+- The per-pet option off on every pet still erases everyone's memory. Turned back on, it
+  stays off for anyone it had come on for (they hold `memory_asked`) until they use the row.
+- Tests: `tests/test_memory.py`, "Deeds plan M1". One test in `tests/test_forget.py` now
+  expects the mark after a look and an erase. Guide, option text and feature list updated.

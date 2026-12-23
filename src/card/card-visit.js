@@ -274,8 +274,10 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     const data = { entity_id: id, queued };
     if (birthdayDelivery) data.birthday_delivery = true;
     // Deeds D1: only to a server whose private view says its visit takes `knows` (an older one
-    // refuses a field it does not know); it makes deed notes only for a card that names them.
-    if (Array.isArray(s.mine?.visit_knows) && s.mine.visit_knows.includes("deed")) data.knows = ["deed"];
+    // refuses a field it does not know); it makes these notes only for a card that names them,
+    // and the card names only the ones that server lists.
+    const knows = Array.isArray(s.mine?.visit_knows) ? VISIT_KNOWS.filter((k) => s.mine.visit_knows.includes(k)) : [];
+    if (knows.length) data.knows = knows;
     this._hass.callService("virtual_pet", "visit", data, undefined, false, true)
       .then((res) => {
         const reply = res?.response || {};

@@ -417,6 +417,24 @@ class People:
         self.person(user)["memory"] = {"on": True, "since": today}
         return True
 
+    def default_memory(self, user: str, today: str) -> bool:
+        """Memory is on unless a person turned it off (plan deeds M1, owner
+        2026-12-23). The first counted look of someone who has never chosen turns
+        it on, once: an empty record, the choice marked made (`memory_asked`, so
+        "off" or "forget my data" afterwards stays off for good), and the day kept
+        (`memory_default`) for the pet's one line about it. Someone who answered
+        the old ask "not now", or ever used the settings row, has `memory_asked`
+        and is left as they chose. True if it was turned on. The caller holds the
+        person's lock and saves."""
+        person = self.data["people"].get(user) or {}
+        if person.get("memory_asked") or isinstance(person.get("memory"), dict):
+            return False
+        record = self.person(user)
+        record["memory"] = {"on": True, "since": today}
+        record["memory_asked"] = True
+        record["memory_default"] = today
+        return True
+
     def remember(self, user: str, kind: str, entry: dict[str, Any]) -> bool:
         """Keep one entry while their memory is on (sync: the caller's lock, or no
         await, is the guard). One per key: a second for the same day (and kind, for
@@ -846,6 +864,8 @@ _PERSON_KEYS: dict[str, Any] = {
     "rest_offer": lambda v: isinstance(v, bool),
     # The memory ask (memory plan M1): answered, and the days it was offered unshown.
     "memory_asked": lambda v: isinstance(v, bool),
+    # The day memory came on by default (plan deeds M1), for the pet's one line.
+    "memory_default": lambda v: _memory_day(v),
     "memory_chosen_days": lambda v: (
         isinstance(v, list)
         and len(v) <= R.MEMORY_CHOSEN_KEPT

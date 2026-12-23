@@ -195,8 +195,10 @@ async def test_a_visit_finishes_before_its_person_is_forgotten(
     release.set()
     assert (await visit)["counted"]
     assert (await client.receive_json())["success"]
-    assert ada.id not in people.data["people"]  # nothing half-written survives
-    assert ada.id not in hass_storage[PEOPLE_KEY]["data"]["people"]
+    # Nothing half-written survives. The look turned memory on (deeds plan M1), so
+    # only the content-free mark of that choice is kept: memory stays off after.
+    assert people.data["people"][ada.id] == {"memory_asked": True}
+    assert saved_people(hass_storage)[ada.id] == {"memory_asked": True}
 
 
 async def test_a_forget_during_the_auth_lookup_is_not_undone_by_the_visit(

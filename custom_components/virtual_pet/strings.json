@@ -100,7 +100,7 @@
           "sitter_settles": "On: if the pet was fussing for attention when the sitter arrived (not a real need), the sitter settles it. Off: the fussing waits for you.",
           "privacy": "On: sensors, Assist and the mood show your pet napping when nobody is home, and the pet never names anyone. The card still shows the sitter. For a wall tablet, also turn on \"shared screen\" in the card's settings.",
           "house_words_private": "On: news headlines and a house moment's own words are said on the card only, never kept on the pet's sensors (automations still get a headline). Off: they sit on the last-care sensor for a while, like the pet's other moments.",
-          "memory": "On: each person may turn memory on for themselves, on their own screen, and this pet keeps their picks and tags (dates and fixed choices, never typed words or names) until they forget them. Off: this pet keeps and says nothing from memory. Off on every pet erases what everyone told their pets."
+          "memory": "On: memory is on for each person unless they turn it off, on their own screen, and this pet keeps their picks and tags (dates and fixed choices, never typed words or names) until they forget them. Off: this pet keeps and says nothing from memory. Off on every pet erases what everyone told their pets."
         }
       },
       "weather": {
