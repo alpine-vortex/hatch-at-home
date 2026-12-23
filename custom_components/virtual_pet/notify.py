@@ -563,18 +563,40 @@ def welcome(name: str) -> str:
     return f"{name}, a new virtual pet, just moved in! Its egg hatches in about half an hour. Say hi ♥"
 
 
-WELCOME_IF_MISSING = "If it isn't there, add the Hatch at Home pet shelf card."  # N20b
+# How to add the card, as the guide says it: the tab the dialog may not open on,
+# and the reload a new install needs (UX audit 2026-12-23, U24).
+ADD_CARD = (
+    "Edit a dashboard, then Add card, then the By card tab. "
+    "If the card isn't listed, reload the browser page."
+)
+WELCOME_IF_MISSING = (
+    f"If it isn't there, add the Hatch at Home pet shelf card. {ADD_CARD}"  # N20b
+)
 
 
 def welcome_no_dashboard(name: str) -> str:
     """The sidebar note's line when no setup named a dashboard (N20)."""
-    return f"To meet {name}, add the Hatch at Home pet shelf card to a dashboard."
+    return f"To meet {name}, add the Hatch at Home pet shelf card. {ADD_CARD}"
+
+
+_ADDRESS = re.compile(r"^/*[A-Za-z][A-Za-z0-9+.-]*://[^/?#]*")
 
 
 def dashboard_path(value: str | None) -> str | None:
-    """A dashboard path as notifications want it: "/name/view", or None."""
-    value = (value or "").strip().strip("/")
+    """A dashboard path as notifications want it: "/name/view", or None. A pasted
+    address ("http://host:8123/lovelace/pets") gives its path, also one that an
+    older version stored as "/http://..."."""
+    value = _ADDRESS.sub("", (value or "").strip()).strip("/")
     return f"/{value}" if value else None
+
+
+def dashboard_typo(value: str | None) -> bool:
+    """A typed dashboard that can't be a path: a space in it, or no letter or
+    digit. The forms refuse it, since a tap on a notification would go nowhere."""
+    path = dashboard_path(value)
+    if path is None:
+        return bool((value or "").strip())  # only slashes, or an address alone
+    return any(c.isspace() for c in path) or not any(c.isalnum() for c in path)
 
 
 OPEN_PARAM = "hatch_pet"  # the card's openParam (world.js): which pet a tap opens

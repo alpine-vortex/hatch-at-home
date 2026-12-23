@@ -80,7 +80,7 @@ from .const import (
 from .defaults import default_weather
 from .model import parse_hhmm
 from .names import clear_device_name, name_taken, pet_name
-from .people import async_erase_unless_allowed
+from .people import async_erase_unless_allowed, memory_at_stake
 from .species import load_catalog
 from .topics import TOPICS
 from .watcher import is_temperature
@@ -254,6 +254,8 @@ class VirtualPetConfigFlow(ConfigFlow, domain=DOMAIN):
             name = user_input[CONF_NAME].strip() or self._free_name()
             if name_taken(self.hass, name):
                 errors[CONF_NAME] = "name_taken"
+            if notify.dashboard_typo(user_input.get(CONF_DASHBOARD)):
+                errors[CONF_DASHBOARD] = "dashboard_path"
         if user_input is not None and not errors:
             return self._create_pet(
                 name, user_input[CONF_WORLD], user_input.get(CONF_DASHBOARD)
@@ -376,6 +378,9 @@ def _number(low: float, high: float, step: float, unit: str) -> NumberSelector:
             mode=NumberSelectorMode.BOX,
         )
     )
+
+
+CONF_ERASE = "erase"  # the confirm step's one switch: a form field, never stored
 
 
 class PetOptionsFlow(OptionsFlowWithReload):
@@ -510,6 +515,32 @@ class PetOptionsFlow(OptionsFlowWithReload):
     ) -> ConfigFlowResult:
         return await self._topic_step("notifications", user_input)
 
+    _erasing: tuple[dict[str, Any], dict[str, Any]] | None = None
+
+    async def async_step_memory_erase(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Memory going off on the last pet that allows it erases what everyone
+        told their pets, and it can't be undone: one switch, off by default.
+        Left off, the page comes back as it was typed, with memory on and
+        nothing saved."""
+        if self._erasing is None:
+            return await self.async_step_people()
+        entered, new = self._erasing
+        if user_input is None:
+            return self.async_show_form(
+                step_id="memory_erase",
+                data_schema=vol.Schema(
+                    {vol.Required(CONF_ERASE, default=False): BooleanSelector()}
+                ),
+                description_placeholders=self._placeholders(),
+            )
+        self._erasing = None
+        if not user_input[CONF_ERASE]:
+            return self._topic_form("people", entered | {CONF_MEMORY: True}, {})
+        await async_erase_unless_allowed(self.hass, self.config_entry.entry_id)
+        return self.async_create_entry(data=new)
+
     def _merge(self, topic: str, entered: dict[str, Any]) -> dict[str, Any]:
         """The options after saving this topic.
 
@@ -564,10 +595,18 @@ class PetOptionsFlow(OptionsFlowWithReload):
             entered = {k: v for k, v in user_input.items() if v not in (None, "", [])}
             new = self._merge(topic, entered)
             errors = self._errors(topic, new)
+            if notify.dashboard_typo(entered.get(CONF_DASHBOARD)):
+                # As typed: the merge has already made a path of it, or nothing.
+                errors[CONF_DASHBOARD] = "dashboard_path"
             if not errors:
                 if self.config_entry.options.get(CONF_MEMORY, True) and not new.get(
                     CONF_MEMORY, True
                 ):
+                    if memory_at_stake(self.hass, self.config_entry.entry_id):
+                        # The last pet that allows it: this save would erase what
+                        # everyone told their pets. Asked first (U3).
+                        self._erasing = (entered, new)
+                        return await self.async_step_memory_erase()
                     # Memory off here: off on every pet erases everyone's, before
                     # the save (memory plan section 5). Never on a reload.
                     await async_erase_unless_allowed(
@@ -580,9 +619,15 @@ class PetOptionsFlow(OptionsFlowWithReload):
             for key in (CONF_COMFORT_LOW, CONF_COMFORT_HIGH):
                 if key in current:
                     current[key] = self._to_unit(current[key])
+        return self._topic_form(topic, current, errors)
+
+    def _topic_form(
+        self, topic: str, current: dict[str, Any], errors: dict[str, str]
+    ) -> ConfigFlowResult:
+        """One topic's form, showing these values."""
         fields = self._fields()
         schema: dict[Any, Any] = {}
-        for key in keys:
+        for key in TOPICS[topic]:
             selector, default = fields[key]
             if default is not None:
                 schema[vol.Required(key, default=current.get(key, default))] = selector

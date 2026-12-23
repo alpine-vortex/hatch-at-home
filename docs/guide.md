@@ -827,7 +827,7 @@ attribute and its `by`. Restarts still freeze the pet, as always; the sitter doe
 
 | Field | Default | What it does |
 | --- | --- | --- |
-| Dashboard to open | none | Tapping one of this pet's phone notifications opens this dashboard, with the card on this pet. Pick one or type a path, like `/lovelace/pets`. Empty opens the app as it was. Setup offers a second pet the first pet's dashboard to start with. |
+| Dashboard to open | none | Tapping one of this pet's phone notifications opens this dashboard, with the card on this pet. Pick one or type a path, like `/lovelace/pets`. Empty opens the app as it was. A pasted address keeps only its path, and a value with a space in it is refused. Setup offers a second pet the first pet's dashboard to start with. |
 | Evening note | off | Once a day, in the hour before bedtime (at its own minute, a new one each day, so two pets don't write at once), a quiet note from the pet about its day: who came by and what it found ("the chickadee came by today, and I found a pine cone! ♥"), or that it was a quiet day. It goes without a sound to whoever has "notify me" on, and not from a pet already asleep, resting or still an egg. |
 
 If two people's phones have the same name in Home Assistant, only one of them can be
@@ -990,8 +990,9 @@ Things to know:
   lacks) the next time memory is saved. It also drops any tagged day that has your own words kept with it.
 - **For admins:** "Pets may remember what people tell them" in each pet's People and
   privacy options (on by default) lets that pet keep, say and ask about memory. Off on
-  one pet only quiets that pet. Off on every pet erases everyone's memory at once,
-  and so does removing a pet when no other pet allows it. A disabled pet's option still counts,
+  one pet only quiets that pet. Off on every pet erases everyone's memory at once:
+  the options page asks first, with a switch that starts off, and leaving it off saves
+  nothing. So does removing a pet when no other pet allows it, and that asks nothing. A disabled pet's option still counts,
   so turn it off there too.
 
 **Follow-ups.** Answer "tough" to "how was your day?" and the pet keeps only the
@@ -1022,7 +1023,7 @@ With no pets left there's no card, so no "forget my data" button. An admin can
 delete `.storage/virtual_pet.people` (and any `virtual_pet.people.damaged.*` or `virtual_pet.people.corrupt.*` copies) then, with Home Assistant stopped.
 
 If an entity named in these settings is later renamed or removed, Settings →
-**Repairs** says which ones. Submit the repair to make the pet forget them (nothing else
+**Repairs** says which ones, within a few seconds and with no restart. Submit the repair to make the pet forget them (nothing else
 in its settings changes), or open the options page it names to pick the new ones.
 
 ### Fixed rules (not settings)
@@ -1363,7 +1364,9 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
   band at the top, like the settings sheet. A tap on a creature's tile keeps the page
   open and the pet says a line about it, once a tile (the page keeps its place when the
   pet updates, too).
-- **Notifications:** opt in per person. In settings (the gear on the status screen), tap "notify me" to get
+- **Notifications:** opt in per person. They go to a phone signed in to the Home Assistant app as you;
+  with none, the pet says it can't find your phone and the row says to sign in to the app.
+  In settings (the gear on the status screen), tap "notify me" to get
   this pet's calls (each need has three phrasings, one a day: "I'm hungry!" one day,
   "tweet! my tummy's rumbling!" another), sickness, hatching, growing up, new or deeper traits, the season's
   first snow and frost, new eggs, and a holiday greeting on the morning of Halloween

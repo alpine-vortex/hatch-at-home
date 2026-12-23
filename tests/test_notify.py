@@ -666,3 +666,42 @@ async def test_the_repair_goes_when_a_phone_is_renamed(
         bob, data={**bob.data, "device_name": "Bob phone"}
     )
     assert issues.async_get_issue(DOMAIN, notify.SHARED_NAME_ISSUE) is None
+
+
+@pytest.mark.parametrize(
+    ("typed", "path"),
+    [
+        (None, None),
+        ("", None),
+        ("  /  ", None),
+        ("lovelace/pets", "/lovelace/pets"),
+        ("/lovelace/pets/", "/lovelace/pets"),
+        # U13: a pasted address gives its path, also one stored by an older version.
+        ("http://homeassistant.local:8123/lovelace/pets", "/lovelace/pets"),
+        ("https://ha.example/pets/shelf?kiosk", "/pets/shelf?kiosk"),
+        ("/http://homeassistant.local:8123/lovelace/pets", "/lovelace/pets"),
+        ("http://homeassistant.local:8123", None),
+    ],
+)
+def test_a_dashboard_path_from_what_was_typed(
+    typed: str | None, path: str | None
+) -> None:
+    assert notify.dashboard_path(typed) == path
+
+
+@pytest.mark.parametrize(
+    ("typed", "typo"),
+    [
+        (None, False),
+        ("", False),
+        ("/lovelace/pets", False),
+        ("http://homeassistant.local:8123/lovelace/pets", False),
+        ("my pets", True),
+        ("/lovelace/my pets", True),
+        ("http://homeassistant.local:8123", True),  # an address and no dashboard
+        ("//", True),
+        ("?", True),
+    ],
+)
+def test_a_typed_dashboard_that_cant_be_a_path(typed: str | None, typo: bool) -> None:
+    assert notify.dashboard_typo(typed) is typo

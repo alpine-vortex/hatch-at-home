@@ -36,6 +36,7 @@ from homeassistant.core import (
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import (
     device_registry as dr,
+    entity_registry as er,
     issue_registry as ir,
 )
 from homeassistant.helpers.debounce import Debouncer
@@ -401,6 +402,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         )
         self.watcher = Watcher(hass, entry.options)
         self._home_started = False
+        self._mapped_changed = False  # a mapped entity went or came back
         # Completed to-do items per list, to spot newly done chores.
         self._chores_done: dict[str, set[str]] = {}
         # Items paid for today, per list: ticking one again pays nothing.
@@ -907,6 +909,8 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         def changed(event: Event[EventStateChangedData]) -> None:
             eid = event.data["entity_id"]
             old, new = event.data["old_state"], event.data["new_state"]
+            if new is None or old is None:
+                self._mapped_changed = True  # gone, or back: Repairs looks again
             if new is None or new.state in BAD:
                 seen.pop(eid, None)
                 self._home_debouncer.async_schedule_call()
@@ -924,6 +928,25 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
 
         self.config_entry.async_on_unload(
             async_track_state_change_event(self.hass, ids, changed)
+        )
+
+        # A to-do list has no state listener here, and a rename is the registry's
+        # news first: either way the mapped entities are looked at again.
+        mapped = set(ids) | set(self.config_entry.options.get(CONF_CHORES) or [])
+
+        @callback
+        def registry_changed(event: Event[er.EventEntityRegistryUpdatedData]) -> None:
+            data = event.data
+            if data["action"] == "create":
+                return
+            if {data["entity_id"], data.get("old_entity_id")} & mapped:
+                self._mapped_changed = True
+                self._home_debouncer.async_schedule_call()
+
+        self.config_entry.async_on_unload(
+            self.hass.bus.async_listen(
+                er.EVENT_ENTITY_REGISTRY_UPDATED, registry_changed
+            )
         )
         self.config_entry.async_on_unload(self._home_debouncer.async_shutdown)
         self.config_entry.async_on_unload(self.device_fx.cancel)  # every key's block
@@ -1078,6 +1101,11 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
 
     async def _async_home_changed(self) -> None:
         assert self.state is not None
+        if self._mapped_changed:
+            # A renamed or removed entity shows in Repairs within the debounce,
+            # not at the next restart (UX audit 2026-12-23, U14).
+            self._mapped_changed = False
+            self._check_mapped_entities()
         now = self._now()
         self._advance(now)  # the past was lived under the old house state
         self._sense_home(now)

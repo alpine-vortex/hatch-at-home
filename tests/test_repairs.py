@@ -4,15 +4,17 @@ from __future__ import annotations
 
 from typing import Any
 
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.setup import async_setup_component
 
 from custom_components.virtual_pet.const import DOMAIN
 from custom_components.virtual_pet.repairs import forget
 
 from .test_config_flow import add_pet_with
+from .test_init import settle
 
 ISSUE = "missing_entities_test_pet"
 
@@ -93,6 +95,43 @@ async def test_a_removed_entry_aborts_the_fix(hass: HomeAssistant) -> None:
     )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "entry_gone"
+
+
+async def test_an_entity_that_goes_while_running_is_reported_without_a_restart(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """UX audit 2026-12-23, U14: the repair was only looked for at startup, so a
+    rename or a removal said nothing until the next restart."""
+    issues = ir.async_get(hass)
+    registry = er.async_get(hass)
+    lamp = registry.async_get_or_create("light", "test", "lamp").entity_id
+    chores = registry.async_get_or_create("todo", "test", "chores").entity_id
+    hass.states.async_set("media_player.tv", "off")  # YAML-made: no registry entry
+    hass.states.async_set(lamp, "off")
+    await start(hass, tv=["media_player.tv"], bedtime_lights=[lamp], chores=[chores])
+    assert issues.async_get_issue(DOMAIN, ISSUE) is None
+
+    def named() -> str | None:
+        issue = issues.async_get_issue(DOMAIN, ISSUE)
+        return issue and issue.translation_placeholders["entities"]
+
+    # Removed: its state goes, and nothing in the registry.
+    hass.states.async_remove("media_player.tv")
+    await settle(hass, freezer)
+    assert named() == "media_player.tv"
+    # Back again: the repair clears by itself.
+    hass.states.async_set("media_player.tv", "off")
+    await settle(hass, freezer)
+    assert named() is None
+    # Renamed: the registry's news, and the old ID's state goes.
+    registry.async_update_entity(lamp, new_entity_id="light.reading")
+    hass.states.async_remove(lamp)
+    await settle(hass, freezer)
+    assert named() == lamp
+    # A to-do list has no state listener: the registry's removal alone tells.
+    registry.async_remove(chores)
+    await settle(hass, freezer)
+    assert named() == f"{lamp}, {chores}"
 
 
 def test_forget_leaves_every_other_option_untouched() -> None:

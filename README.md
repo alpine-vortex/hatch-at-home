@@ -104,8 +104,8 @@ Batteries not required!
    download **Hatch at Home** and restart Home Assistant.
 2. **Settings → Devices & services → Add integration → Hatch at Home.** Name your
    pet and pick a world.
-3. Add the **Hatch at Home pet shelf** card to a dashboard (**Add card → By card**).
-   Say hi!
+3. Reload the browser page, then add the **Hatch at Home pet shelf** card to a
+   dashboard (**Add card → By card**). Say hi!
 
 📖 Back up first, add more pets, connect your house: the
 [full guide](docs/guide.md) has it all.

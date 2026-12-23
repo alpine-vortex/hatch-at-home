@@ -1296,7 +1296,12 @@ async def websocket_notify_me(
         connection.send_error(msg["id"], "no_pet", "No pet owns that entity")
         return
     await pet.async_set_notify(connection.user.id, msg["enabled"])
-    connection.send_result(msg["id"])
+    # Whether this person has a phone the pet can reach (the Home Assistant app,
+    # signed in as them): the card says so when there is none, as nothing would
+    # arrive (UX audit 2026-12-23, U2). Told to the asker only.
+    connection.send_result(
+        msg["id"], {"phone": bool(notify.phones(hass, connection.user.id))}
+    )
 
 
 @websocket_api.websocket_command(
