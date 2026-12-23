@@ -1,7 +1,7 @@
 # The pet recognises what you did, 2026-12-23 (plan)
 
 Status (2026-12-23): the owner answered the three questions the same day, yes to each
-("Owner answers"). Built on this branch: D0, D1, D2 and the first half of D3 ("Build log"). Lines not yet built are
+("Owner answers"). Built on this branch: D0, D1, D2, the first half of D3 and M2 ("Build log"). Lines not yet built are
 drafts.
 
 ## Why
@@ -331,3 +331,18 @@ cannot pin an invitation.
   typed on a family tablet would be credited to whoever is signed in there.
 - Still to do in D3: `outing`, `answered`, `flop`, per-generation firsts and the firsts
   with no counter (a tuck, a species-play finish, an outing).
+
+### M2 (2026-12-23)
+
+- The hour windows are gone (`MEMORY_DOOR2_UNTIL`, `MEMORY_DOORS_FROM` / `_UNTIL`): a door is
+  said at any waking look. The great-day echo has all of the next day.
+- Doors 1 and 3 are said on their day or up to `MEMORY_DOOR_WAIT_DAYS` (2) later. `said`
+  holds the day the door last spoke; a day inside a told day's window counts as told.
+  Their lines name no exact day ("thinking of the show you told me about", "a year ago
+  you told me about a show"), so the wording did not change.
+- Door 2 does not wait past the next day: "yesterday was a great one" would be wrong.
+  Door 10 (the eve of a weekday pattern) is still its one day.
+- A Feb 28 tag with no look on the 28th is said on a Feb 29.
+- Not built: the `knows` gate for doors. Every card since the doors shipped knows their
+  note kinds, so there is no card left for it to protect.
+- Six tests in `tests/test_memory.py` pinned the old hours; they now pin these rules.

@@ -884,16 +884,16 @@ as the settings row does; "not now" is kept as your answer. Either way no pet as
 again, and the settings row still works. It isn't asked while baby talk is on.
 
 **What the pets say from memory.** Only on your own screen, only while memory is on and
-that pet allows it, one a look and after the pet's other news: the morning after you
+that pet allows it, one a look and after the pet's other news: the day after you
 told it your day was great ("yesterday was a great one! ♥"); a dream, guess or game you
 keep picking (at most once a week each, and only after a new pick); once, the first
 time a favourite weather or season you told it with memory on comes back; and, from a
 big day's tag, a week after that day ("thinking of the show you told me about") and a
 year after it ("a year ago you told me about a show ♥", not for an exam). Each of those
-two is tied to its one day: with no look at the pet between 11:00 and 20:00 that day,
-it is skipped. If three of the last five big days you tagged as a match, a show or a
+two waits for a look: said on its day, or on one of the next two days if you didn't
+look in sooner, and skipped after that. If three of the last five big days you tagged as a match, a show or a
 lesson fell on the same weekday, the pet may wish you well on the eve of the next one
-("maybe a match tomorrow! go you ♥"), skipped the same way, and one such remark a month at
+("maybe a match tomorrow! go you ♥"), skipped with no look that day, and one such remark a month at
 most across all three; once the latest of them is more than eight weeks old, the pattern has
 ended. It is worked out from the tags kept and nothing else, so
 forgetting a tag can end it. On the day you have been friends for a whole year, the pet's line may

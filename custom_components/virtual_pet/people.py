@@ -1343,37 +1343,42 @@ def memory_door(
     the favourite's own note): (its said key, its note). In the order 2, 3, 1, 10, 4,
     5, 12 (FM s2782 Q5): the doors only one day can reach go before the ones that stay
     true for days. A note holds its kind and at most one fixed-list pick or tag, never
-    a day (FM Q1, s2782 Q1). Door 2: a great day yesterday, before noon, once for it.
-    Door 3: a big day told of exactly a year ago; door 1: one exactly a week ago; each
-    once that day, in the day's window, and lost with no look in it. Door 10: the eve
-    of a weekday pattern, in the window, once in 28 days. Doors 4, 5, 12: a
-    repeated pick, in the day's window, at most once a week and only with a pick made
-    since it was last said (so a habit long over isn't said week after week)."""
+    a day (FM Q1, s2782 Q1). Door 2: a great day yesterday, once for it. Door 3: a
+    big day told of a year ago; door 1: one a week ago; each once, on its day or up to
+    MEMORY_DOOR_WAIT_DAYS later when no look came sooner (plan deeds M2: a door waits,
+    it is not lost). Door 10: the eve of a weekday pattern, once in 28 days. Doors 4,
+    5, 12: a repeated pick, at most once a week and only with a pick made since it was
+    last said (so a habit long over isn't said week after week). `hour` is kept for
+    the callers: the doors have had no hour window since M2."""
     said = mem.get("said") or {}
     picks = mem.get("picks") or {}
     now = date.fromisoformat(today)
     yesterday = (now - timedelta(days=1)).isoformat()
-    if (
-        hour < R.MEMORY_DOOR2_UNTIL
-        and said.get("door2") != today
-        and any(e.get("day") == yesterday for e in picks.get("great") or [])
+    if said.get("door2") != today and any(
+        e.get("day") == yesterday for e in picks.get("great") or []
     ):
         return "door2", {"kind": "door2"}
-    if not R.MEMORY_DOORS_FROM <= hour < R.MEMORY_DOORS_UNTIL:
-        return None
-    if said.get("door3") != today and (now.month, now.day) != (2, 29):
-        # Exactly a year back (Feb 29 as Feb 28); of two that map to one day, the later.
+    # Doors 3 and 1 wait for a look (plan deeds M2): the day itself, then up to
+    # MEMORY_DOOR_WAIT_DAYS more. Said once for its day: `said` holds the day the
+    # door last spoke, which is inside the window of a day already told.
+    waits = [now - timedelta(days=n) for n in range(R.MEMORY_DOOR_WAIT_DAYS + 1)]
+    for due in waits:
+        if (due.month, due.day) == (2, 29) or said.get("door3", "") >= due.isoformat():
+            continue
+        # A year back (Feb 29 as Feb 28); of two that map to one day, the later.
         year_ago = [
             e
             for e in _big_day_tags(mem, MEMORY_DOOR3_TAGS)
-            if (tag_day := date.fromisoformat(e["day"])).year == now.year - 1
-            and _month_day(tag_day) == (now.month, now.day)
+            if (tag_day := date.fromisoformat(e["day"])).year == due.year - 1
+            and _month_day(tag_day) == (due.month, due.day)
         ]
         if year_ago:
             last = max(year_ago, key=lambda e: e["day"])
             return "door3", {"kind": "door3", "tag": last["tag"]}
-    week_ago = (now - timedelta(days=7)).isoformat()
-    if said.get("door1") != today:
+    for due in waits:
+        if said.get("door1", "") >= due.isoformat():
+            continue
+        week_ago = (due - timedelta(days=7)).isoformat()
         for e in _big_day_tags(mem, MEMORY_DOOR1_TAGS):
             if e["day"] == week_ago:
                 return "door1", {"kind": "door1", "tag": e["tag"]}

@@ -1294,12 +1294,18 @@ def door_memory() -> dict[str, Any]:
 def test_the_doors_by_their_timing() -> None:
     mem = door_memory()
     day = "2026-11-03"
-    assert P.memory_door(mem, day, 9) == ("door2", {"kind": "door2"})
-    assert P.memory_door(mem, day, 12) == ("door4", {"kind": "door4", "pick": "snacks"})
-    assert P.memory_door(mem, day, 10) == ("door2", {"kind": "door2"})
+    # Plan deeds M2: a door is said at any waking look, so door 2 has all of the
+    # next day and the pick doors no longer wait for 11:00.
+    for hour in (9, 12, 21):
+        assert P.memory_door(mem, day, hour) == ("door2", {"kind": "door2"})
+    # Not two days on: "yesterday was a great one" would be wrong.
+    assert P.memory_door(mem, "2026-11-04", 9) != ("door2", {"kind": "door2"})
     mem["said"] = {"door2": day}
-    assert P.memory_door(mem, day, 9) is None  # once for one great day
-    assert P.memory_door(mem, day, 10) is None  # door 4 waits for 11
+    for hour in (9, 12, 21):  # once for one great day; then the next door
+        assert P.memory_door(mem, day, hour) == (
+            "door4",
+            {"kind": "door4", "pick": "snacks"},
+        )
     mem["said"]["door4"] = day
     assert P.memory_door(mem, day, 12) == ("door5", {"kind": "door5", "pick": "sun"})
     mem["said"]["door5"] = day
@@ -1320,6 +1326,7 @@ def test_the_doors_by_their_timing() -> None:
     mem["picks"]["dream"] = picks("dream", ["snacks", "sea", "snacks", "stars", "you"])
     mem["picks"]["guess"] = picks("guess", ["sun"] * 4 + ["rain"])
     mem["picks"]["game"] = []
+    mem["said"] = {"door2": day}  # the great day's own door is not this check's
     assert P.memory_door(mem, day, 12) is None
 
 
@@ -1378,7 +1385,11 @@ async def test_one_door_a_look_in_order_and_a_door_with_no_room_waits(
         record={"memory": door_memory()},
     )
     reply = await door_visit(pet, ada.id, queued=3)  # a full look
-    assert door_notes(reply) == [] and pet.people.memory_said(ada.id, "door4") is None
+    assert door_notes(reply) == [] and pet.people.memory_said(ada.id, "door2") is None
+    # Door 2 has the whole of the next day now (plan deeds M2), so it goes first.
+    reply = await door_visit(pet, ada.id)
+    assert door_notes(reply) == [{"kind": "door2"}]
+    assert pet.people.memory_said(ada.id, "door4") is None
     reply = await door_visit(pet, ada.id)
     assert door_notes(reply) == [{"kind": "door4", "pick": "snacks"}]
     assert pet.people.memory_said(ada.id, "door4") == "2026-11-03"
@@ -1724,14 +1735,27 @@ def test_door_three_a_year_after_once_and_not_for_exam() -> None:
         "door3",
         {"kind": "door3", "tag": "trip"},
     )
-    for day in ("2026-11-02", "2026-11-04", "2027-11-03", "2025-11-03"):
+    for day in ("2026-11-02", "2026-11-06", "2027-11-03", "2025-11-03"):
         assert P.memory_door(mem, day, 12) is None, day
-    for hour in (10, 20, 23):  # outside the window: lost, not marked
-        assert P.memory_door(mem, "2026-11-03", hour) is None
-    assert (
-        P.memory_door({**mem, "said": {"door3": "2026-11-03"}}, "2026-11-03", 12)
-        is None
-    )
+    # Plan deeds M2: at any hour, and it waits two more days for a look.
+    for day, hour in (
+        ("2026-11-03", 7),
+        ("2026-11-03", 23),
+        ("2026-11-04", 12),
+        ("2026-11-05", 12),
+    ):
+        assert P.memory_door(mem, day, hour) == (
+            "door3",
+            {"kind": "door3", "tag": "trip"},
+        )
+    # Said once for its day, whichever of the three days it was said on.
+    for said, day in (
+        ("2026-11-03", "2026-11-03"),
+        ("2026-11-03", "2026-11-04"),
+        ("2026-11-03", "2026-11-05"),
+        ("2026-11-04", "2026-11-05"),
+    ):
+        assert P.memory_door({**mem, "said": {"door3": said}}, day, 12) is None, day
     for name in ("exam", "work_thing", "something_else"):
         assert (
             P.memory_door(tag_memory(tag("2025-11-03", name)), "2026-11-03", 12) is None
@@ -1746,10 +1770,23 @@ def test_door_three_takes_feb_29_as_feb_28() -> None:
         "door3",
         {"kind": "door3", "tag": "show"},
     )
-    assert P.memory_door(mem, "2029-03-01", 12) is None
-    # A Feb 28 tag never fires on a Feb 29, and Feb 29 itself fires nothing.
+    # It waits two days for a look (plan deeds M2), then goes.
+    assert P.memory_door(mem, "2029-03-02", 12) == (
+        "door3",
+        {"kind": "door3", "tag": "show"},
+    )
+    assert P.memory_door(mem, "2029-03-03", 12) is None
+    told = {**mem, "said": {"door3": "2029-02-28"}}
+    assert P.memory_door(told, "2029-03-01", 12) is None
+    # A Feb 29 is nobody's anniversary: a Feb 28 tag said on the 28th stays said on
+    # the 29th, and one that had no look on the 28th is waited for there.
     mem = tag_memory(tag("2027-02-28", "show"))
-    assert P.memory_door(mem, "2028-02-29", 12) is None
+    told = {**mem, "said": {"door3": "2028-02-28"}}
+    assert P.memory_door(told, "2028-02-29", 12) is None
+    assert P.memory_door(mem, "2028-02-29", 12) == (
+        "door3",
+        {"kind": "door3", "tag": "show"},
+    )
     assert P.memory_door(mem, "2028-02-28", 12) == (
         "door3",
         {"kind": "door3", "tag": "show"},
@@ -1772,12 +1809,25 @@ def test_door_one_a_week_after_once() -> None:
         "door1",
         {"kind": "door1", "tag": "exam"},
     )
-    for day in ("2026-11-02", "2026-11-04"):  # plus 6, plus 8
+    for day in ("2026-11-02", "2026-11-06"):  # plus 6, plus 10
         assert P.memory_door(mem, day, 12) is None, day
-    for hour in (10, 20):
-        assert P.memory_door(mem, "2026-11-03", hour) is None
-    said = {**mem, "said": {"door1": "2026-11-03"}}
-    assert P.memory_door(said, "2026-11-03", 12) is None
+    # Plan deeds M2: at any hour, and on plus 8 and plus 9 when no look came sooner.
+    for day, hour in (
+        ("2026-11-03", 8),
+        ("2026-11-03", 22),
+        ("2026-11-04", 12),
+        ("2026-11-05", 12),
+    ):
+        assert P.memory_door(mem, day, hour) == (
+            "door1",
+            {"kind": "door1", "tag": "exam"},
+        )
+    for told, day in (
+        ("2026-11-03", "2026-11-03"),
+        ("2026-11-03", "2026-11-05"),
+        ("2026-11-04", "2026-11-05"),
+    ):
+        assert P.memory_door({**mem, "said": {"door1": told}}, day, 12) is None, day
     for name in ("work_thing", "something_else"):
         assert (
             P.memory_door(tag_memory(tag("2026-10-27", name)), "2026-11-03", 12) is None
@@ -1981,8 +2031,11 @@ def test_door_ten_on_the_eve_of_a_weekday_pattern() -> None:
     assert P.memory_door(mem, FRI, 12) == ("door10", {"kind": "door10", "tag": "match"})
     assert P.memory_door(mem, "2026-11-05", 12) is None  # not the eve
     assert P.memory_door(mem, "2026-11-07", 12) is None  # the day itself
-    for hour in (10, 20):  # outside the window: lost, nothing kept for it
-        assert P.memory_door(mem, FRI, hour) is None
+    for hour in (8, 22):  # any waking look (plan deeds M2)
+        assert P.memory_door(mem, FRI, hour) == (
+            "door10",
+            {"kind": "door10", "tag": "match"},
+        )
     # Two of five is no pattern; nor a weekend tag, nor a kind that isn't weekly.
     assert (
         P.memory_door(tag_memory(*(tag(d, "match") for d in SATURDAYS[:2])), FRI, 12)

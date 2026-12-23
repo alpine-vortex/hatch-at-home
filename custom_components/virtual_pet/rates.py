@@ -555,10 +555,10 @@ BIRTHDAY_ASK_LEVEL = 4  # "when's your birthday?"
 MEMORY_ASK_LEVEL = 4
 MEMORY_ASK_CHOSEN = 3
 MEMORY_CHOSEN_KEPT = 7  # memory_chosen_days' length on disk (the loader's bound)
-# The memory doors (plan section 6, "Door timing"): door 2 the morning after a great
-# day, before noon; doors 4, 5 and 12 in this window, each at most once a week.
-MEMORY_DOOR2_UNTIL = 12
-MEMORY_DOORS_FROM, MEMORY_DOORS_UNTIL = 11, 20
+# The memory doors (plan section 6, "Door timing"; the hours went with plan deeds M2:
+# a door is said at any waking look). Door 2 the day after a great day; doors 1 and 3
+# on their day or up to MEMORY_DOOR_WAIT_DAYS later; doors 4, 5 and 12 at most once a week.
+MEMORY_DOOR_WAIT_DAYS = 2
 MEMORY_DOOR_GAP_DAYS = 7
 # Door 10 (memory plan M2): a weekday pattern said at most once in this many days, one
 # spacing across every pattern (FM s2782 Q5).
