@@ -8363,12 +8363,15 @@ async function main() {
       const followOk = el._followOk;
       const mine = s.mine;
       const out = {};
+      // Memory is on by default now (deeds plan M1), which adds the tag chips to the typed step:
+      // this section is the plain step's, so memory is pinned off here ("memorytags" has the chips).
+      const plain = { ...(mine || {}), memory_on: false };
       // Without a follow_at in their mine, no fetch (a slot is kept only then).
-      s.mine = { ...(mine || {}), follow_at: [] };
+      s.mine = { ...plain, follow_at: [] };
       s.following = false;
       out.unasked = await el._followFetch(s);
       out.unaskedCalls = sent.length;
-      s.mine = { ...(mine || {}), follow_at: ["look", "picker"] };
+      s.mine = { ...plain, follow_at: ["look", "picker"] };
       const fetch = async (r) => {
         reply = r;
         s.queue = [];
@@ -8499,7 +8502,7 @@ async function main() {
         const heard = el._channelHeard;
         el._channelHeard = () => true;
         const followAt = s.mine;
-        s.mine = { ...(mine || {}), follow_at: [] }; // the sweep alone, no beat fetched
+        s.mine = { ...plain, follow_at: [] }; // the sweep alone, no beat fetched
         Object.assign(s, { lookedFirst: false, queue: [], asleep: false });
         try { el._firstLook(s); } finally { el._channelHeard = heard; s.queue = []; s.lookedFirst = true; s.mine = followAt; }
         out.sweep = Object.fromEntries(Object.entries(sweepKeys).map(([k, key]) => [k, localStorage.getItem(key) !== null]));

@@ -63,6 +63,28 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     return this._bag(s, "away", AWAY_FRAMES).replace("{bits}", list.join(" and "));
   }
 
+  // Deeds D4: the household hears who did it. Someone else's care since this screen last looked
+  // (the last-care log's `by`, which the status page shows), as one line with their first name:
+  // their medicine, else NAMED_CARE_ROWS acts of care by one person. null: on a shared screen
+  // (no names there), when it was the viewer's own, or once it was said here today.
+  _namedCare(s, since) {
+    if (sharedScreen()) return null;
+    const me = this._hass.user?.name?.trim() || "";
+    const rows = (this._state(s, "sensor.last_care")?.attributes?.log || []).filter((e) =>
+      new Date(e.at).getTime() > since && ["ok", "won", "lost"].includes(e.result) && NAMED_CARE_ACTIONS.has(e.action) &&
+      typeof e.by === "string" && e.by.trim() && e.by.trim() !== me);
+    if (!rows.length) return null;
+    const first = (by) => short(by.trim().split(/\s+/)[0], 12);
+    const device = s.ids?.device;
+    const cure = rows.find((e) => e.action === "medicine" && e.result === "ok"); // newest first
+    if (cure) return oncePerDay(`named-${device}`) ? NAMED_CARE.medicine(first(cure.by)) : null;
+    const count = new Map();
+    for (const e of rows) count.set(e.by.trim(), (count.get(e.by.trim()) || 0) + 1);
+    const [by, n] = [...count].sort((a, b) => b[1] - a[1])[0];
+    if (n < NAMED_CARE_ROWS || !oncePerDay(`named-${device}`)) return null;
+    return turnPick(NAMED_CARE.cared, `${device}|named`)(first(by));
+  }
+
   // What the pet did since then, newest first, as bits ("watched TV"): its moments, the
   // finds while shown, then care unless care is false (the away note's, and the
   // evening's today line's, which leaves care out).

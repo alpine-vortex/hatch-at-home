@@ -1,7 +1,7 @@
 # The pet recognises what you did, 2026-12-23 (plan)
 
 Status (2026-12-23): the owner answered the three questions the same day, yes to each
-("Owner answers"). Built on this branch: D0, D1, D2, the first half of D3, M2, M1 and M3 ("Build log"). Lines not yet built are
+("Owner answers"). Built on this branch: D0, D1, D2, the first half of D3, M2, M1, M3 and D4 ("Build log"). Lines not yet built are
 drafts.
 
 ## Why
@@ -371,6 +371,10 @@ cannot pin an invitation.
   stays off for anyone it had come on for (they hold `memory_asked`) until they use the row.
 - Tests: `tests/test_memory.py`, "Deeds plan M1". One test in `tests/test_forget.py` now
   expects the mark after a look and an erase. Guide, option text and feature list updated.
+- Card-check: the "moments" section's typed-step rows assumed memory off, and failed on
+  both tries of run 51414476435 once a look turned it on (the step then has the tag
+  chips). That section now pins memory off in its private view; "memorytags" has the chips.
+  Reproduced and fixed with `scripts/gate -- --only moments` (4 FAIL without, 0 with).
 
 ### M3 (2026-12-23)
 
@@ -391,3 +395,19 @@ cannot pin an invitation.
 - Not built: a weekend "yes" without words. It already has Monday's "welcome back from
   the weekend ♪"; the 11-02 note that it ended at the reply was out of date.
 - Tests: `tests/test_memory.py`, "Deeds plan M3"; `tests/js/sleep_wish.test.js`.
+
+### D4 (2026-12-23)
+
+- Card only: `_namedCare` (card-visit), called where the away note is made. It reads the
+  last-care log's `by` since this screen last looked and says one line with that person's
+  first name (12 characters at most), in the away note's place, once a day per screen.
+- Two lines: someone else's medicine ("Sam gave me my medicine ♥"), else three acts of
+  care by one person (`NAMED_CARE_ROWS`: feed, snack, play, a game, clean or medicine),
+  "Sam took good care of me ♪". The second is not in the plan's list; without it the
+  slice would speak only after an illness.
+- Never to the person who did it (their own deed line says it), and never on a shared
+  screen. The plan allowed a shared screen; the card names nobody there today (the
+  greeting, the status page's log), and this keeps to that.
+- Left out: a tuck and a granted wish. Neither carries a name anyone else can read today
+  (a tuck writes no log row; `wish.by` is on no sensor). Each needs a server change.
+- Tests: `tests/js/named_care.test.js`. Bench: two shots in the `deeds` preset.

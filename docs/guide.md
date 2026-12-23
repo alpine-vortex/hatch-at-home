@@ -229,6 +229,9 @@ download, restart. HACS replaces the folder you made.
     morning for a month.
   - **While you were out**: open the card after a few hours away and it tells you what
     happened ("while you were out, I napped, watched the rain and played a game!").
+    If someone else gave it its medicine, or looked after it three times or more, since
+    you last looked, it says so by their first name instead, once a day ("Sam gave me my
+    medicine ♥"); never on a shared screen.
     Back after two days or more, it hops and welcomes you back first, with the news
     before anything else.
   - **Its day, in the evening**: from 17:00 a teen or adult tells you about its day once

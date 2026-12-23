@@ -261,7 +261,8 @@ class HatchPetCardLooks extends HatchPetCardTick {
       lines.push([today, 5000, { away: true, todayWish: Object.values(TODAY_WISH).includes(today) }]);
     }
     else if (!longAway && seen && Date.now() - seen >= AWAY_NOTE_AFTER_MS && lines.length < cap) {
-      const note = this._awayNote(s, seen);
+      // Deeds D4: someone else's care since then, by name, takes the note's place (once a day here).
+      const note = this._namedCare(s, seen) || this._awayNote(s, seen);
       if (note) lines.push([note, 5500, { away: true }]);
     }
     // A best friend's own screen, at most once a week (E8 B-a).

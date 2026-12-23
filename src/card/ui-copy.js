@@ -366,6 +366,9 @@ function deedLine(n, device) {
   if (entry && !Array.isArray(entry)) entry = entry[{ today: "t", yesterday: "y" }[n.when] || "o"];
   return Array.isArray(entry) && entry.length ? turnPick(entry, `${device}|deed|${n.deed}|${n.what || ""}`) : null;
 }
+// Deeds D4 (NAMED_CARE): the care rows that count, and how many by one person make "cared".
+const NAMED_CARE_ACTIONS = new Set(["feed", "snack", "play", "game", "clean", "medicine"]);
+const NAMED_CARE_ROWS = 3;
 // The note kinds this card names to the server's visit (`knows`): the server makes them only
 // for a card that says so. Each has a line in NOTES; the server lists the same in `visit_knows`.
 const VISIT_KNOWS = ["deed", "memory_default", "sleep_wish"];

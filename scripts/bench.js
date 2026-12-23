@@ -890,6 +890,12 @@ const PRESETS = {
       out.push({ name: `deeds/${name}`, group: "deeds", label, species: "fox", stage: "adult", world: "woodland", width: 330,
         visitNote: { kind: "memory_default" }, ...extra });
     }
+    // Someone else's care, by name (the plan's D4): the bubble at its longest, a twelve-letter name.
+    for (const [name, say, extra] of [["named-medicine", "Sam gave me my medicine ♥", {}],
+      ["named-long-300-bigtext", "I had a lovely time with Bartholomew… ♪", { width: 300, bigText: true }]]) {
+      out.push({ name: `deeds/${name}`, group: "deeds", label: `by name: ${say}`, species: "fox", stage: "adult", world: "woodland",
+        width: 330, say, ...extra });
+    }
     // The evening after "did you sleep well?" (the plan's M3).
     for (const slept of ["not_really", "great"]) {
       out.push({ name: `deeds/sleep-${slept}`, group: "deeds", label: `sleep wish: ${slept}`, species: "fox", stage: "adult",

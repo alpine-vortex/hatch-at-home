@@ -186,6 +186,15 @@ const MEAL_LINES = {
 };
 // F-b: now and then, on a day a visitor came by here.
 const CRUMB_LINE = (v) => `saving a crumb for the ${v} ♪`;
+// Deeds D4: another person's care since this screen last looked, said by name in the away
+// note's place. Never on a shared screen (no names there) and never to the one who did it
+// (their own deed line says it). The name is the last-care sensor's `by`, which the status page
+// already shows. `cared`: a few acts of care by one person; `medicine`: one is enough.
+const NAMED_CARE = {
+  medicine: (name) => `${name} gave me my medicine ♥`,
+  cared: [(name) => `${name} took good care of me ♪`, (name) => `${name} looked after me ♥`,
+    (name) => `I had a lovely time with ${name} ♪`],
+};
 // Deeds D0: beside a species-play invitation, when its keepsake is from the last finished play.
 // Every species says these, so no body words (AGENTS.md, "Voice and wording").
 const TOGETHER_RECALL = ["I kept this from last time ♪", "look, from the last time we played ♥", "I saved this from our last play ♪"];
