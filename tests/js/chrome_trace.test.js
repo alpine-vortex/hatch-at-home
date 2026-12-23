@@ -96,7 +96,7 @@ test("a second perk 150 ms after the first: the first timer takes the class off 
 
 test("a refused call: failed on, off at 400; with no slide the same", async () => {
   for (const noSlide of [false, true]) {
-    const w = world({ methods: ["_call", "_tapped", "_perk"], fields: {
+    const w = world({ methods: ["_call", "_tapped", "_perk"], globals: { SETTINGS_AGAIN: { failed: "the stock line" } }, fields: {
       _hass: { callService: () => Promise.reject(new Error("no")) },
     } });
     const b = w.el("button");

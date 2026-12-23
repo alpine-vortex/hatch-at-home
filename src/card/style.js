@@ -1839,7 +1839,12 @@ const STYLE = `
   .status-feedback.say::before { content: ""; flex: none; width: 28px; height: 28px;
     background: var(--say-img, none) var(--say-at, 0 0) / var(--say-size, 75px) var(--say-size, 75px) no-repeat; image-rendering: pixelated; }
   .shead:has(.pback, .scrollstep) .status-feedback.say { left: var(--sx, 12px); right: var(--sx, 12px); }
-  .jdream, .stoday { font-size: 13px; color: var(--hp-subink); margin: 2px 0 4px; } /* today's dream, today's line (E9) */
+  /* Today's dream, today's line (E9). The sheet's own ink at part strength, not --hp-subink: that one is the
+     pale ink for the dark backdrop outside the device, 1.2 to 1.5:1 on the cream sheet in five worlds
+     (UX audit 2026-12-23, U1). 78% is 5.1:1 by day; the darker night sheet needs 92% for 4.5:1. */
+  .status { --sheet-soft: color-mix(in srgb, #2f3a24 78%, var(--sheet-bg)); }
+  .screen.night .status, .screen.dim .status { --sheet-soft: color-mix(in srgb, #2f3a24 92%, var(--sheet-bg)); }
+  .jdream, .stoday { font-size: 13px; color: var(--sheet-soft); margin: 2px 0 4px; }
   .jweek { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; margin: 0 0 6px; } /* E14 */
   .jweek .wday { display: inline-flex; align-items: center; gap: 3px; }
   .jweek .wday b { font-weight: 600; font-size: 11px; opacity: .8; }

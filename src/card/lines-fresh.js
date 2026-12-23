@@ -799,7 +799,6 @@ const MEMORY_PAGE = {
   gate_q: "this shows what you told me. show it?",
   gate_yes: "show",
   loading: "looking…",
-  failed: "couldn't look just now. try later",
   empty: "nothing kept yet",
   since: (day) => `I've kept these since ${day}`,
   h_fav: "favourites",

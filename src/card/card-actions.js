@@ -62,7 +62,7 @@ class HatchPetCardActions extends HatchPetCardMemory {
       return true;
     } catch (err) {
       this._hold(this._dirCard, button, "failed", 400); // adds it; unkeyed, as the bare timer was
-      this._write(s, "hmm, that didn't work", 3500);
+      this._write(s, SETTINGS_AGAIN.failed, 3500); // the stock line, with its next step (UX audit 2026-12-23, U18)
       return false;
     } finally {
       this._inflight.delete(button);

@@ -16,7 +16,7 @@
 
 From docs/audit-2026-12-23-ux.md; each slice is in docs/plan-2026-12-23-ux-rough-edges.md.
 
-- [ ] Fix the lines that can't be read or go missing — slice 1: U1, U6, U16, U17, U18, U23
+- [x] Fix the lines that can't be read or go missing — slice 1: U1, U6, U16, U17, U18, U23 (2026-12-23)
 - [ ] Fix a care press that fails, hangs or isn't allowed — slice 2: U4, U5, U10
 - [ ] Fix the typed box's timer and the small question controls — slice 3: U7, U12
 - [ ] Fix today's boards: a lost Hop win, opening, labels — slice 4: U11, U21, U15

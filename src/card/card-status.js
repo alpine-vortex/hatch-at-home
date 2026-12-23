@@ -632,8 +632,8 @@ class HatchPetCardStatus extends HatchPetCardMoment {
         .then(() => {
           this._birthdayPhone = enabled;
           this._setMine("birthday_phone", enabled);
+          this._renderStatus(s, this._state(s, "sensor.last_care")?.attributes.log || []); // first: a redraw replaces the message's line (UX audit 2026-12-23, U16)
           this._statusMessage(s, enabled ? SETTINGS_COPY.phoneOn : SETTINGS_COPY.phoneOff);
-          this._renderStatus(s, this._state(s, "sensor.last_care")?.attributes.log || []);
         })
         .catch(() => this._saveFailed(s))
         .finally(() => this._saving("bdayphone", false));
