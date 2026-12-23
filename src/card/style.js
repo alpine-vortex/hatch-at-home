@@ -524,7 +524,10 @@ const STYLE = `
   .bubble .untyped { visibility: hidden; } /* laid out whole, so it never grows */
   .bubble { position: absolute; left: 5%; top: 6%; max-width: 64%; padding: 5px 9px;
     background: #fffdf5; color: #3a2a1a; border: 2px solid #3a2a1a; border-radius: 8px;
-    font-size: 14px; line-height: 1.2; box-shadow: 3px 3px 0 #3a2a1a; }
+    font-size: 14px; line-height: 1.2; box-shadow: 3px 3px 0 #3a2a1a;
+    /* One long typed word (a big day's own words) breaks inside the bubble, not past its edge;
+       break-word leaves every other line's width as it was. */
+    overflow-wrap: break-word; }
   .bubble:empty { display: none; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
     white-space: nowrap; }

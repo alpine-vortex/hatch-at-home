@@ -458,6 +458,13 @@ const MEMORY_TAG_DOORS = {
     lesson: "a whole year! you told me about a lesson",
   },
 };
+// Doors 1 and 3 in the person's own words (deeds plan M4), when they typed some for that
+// tagged day and memory kept them: the tag's line above stands in when there are none. They
+// name the thing and no outcome. Only the server's reply to that person carries the words.
+const MEMORY_TAG_DOORS_TEXT = {
+  door1: (it) => `thinking of ${it} ♥`,
+  door3: (it) => `${it}, a year ago ♥`,
+};
 // Door 6 (FM Q-B): the first time a favourite told while memory was on comes back, once
 // per favourite, in place of that day's fav-weather or season line.
 const MEMORY_TOLD = {
@@ -775,7 +782,7 @@ const MEMORY_PAGE = {
   forget_pattern_sure: "sure? this forgets those days",
   forgot: "done, it's gone",
   stop: "stop remembering",
-  never: "not kept: what you typed, or names",
+  never: "typed words are kept only with a tag",
   kept_note: "what you forget may come up this week",
   aria_forget: (row) => `forget this: ${row}`,
 };

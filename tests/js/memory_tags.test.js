@@ -289,10 +289,12 @@ function notes() {
   const ctx = {};
   vm.runInNewContext([
     table("MEMORY_TAG_DOORS"),
-    grab(/\nconst tagDoor = [^\n]*\n/),
+    table("MEMORY_TAG_DOORS_TEXT"),
+    grab(/\nconst short = \(text, max = 30\) => \{[\s\S]*?\n\};\n/),
+    grab(/\nconst tagDoor = \(door, tag, text\) => \{[\s\S]*?\n\};\n/),
     `const months = (n) => n + " months";`,
     `const NOTES = { ${["friends_for", "door1", "door3", "door10"].map((k) => entry(table("NOTES"), k)).join("\n")} };`,
-    "this.out = { NOTES, MEMORY_TAG_DOORS };",
+    "this.out = { NOTES, MEMORY_TAG_DOORS, MEMORY_TAG_DOORS_TEXT };",
   ].join("\n"), ctx);
   return ctx.out;
 }
@@ -306,6 +308,32 @@ test("doors 1 and 3 say their approved line by tag, and nothing for a tag with n
     assert.ok(!NOTES.door3({ kind: "door3", tag: t }), String(t));
   }
   for (const t of ["work_thing", "something_else", "constructor", undefined]) assert.ok(!NOTES.door1({ kind: "door1", tag: t }), String(t));
+});
+
+// Deeds plan M4 (docs/plan-2026-12-23-deeds-and-memory.md): a tagged day's own words, when
+// memory kept them, in doors 1 and 3.
+test("M4: doors 1 and 3 say their own words when the note has some, the tag's line when not", () => {
+  const { NOTES, MEMORY_TAG_DOORS_TEXT } = notes();
+  assert.deepEqual(Object.keys(MEMORY_TAG_DOORS_TEXT), ["door1", "door3"]);
+  assert.equal(NOTES.door1({ kind: "door1", tag: "show", text: "your piano recital" }), "thinking of your piano recital ♥");
+  assert.equal(NOTES.door3({ kind: "door3", tag: "show", text: "your piano recital" }), "your piano recital, a year ago ♥");
+  // No words, blank words or words of another shape: the tag's line.
+  for (const text of [undefined, "", "   ", 5, ["x"], { a: 1 }]) {
+    assert.equal(NOTES.door1({ kind: "door1", tag: "show", text }), "thinking of the show you told me about", String(text));
+  }
+  // A tag with no line at this door says nothing, words or not (the server sends none; a hand-made note).
+  assert.ok(!NOTES.door3({ kind: "door3", tag: "exam", text: "the finals" }));
+  assert.ok(!NOTES.door1({ kind: "door1", tag: "work_thing", text: "the review" }));
+  // Door 10 (a maybe, about tomorrow) never takes words.
+  assert.equal(NOTES.door10({ kind: "door10", tag: "match", text: "the cup final" }), "maybe a match tomorrow! go you ♥");
+  // Longer than the typed cap (a hand-made note): cut, and at most 40 characters with the longest.
+  const long = "W".repeat(30);
+  for (const door of ["door1", "door3"]) {
+    const line = NOTES[door]({ kind: door, tag: "show", text: long });
+    assert.ok([...line].length <= 40, line);
+    assert.ok(line.includes("…"), line);
+    assert.ok(!/\d|\?/.test(MEMORY_TAG_DOORS_TEXT[door]("x")), door);
+  }
 });
 
 test("door 10 says its approved line for match, show and lesson only", () => {

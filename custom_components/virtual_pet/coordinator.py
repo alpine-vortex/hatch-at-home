@@ -2839,7 +2839,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                         self.people.remember(
                             user,
                             "tags",
-                            {"day": event["due"], "kind": question, "tag": tag},
+                            P.tag_entry(event["due"], question, tag, text),
                         )
                 elif answer == "yes":  # weekend: with their words, if any
                     self.people.open_follow(user, question, today, text)
@@ -2850,7 +2850,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                         self.people.remember(
                             user,
                             "tags",
-                            {"day": saturday.isoformat(), "kind": question, "tag": tag},
+                            P.tag_entry(saturday.isoformat(), question, tag, text),
                         )
                 # Audit 0.43.0 F-01: answered, the later slot holds no open question
                 # (the evening's ask may then take it). The dated follow-ups keep it:

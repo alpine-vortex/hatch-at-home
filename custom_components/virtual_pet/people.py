@@ -494,8 +494,9 @@ class People:
         """The "things you told me" page's reply (`memory_get`, M3a), or None while
         their memory is off. Copies of the fixed-list entries and their days, the
         favourites' told days and the derived weekday patterns; never `said`, `on`
-        or `memory_chosen_days`, no typed word, no user id. Reads only: no record
-        is made and nothing is saved."""
+        or `memory_chosen_days`, no user id. The one typed thing is a tagged day's
+        own words (deeds plan M4), which only this reply and that day's two lines
+        carry. Reads only: no record is made and nothing is saved."""
         mem = self.memory(user)
         if mem is None:
             return None
@@ -504,7 +505,7 @@ class People:
         if _memory_day(mem.get("since")):
             view["since"] = mem["since"]
         view["tags"] = [
-            {"day": e["day"], "kind": e["kind"], "tag": e["tag"]}
+            {k: e[k] for k in ("day", "kind", "tag", "text") if k in e}
             for e in mem.get("tags") or []
         ]
         view["picks"] = {
@@ -1013,15 +1014,37 @@ def _memory_entry_ok(kind: str, v: Any) -> bool:
     if not isinstance(v, dict) or not _memory_day(v.get("day")):
         return False
     if kind == "tags":
+        # Their own words for the day (deeds plan M4), optional: as `clean_text`
+        # leaves them, so a hand-edited or longer one is not loaded.
         return (
-            set(v) == {"day", "kind", "tag"}
+            {"day", "kind", "tag"} <= set(v) <= {"day", "kind", "tag", "text"}
             and v["kind"] in MEMORY_TAG_KINDS
             and v["tag"] in MEMORY_TAGS
+            and ("text" not in v or (v["text"] and clean_text(v["text"]) == v["text"]))
         )
     if kind not in MEMORY_PICKS:
         return False
     field, values = MEMORY_PICKS[kind]
     return set(v) == {"day", field} and v[field] in values
+
+
+def tag_entry(day: str, kind: str, tag: str, text: Any = None) -> dict[str, Any]:
+    """A tagged day's memory entry, with their own words when they typed some
+    (deeds plan M4: kept with the day while memory is on, cleaned and cut as the
+    typed step's are; the caller has dropped a shared screen's)."""
+    entry = {"day": day, "kind": kind, "tag": tag}
+    if words := clean_text(text):
+        entry["text"] = words
+    return entry
+
+
+def _tag_note(door: str, entry: dict[str, Any]) -> dict[str, Any]:
+    """A tagged day's door note: its tag, and their own words for it if they were
+    kept (deeds plan M4). Only the person's own visit reply carries it."""
+    note = {"kind": door, "tag": entry["tag"]}
+    if entry.get("text"):
+        note["text"] = entry["text"]
+    return note
 
 
 def _cap(kind: str, entries: list[dict[str, Any]]) -> bool:
@@ -1467,14 +1490,14 @@ def memory_door(
         ]
         if year_ago:
             last = max(year_ago, key=lambda e: e["day"])
-            return "door3", {"kind": "door3", "tag": last["tag"]}
+            return "door3", _tag_note("door3", last)
     for due in waits:
         if said.get("door1", "") >= due.isoformat():
             continue
         week_ago = (due - timedelta(days=7)).isoformat()
         for e in _big_day_tags(mem, MEMORY_DOOR1_TAGS):
             if e["day"] == week_ago:
-                return "door1", {"kind": "door1", "tag": e["tag"]}
+                return "door1", _tag_note("door1", e)
     if (door10 := _weekday_pattern(mem, now, said.get("door10"))) is not None:
         return "door10", {"kind": "door10", "tag": door10}
     for door, kind, need in MEMORY_PICK_DOORS:

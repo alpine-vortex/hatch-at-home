@@ -890,6 +890,12 @@ const PRESETS = {
       out.push({ name: `deeds/${name}`, group: "deeds", label, species: "fox", stage: "adult", world: "woodland", width: 330,
         visitNote: { kind: "memory_default" }, ...extra });
     }
+    // A tagged day's own words, a week and a year later (the plan's M4), at the typed cap.
+    for (const [door, text, extra] of [["door1", "your piano recital", {}], ["door3", "your piano recital", {}],
+      ["door1", "Wwwwwwwwwwwwwwwwwwww", { width: 300, bigText: true }]]) {
+      out.push({ name: `deeds/words-${door}${extra.width ? "-300-bigtext" : ""}`, group: "deeds", label: `own words: ${door}`,
+        species: "fox", stage: "adult", world: "woodland", width: 330, visitNote: { kind: door, tag: "show", text }, ...extra });
+    }
     // Someone else's care, by name (the plan's D4): the bubble at its longest, a twelve-letter name.
     for (const [name, say, extra] of [["named-medicine", "Sam gave me my medicine ♥", {}],
       ["named-long-300-bigtext", "I had a lovely time with Bartholomew… ♪", { width: 300, bigText: true }]]) {
@@ -943,6 +949,14 @@ const PRESETS = {
     shot("stickers-mono", "six stickers, mono", { memory: six, mono: true });
     shot("stickers-one", "one sticker (a later day gets none)", { memory: { ...empty, tags: [
       { day: "2026-11-06", kind: "big_day", tag: "party" }, { day: "2026-11-07", kind: "big_day", tag: "show" }] } });
+    // Deeds plan M4: tagged days with their own words, at the 20-character cap, at 300 and in big text.
+    const words = { ...empty, tags: [
+      { day: "2026-10-29", kind: "big_day", tag: "show", text: "your piano recital" },
+      { day: "2026-10-24", kind: "weekend", tag: "trip", text: "Wwwwwwwwwwwwwwwwwwww" },
+      { day: "2026-10-17", kind: "big_day", tag: "match" },
+    ] };
+    shot("words-300", "300: a tagged day's own words", { memory: words, width: 300 });
+    shot("words-bigtext", "own words, big text", { memory: words, bigText: true });
     shot("off", "status: memory off, no link", { view: "status", mine: { memory_on: false, memory_allowed: true } });
     return out;
   },

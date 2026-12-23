@@ -151,10 +151,14 @@ class HatchPetCardMemory extends HatchPetCardJournal {
     // A tagged day or weekend, newest first; a weekend says so before its tag's label.
     const days = [...(data.tags || [])].filter((e) => label(e.tag))
       .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0))
-      .map((e) => ({
-        text: P.day_row(e.kind === "weekend" ? `${P.weekend} ${label(e.tag)}` : label(e.tag), day(e.day)),
-        key: { list: "tags", day: e.day, kind: e.kind },
-      }));
+      .map((e) => {
+        // Their own words for the day, when memory kept them (deeds plan M4), in the label's place.
+        const what = (typeof e.text === "string" && short(e.text.trim(), 20)) || label(e.tag);
+        return {
+          text: P.day_row(e.kind === "weekend" ? `${P.weekend} ${what}` : what, day(e.day)),
+          key: { list: "tags", day: e.day, kind: e.kind },
+        };
+      });
     const picks = data.picks && typeof data.picks === "object" ? data.picks : {};
     const pickLabel = {
       dream: (v) => (["stars", "sea", "snacks", "you"].includes(v) ? v : ""),

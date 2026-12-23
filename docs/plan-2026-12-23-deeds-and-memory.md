@@ -1,7 +1,7 @@
 # The pet recognises what you did, 2026-12-23 (plan)
 
 Status (2026-12-23): the owner answered the three questions the same day, yes to each
-("Owner answers"). Built on this branch: D0, D1, D2, the first half of D3, M2, M1, M3 and D4 ("Build log"). Lines not yet built are
+("Owner answers"). Built on this branch: D0, D1, D2, the first half of D3, M2, M1, M3, D4 and M4 ("Build log"). Lines not yet built are
 drafts.
 
 ## Why
@@ -411,3 +411,28 @@ cannot pin an invitation.
 - Left out: a tuck and a granted wish. Neither carries a name anyone else can read today
   (a tuck writes no log row; `wish.by` is on no sensor). Each needs a server change.
 - Tests: `tests/js/named_care.test.js`. Bench: two shots in the `deeds` preset.
+
+### M4 (2026-12-23)
+
+- A tagged day's memory entry may carry `text` (`people.tag_entry`): the words typed in
+  the same "yes", cleaned by `clean_text` as the typed step's always were. Kept only with
+  a tag, from the person's own screen, with memory on and the pet's option on; otherwise
+  the words live as before (this run only, until the event closes).
+- The cap stays 20 characters, the typed box's own. The plan said 40 at most; 40 would
+  break the 40-character bubble line the words are said in.
+- Doors 1 (a week later) and 3 (a year later) carry the words in their note, and the card
+  says "thinking of your piano recital ♥" and "your piano recital, a year ago ♥"
+  (`MEMORY_TAG_DOORS_TEXT`); with no words, the tag's line as before. Door 10 and the
+  12-month line do not take words.
+- The page: `memory_get` returns the words with the tagged day and the row shows them in
+  the label's place ("your piano recital · 29 Oct"), drawn as text. "forget this" removes
+  the entry, words included. The page's footnote now reads "typed words are kept only
+  with a tag".
+- Loader: an entry whose `text` is not exactly what `clean_text` would leave is dropped.
+  A version before this one drops every tagged day that has words the next time it loads
+  memory (its loader takes exactly three keys); the guide's downgrade note covers tags.
+- Privacy tests: `full_memory()` now has typed words on every tagged day (`WORDS`), and
+  the two leak tests (sensors, views, debug, bus, logs, diagnostics, Assist, LLM tools;
+  `_mine`, the visit reply, the channel snapshot) look for them. New tests: kept only
+  with a tag from their own screen; not with memory off or the option off; the page and
+  the forget; the two doors.

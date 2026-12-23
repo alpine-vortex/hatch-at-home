@@ -50,10 +50,21 @@ SRC = ROOT / "custom_components" / DOMAIN
 MARK = "2011-0"
 
 
+# A tagged day's own words (deeds plan M4), as full_memory keeps them: the one typed
+# thing in memory, so the tests that look for a leak look for these too.
+WORDS = "qzx recital"
+
+
 def full_memory() -> dict[str, Any]:
-    """A memory record at its caps, every date in 2011 (MARK)."""
+    """A memory record at its caps, every date in 2011 (MARK), every tagged day
+    with its typed words (WORDS)."""
     tags = [
-        {"day": f"2011-{1 + i // 28:02d}-{1 + i % 28:02d}", "kind": kind, "tag": tag}
+        {
+            "day": f"2011-{1 + i // 28:02d}-{1 + i % 28:02d}",
+            "kind": kind,
+            "tag": tag,
+            "text": WORDS,
+        }
         for i in range(P.MEMORY_TAGS_CAP // 2)
         for kind, tag in (("big_day", "work_thing"), ("weekend", "something_else"))
     ]
@@ -160,8 +171,10 @@ async def test_an_old_store_loads_unchanged_and_memory_reads_as_off(
 
 
 def test_a_hand_edited_record_drops_bad_entries_one_by_one() -> None:
-    """Retention and R5: an unknown tag, a bad date, a text value go; the rest stay.
-    A 13-month-old tag is kept (no time prune)."""
+    """Retention and R5: an unknown tag, a bad date, a key of its own go; the rest
+    stay. A tagged day's own words stay only as the typed step leaves them (deeds
+    plan M4): too long, empty, not text or with a control character, and the entry
+    goes. A 13-month-old tag is kept (no time prune)."""
     old_day = "2025-09-01"
     record = {
         "on": True,
@@ -172,6 +185,11 @@ def test_a_hand_edited_record_drops_bad_entries_one_by_one() -> None:
             {"day": "2026-13-01", "kind": "weekend", "tag": "trip"},
             {"day": "2026-10-02", "kind": "big_day", "tag": "my sister's recital"},
             {"day": "2026-10-03", "kind": "big_day", "tag": "exam", "text": "maths"},
+            {"day": "2026-10-11", "kind": "big_day", "tag": "exam", "text": "m" * 21},
+            {"day": "2026-10-12", "kind": "big_day", "tag": "exam", "text": ""},
+            {"day": "2026-10-13", "kind": "big_day", "tag": "exam", "text": 5},
+            {"day": "2026-10-14", "kind": "big_day", "tag": "exam", "text": "a\x00b"},
+            {"day": "2026-10-15", "kind": "big_day", "tag": "exam", "name": "Ada"},
             "x",
         ],
         "picks": {
@@ -201,7 +219,10 @@ def test_a_hand_edited_record_drops_bad_entries_one_by_one() -> None:
     out = P._person({"memory": record})["memory"]
     assert out == {
         "on": True,
-        "tags": [{"day": old_day, "kind": "big_day", "tag": "show"}],
+        "tags": [
+            {"day": old_day, "kind": "big_day", "tag": "show"},
+            {"day": "2026-10-03", "kind": "big_day", "tag": "exam", "text": "maths"},
+        ],
         "picks": {
             "dream": [{"day": "2026-10-04", "pick": "snacks"}],
             "great": [{"day": "2026-10-06", "ask": "how_day"}],
@@ -356,7 +377,9 @@ async def test_forget_item_removes_exactly_one_entry_saved_at_once(
     assert {t["kind"] for t in tags if t["day"] == day} == {"big_day", "weekend"}
     assert await people.forget_item("u", "tags", day, "big_day")
     left = [t for t in people.memory("u")["tags"] if t["day"] == day]
-    assert left == [{"day": day, "kind": "weekend", "tag": "something_else"}]
+    assert left == [
+        {"day": day, "kind": "weekend", "tag": "something_else", "text": WORDS}
+    ]
     stored = saved_people(hass_storage)["u"]["memory"]["tags"]
     assert len(stored) == P.MEMORY_TAGS_CAP - 1  # saved at once
     pick = people.memory("u")["picks"]["guess"][0]["day"]
@@ -870,6 +893,7 @@ async def test_full_memory_is_on_no_sensor_view_log_bus_dump_or_assist(
         text = json.dumps(out, default=str)
         assert MARK not in text, name
         assert "work_thing" not in text and "something_else" not in text, name
+        assert WORDS not in text, name  # their typed words (deeds plan M4)
         # A log line holds Python reprs ('memory_on'), json.dumps escapes a quote: both
         # forms are read as one, or the log half could never match (M3a).
         plain = text.replace('\\"', '"').replace("'", '"')
@@ -893,7 +917,7 @@ async def test_mine_and_the_visit_carry_two_booleans_and_nothing_kept(
         found = {k: v for k, v in _walk(out) if "memory" in k}
         assert found == {"memory_on": True, "memory_allowed": True}, found
         text = json.dumps(out, default=str)
-        assert MARK not in text and "work_thing" not in text
+        assert MARK not in text and "work_thing" not in text and WORDS not in text
 
 
 def _walk(value: Any) -> list[tuple[str, Any]]:
@@ -932,7 +956,9 @@ GUIDE_STRINGS = (
     "**Memory (on unless you turn it off).**",
     "I'll remember what you tell me ♥",
     "it does not come back on by itself",
-    "never typed words",
+    "never anyone's name",
+    "your own words for it",
+    "are then in Home Assistant's backups",
     "Home Assistant's backups",
     "a shared login",
     "a downgrade",
@@ -955,7 +981,7 @@ GUIDE_STRINGS = (
     # M2: the tags.
     "**Tags.**",
     "exam, match, show, trip, party, lesson, work thing or something else",
-    "the Saturday for a weekend; never what you typed",
+    "the Saturday for a weekend",
     '"work thing" and "something else" are never said back',
     "a week after that day",
     "not for an exam",
@@ -1566,8 +1592,9 @@ async def test_a_tag_rides_on_the_one_yes_keyed_by_the_events_day(
     assert pet.people.open_event(ada.id)["due"] == THURSDAY
     msg = await big_day_yes(client, shared=False, tag="show", text="the school play")
     assert msg["success"]
+    # With a tag, their own words are kept with the day (deeds plan M4).
     assert pet.people.memory(ada.id)["tags"] == [
-        {"day": THURSDAY, "kind": "big_day", "tag": "show"}
+        {"day": THURSDAY, "kind": "big_day", "tag": "show", "text": "the school play"}
     ]
     # The dated ask keeps its slot after a "yes", so a hand-made repeat is answered
     # again: the one (day, kind) entry is replaced, not doubled.
@@ -1576,7 +1603,7 @@ async def test_a_tag_rides_on_the_one_yes_keyed_by_the_events_day(
         {"day": THURSDAY, "kind": "big_day", "tag": "match"}
     ]
     stored = saved_people(hass_storage)[ada.id]
-    assert "school play" not in json.dumps(stored)  # typed words: memory only
+    assert "school play" not in json.dumps(stored)  # replaced by a "yes" with none
     # Forgetting it leaves no twin.
     assert await pet.people.forget_item(ada.id, "tags", THURSDAY, "big_day")
     assert pet.people.memory(ada.id).get("tags") == []
@@ -3123,3 +3150,111 @@ def test_a_kept_mood_loads_only_in_its_shape() -> None:
         {"day": "2026-12-23", "ask": ["slept"], "answer": "great"},
     ):
         assert load(bad) is None, bad
+
+
+# --- Deeds plan M4: a tagged day's own words -------------------------------------------
+
+
+async def test_typed_words_are_kept_with_a_tagged_day_and_shown_only_to_their_person(
+    hass: HomeAssistant, hass_storage: dict[str, Any], hass_ws_client: Any, freezer
+) -> None:
+    pet, ada, client = await tag_pet(hass, hass_storage, hass_ws_client, freezer)
+    ask(pet, ada.id)
+    msg = await big_day_yes(
+        client, shared=False, tag="show", text="  my  piano\x00 recital "
+    )
+    assert msg["success"]
+    kept = {
+        "day": THURSDAY,
+        "kind": "big_day",
+        "tag": "show",
+        "text": "your piano recital",
+    }
+    assert pet.people.memory(ada.id)["tags"] == [kept]
+    await pet.people.async_save_now()
+    assert saved_people(hass_storage)[ada.id]["memory"]["tags"] == [kept]
+    # The page shows them; nothing else of theirs does.
+    assert pet.memory_get(ada.id)["tags"] == [kept]
+    for out in (pet._mine(ada.id), pet._visit_prefs(ada.id), pet._house_view()):
+        assert "piano" not in json.dumps(out, default=str)
+    assert "piano" not in json.dumps(
+        [s.as_dict() for s in hass.states.async_all()], default=str
+    )
+    # "forget this" on the row takes the words with it.
+    assert await pet.people.forget_item(ada.id, "tags", THURSDAY, "big_day")
+    assert "piano" not in json.dumps(saved_people(hass_storage)[ada.id])
+
+
+@pytest.mark.parametrize(
+    ("extra", "why"),
+    [
+        ({"shared": False, "text": "the school play"}, "no tag"),
+        ({"shared": True, "tag": "show", "text": "the school play"}, "a shared screen"),
+        ({"tag": "show", "text": "the school play"}, "an old card"),
+    ],
+)
+async def test_words_are_kept_only_with_a_tag_from_their_own_screen(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    hass_ws_client: Any,
+    freezer,
+    extra: dict[str, Any],
+    why: str,
+) -> None:
+    pet, ada, client = await tag_pet(hass, hass_storage, hass_ws_client, freezer)
+    ask(pet, ada.id)
+    assert (await big_day_yes(client, **extra))["success"], why
+    await pet.people.async_save_now()
+    assert "school play" not in json.dumps(saved_people(hass_storage)[ada.id]), why
+
+
+async def test_words_are_not_kept_with_memory_off_or_where_the_pet_may_not(
+    hass: HomeAssistant, hass_storage: dict[str, Any], hass_ws_client: Any, freezer
+) -> None:
+    pet, ada, client = await tag_pet(
+        hass, hass_storage, hass_ws_client, freezer, **{CONF_MEMORY: False}
+    )
+    ask(pet, ada.id)
+    msg = await big_day_yes(client, shared=False, tag="show", text="the school play")
+    assert msg["success"]
+    assert "tags" not in pet.people.memory(ada.id)
+    await pet.people.forget_memory(ada.id)
+    ask(pet, ada.id)
+    msg = await big_day_yes(client, shared=False, tag="show", text="the school play")
+    assert msg["success"]
+    await pet.people.async_save_now()
+    assert "school play" not in json.dumps(saved_people(hass_storage)[ada.id])
+
+
+def test_the_week_and_year_doors_carry_the_words_when_there_are_some() -> None:
+    mem = {
+        "on": True,
+        "tags": [
+            {"day": "2026-12-16", "kind": "big_day", "tag": "show", "text": "the play"},
+            {"day": "2025-12-23", "kind": "big_day", "tag": "trip", "text": "the lake"},
+        ],
+    }
+    year = {"kind": "door3", "tag": "trip", "text": "the lake"}
+    assert P.memory_door(mem, "2026-12-23", 14) == ("door3", year)
+    mem["said"] = {"door3": "2026-12-23"}
+    week = {"kind": "door1", "tag": "show", "text": "the play"}
+    assert P.memory_door(mem, "2026-12-23", 14) == ("door1", week)
+    # No words kept: the note is the tag alone, as before.
+    del mem["tags"][0]["text"]
+    assert P.memory_door(mem, "2026-12-23", 14) == (
+        "door1",
+        {"kind": "door1", "tag": "show"},
+    )
+
+
+def test_a_tag_entry_cleans_its_words_as_the_typed_step_does() -> None:
+    assert P.tag_entry("2026-12-23", "big_day", "show") == {
+        "day": "2026-12-23",
+        "kind": "big_day",
+        "tag": "show",
+    }
+    assert "text" not in P.tag_entry("2026-12-23", "big_day", "show", "  \x00 ")
+    assert "text" not in P.tag_entry("2026-12-23", "big_day", "show", 7)
+    entry = P.tag_entry("2026-12-23", "weekend", "trip", "x" * 99)
+    assert entry["text"] == "x" * P.FOLLOW_TEXT_MAX
+    assert P._memory_entry_ok("tags", entry)

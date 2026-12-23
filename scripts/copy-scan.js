@@ -72,6 +72,7 @@ const COPY_TABLES = {
   TRICK_ASK: { asks: ["q"] },
   MEMORY_ASK: { asks: ["q"] }, // memory plan M1b: the one-time ask
   MEMORY_DOORS: { fill: "pick" }, // doors 2, 4, 5, 12
+  MEMORY_TAG_DOORS_TEXT: { fill: "it" }, // deeds M4: doors 1 and 3 in their own words
   MEMORY_TOLD: { fill: "season" }, // door 6
   MEMORY_TAG_CHIPS: { asks: ["q"] }, // memory plan M2: the tag chips
   MEMORY_TAG_DOORS: {}, // doors 1, 3, 10, 11

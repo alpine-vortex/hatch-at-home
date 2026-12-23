@@ -29,6 +29,7 @@ function load() {
     ledger: adapters((ms, fn) => { const t = setTimeout(fn, ms); return () => clearTimeout(t); }) };
   vm.runInNewContext([
     grab(/\nconst MEMORY_PAGE = \{[\s\S]*?\n\};\n/),
+    grab(/\nconst short = \(text, max = 30\) => \{[\s\S]*?\n\};\n/),
     grab(/\nconst MEMORY_TAG_CHIPS = \{[\s\S]*?\n\};\n/),
     grab(/\nconst GAMES = \[[\s\S]*?\n\];\n/),
     grab(/\nconst CONFIRM_MS = [^\n]*\n/),
@@ -133,6 +134,36 @@ test("a tag or pick off the fixed lists, or markup, is not drawn", () => {
     patterns: [{ tag: "match", weekday: 9 }, { tag: "<i>", weekday: 1 }],
   });
   assert.deepStrictEqual([rows.days, rows.picks, rows.patterns].map((r) => r.length), [0, 0, 0]);
+});
+
+// Deeds plan M4: a tagged day's own words, kept with it, in the label's place on its row.
+test("M4: a tagged day with words shows the words, as text, with the same forget key", () => {
+  const { makeCard, MEMORY_PAGE } = load();
+  const card = makeCard(FIXTURE);
+  const day = (d) => card._memoryDay(d);
+  const rows = card._memoryRows(slide(), {
+    ...FIXTURE,
+    tags: [
+      { day: "2026-10-29", kind: "big_day", tag: "show", text: "your piano recital" },
+      { day: "2026-10-24", kind: "weekend", tag: "trip", text: "the lake" },
+      { day: "2026-10-17", kind: "big_day", tag: "match", text: "   " },
+      { day: "2026-10-10", kind: "big_day", tag: "match", text: 7 },
+      { day: "2026-10-03", kind: "big_day", tag: "show", text: "<b>x</b>" },
+      { day: "2026-10-02", kind: "big_day", tag: "not-a-tag", text: "words alone are not a row" },
+      { day: "2026-10-01", kind: "big_day", tag: "lesson", text: "W".repeat(30) },
+    ],
+  });
+  assert.deepStrictEqual(plain(rows.days.map((r) => r.text)), [
+    MEMORY_PAGE.day_row("your piano recital", day("2026-10-29")),
+    MEMORY_PAGE.day_row("weekend the lake", day("2026-10-24")),
+    MEMORY_PAGE.day_row("match", day("2026-10-17")),
+    MEMORY_PAGE.day_row("match", day("2026-10-10")),
+    MEMORY_PAGE.day_row("<b>x</b>", day("2026-10-03")), // drawn with textContent: markup shows as text
+    MEMORY_PAGE.day_row(`${"W".repeat(19)}…`, day("2026-10-01")),
+  ]);
+  assert.deepStrictEqual(plain(rows.days[0].key), { list: "tags", day: "2026-10-29", kind: "big_day" });
+  // The row's text reaches the page only through textContent.
+  assert.match(src, /el\.querySelector\("\.mtext"\)\.textContent = row\.text;/);
 });
 
 test("forget this: two taps, then one call with the item's key and shared false", async () => {

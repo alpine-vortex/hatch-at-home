@@ -420,14 +420,20 @@ const NOTES = {
   door5: (n) => ["rain", "sun"].includes(n.pick) && MEMORY_DOORS.door5(n.pick),
   door12: (n) => { const game = GAMES.find((g) => g.key === n.pick); return game && MEMORY_DOORS.door12(game.label); },
   // Doors 1, 3 (memory plan M2) and 10, by their tag; a tag with no line says nothing.
-  door1: (n) => tagDoor("door1", n.tag),
-  door3: (n) => tagDoor("door3", n.tag),
+  door1: (n) => tagDoor("door1", n.tag, n.text),
+  door3: (n) => tagDoor("door3", n.tag, n.text),
   door10: (n) => tagDoor("door10", n.tag),
   early_alarm: () => "early start tomorrow! sleep well ♥",
   up_early: () => "mmh... you're up before the sun... zzz ♥",
   photo: () => "I made you something! it's in your journal ♥",
 };
-const tagDoor = (door, tag) => (Object.hasOwn(MEMORY_TAG_DOORS[door], tag || "") ? MEMORY_TAG_DOORS[door][tag] : null);
+// A tag door's line: in their own words when the note has some and this door has a line for
+// them (M4), else the tag's; a tag with no line at this door says nothing either way.
+const tagDoor = (door, tag, text) => {
+  if (!Object.hasOwn(MEMORY_TAG_DOORS[door], tag || "")) return null;
+  const words = typeof text === "string" ? short(text.trim(), 20) : "";
+  return words && Object.hasOwn(MEMORY_TAG_DOORS_TEXT, door) ? MEMORY_TAG_DOORS_TEXT[door](words) : MEMORY_TAG_DOORS[door][tag];
+};
 const MEMORY_DREAM_LABEL = { stars: "the stars", sea: "the sea", snacks: "snacks", you: "you" }; // door 4's {pick}
 const DREAM_FRIENDS = "I dreamed about my friends ♥"; // a "you" dream, to everyone but its asker
 const DREAM_CALLBACK_DAYS = [2, 3, 4]; // a told story's callback, days later (F2), by the pet and day

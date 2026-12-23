@@ -789,7 +789,7 @@ Who is home decides whether the pet is with you or has a sitter over. The privac
 | The sitter comes after | 2 h | With nobody home this long, a sitter looks after your pet. It still gets older and hungry, and the sitter feeds it and tidies up at set times. | 2 h |
 | The sitter calms a fussy pet | on | On: if the pet was fussing for attention when the sitter arrived (not a real need), the sitter settles it. Off: the fussing waits for you. | on |
 | Keep presence private | on | On: sensors, Assist and the mood show your pet napping when nobody is home, and the pet never names anyone. The card still shows the sitter. For a wall tablet, also turn on "shared screen" in the card's settings. Turn it off to see "with the sitter" on the mood sensor and in Assist. | default |
-| Pets may remember what people tell them | on | Memory is on for each person unless they turn it off, on their own screen (see "Memory" under Privacy below); this pet then keeps their picks and tags, dates and fixed choices only, until they forget them. Off: this pet keeps, says and asks nothing from memory. (If you turn it off on only some pets, the pet with it off may use the day's one question slot first, and the others then don't ask that day.) Off on every pet, or removing a pet when no other pet allows it, erases everyone's memory; turned back on, it stays off for anyone it had already come on for until they switch it on. Per pet. | default |
+| Pets may remember what people tell them | on | Memory is on for each person unless they turn it off, on their own screen (see "Memory" under Privacy below); this pet then keeps their picks and tags (dates and fixed choices, and their own words for a day they tagged) until they forget them. Off: this pet keeps, says and asks nothing from memory. (If you turn it off on only some pets, the pet with it off may use the day's one question slot first, and the others then don't ask that day.) Off on every pet, or removing a pet when no other pet allows it, erases everyone's memory; turned back on, it stays off for anyone it had already come on for until they switch it on. Per pet. | default |
 | Keep house words off sensors | off | Off: a news headline (`virtual_pet.share_news`) and a Custom house moment's own words (`virtual_pet.react`) sit on the pet's last-care sensor for a while, like its other moments, where any dashboard or template can read them. On: the open cards say them live, shared screens too, and they're kept nowhere: not on a sensor, not for a card opened later. The `virtual_pet_news` event keeps its headline either way (it's your automation's own words); `virtual_pet_house_moment` never carries the words while this is on. Per pet. | default |
 
 While the sitter is here the pet lives on as at home: it gets older and hungry, and
@@ -862,7 +862,8 @@ erase everyone's, an admin can stop Home Assistant and delete
 things you told them for longer than a day, so they can bring them up later: the
 picks you made (tonight's dream, a game, a rain-or-sun guess, a great day) and which
 kind of big day or weekend you said was coming, each with its date. Only choices from fixed
-lists and dates: never typed words, never anyone's name, no times or places. It
+lists and dates: never anyone's name, no times or places. The one typed thing is your own
+words for it on a day you tagged (see Tags). It
 is per person and one switch for every pet, kept in the people store, until you forget
 it. One thing has a limit: your latest answer to "did you sleep well?" ("great" or "not
 really") or a "tough" to "how was your day?" is kept as a single entry, replaced by the
@@ -881,7 +882,12 @@ older versions, up to seven dates a question was offered; nothing you told them)
 this week?" or "anything fun this weekend?") also asks "what kind of day is it?", with
 one tag to pick: exam, match, show, trip, party, lesson, work thing or something else
 ("no tag" is the default, and nothing is kept for it). The tag is kept with the day:
-the day you picked for a big day, the Saturday for a weekend; never what you typed. It
+the day you picked for a big day, the Saturday for a weekend. If you also typed what it
+is ("piano recital", 20 characters at most), those words are kept with the tagged day,
+so the pet can say them back to you later and your "things you told me" page can show
+them. They are shown only to you, on your own screen: never on a shared screen, a
+sensor, a notification, a log, diagnostics or Assist. With "no tag", or with memory
+off, typed words are kept as before: for that event only, never on disk. The tag
 rides on the same answer as the "yes", so a tag the pet can't keep (memory turned off
 on another screen, or this pet's option off) is just left out, and the big day stays.
 Tags are kept until you forget them, at most 120 (the oldest go first), and go with the
@@ -897,7 +903,9 @@ told it your day was great ("yesterday was a great one! ♥"); a dream, guess or
 keep picking (at most once a week each, and only after a new pick); once, the first
 time a favourite weather or season you told it with memory on comes back; and, from a
 big day's tag, a week after that day ("thinking of the show you told me about") and a
-year after it ("a year ago you told me about a show ♥", not for an exam). Each of those
+year after it ("a year ago you told me about a show ♥", not for an exam); with your own
+words kept for that day, those two lines use them ("thinking of your piano recital ♥",
+"your piano recital, a year ago ♥"). Each of those
 two waits for a look: said on its day, or on one of the next two days if you didn't
 look in sooner, and skipped after that. If three of the last five big days you tagged as a match, a show or a
 lesson fell on the same weekday, the pet may wish you well on the eve of the next one
@@ -915,7 +923,8 @@ makes the next morning softer); with memory off it never leaves the card.
 **Things you told me.** On your own screen, while memory is on and that pet allows it, the
 status screen has "things you told me ›". After one more tap ("show") it lists what memory
 keeps for you: your favourite weather and season with the day you told them (each with
-"ask me again"), the days you tagged, your recent picks (great days too) and the weekdays you
+"ask me again"), the days you tagged (with your own words for it where you typed some;
+"forget this" removes them with the day), your recent picks (great days too) and the weekdays you
 often tell the pet about (the ones it may wish you well for). Each has "forget this" (two
 taps); on a weekday it forgets those tagged days among the last five of that tag, and an
 older run of the same weekday can then show in its place. The page is read from Home
@@ -930,8 +939,10 @@ settings row's switch, with its two taps.
 Things to know:
 
 - It is in Home Assistant's backups, like the rest of the people store. Turning it off
-  can't reach a backup made before, and restoring one brings it back.
-- A family sharing one Home Assistant login (a shared login) shares one memory, and a
+  can't reach a backup made before, and restoring one brings it back. Words you typed
+  for a tagged day are then in Home Assistant's backups too.
+- A family sharing one Home Assistant login (a shared login) shares one memory, the
+  page and any typed words on it included, and a
   tablet signed in as one person remembers for that person, whoever holds it. The
   card's "shared screen" switch keeps memory off a wall tablet, but it is the
   browser's own setting, not a lock: a tablet whose setting was cleared counts as
@@ -939,7 +950,7 @@ Things to know:
 - With children in the house: memory comes on for each account by itself, a child's
   too, with baby talk on or off. Each person switches it only for themselves, on their
   own login; a parent can't switch it for a child, and a child can't for a parent. Only
-  picks and dates are kept for anyone. An admin can turn memory off for the house
+  picks, dates and a tagged day's own words are kept for anyone. An admin can turn memory off for the house
   (below).
 - If someone turns on debug logging for `homeassistant.components.websocket_api`, Home
   Assistant logs every message, the picks sent to the pets and what the "things you told
@@ -950,7 +961,7 @@ Things to know:
 - After a downgrade to a version without memory, the record stays on disk, unread and
   no longer capped, until "forget my data" or a newer version.
 - Downgrading to a version before this one drops "exam" tags (and any tag the older list
-  lacks) the next time memory is saved.
+  lacks) the next time memory is saved. It also drops any tagged day that has your own words kept with it.
 - **For admins:** "Pets may remember what people tell them" in each pet's People and
   privacy options (on by default) lets that pet keep, say and ask about memory. Off on
   one pet only quiets that pet. Off on every pet erases everyone's memory at once,
@@ -970,7 +981,8 @@ week at most, to wish you luck or welcome you back. "what should we play tomorro
 "should I learn a new trick?" keep only your pick, for that pet. What you type in "what
 is it?" (optional, 20 characters at most) is kept in Home Assistant's memory only (never
 on a sensor, in a log, a notification, diagnostics, Assist or a backup; a restart there
-forgets it) and in the browser you typed it on, until that day is over, so a restart
+forgets it; the one exception is a day you also tagged with memory on, whose words are
+kept with the tag, see Tags) and in the browser you typed it on, until that day is over, so a restart
 doesn't lose it there. The pet says your words back only to you, on the browser you
 typed them on or on a phone or the Home Assistant app, never on a shared screen; other
 screens get its usual line. Things to know: if someone turns on debug logging for
