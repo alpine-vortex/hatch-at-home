@@ -364,9 +364,11 @@ async function reloadFor(p, sel, timeout = 60000) {
 // The settings sheet opens folded: four headings, one section open at a time (UX audit 2026-12-23,
 // U8; its own checks are "settings fold" in main). The checks written for the long sheet open every
 // section after the gear, on whichever card is on the page.
+// The card sits inside Home Assistant's shadow roots: a locator reaches it, document.querySelectorAll
+// does not (the first version found no card and unfolded nothing).
 async function unfoldSettings(page) {
-  await page.evaluate(() => {
-    for (const el of document.querySelectorAll("hatch-pet-card")) {
+  await page.locator(CARD_SELECTOR).evaluateAll((cards) => {
+    for (const el of cards) {
       for (const s of el._slides || []) {
         if (!s.settings || s.fold === "all") continue;
         s.fold = "all";
@@ -417,6 +419,7 @@ async function shellChecks({ page, context, check, cur, evaluate, inject, inject
     await page.waitForTimeout(250);
     if (await cur().locator(".status .pback").count()) await cur().locator(".status .pback").click();
     if (await cur().locator(".status .gear").count()) await openGear(page, cur());
+    else await unfoldSettings(page); // the sheet was left open, maybe folded
     await page.waitForTimeout(250);
   };
   const openPicker = async () => {
@@ -941,6 +944,7 @@ async function bigTextChecks({ page, check, cur, shot }) {
     });
     await page.waitForTimeout(300);
     if (await cur().locator(".status .gear").count()) await openGear(page, cur());
+    else await unfoldSettings(page); // the sheet was left open, maybe folded
     await page.waitForTimeout(300);
   };
   await card.evaluate((el) => { localStorage.removeItem("hatch-big-text"); el._card.classList.remove("bigtext"); });
@@ -16104,6 +16108,7 @@ async function main() {
   });
   await page.waitForTimeout(300);
   if (!await cur().locator(".status .sback").count()) await openGear(page, cur());
+  else await unfoldSettings(page);
   await page.waitForTimeout(300);
   await cur().locator(".bell.named").scrollIntoViewIfNeeded();
   const onRow = await named();
