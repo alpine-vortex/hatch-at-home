@@ -1,7 +1,7 @@
 # UX rough edges, 2026-12-23 (plan)
 
 Status (2026-12-23): written from [audit-2026-12-23-ux.md](audit-2026-12-23-ux.md). The U
-numbers are that audit's. Slice 1 is built ("Build log"). Slice 6 waits for the owner's pick
+numbers are that audit's. Slices 1 and 2 are built ("Build log"). Slice 6 waits for the owner's pick
 ("Open question").
 
 ## The bar
@@ -225,6 +225,14 @@ longer. See "Open question" for the layout. Either way:
   U16: the line stays (seen at 50, 300 and 1200 ms in both engines). U17 and U23: the two
   texts, as planned. U18: as narrowed above. Tests: `sheet_ink`, `status_refusal`,
   `status_line_order`, `card_waiting` and the new rule in `copy_voice`.
+
+- **Slice 2** (2026-12-23). U4: a failed call ends a scene with no exit beat at once
+  (`_sceneFail`). U5: a second tap while the call is out is the ring only (`_press`), and
+  `_call` gives up after 10 s (`CALL_DEADLINE_MS`). U10: Home Assistant's `unauthorized`
+  writes "this login can't do that, sorry" and is kept per entity and user on the slide
+  (`_denied`), for care, Sleep and a game's call. Seen on the bench in both engines: no cheer
+  under the failure line, one scene for two taps. Tests: `care_call`, and `care_reactions`
+  now pins medicine ending at once.
 
 ## After the last slice
 

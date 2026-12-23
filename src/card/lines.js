@@ -27,6 +27,7 @@ const sceneKind = (action) => SCENE_KIND_OF[action] || action;
 const SCENE_HOLD_MS = 2000; // the longest a scene waits at its gate for the answer
 const SCENE_EXIT_MS = 400; // the exit beat when it gives up, or the call failed
 const SCENE_OWE_MS = 10000; // how long an ended scene's answer is still its own
+const CALL_DEADLINE_MS = 10000; // a care or lights call with no answer by then counts as failed (the boards' deadline)
 // Their props, two frames each (art/props/cut_clean_props.py). A species may bring
 // its own in species.json "props" under the same key.
 const SCENE_PROPS = {

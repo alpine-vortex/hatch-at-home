@@ -653,7 +653,8 @@ class HatchPetCardGames extends HatchPetCardCare {
       game.pending = this._gameRequest({ entity_id: id, ...data, ...game.receipt, ...digShared(data.game) });
       info = (await game.pending)?.response;
     } catch (err) {
-      if (s.game === game) this._endGame(s, SETTINGS_AGAIN.failed);
+      // A login that may not play is told so, not to try again (UX audit 2026-12-23, U10).
+      if (s.game === game) this._endGame(s, err?.code === "unauthorized" ? SETUP_COPY.readOnly : SETTINGS_AGAIN.failed);
       return null;
     }
     game.pending = null;

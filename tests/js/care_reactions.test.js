@@ -229,7 +229,7 @@ function sceneCard({ registry, now = 0 } = {}) {
   const line = (name) => src.match(new RegExp(`\\nconst ${name} = [^\\n]*`))[0];
   const consts = ["SCENE_KIND_OF", "sceneKind", "SCENE_HOLD_MS", "SCENE_EXIT_MS", "SCENE_OWE_MS", "SPOILED_BY", "isYes"].map(line).join("");
   const methods = ["_sceneClock", "_sceneOver", "_sceneAnswer", "_sceneFail", "_sceneNow", "_sceneOffer", "_sceneEnd", "_sceneRefusalLine", "_sceneRender",
-    "_care", "_press"].map(method).join(",\n");
+    "_care", "_press", "_denied"].map(method).join(",\n");
   vm.runInNewContext(`${consts}\nthis.api = {${methods}};`, ctx);
   ctx.SCENES = registry || {
     medicine: { ms: 2200, skippable: true, done() { log.done++; } },
@@ -291,7 +291,7 @@ test("a hold past 2 s is the exit beat, then the scene ends with a late owe", ()
   assert.deepStrictEqual(plain(s.sceneOwes.map((o) => [o.kind, o.late, o.playOwed])), [["feed", true, true]]);
 });
 
-test("a failed call takes the exit beat and leaves no owe; medicine plays on as before", () => {
+test("a failed call takes the exit beat and leaves no owe; medicine, with no exit beat, ends at once", () => {
   const { self, s, clock } = sceneCard();
   self._sceneStart(s, "feed");
   clock.now = 300;
@@ -300,9 +300,11 @@ test("a failed call takes the exit beat and leaves no owe; medicine plays on as 
   assert.strictEqual(self._sceneOver(s, 700), true);
   self._sceneEnd(s);
   assert.deepStrictEqual(plain(s.sceneOwes || []), []);
+  // UX audit 2026-12-23, U4: played on, it showed the pill taken and the cheer under "that didn't work".
   self._sceneStart(s, "medicine");
   self._sceneFail(s);
-  assert.strictEqual(s.scene.failAt, undefined);
+  assert.strictEqual(s.scene, null);
+  assert.deepStrictEqual(plain(s.sceneOwes || []), [], "a failed call leaves no owe");
 });
 
 test("my feed and a partner's praise in one update: the feed answers the scene, the praise is said only", () => {
@@ -1007,7 +1009,7 @@ function lightsCard({ calm = false, energy = "60", asleep = false, lights = fals
     "DRAPE_FALL_MS", "DRAPE_SLIDE_PX", "WAKE_STRETCH_MS", "DRAPE_RETRY_MS", "DRAPE_ART", "DRAPE_ART_BOX", "LIGHTS_NIGHT_ODDS"].map((n) => src.match(new RegExp(`\\nconst ${n} = [^\\n]*`))[0]);
   const fn = (name) => src.match(new RegExp(`\\nfunction ${name}\\([\\s\\S]*?\\n\\}\\n`))[0];
   const block = src.slice(src.indexOf("const SCENES = {"), src.indexOf("\n};\n", src.indexOf("const SCENES = {")) + 4);
-  const methods = ["_sceneClock", "_sceneOver", "_sceneAnswer", "_sceneFail", "_sceneNow", "_sceneOffer", "_sceneEnd", "_sceneRefusalLine", "_toggleLights", "_lightsLive",
+  const methods = ["_sceneClock", "_sceneOver", "_sceneAnswer", "_sceneFail", "_sceneNow", "_sceneOffer", "_sceneEnd", "_sceneRefusalLine", "_toggleLights", "_denied", "_lightsLive",
     "_lightsWatch", "_lightsTuck", "_lightsWake", "_lightsSay", "_moodFrames", "_drapeInfo", "_drapeSrc", "_drapePreload", "_drapeShow", "_drapeFit", "_drapeHide", "_drapeStop", "_drapeMirror",
     "_drapeSync", "_sceneKey", "_houseHour", "_bgApply"].map(method).join(",\n");
   vm.runInNewContext([...consts, konst("DRAPE"), konst("LIGHTS_LINES"), konst("NATURE_VALUES"), fn("drapeOf"), fn("inSleepWindow"), fn("nature"), block,

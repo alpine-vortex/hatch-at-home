@@ -232,6 +232,7 @@ class HatchPetCard extends HatchPetCardCozyRoom {
     // The tuck, its refusal and a failed call are read on the screen, which the status page covers:
     // the page closes first, as for a care (UX audit 2026-12-23, U6). The lay sheet stays, as in _press.
     if (!s.laySheet && s.screen.classList.contains("show-status")) this._toggleStatus(s);
+    if (this._denied(s, id, button)) return; // this login may not: the line only (UX audit 2026-12-23, U10)
     // Turning the switch off wakes a pet that dozed off with the switch already off.
     const on = this._hass.states[id]?.state === "on" || s.asleep;
     // The entry mirrors _press (plan 4.3b): its refusal's log entry is mine (lights_out answers a lights
