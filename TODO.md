@@ -12,6 +12,11 @@
 
 - [ ] Don't offer Crate Push's retry to a read-only login — "Known and left" in docs/audit-2026-12-22.md
 
+- [ ] Keep the server's season-start line out of card-check's bubble reads — docs/ci-flakes.md 2026-12-23; due before 2027-03-20
+  - On a season's first three days the server's `season_start` moment can land in whatever check is reading the bubble (run 51405772588: two tries, four checks). Unproven; main passed twice on 2026-12-22.
+
+- [ ] Build the rest of the deeds plan — docs/plan-2026-12-23-deeds-and-memory.md ("Order and size", "Build log")
+
 ### Review fixes (2026-12-19)
 
 From the Opus review in bb thread thr_sf2ymiu6rv (repro steps there). Each fix
