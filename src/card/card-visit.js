@@ -273,6 +273,9 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     const queued = Math.min((s.queue || []).filter((q) => lineClass(q) >= KEPT).length + (s.following ? 1 : 0), 6);
     const data = { entity_id: id, queued };
     if (birthdayDelivery) data.birthday_delivery = true;
+    // Deeds D1: only to a server whose private view says its visit takes `knows` (an older one
+    // refuses a field it does not know); it makes deed notes only for a card that names them.
+    if (Array.isArray(s.mine?.visit_knows) && s.mine.visit_knows.includes("deed")) data.knows = ["deed"];
     this._hass.callService("virtual_pet", "visit", data, undefined, false, true)
       .then((res) => {
         const reply = res?.response || {};
@@ -449,6 +452,12 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     }
     let line = NOTES[note.kind]?.(note, s.ids?.device);
     if (!line) return;
+    if (note.kind === "deed" && note.deed === "cured" && s.queue) {
+      // Deeds D1: the healer hears it was them. The plain day-after line would say the same
+      // cure twice in one look, so it steps aside (if it isn't said yet).
+      const plain = s.queue.findIndex((q) => q.opts?.cured);
+      if (plain >= 0) s.queue.splice(plain, 1);
+    }
     if (note.kind === "fav_weather") oncePerDay(`favweather-said-${s.ids?.device}`); // the sky reaction skips this day (species nature)
     if (CELEBRATION_NOTES.has(note.kind) && madeRoom && s.queue) {
       // The look was full and the server made room for a celebration: it

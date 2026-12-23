@@ -189,6 +189,35 @@ const CRUMB_LINE = (v) => `saving a crumb for the ${v} ♪`;
 // Deeds D0: beside a species-play invitation, when its keepsake is from the last finished play.
 // Every species says these, so no body words (AGENTS.md, "Voice and wording").
 const TOGETHER_RECALL = ["I kept this from last time ♪", "look, from the last time we played ♥", "I saved this from our last play ♪"];
+// Deeds D1 (docs/plan-2026-12-23-deeds-and-memory.md): what this person did, said back to them
+// on a later day, on their own screen only. By the deed's kind, then the thing (a game, a wish's
+// kind; `generic` for one with no line here). An entry is a list, or `y` (the day after) and `o`
+// (two or three days after, "the other day") where the words name the day. Each names the thing:
+// a line that would be true of any day is not a deed's.
+const DEED_LINES = {
+  cured: { y: ["you made me better yesterday ♥", "all better, thanks to you ♥"], o: ["you made me better the other day ♥"] },
+  wish: {
+    play: ["you played with me, just as I wished ♪"],
+    snack: ["you got me my after-lunch snack ♥"],
+    bath: ["my bubble bath wish! that was you ♥"],
+    praise: ["you said I'm good, just as I wished ♥"],
+    generic: ["my wish came true, thanks to you ♥"],
+  },
+  best: {
+    left_right: ["your left or right best! so sneaky ♪"],
+    higher_lower: ["your higher or lower best! so lucky ♪"],
+    dig: { y: ["your berry dig best yesterday! wow ♪"], o: ["I keep thinking of your berry dig best ♪"] },
+    generic: { y: ["you beat your best yesterday! wow ♪"], o: ["you beat your best the other day! wow ♪"] },
+  },
+  first: {
+    left_right: ["our first left or right! I loved it ♪"],
+    higher_lower: ["our first higher or lower! so fun ♪"],
+    dig: { y: ["I loved our first berry dig yesterday ♪"], o: ["I keep thinking of our first berry dig ♪"] },
+    hop: { y: ["I loved our first hop board yesterday ♪"], o: ["I keep thinking of our first hop board ♪"] },
+    "crate-push": { y: ["our first crate push yesterday! so fun ♪"], o: ["I keep thinking of our first crate push"] },
+    generic: ["our first go at that! I loved it ♪"],
+  },
+};
 // M-a: the day after a cure, at the first look. Never says "sick".
 const CURED_LINES = ["feeling much better today ♪", "I feel all better today ♥"];
 // G-a (E5): the game of the day, said once a day as the picker opens; a pet with no

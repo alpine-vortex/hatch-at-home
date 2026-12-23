@@ -164,6 +164,11 @@ VISIT_SCHEMA = vol.Schema(
         # Lines the card already queued at this look (an older card sends none).
         vol.Optional("queued", default=0): vol.All(vol.Coerce(int), vol.Range(0, 6)),
         vol.Optional("birthday_delivery", default=False): bool,
+        # Note kinds this card can say beyond the first ones ("deed"): the server
+        # makes those only for a card that names them (an older card sends none).
+        vol.Optional("knows", default=list): vol.All(
+            [vol.All(str, vol.Length(max=32))], vol.Length(max=16)
+        ),
     }
 )
 PLAY_GAME_SCHEMA = vol.Schema(
@@ -575,7 +580,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         # to them alone, in the response.
         if user_id := await signed_in(call):
             return await pet_of(call).async_visit(
-                user_id, call.data["queued"], call.data["birthday_delivery"]
+                user_id,
+                call.data["queued"],
+                call.data["birthday_delivery"],
+                call.data["knows"],
             )
         return {"notes": []}
 

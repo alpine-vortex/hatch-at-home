@@ -312,6 +312,45 @@ def _parked(v: Any, born: float) -> dict[str, Game]:
     return out
 
 
+def _iso_day(v: Any) -> bool:
+    """A canonical ISO date, "2026-12-23"."""
+    try:
+        return isinstance(v, str) and date.fromisoformat(v).isoformat() == v
+    except ValueError:
+        return False
+
+
+# Deeds (docs/plan-2026-12-23-deeds-and-memory.md): the things one person did that
+# the pet says back to them later, rarest first (the order they are said in). A
+# kind this version doesn't know is kept and never said (a later version's).
+DEED_KINDS = ("first", "cured", "wish", "best")
+_DEED_WORD = re.compile(r"[a-z0-9_-]{1,32}")
+
+
+def _deeds(v: Any) -> list[dict[str, Any]]:
+    """A bond's deeds as loaded: each has a day, a time and a kind; `what` (a
+    game, a wish's kind) and `said` (the day its line was said) where kept.
+    Fixed-list words and dates only; a damaged entry is dropped alone."""
+    out: list[dict[str, Any]] = []
+    for raw in v if isinstance(v, list) else []:
+        if not (
+            isinstance(raw, dict)
+            and _iso_day(raw.get("day"))
+            and _num(raw.get("at"))
+            and isinstance(raw.get("kind"), str)
+            and _DEED_WORD.fullmatch(raw["kind"])
+        ):
+            continue
+        deed = {"day": raw["day"], "at": raw["at"], "kind": raw["kind"]}
+        what = raw.get("what")
+        if isinstance(what, str) and _DEED_WORD.fullmatch(what):
+            deed["what"] = what
+        if _iso_day(raw.get("said")):
+            deed["said"] = raw["said"]
+        out.append(deed)
+    return out[-R.DEEDS_CAP :]
+
+
 def _bond(bond: dict[str, Any]) -> dict[str, Any]:
     """One bond as loaded: every key in use type-checked, a damaged one
     dropped; keys this version doesn't know kept as they are."""
@@ -360,6 +399,8 @@ def _bond(bond: dict[str, Any]) -> dict[str, Any]:
     for key in ("games", "best", "exits"):
         if key in out:
             out[key] = _int_map(out[key])
+    if "deeds" in out:
+        out["deeds"] = _deeds(out["deeds"])
     if "noted" in out:  # read only by != comparisons; "tucked" is a float
         out["noted"] = {
             k: x
@@ -4700,6 +4741,83 @@ def _photos(value: Any) -> dict[str, dict[str, Any]]:
             else [],
         }
     return out
+
+
+def deed_key(deed: dict[str, Any]) -> str:
+    """A deed's own key: one a day per kind and thing."""
+    return f"{deed['day']}|{deed['kind']}|{deed.get('what', '')}"
+
+
+def _live_deeds(deeds: list[dict[str, Any]], today: str) -> list[dict[str, Any]]:
+    """The deeds still worth keeping: a said one for DEED_KEEP_DAYS, an unsaid
+    one while it may still be said (DEED_WAIT_DAYS)."""
+    now = date.fromisoformat(today)
+    out = []
+    for deed in deeds:
+        said = deed.get("said")
+        age = (now - date.fromisoformat(said or deed["day"])).days
+        if age <= (R.DEED_KEEP_DAYS if said else R.DEED_WAIT_DAYS):
+            out.append(deed)
+    return out
+
+
+def add_deed(
+    state: PetState,
+    user: str,
+    kind: str,
+    now: float,
+    today: str,
+    what: str | None = None,
+) -> bool:
+    """Something this person did that the pet will say back to them later (plan
+    deeds, "The record"). One a day per kind and thing: a second is the same
+    deed. Never for an automation or the sitter: the caller has a person."""
+    bond = bond_of(state, user)
+    deeds = _live_deeds(bond.get("deeds") or [], today)
+    deed: dict[str, Any] = {"day": today, "at": now, "kind": kind}
+    if what:
+        deed["what"] = what
+    added = all(deed_key(d) != deed_key(deed) for d in deeds)
+    if added:
+        deeds.append(deed)
+    bond["deeds"] = deeds[-R.DEEDS_CAP :]
+    return added
+
+
+def deed_due(bond: dict[str, Any], today: str) -> dict[str, Any] | None:
+    """The deed to say at this look, or None: unsaid, done on an earlier day and
+    not too long ago, the rarest kind first (DEED_KINDS), then the newest. At
+    most DEEDS_PER_DAY a day. Reads only: a deed too old to say is dropped at
+    the next write."""
+    deeds = _live_deeds(bond.get("deeds") or [], today)
+    if sum(d.get("said") == today for d in deeds) >= R.DEEDS_PER_DAY:
+        return None
+    due = [
+        d
+        for d in deeds
+        if not d.get("said") and d["day"] < today and d["kind"] in DEED_KINDS
+    ]
+    if not due:
+        return None
+    return min(due, key=lambda d: (DEED_KINDS.index(d["kind"]), -d["at"]))
+
+
+def deed_note(deed: dict[str, Any], today: str) -> dict[str, Any]:
+    """A deed's note for the card: its kind, the thing, and whether it was
+    yesterday or longer ago ("the other day"). Never a date."""
+    ago = (date.fromisoformat(today) - date.fromisoformat(deed["day"])).days
+    note = {"kind": "deed", "deed": deed["kind"]}
+    note["when"] = "yesterday" if ago == 1 else "other"
+    if deed.get("what"):
+        note["what"] = deed["what"]
+    return note
+
+
+def deed_said(bond: dict[str, Any], key: str, today: str) -> None:
+    """Its line went to the card: said once."""
+    for deed in bond.get("deeds") or []:
+        if deed_key(deed) == key:
+            deed["said"] = today
 
 
 def game_record(state: PetState, user: str, game: str, wins: int) -> list[Event]:

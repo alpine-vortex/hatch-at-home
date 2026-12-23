@@ -1,7 +1,8 @@
 # The pet recognises what you did, 2026-12-23 (plan)
 
 Status (2026-12-23): the owner answered the three questions the same day, yes to each
-("Owner answers"). Nothing is built yet. Every line of copy here is a draft.
+("Owner answers"). Built on this branch: D0 and D1 ("Build log"). Lines not yet built are
+drafts.
 
 ## Why
 
@@ -275,3 +276,29 @@ pets remember" (the default, the words, backups), a status line at the head of
   (`plan-2026-12-05-daily-variety.md`, "Left out on purpose").
 - Memory in Assist or an LLM reply.
 - Any line about something a person did not do.
+
+## Build log
+
+### D0 (2026-12-23)
+
+Every species-play caption has been unshown in production since 0.55.0 (`message:()=>{}`),
+not only the "from last visit" one, so D0 leaves the captions as they are. The controller
+calls a new `recall` hook once an invitation that shows the last play's keepsake is on the
+screen, and the pet says one flavour line (`TOGETHER_RECALL`), once a day per pet on this
+browser. Tests: `tests/js/together_invite.test.js`. Not seen in a browser yet: the bench
+cannot pin an invitation.
+
+### D1 (2026-12-23)
+
+- The record is `bond["deeds"]` as planned. There is no `firsts` key yet: a "first" is this
+  person's first game of a kind ever on this bond, which the saved counter proves
+  (`bond.games[game] == 1`). Per-generation firsts and the kinds with no counter are D3's.
+- No wish deed for `tuck_in`: the tuck-in thanks already says it the next morning.
+- `knows` reaches the server only from a card that has read `visit_knows` in its private
+  view (`_mine`), so a newer cached card never sends an older server a field its schema
+  refuses, and an older card gets no deed note to drop.
+- The healer's line removes the plain day-after cure line from the look's queue if it has
+  not been said yet; if it has, both are said.
+- Tests: `tests/test_deeds.py` (11), `tests/js/deed_lines.test.js` (5). Two tests that stub
+  `_notes` now pass options through.
+- Still to do for D1: a bench preset and a card-check `deeds` section; `scripts/ci-gate`.

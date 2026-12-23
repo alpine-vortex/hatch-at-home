@@ -177,11 +177,11 @@ async def test_a_visit_finishes_before_its_person_is_forgotten(
     entered, release = asyncio.Event(), asyncio.Event()
     notes = pet._notes
 
-    async def held(user: str, now: float) -> list:
+    async def held(user: str, now: float, **options: bool) -> list:
         entered.set()
         await release.wait()  # still holding people.lock(user)
         people.person(user)["half"] = True  # a write the visit makes mid-look
-        return await notes(user, now)
+        return await notes(user, now, **options)
 
     pet._notes = held
     visit = hass.async_create_task(look(hass, ada.id))

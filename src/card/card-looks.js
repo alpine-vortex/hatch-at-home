@@ -244,7 +244,7 @@ class HatchPetCardLooks extends HatchPetCardTick {
     if (wish && lines.length < FIRST_LOOK_LINES && oncePerDay(`wish-${device}`)) lines.push([this._wishSaid(s, stage.wish, wish), 5000, { type: "wish" }]);
     // The day after a cure seen here (E4 M-a): after the wish, before the away note.
     const cured = lines.length < extras && this._curedLine(s);
-    if (cured) lines.push([cured, 4500]);
+    if (cured) lines.push([cured, 4500, { cured: true }]);
     // A follow-up beat for the viewer (F1, E13, F5, F7), when their mine says one may wait:
     // its slot kept here, as the gift's (the reply is async), after the cure and before
     // the rest (FM Q2 A on the reconcile). A reply of {} leaves it unsaid.

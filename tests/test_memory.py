@@ -570,7 +570,7 @@ async def test_a_door_is_marked_in_memory_only_and_off_leaves_no_trace(
     pet = await start(hass, hass_storage, {ada.id: {"memory": {"on": True}}})
     door = ("memory", "door2", today(), {"kind": "door2"})
 
-    async def notes(user: str, now: float) -> list[Any]:
+    async def notes(user: str, now: float, **options: bool) -> list[Any]:
         return [door]
 
     with (
