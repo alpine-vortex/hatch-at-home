@@ -1238,6 +1238,15 @@
       const tip = cur.queue?.pop();
       if (tip) card._write(cur, tip.text, 1e9);
     }
+    // `visitNote`: one note of the visit reply (deeds D1: `{kind: "deed", deed, when, what}`)
+    // through the card's own _note, its line held in the bubble.
+    if (shot.visitNote) {
+      cur.queue = [];
+      card._note(cur, shot.visitNote);
+      const told = cur.queue?.pop();
+      if (told) card._write(cur, told.text, 1e9);
+      window.bench.info = { ...(window.bench.info || {}), note: told?.text ?? null };
+    }
     // `textStep`: the big day's (or weekend's) typed step through the card's own
     // _askTextStart and _askText, its line in the bubble and the box held (no timer):
     // {kind, day, tag}. With mine's memory_on and memory_allowed the box has memory's tag

@@ -856,6 +856,31 @@ const PRESETS = {
     shot("330-off", "330: memory off", { width: 330, mine: { memory_on: false, memory_allowed: true } });
     return out;
   },
+  // Deeds D1 (docs/plan-2026-12-23-deeds-and-memory.md): each deed's line in the bubble, the
+  // day after and "the other day", through the card's own _note; the longest lines at 300 and
+  // in big text, a porthole and mono.
+  deeds() {
+    const out = [];
+    const shot = (name, label, note, extra) => out.push({ name: `deeds/${name}`, group: "deeds", label,
+      species: "fox", stage: "adult", world: "woodland", width: 330,
+      visitNote: { kind: "deed", when: "yesterday", ...note }, ...extra });
+    shot("cured", "a cure, the day after", { deed: "cured" });
+    shot("cured-other", "a cure, the other day", { deed: "cured", when: "other" });
+    for (const wish of ["play", "snack", "bath", "praise"]) shot(`wish-${wish}`, `a wish: ${wish}`, { deed: "wish", what: wish });
+    for (const game of ["left_right", "higher_lower", "dig"]) shot(`best-${game}`, `a best: ${game}`, { deed: "best", what: game });
+    for (const game of ["left_right", "higher_lower", "dig", "hop", "crate-push"]) {
+      shot(`first-${game}`, `a first: ${game}`, { deed: "first", what: game });
+    }
+    shot("first-dig-other", "a first, the other day", { deed: "first", what: "dig", when: "other" });
+    const long = { deed: "first", what: "crate-push" };
+    shot("300-long", "300: the longest line", long, { width: 300 });
+    shot("420-long", "420: the longest line", long, { width: 420 });
+    shot("330-bigtext", "330: big text", long, { bigText: true });
+    shot("330-porthole", "330: porthole", long, { shell: { shape: "porthole" } });
+    shot("330-mono", "330: mono", long, { mono: true });
+    shot("330-child", "330: a child", { deed: "wish", what: "praise" }, { species: "axolotl", stage: "child", world: "pond" });
+    return out;
+  },
   // The "things you told me" page (memory plan M3a, section 9) on the status sheet: the link,
   // the gate, the shared fixture (tests/fixtures/memory_get.json, the server's own shape), an
   // empty record, one pattern alone, a long list at the cap, the error line, big text and mono.
