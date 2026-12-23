@@ -1,7 +1,7 @@
 # The pet recognises what you did, 2026-12-23 (plan)
 
 Status (2026-12-23): the owner answered the three questions the same day, yes to each
-("Owner answers"). Built on this branch: D0 and D1 ("Build log"). Lines not yet built are
+("Owner answers"). Built on this branch: D0, D1 and D2 ("Build log"). Lines not yet built are
 drafts.
 
 ## Why
@@ -302,3 +302,14 @@ cannot pin an invitation.
 - Tests: `tests/test_deeds.py` (11), `tests/js/deed_lines.test.js` (5). Two tests that stub
   `_notes` now pass options through.
 - Still to do for D1: a bench preset and a card-check `deeds` section; `scripts/ci-gate`.
+
+### D2 (2026-12-23)
+
+- A deed 3 hours old (`DEED_LATER_HOURS`) may be said the same day, at any hour, with
+  `when: "today"`. The plan said "at an evening look"; the 3-hour gap is the rule that
+  matters, and a morning cure can be thanked at lunch.
+- An entry of `DEED_LINES` that names a day has all three wordings (`t`, `y`, `o`); a test
+  holds that.
+- The one who granted today's wish hears the deed's line in place of the public evening
+  line ("I got my ... today"), if that line is not said yet.
+- The 3-day wait and "the other day" shipped with D1.

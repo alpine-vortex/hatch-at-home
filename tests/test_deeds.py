@@ -57,9 +57,18 @@ def test_the_cap_drops_the_oldest() -> None:
     assert bond["deeds"][0]["what"] == "g3"
 
 
-def test_nothing_is_said_on_the_day_it_happened() -> None:
-    _, bond = pet_with((DAY, "cured", None))
+def test_the_same_day_a_deed_waits_three_hours() -> None:
+    _, bond = pet_with((DAY, "cured", None))  # at 0.0
+    soon = R.DEED_LATER_HOURS * 3600 - 1
     assert model.deed_due(bond, DAY) is None
+    assert model.deed_due(bond, DAY, soon) is None
+    due = model.deed_due(bond, DAY, soon + 1)
+    assert due is not None
+    assert model.deed_note(due, DAY) == {
+        "kind": "deed",
+        "deed": "cured",
+        "when": "today",
+    }
     due = model.deed_due(bond, NEXT)
     assert due is not None
     assert model.deed_note(due, NEXT) == {
@@ -266,3 +275,32 @@ async def test_a_new_best_is_a_deed_and_forget_my_data_clears_them(
     assert coordinator._mine(me.id)["visit_knows"] == ["deed"]
     await coordinator.async_forget_games(me.id)
     assert "deeds" not in bond and bond["games"] == {"left_right": 5}
+
+
+async def test_later_the_same_day_the_one_who_did_it_hears_so(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to("2026-12-23 10:00:00+00:00")
+    me = await hass.auth.async_create_user("Me", group_ids=["system-admin"])
+    hass_storage[STORE_KEY] = hatched_pet(dt_util.utcnow().timestamp(), sick=True)
+    await setup(hass)
+    await hass.services.async_call(
+        "button",
+        "press",
+        {"entity_id": "button.pip_medicine"},
+        blocking=True,
+        context=Context(user_id=me.id),
+    )
+    freezer.tick(timedelta(hours=2, minutes=59))
+    assert await look(hass, me.id, knows=["deed"]) == []
+    freezer.tick(timedelta(minutes=2))
+    assert await look(hass, me.id, knows=["deed"]) == [
+        {"kind": "deed", "deed": "cured", "when": "today"}
+    ]
+    # Said: not again that evening, nor the next morning.
+    freezer.tick(timedelta(hours=5))
+    assert await look(hass, me.id, knows=["deed"]) == []
+    await next_morning(hass, freezer)
+    assert await look(hass, me.id, knows=["deed"]) == []

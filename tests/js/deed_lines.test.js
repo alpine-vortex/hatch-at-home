@@ -21,7 +21,7 @@ test("every deed the server can send has a line for both days", () => {
   const kinds = model.match(/\nDEED_KINDS = \(([^)]*)\)/)[1].match(/[a-z_]+/g);
   assert.deepStrictEqual([...kinds].sort(), Object.keys(DEED_LINES).sort());
   for (const kind of kinds) {
-    for (const when of ["yesterday", "other"]) {
+    for (const when of ["today", "yesterday", "other"]) {
       assert.ok(say(kind, when), `${kind} ${when}`);
       assert.ok(say(kind, when, "a-later-versions-thing"), `${kind} ${when}, a thing with no line of its own`);
     }
@@ -46,17 +46,37 @@ test("the words name the right day", () => {
   assert.match(say("cured", "other"), /the other day/);
   assert.match(say("first", "yesterday", "dig"), /yesterday/);
   assert.doesNotMatch(say("first", "other", "dig"), /yesterday/);
+  assert.match(say("cured", "today"), /today/);
+  assert.match(say("first", "today", "hop"), /today/);
   const all = [];
-  const walk = (v, late) => {
-    if (typeof v === "string") all.push([v, late]);
-    else if (Array.isArray(v)) v.forEach((x) => walk(x, late));
-    else for (const [k, x] of Object.entries(v)) walk(x, late || k === "o");
+  const walk = (v, day) => {
+    if (typeof v === "string") all.push([v, day]);
+    else if (Array.isArray(v)) v.forEach((x) => walk(x, day));
+    else for (const [k, x] of Object.entries(v)) walk(x, ["t", "y", "o"].includes(k) ? k : day);
   };
-  walk(DEED_LINES, false);
-  for (const [line, late] of all) {
-    if (late) assert.doesNotMatch(line, /yesterday|last night/, line);
-    assert.doesNotMatch(line, /\btoday\b/, line); // a deed is never said on its own day (D1)
+  walk(DEED_LINES, "");
+  for (const [line, day] of all) {
+    // A line with no day of its own is said on any of the three: it names none.
+    if (day !== "t") assert.doesNotMatch(line, /\btoday\b|earlier/, line);
+    if (day !== "y") assert.doesNotMatch(line, /yesterday|last night/, line);
+    if (day !== "o") assert.doesNotMatch(line, /the other day|keep thinking/, line);
   }
+  // An entry that names a day names all three.
+  const shapes = [];
+  const seek = (v) => {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return;
+    const keys = Object.keys(v);
+    if (keys.some((k) => ["t", "y", "o"].includes(k))) shapes.push(keys.sort().join(""));
+    else keys.forEach((k) => seek(v[k]));
+  };
+  seek(DEED_LINES);
+  assert.ok(shapes.length && shapes.every((s) => s === "oty"), shapes.join(" "));
+});
+
+test("the one who granted today's wish hears it in the evening line's place", () => {
+  const note = src.match(/\n  _note\(s, note, madeRoom = false\) \{[\s\S]*?\n  \}\n/)[0];
+  assert.match(note, /note\.deed === "wish" && note\.when === "today"[\s\S]*?q\.opts\?\.todayWish/);
+  assert.match(src, /lines\.push\(\[today, 5000, \{ away: true, todayWish: Object\.values\(TODAY_WISH\)\.includes\(today\) \}\]\)/);
 });
 
 test("a kind or a shape this card does not know says nothing", () => {

@@ -2471,7 +2471,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             out.append(("pet", "tucked", tucked, {"kind": "tucked_in"}))
         # A deed (plan deeds D1): one a look, and only for a card that says it
         # knows the note (`deeds`), so an older cached card can't spend it unseen.
-        if deeds and (deed := model.deed_due(bond, today)):
+        if deeds and (deed := model.deed_due(bond, today, now)):
             out.append(
                 (
                     "deed",

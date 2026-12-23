@@ -4784,18 +4784,27 @@ def add_deed(
     return added
 
 
-def deed_due(bond: dict[str, Any], today: str) -> dict[str, Any] | None:
-    """The deed to say at this look, or None: unsaid, done on an earlier day and
-    not too long ago, the rarest kind first (DEED_KINDS), then the newest. At
-    most DEEDS_PER_DAY a day. Reads only: a deed too old to say is dropped at
-    the next write."""
+def deed_due(
+    bond: dict[str, Any], today: str, now: float | None = None
+) -> dict[str, Any] | None:
+    """The deed to say at this look, or None: unsaid, done on an earlier day
+    (or, with `now`, today and at least DEED_LATER_HOURS ago: the live
+    reaction was the moment's own) and not too long ago, the rarest kind first
+    (DEED_KINDS), then the newest. At most DEEDS_PER_DAY a day. Reads only: a
+    deed too old to say is dropped at the next write."""
     deeds = _live_deeds(bond.get("deeds") or [], today)
     if sum(d.get("said") == today for d in deeds) >= R.DEEDS_PER_DAY:
         return None
+    later = None if now is None else now - R.DEED_LATER_HOURS * 3600
     due = [
         d
         for d in deeds
-        if not d.get("said") and d["day"] < today and d["kind"] in DEED_KINDS
+        if not d.get("said")
+        and d["kind"] in DEED_KINDS
+        and (
+            d["day"] < today
+            or (d["day"] == today and later is not None and d["at"] <= later)
+        )
     ]
     if not due:
         return None
@@ -4804,10 +4813,10 @@ def deed_due(bond: dict[str, Any], today: str) -> dict[str, Any] | None:
 
 def deed_note(deed: dict[str, Any], today: str) -> dict[str, Any]:
     """A deed's note for the card: its kind, the thing, and whether it was
-    yesterday or longer ago ("the other day"). Never a date."""
+    today, yesterday or longer ago ("the other day"). Never a date."""
     ago = (date.fromisoformat(today) - date.fromisoformat(deed["day"])).days
     note = {"kind": "deed", "deed": deed["kind"]}
-    note["when"] = "yesterday" if ago == 1 else "other"
+    note["when"] = ("today", "yesterday")[ago] if ago in (0, 1) else "other"
     if deed.get("what"):
         note["what"] = deed["what"]
     return note

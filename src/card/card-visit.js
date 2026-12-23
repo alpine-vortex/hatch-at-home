@@ -458,6 +458,12 @@ class HatchPetCardVisit extends HatchPetCardLooks {
       const plain = s.queue.findIndex((q) => q.opts?.cured);
       if (plain >= 0) s.queue.splice(plain, 1);
     }
+    if (note.kind === "deed" && note.deed === "wish" && note.when === "today" && s.queue) {
+      // Deeds D2: the evening's "I got my ... today" is everyone's; the one who granted it
+      // hears it was them, in its place.
+      const plain = s.queue.findIndex((q) => q.opts?.todayWish);
+      if (plain >= 0) s.queue.splice(plain, 1);
+    }
     if (note.kind === "fav_weather") oncePerDay(`favweather-said-${s.ids?.device}`); // the sky reaction skips this day (species nature)
     if (CELEBRATION_NOTES.has(note.kind) && madeRoom && s.queue) {
       // The look was full and the server made room for a celebration: it

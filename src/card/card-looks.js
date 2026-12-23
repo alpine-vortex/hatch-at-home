@@ -258,7 +258,7 @@ class HatchPetCardLooks extends HatchPetCardTick {
     const seen = mark?.seen || 0;
     if (today && oncePerDay(`today-${device}`)) {
       this._todayTold(s); // its bit, so tomorrow's tells another (daily-variety 1)
-      lines.push([today, 5000, { away: true }]);
+      lines.push([today, 5000, { away: true, todayWish: Object.values(TODAY_WISH).includes(today) }]);
     }
     else if (!longAway && seen && Date.now() - seen >= AWAY_NOTE_AFTER_MS && lines.length < cap) {
       const note = this._awayNote(s, seen);

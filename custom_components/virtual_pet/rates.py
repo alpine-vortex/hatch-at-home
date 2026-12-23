@@ -572,6 +572,7 @@ DEEDS_CAP = 12  # a bond's deeds, oldest out
 DEED_WAIT_DAYS = 3  # an unsaid deed waits this many days for a look, then goes
 DEED_KEEP_DAYS = 30  # a said one is kept this long
 DEEDS_PER_DAY = 2  # deed lines one person hears from one pet in a day
+DEED_LATER_HOURS = 3.0  # the same day, a deed is said only this long after it
 CATCHPHRASE_LEVEL = 7  # "what should I say at the end of things?"
 BIRTHDAY_QUIET_BELOW = 30.0  # happiness: below it, a quiet "happy birthday ♥"
 BIRTHDAY_LINE_LEASE_SECONDS = 12

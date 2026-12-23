@@ -356,14 +356,14 @@ const partyKeepsakeLine = (name, year) => `${name ? `${name}'s` : "the"} birthda
 // stays off the picture (it is in the line under the print).
 const PARTY_PRINT = "birthday party ♪";
 // What the pet tells only you (virtual_pet.visit's notes), each once.
-// A deed's line (deeds D1): its kind, then the thing or `generic`, then the day's wording where
-// the entry has one. A kind or a shape this card has no line for says nothing.
+// A deed's line (deeds D1, D2): its kind, then the thing or `generic`, then the day's wording
+// (later today, the day after, the other day) where the entry has one. A kind or a shape this card has no line for says nothing.
 function deedLine(n, device) {
   const kind = Object.hasOwn(DEED_LINES, n.deed) ? DEED_LINES[n.deed] : null;
   if (!kind) return null;
   const things = !Array.isArray(kind) && !Object.hasOwn(kind, "y");
   let entry = !things ? kind : Object.hasOwn(kind, n.what || "") ? kind[n.what] : kind.generic;
-  if (entry && !Array.isArray(entry)) entry = entry[n.when === "yesterday" ? "y" : "o"];
+  if (entry && !Array.isArray(entry)) entry = entry[{ today: "t", yesterday: "y" }[n.when] || "o"];
   return Array.isArray(entry) && entry.length ? turnPick(entry, `${device}|deed|${n.deed}|${n.what || ""}`) : null;
 }
 const NOTES = {

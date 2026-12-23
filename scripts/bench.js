@@ -866,6 +866,8 @@ const PRESETS = {
       visitNote: { kind: "deed", when: "yesterday", ...note }, ...extra });
     shot("cured", "a cure, the day after", { deed: "cured" });
     shot("cured-other", "a cure, the other day", { deed: "cured", when: "other" });
+    shot("cured-today", "a cure, later the same day", { deed: "cured", when: "today" });
+    shot("first-hop-today", "a first, later the same day", { deed: "first", what: "hop", when: "today" });
     for (const wish of ["play", "snack", "bath", "praise"]) shot(`wish-${wish}`, `a wish: ${wish}`, { deed: "wish", what: wish });
     for (const game of ["left_right", "higher_lower", "dig"]) shot(`best-${game}`, `a best: ${game}`, { deed: "best", what: game });
     for (const game of ["left_right", "higher_lower", "dig", "hop", "crate-push"]) {
