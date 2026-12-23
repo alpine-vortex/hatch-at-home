@@ -51,23 +51,46 @@ class HatchPetCardActions extends HatchPetCardMemory {
     this._speak(s, SETTINGS_REACT[key], 4000);
   }
 
+  // One care or lights call. A call the server never answers gives up after CALL_DEADLINE_MS, as a thrown
+  // call (the boards' way, _boardRequest): the button stops pulsing and the line says so (UX audit
+  // 2026-12-23, U5). A login that may not press says that, once and for good (U10, _denied).
   async _call(button, s, domain, service, entityId) {
     this._tapped(button, s);
     this._inflight ??= new WeakSet();
     if (this._inflight.has(button)) return; // one call per button at a time
     this._inflight.add(button);
     button.classList.add("pending");
+    const scope = s || this._dirCard;
+    const target = {};
+    const deadline = new Promise((_, reject) => {
+      const expire = () => reject(new Error("call expired"));
+      this._later(scope, CALL_DEADLINE_MS, expire, { target, undo: expire });
+    });
     try {
-      await this._hass.callService(domain, service, { entity_id: entityId });
+      await Promise.race([this._hass.callService(domain, service, { entity_id: entityId }), deadline]);
       return true;
     } catch (err) {
       this._hold(this._dirCard, button, "failed", 400); // adds it; unkeyed, as the bare timer was
-      this._write(s, SETTINGS_AGAIN.failed, 3500); // the stock line, with its next step (UX audit 2026-12-23, U18)
+      const denied = err?.code === "unauthorized";
+      if (denied && s) (s.denied ||= new Map()).set(entityId, this._hass.user?.id);
+      // The stock line, with its next step (U18); a login that can't is told so, not to try again.
+      this._write(s, denied ? SETUP_COPY.readOnly : SETTINGS_AGAIN.failed, 3500);
       return false;
     } finally {
       this._inflight.delete(button);
       button.classList.remove("pending");
+      this._stop(scope, { target });
     }
+  }
+
+  // Home Assistant refused this login's press of this entity before (_call): it will again, so the
+  // press starts no scene and sends nothing, the line only (UX audit 2026-12-23, U10). Kept per entity
+  // and per user, on the slide: a login may be let near one pet and not another.
+  _denied(s, id, button) {
+    if (!id || !s.denied?.has(id) || s.denied.get(id) !== this._hass.user?.id) return false;
+    this._tapped(button, s, { perk: false });
+    this._write(s, SETUP_COPY.readOnly, 3500);
+    return true;
   }
 
   _press(s, action) {
@@ -89,10 +112,17 @@ class HatchPetCardActions extends HatchPetCardMemory {
       }
     }
     if (!id) return;
+    // Its last call is still out: the ring and the haptic only. A new scene here would look like a
+    // second try, and _call sends nothing while one is out (UX audit 2026-12-23, U5).
+    if (button && this._inflight?.has(button)) {
+      this._tapped(button, s, { perk: false });
+      return;
+    }
     // A care with the status open happens in view, as a game does (UX fix 2, F7): the sheet
     // closes first, so the meal or the medicine shows and a refusal is read in its bubble.
     if (!s.laySheet && s.screen.classList.contains("show-status")) this._toggleStatus(s);
     // Its log entry is "mine" (PR 2a); a few kept, so two quick taps both count.
+    if (this._denied(s, id, button)) return;
     s.pressed = [...(s.pressed || []).filter((p) => Date.now() - p.pressedAt < MINE_MATCH_MS), { action, pressedAt: Date.now() }];
     this._rimCue(s, button?.dataset?.action); // feed's and clean's rim cue; the others have none
     this._sceneStart(s, action);
@@ -328,11 +358,18 @@ class HatchPetCardActions extends HatchPetCardMemory {
     sc.refuseAt = entry.refuseAt ? entry.refuseAt.call(this, s, sc, te) : te;
   }
 
-  // The call failed (network, unavailable): the scene takes its exit beat and leaves no owe;
-  // one without an exit (medicine, clean) plays on as it always has.
+  // The call failed (network, unavailable): the scene takes its exit beat and leaves no owe.
+  // One without an exit (medicine, clean) ends there and then, the pet drawn as it is: played on, it
+  // showed the pill taken and the cheer, or the mess swept away, under "that didn't work" (UX audit
+  // 2026-12-23, U4).
   _sceneFail(s) {
     const sc = s.scene;
-    if (!sc || !SCENES[sc.kind]?.exit || sc.failAt != null) return;
+    if (!sc || sc.failAt != null) return;
+    if (!SCENES[sc.kind]?.exit) {
+      sc.failed = true; // no reply is coming: no owe
+      this._sceneEnd(s);
+      return;
+    }
     sc.failAt = this._sceneNow(sc);
   }
 

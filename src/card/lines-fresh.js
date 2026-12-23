@@ -592,6 +592,7 @@ const SETUP_COPY = {
   nameTaken: "another pet here has that name", // N15
   nameNotNow: "only a new egg or baby can be named", // N16
   nameReadOnly: "this login can't name, sorry", // N17
+  readOnly: "this login can't do that, sorry", // a care, Sleep or a game Home Assistant refused this login
   nameFailed: "hm, that name didn't stick ♪", // N18
   // S4: first run. The empty card's button for an admin (N19).
   addPet: "add a pet ›", // N19
