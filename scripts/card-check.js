@@ -5238,7 +5238,8 @@ async function main() {
         }
       }
 
-      // illegal, not_won, too_long and a thrown call: the moves are kept, "hmm, that didn't work", one warning per code.
+      // illegal, not_won, too_long and a thrown call: the moves are kept, one warning per code. A thrown call
+      // says how to retry; a list the server turned down says the stock line (UX audit 2026-12-23, U11).
       const codes = [["illegal", { result: "illegal", bad_index: 2 }], ["not_won", { result: "not_won" }],
         ["too_long", { result: "too_long" }], ["thrown", "throw"]];
       const before = settleWarns.length;
@@ -5250,8 +5251,9 @@ async function main() {
           await page.waitForTimeout(200);
           const v = await view();
           if (!again) {
-            check(`${code}: the moves are kept and the bubble says "hmm, that didn't work"`,
-              v.done && !v.settled && v.bubble === "hmm, that didn't work" && v.restart === "true" &&
+            const line = code === "thrown" ? "couldn't save the win. open the board again to retry" : "hmm, that didn't work. try again soon";
+            check(`${code}: the moves are kept and the bubble says "${line}"`,
+              v.done && !v.settled && v.bubble === line && v.restart === "true" &&
                 Object.values(await stored()).includes(fx.win), JSON.stringify(v));
           }
           await quit();

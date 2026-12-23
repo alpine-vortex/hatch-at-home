@@ -24,7 +24,7 @@ const CRATE_COPY = {
   found: "all crates home, and a neat find!",
   changed: "that board is over. here's the next one",
   enough: "that's plenty of crates for today",
-  failed: "hmm, that didn't work",
+  failed: "hmm, that didn't work. try again soon", // the stock line (AGENTS.md, one wording per message)
   hint: "Show a hint",
   stuck: (n) => `this one's stuck. take back ${n === 1 ? "1 move" : `${n} moves`}.`,
   notNeat: "a hint costs everyone this round's neat find. hint anyway?",
@@ -38,6 +38,26 @@ const CRATE_COPY = {
 const CRATE_CELLS = { ".": "floor", "#": "wall", "~": "water", P: "floor", p: "floor spot", b: "floor", n: "floor spot", B: "floor spot" };
 const CRATE_DELTA = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] };
 const CRATE_DIRS = [["left", "l"], ["up", "u"], ["down", "d"], ["right", "r"]];
+// For a screen reader (UX audit 2026-12-23, U15), in Hop's way: the grid is one labelled group, a key
+// that can't be pressed says "blocked", and a move is said in the mode's live node. Pure.
+const crateAt = (board, i) => `row ${Math.floor(i / board.w) + 1}, column ${(i % board.w) + 1}`;
+const crateSpots = (board) => [...board.grid.join("")].flatMap((ch, i) => ("pnB".includes(ch) ? [i] : []));
+const crateStateLine = (board, st) => {
+  const spots = crateSpots(board);
+  const home = st.crates.filter((c) => spots.includes(c)).length;
+  return `Your pet is at ${crateAt(board, st.pet)}. ${home} of ${spots.length} crates on a spot.`;
+};
+const crateMoveLine = (board, was, next) => {
+  const placed = next.crates.find((c) => !was.crates.includes(c));
+  if (placed === undefined) return crateStateLine(board, next);
+  const where = crateSpots(board).includes(placed) ? "onto a spot" : `to ${crateAt(board, placed)}`;
+  return `Pushed a crate ${where}. ${crateStateLine(board, next)}`;
+};
+const crateBoardLabel = (board, st) => {
+  const list = (cells) => cells.map((i) => crateAt(board, i)).join("; ");
+  return `Crate Push board, ${board.w} wide and ${board.h} tall. Crates at ${list(st.crates)}. ` +
+    `Spots at ${list(crateSpots(board))}. ${crateStateLine(board, st)}`;
+};
 const crateStore = (key, val) => {
   if (!key) return; // a practice board parks nothing
   try {
@@ -169,6 +189,7 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     const id = s.ids?.["sensor.mood"];
     if (!id) return;
     picking.crateLoading = true;
+    this._pickerSay?.(s, picking, HOP_COPY.opening); // up to the 10 s deadline, more presses ignored: say so (UX audit 2026-12-23, U21)
     if (s.scene) this._sceneEnd(s, { quiet: true });
     let reply;
     try {
@@ -308,6 +329,8 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     const classes = calm() ? ["hint"] : ["hint", "pulse"];
     const button = this._modeButtons(s)[dir];
     if (button) this._hold(s, button, classes, 1600, { key: "crate.hint.btn" });
+    // The hint is a pulse on a key and a cell: said too, for someone who can't see it (U15).
+    if (s.modeLive) s.modeLive.textContent = `Hint: ${CRATE_COPY.step[CRATE_DIRS[dir][0]].toLowerCase()}.`;
     const cell = g.el?.cells[to];
     if (cell) this._hold(s, cell, classes, 1600, { key: "crate.hint.cell" });
   }
@@ -449,13 +472,19 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     const crates = new Set(g.st.crates);
     g.el.cells.forEach((el, i) => el.classList.toggle("crate", crates.has(i)));
     g.el.wrap.classList.toggle("won", g.done);
+    g.el.grid.setAttribute("role", "group");
+    g.el.grid.setAttribute("aria-label", crateBoardLabel(g.board, g.st));
     this._cratePlace(s, move);
     const legal = new Set(HATCH_CRATE_PUSH.legalMoves(g.board, g.st));
     const keys = {};
     const atLimit = !g.done && g.moves.length >= HATCH_CRATE_PUSH.MAX_MOVES;
     if (atLimit) this._crateSay(s, BOARD_LIMIT, 60000);
     const ready = !g.busy && !g.settling && !g.crateLoading;
-    for (const [name, letter] of CRATE_DIRS) keys[name] = { enabled: ready && !atLimit && !g.done && legal.has(letter), label: CRATE_COPY.step[name] };
+    for (const [name, letter] of CRATE_DIRS) {
+      const enabled = ready && !atLimit && !g.done && legal.has(letter);
+      // As Hop's keys: a step that can't be made says so (a wall, water, a crate that won't move).
+      keys[name] = { enabled, label: enabled || g.done || legal.has(letter) ? CRATE_COPY.step[name] : `${CRATE_COPY.step[name]}, ${HOP_COPY.blocked}` };
+    }
     keys.undo = { enabled: ready && !g.done && g.moves.length > 0, label: CRATE_COPY.undo };
     keys.hint = { enabled: ready && !atLimit && !g.done, label: CRATE_COPY.hint };
     keys.restart = { enabled: ready && !g.limit && g.moves.length > 0,
@@ -499,6 +528,7 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     g.confirmHintUntil = 0;
     const next = HATCH_CRATE_PUSH.apply(g.board, g.st, letter);
     if (!next) return;
+    const was = g.st;
     this._crateHush(s);
     const placed = next.crates.find((cell) => !g.st.crates.includes(cell));
     const { grid, w } = g.board;
@@ -517,6 +547,7 @@ class HatchPetCardCrate extends HatchPetCardBoard {
       if (!g.practice) this._crateSettle(s);
     } else this._chirp(s, seated ? "crateSeat" : "tap");
     this._crateDraw(s, true);
+    if (s.modeLive) s.modeLive.textContent = crateMoveLine(g.board, was, next);
   }
 
   // Undo and restart: the state from the start with these letters.
@@ -530,6 +561,7 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     for (const m of moves) g.st = HATCH_CRATE_PUSH.apply(g.board, g.st, m);
     crateStore(g.key, moves.length ? moves.join("") : null);
     this._crateDraw(s, false);
+    if (s.modeLive) s.modeLive.textContent = crateStateLine(g.board, g.st);
   }
 
   // The next round of the level, on the same overlay: the picker's guard needs a picking game, so the

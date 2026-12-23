@@ -66,7 +66,9 @@ test("illegal, not_won, too_long, a thrown call and a reply with no result: kept
   assert.deepStrictEqual(out(undefined).warn, { code: "no_reply" });
   assert.deepStrictEqual(out(null).warn, { code: "no_reply" });
   assert.deepStrictEqual(out({ result: "too_tired" }).warn, { code: "unknown" }); // Decided 17: never sent
-  assert.strictEqual(ctx.COPY.failed, "hmm, that didn't work");
+  // UX audit 2026-12-23, U11 and U18: the unsaved win says its next step; the board call's failure is the stock line.
+  assert.strictEqual(ctx.COPY.unsaved, "couldn't save the win. open the board again to retry");
+  assert.strictEqual(ctx.COPY.failed, "hmm, that didn't work. try again soon");
 });
 
 test("no refusal changes the day's tidy, and the warning never names the move list", () => {

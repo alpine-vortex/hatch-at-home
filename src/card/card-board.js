@@ -1,6 +1,7 @@
 // Board mode's constants. The copy is the plan's drafts (section 1 and ship 2b); a line the plan
 // does not quote is not here.
 const BOARD_LIMIT = "Move limit. Undo or restart.";
+const HOP_RESEND_MS = 4000; // a thrown settle goes once more after this (UX audit 2026-12-23, U11)
 const BOARD_FIND = { collection: "new find in my collection!", duplicate: "a find I already have" };
 const HOP_KEY = "hatch-hop"; // + |device|day|board id: the parked move list
 const HOP_WARNED = new Set();
@@ -35,7 +36,11 @@ const HOP_COPY = {
   rowState: { open: "Hop of the Day", solved: "Hop ✓", tidy: "Hop ✓ tidy" },
   rowStateAria: { open: "Play Hop of the Day", solved: "Hop of the Day, solved. Try for tidy",
     tidy: "Hop of the Day, tidy" },
-  failed: "hmm, that didn't work", // a settle that came to nothing (also the board call's)
+  failed: "hmm, that didn't work. try again soon", // the board call's: the stock line (AGENTS.md, one wording per message)
+  // A won list the server did not take (UX audit 2026-12-23, U11). The list is kept on this device and sent
+  // again when the board is opened the same day (_hopStart), so the line says that.
+  unsaved: "couldn't save the win. open the board again to retry",
+  opening: "opening…", // the picker's line while the board is fetched (U21)
   found: "ooh, I found something ♪", // a find from the settle's `found: true` (Q3, draft)
   // A twist cell's aria label (plan 2c "Player copy"; the plain cells keep none, a lit dark cell neither).
   cell: { stump: "stump hole, leads to its twin", rug: "rug, slides you one more",
@@ -121,6 +126,21 @@ const hopCellLabel = (board, st, i) => {
   return HATCH_HOP.lit(cells, st.sunk, st.pos) ? null : c.dark;
 };
 
+// For a screen reader (UX audit 2026-12-23, U15): where the pet is and how many pads are left, said in
+// the mode's live node after a move, and the grid's own label while no special is armed. The plain
+// cells still carry no label (plan 2c): the keys say what is next to the pet, these say where it is.
+const hopAt = (board, i) => `row ${Math.floor(i / board.w) + 1}, column ${(i % board.w) + 1}`;
+const hopStateLine = (board, st) => {
+  const cells = board.grid.join("");
+  let left = 0;
+  for (let i = 0; i < cells.length; i++) {
+    if (i !== st.pos && HATCH_HOP.PADS.includes(cells[i]) && ((st.sunk >> i) & 1) === 0) left += 1;
+  }
+  return `Your pet is at ${hopAt(board, st.pos)}. ${left === 1 ? "1 pad" : `${left} pads`} left.`;
+};
+const hopBoardLabel = (board, st) => `Hop board, ${board.w} wide and ${board.h} tall. ` +
+  `Your pet is at ${hopAt(board, st.pos)}. The nest is at ${hopAt(board, board.grid.join("").indexOf("N"))}.`;
+
 class HatchPetCardBoard extends HatchPetCardGames {
   // --- Board mode: Hop of the Day (plan 2026-11-02-hop-of-the-day, ship 2b) ---------------------
   // On for every card (0.48.0; an old `experimental_hop` YAML key is ignored). The board is `s.game` ({kind: "hop"}), so every
@@ -192,6 +212,9 @@ class HatchPetCardBoard extends HatchPetCardGames {
     const id = s.ids?.["sensor.mood"];
     if (!id) return;
     picking.hopLoading = true;
+    // The fetch can take up to its 10 s deadline, and a second press is ignored: the picker says it is
+    // on its way (UX audit 2026-12-23, U21). A board replacing itself (`from`) has no picker.
+    if (!from) this._pickerSay?.(s, picking, HOP_COPY.opening);
     if (s.scene) this._sceneEnd(s, { quiet: true }); // a live care scene leaves no bowl or prop under the grid
     let reply;
     try {
@@ -202,7 +225,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
     }
     if (s.game !== picking) return; // stopped while waiting
     if (reply?.result && reply.result !== "ok") {
-      this._endGame(s, REFUSALS[reply.result] ?? null);
+      this._endGame(s, REFUSALS[reply.result] ?? HOP_COPY.failed); // a refusal with no line of its own: the failed one, as Crate (U21)
       return;
     }
     if (!HATCH_HOP.valid(reply) || typeof reply.id !== "string" || typeof reply.day !== "string") {
@@ -210,7 +233,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
         HOP_WARNED.add("board");
         console.warn("hatch-pet-card: the hop board reply is not a board the rules can play");
       }
-      this._endGame(s, null);
+      this._endGame(s, HOP_COPY.failed); // the picker used to close without a word (U21)
       return;
     }
     if (from) this._hopTeardown(s); // the old board's observers go before the new one is built
@@ -647,7 +670,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
     if (armed) g.el.wrap.setAttribute("data-armed", sname);
     g.el.wrap.toggleAttribute("data-picking", g.lit != null);
     if (armed) g.el.grid.setAttribute("aria-label", HOP_COPY.armedGrid(sname));
-    else g.el.grid.removeAttribute("aria-label");
+    else g.el.grid.setAttribute("aria-label", hopBoardLabel(g.board, g.st));
     g.el.grid.setAttribute("role", "group");
     keys.undo = { enabled: !g.done && g.moves.length > 0, label: HOP_COPY.undo };
     // A won board the server has not answered keeps its list: no restart until it has (Q2, Decided 23).
@@ -757,6 +780,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
       this._chirp(s, "tap");
     }
     this._hopDraw(s, true);
+    if (!g.done && s.modeLive) s.modeLive.textContent = hopStateLine(g.board, next);
     if (!g.done) this._hopRefocus(s);
     else this._hopSend(s);
   }
@@ -811,7 +835,18 @@ class HatchPetCardBoard extends HatchPetCardGames {
       g.prompt = this._rewardLine(BOARD_FIND[reply.disposition] ||
         (out.found ? HOP_COPY.found : g.tidy ? HOP_COPY.tidy : HOP_COPY.solved), reply);
     } else {
-      g.prompt = out.refusal ? REFUSALS[out.refusal] : HOP_COPY.failed;
+      // A call that was lost (it threw, or came back with nothing) says how to retry; a list the server
+      // answered and did not take (illegal, not_won, too_long) would be turned down again: the stock line.
+      const lost = typeof reply?.result !== "string" || reply.result === "thrown";
+      g.prompt = out.refusal ? REFUSALS[out.refusal] : lost ? HOP_COPY.unsaved : HOP_COPY.failed;
+      // A call that threw (offline, the 10 s deadline) may go through a moment later: once more by
+      // itself, while this board is still up. A list the server refused is not sent again here.
+      if (reply?.result === "thrown" && !g.resent) {
+        g.resent = true;
+        this._later(s, HOP_RESEND_MS, () => {
+          if (s.game === g && g.done && !g.settled && !g.settling) this._hopSend(s);
+        }, { group: "game" });
+      }
     }
     this._write(s, g.prompt, 60000);
     s.sayUntil = Date.now() + 60000;
@@ -835,6 +870,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
     this._hopArm(s, false);
     this._hopStore(g.key, moves.length ? HATCH_HOP.encode(moves) : null);
     this._hopDraw(s, true);
+    if (s.modeLive) s.modeLive.textContent = hopStateLine(g.board, g.st);
     this._hopRefocus(s);
   }
 

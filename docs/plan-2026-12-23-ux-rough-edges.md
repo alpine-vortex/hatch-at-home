@@ -129,25 +129,38 @@ nobody confirmed are not sent.
 
 ## Slice 4: today's boards
 
-**U11. A Hop win that did not save.** `card-board.js:814`: the line becomes "couldn't save
-the win. tap Restart to try again" and the restart key stays on for this one state. It sends
-the kept moves again (`_hopSend`). A second failure keeps the same line. A reload still sends
-them on opening the board (`card-board.js:297`).
-- Test: `tests/js/hop_deadline.test.js` gains: after a thrown settle the restart key is on,
-  its press calls `_hopSend` with the same moves, and no move is lost.
+**U11. A Hop win that did not save.** `_hopSettled` (`card-board.js`): the line becomes
+"couldn't save the win. open the board again to retry", and a settle that threw is sent once
+more by itself after 4 s (`HOP_RESEND_MS`, the kept moves through `_hopSend`). A refusal is
+not sent again, and a list the server answered and turned down (illegal, not won, too
+long) gets the stock line, since opening the board would not help. The moves stay parked on the device, and opening the board the same day
+sends them (`_hopStart`), which is what the line says.
+- Not built: Restart as the retry key. Restart stays off until the win has settled (the Hop
+  plan's Q2, "Decided 23"), and card-check reads that key's state.
+- Test: `tests/js/hop_deadline.test.js` gains: the unsaved line with the moves kept, one
+  resend at 4 s and no second one, no resend for a refusal or a board that was left.
 
-**U21. Opening a board.** The row reads "opening…" while `hopLoading` or `crateLoading` is
-set (`card-board.js:194`, `card-crate.js:171`). A Hop reply the card can't use ends with the
-stock line (`card-board.js:213`), as Crate does.
-- Test: `tests/js/hop_board.test.js`: the row's text while loading; the line on a bad reply.
+**U21. Opening a board.** The picker's line reads "opening…" while `hopLoading` or
+`crateLoading` is set (`_pickerSay` in `_hopOpen` and `_crateOpen`). A Hop reply the card
+can't use ends with the stock line, as Crate does.
+- Test: `tests/js/hop_deadline.test.js`: the line while loading; the line on a bad reply.
 
-**U15. Boards for a screen reader.** Crate Push: `.hgrid` gets `role="grid"` with a label,
-each cell `role="gridcell"` and a name ("wall", "floor", "crate", "spot", "crate on its
-spot", "your pet"), rewritten on each move; `.cnote` (already `role="status"`) says what the
-move did ("pushed a crate onto its spot. 2 of 3"). Hop: `hopCellLabel` names the cells it
-leaves out (pad, start, nest, water, stone, wall, sunk) and the pet's cell.
-- Test: `tests/js/board_labels.test.js`: every cell of a fixture board has a name; a move
-  changes two names and the note.
+**U15. Boards for a screen reader.** Hop already had a way, and both boards now follow it:
+the grid is one labelled group, a key that can't be pressed says why, and a move is said in
+the mode's live node (`s.modeLive`, hidden text with `role="status"`).
+- Crate Push: the grid's label gives the size, the crates, the spots and the pet's place
+  (`crateBoardLabel`), rewritten on each draw. A direction key that can't move reads
+  "Push left, blocked". A move says "Pushed a crate onto a spot. Your pet is at row 2,
+  column 5. 1 of 1 crates on a spot." (`crateMoveLine`); undo and restart say the state; a
+  hint says "Hint: push left."
+- Hop: the grid's label, while no special is armed, gives the size, the pet's place and the
+  nest's (`hopBoardLabel`). A move, undo and restart say "Your pet is at row 2, column 2.
+  2 pads left." (`hopStateLine`).
+- Not built: a name on every cell. Hop's plain cells carry no label by an earlier decision
+  (plan 2c, checked by card-check's "no other cell has a label"), and the cells are a flat
+  list with no rows for a reader to walk.
+- Test: `tests/js/board_labels.test.js`: the labels and lines of a fixture board each, and
+  that the card writes them on a draw, a move and a replay.
 - Not covered by a test: a real screen reader. It stays in the audit's "Not covered".
 
 ## Slice 5: server and Home Assistant screens
@@ -247,6 +260,11 @@ Both are the owner's picks. Slices 1 to 5 do not wait for them.
 
 - **Slice 3** (2026-12-23). U7 as above. U12: measured; the steppers are left and the tag
   chips wait for a pick. Test: `ask_text_timer`.
+
+- **Slice 4** (2026-12-23). U11: the unsaved line and one resend, in place of the Restart
+  key (see above). U21 and U15 as above. The two boards' failure lines are the stock line
+  now, so `copy_voice` bans the bare one everywhere. Tests: `hop_deadline` (5 new),
+  `hop_settle`, `board_labels`; card-check's Hop row expects the new line.
 
 ## After the last slice
 
