@@ -23,6 +23,9 @@ class HatchPetCardGames extends HatchPetCardCare {
     this._clearAsk(s); // a game takes the screen
     const refusal = s.asleep ? REFUSALS.asleep : s.egg ? "let me hatch first" : null;
     if (refusal) {
+      // Read in its bubble, which the status page hides: the page closes first, as for a care
+      // (UX audit 2026-12-23, U6). The lay sheet stays, as in _press.
+      if (!s.laySheet && s.screen.classList.contains("show-status")) this._toggleStatus(s);
       this._write(s, refusal, 3500);
       return;
     }
@@ -650,7 +653,7 @@ class HatchPetCardGames extends HatchPetCardCare {
       game.pending = this._gameRequest({ entity_id: id, ...data, ...game.receipt, ...digShared(data.game) });
       info = (await game.pending)?.response;
     } catch (err) {
-      if (s.game === game) this._endGame(s, "hmm, that didn't work");
+      if (s.game === game) this._endGame(s, SETTINGS_AGAIN.failed);
       return null;
     }
     game.pending = null;

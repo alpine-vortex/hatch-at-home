@@ -1,7 +1,7 @@
 # UX rough edges, 2026-12-23 (plan)
 
 Status (2026-12-23): written from [audit-2026-12-23-ux.md](audit-2026-12-23-ux.md). The U
-numbers are that audit's. Slice 1 is being built. Slice 6 waits for the owner's pick
+numbers are that audit's. Slice 1 is built ("Build log"). Slice 6 waits for the owner's pick
 ("Open question").
 
 ## The bar
@@ -63,16 +63,18 @@ any more. Ask whoever runs Home Assistant to pick them again."
 - Test: `tests/js/pet_not_found.test.js`, both logins.
 
 **U18. One wording for "it didn't work".** The stock line is "hmm, that didn't work. try
-again soon". It replaces the bare "hmm, that didn't work" where trying again is the next
-step: a care press (`card-actions.js:65`), the board calls (`card-board.js:38`,
-`card-crate.js:27`) and a server game that drops. Kept as they are, because each names a
-different next step: "hmm, that didn't work. tap Play again", Crate's "tap Next to retry",
-"Another screen saved first.". Changed to the stock line: "couldn't look just now. try later"
-(memory page). "Couldn't save." on an activity result gains its next step where the screen
-has one ("Couldn't save. Tap Retry save."). "hm, that one slipped away ♪" stays for a lost
-answer that the card sends again by itself, and goes where it does not (see U7).
-- Test: `tests/js/copy_voice.test.js` gains a rule: the bare line is not in the card's text.
-- card-check and the bench name some of these lines; each is updated in the same commit.
+again soon" (`SETTINGS_AGAIN.failed`, which the copy scan leaves alone: "again" is one of its
+nag words). It replaces the bare "hmm, that didn't work" where trying again is the next step.
+Built in slice 1: a care press (`card-actions.js:65`), a server game that drops
+(`card-games.js:656`) and the memory page's "couldn't look just now. try later". The two
+board tables (`card-board.js:38`, `card-crate.js:27`) follow in slice 4 with U11 and U21.
+Kept as they are, because each names a different next step: "hmm, that didn't work. tap Play
+again", Crate's "tap Next to retry", "Another screen saved first.". "Couldn't save." on an
+activity result is also kept: it is the state with no retry left, and "Not saved yet. Tap
+Save." covers the one with a retry. "hm, that one slipped away ♪" stays for a lost answer
+that the card sends again by itself, and goes where it does not (see U7).
+- Test: `tests/js/copy_voice.test.js` has the rule: the bare line is not in the card's text,
+  with the two board tables listed until slice 4.
 
 **U23. The card while Home Assistant starts.** `_waiting` (`card-build.js:908`) writes
 "Home Assistant is starting. One moment." under the title when `hass.config.state` is not
@@ -215,6 +217,14 @@ longer. See "Open question" for the layout. Either way:
 - **B. A page per section.** The same four rows, each opening its own page with "‹ settings"
   at the top, as the journal opens finds. One more level to go back through.
 - **C. Keep one list, add the explanations only.** The sheet grows by about 60 px.
+
+## Build log
+
+- **Slice 1** (2026-12-23). U1: the line measures 5.14 to 1 by day in all six worlds, Chromium
+  and Firefox, and shows in mono. U6: Play's refusal and Sleep close the status page first.
+  U16: the line stays (seen at 50, 300 and 1200 ms in both engines). U17 and U23: the two
+  texts, as planned. U18: as narrowed above. Tests: `sheet_ink`, `status_refusal`,
+  `status_line_order`, `card_waiting` and the new rule in `copy_voice`.
 
 ## After the last slice
 

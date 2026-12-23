@@ -709,7 +709,7 @@ class HatchPetCardBuild extends HatchPetCardBase {
       this._card.querySelector(".title").textContent = configured ? "Pet not found" : "No pets yet";
       // Plain card text, not the pet's voice (F6): who can add a pet, and no "entities".
       this._card.querySelector(".head .sub").textContent = configured
-        ? "The pets this card shows aren't here any more. Edit the card to pick them again."
+        ? this._goneText()
         : this._hass.user?.is_admin === false
           ? "Ask whoever runs Home Assistant to add a pet."
           : "Add the Hatch at Home integration to hatch one.";
@@ -905,13 +905,25 @@ class HatchPetCardBuild extends HatchPetCardBase {
 
   // Nothing to draw yet (worlds.json pending or failed, every pet reloading): the card's
   // title and no pet. With a pet on show it is left alone.
+  // The card before any pet is drawn (worlds.json on its way or failing while Home Assistant starts, every
+  // pet reloading): its title and a line saying what it waits for, not a bare title (UX audit 2026-12-23, U23).
+  // Plain card text, not the pet's voice.
   _waiting(title) {
     if (this._slides.length) return;
     this._card.classList.add("single");
     this._card.querySelector(".chips").style.display = "none";
     this._card.querySelector(".title").textContent = title;
-    this._card.querySelector(".head .sub").textContent = "";
+    const state = this._hass?.config?.state;
+    this._card.querySelector(".head .sub").textContent = state && state !== "RUNNING"
+      ? "Home Assistant is starting. One moment." : "Loading your pets. One moment.";
     this._card.querySelector(".addpet").hidden = true;
+  }
+
+  // "Pet not found": the pets this card was set to show are gone. Who can put that right depends on the
+  // login: most household members cannot edit a dashboard (UX audit 2026-12-23, U17).
+  _goneText() {
+    return `The pets this card shows aren't here any more. ${this._hass.user?.is_admin === false
+      ? "Ask whoever runs Home Assistant to pick them again." : "Edit the card to pick them again."}`;
   }
 
   // Draw again now, though nothing in HA changed: one slide, or all of them.

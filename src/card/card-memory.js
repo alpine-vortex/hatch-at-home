@@ -206,7 +206,7 @@ class HatchPetCardMemory extends HatchPetCardJournal {
       html = `${band}<div class="mempage"><div class="log mgate">${escape(P.gate_q)}</div>` +
         `<button class="bell mshow">${escape(P.gate_yes)}</button></div>`;
     } else if (s.memoryFailed) {
-      html = `${band}<div class="mempage"><div class="log">${escape(P.failed)}</div></div>`;
+      html = `${band}<div class="mempage"><div class="log">${escape(SETTINGS_AGAIN.failed)}</div></div>`;
     } else if (!data) {
       if (!s.memoryLoad) this._memoryFetch(s);
       html = `${band}<div class="mempage"><div class="log">${escape(P.loading)}</div></div>`;

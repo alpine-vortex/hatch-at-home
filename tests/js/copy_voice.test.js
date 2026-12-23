@@ -41,3 +41,22 @@ test("a line every species shares names no body part some of them lack", () => {
     }
   }
 });
+
+// AGENTS.md, "One wording per message": "hmm, that didn't work. try again soon" is the line for a call that
+// failed and can be tried again. The bare "hmm, that didn't work" gave no next step (UX audit 2026-12-23, U18).
+// The two board tables keep it until their own lines land (the plan's slice 4, U11 and U21).
+test("a failure that can be tried again says the stock line, whole", () => {
+  const BARE = /["`]hmm, that didn't work["`]/;
+  const WAITING = { "card-board.js": 1, "card-crate.js": 1 };
+  const wrong = [];
+  const left = {};
+  for (const file of PARTS) {
+    fs.readFileSync(path.join(DIR, file), "utf8").split("\n").forEach((line, i) => {
+      if (!BARE.test(code(line))) return;
+      if (WAITING[file]) left[file] = (left[file] || 0) + 1;
+      else wrong.push(`${file}:${i + 1}: ${line.trim()}`);
+    });
+  }
+  assert.deepStrictEqual(wrong, []);
+  assert.deepStrictEqual(left, WAITING, "an entry no longer needed goes");
+});
