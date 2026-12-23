@@ -579,7 +579,18 @@ DEEDS_PER_DAY = 2  # deed lines one person hears from one pet in a day
 DEED_LATER_HOURS = 3.0  # the same day, a deed is said only this long after it
 # A deed that could come every day is kept only this many days after the last of its
 # kind and thing, so its line stays worth hearing (a granted wish, a tidy board).
-DEED_GAP_DAYS = {"wish": 4, "tidy": 7}
+DEED_GAP_DAYS = {"wish": 4, "tidy": 7, "ritual": 14}
+# Rituals (the plan's D5): a run is days in a row a person did one thing with this pet
+# (a tuck, a meal, the day's board); its line comes at these lengths. A run that ends
+# says nothing.
+RITUAL_RUNS = (3, 7)
+# The part of the day a person usually looks in: of their last RITUAL_LOOK_DAYS days
+# with a look, RITUAL_PART_SHARE in one part. "my morning person" at most every
+# RITUAL_PART_EVERY_DAYS, "you're early today" at most every RITUAL_EARLY_EVERY_DAYS.
+RITUAL_LOOK_DAYS = 14
+RITUAL_PART_SHARE = 10
+RITUAL_PART_EVERY_DAYS = 28
+RITUAL_EARLY_EVERY_DAYS = 7
 DEED_MILESTONES = (10, 25, 50, 100)  # a person's finished games with one pet
 CATCHPHRASE_LEVEL = 7  # "what should I say at the end of things?"
 BIRTHDAY_QUIET_BELOW = 30.0  # happiness: below it, a quiet "happy birthday ♥"

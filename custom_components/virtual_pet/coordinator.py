@@ -1852,6 +1852,16 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                 self.state, person, kind, now, self._today(now)[0], what or None
             )
 
+    def _run(self, person: str | None, kind: str, now: float) -> None:
+        """A day of a ritual (the plan's D5): this person did the thing today. At a
+        run of RITUAL_RUNS days in a row the pet has a line for them, said later as
+        any deed is. A run that ends says nothing. The caller saves."""
+        if person is None or self.state is None:
+            return
+        n = model.run_step(self.state, person, kind, self._today(now)[0])
+        if n in R.RITUAL_RUNS:
+            self._deed(person, "ritual", now, f"{kind}{n}")
+
     def _game_deeds(
         self, person: str | None, game: str, now: float, events: list[model.Event]
     ) -> None:
@@ -2159,12 +2169,15 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             # At most NOTES_PER_VISIT, and no more than the look has room for
             # (FIRST_LOOK_LINES, minus what the card already queued).
             room = min(R.NOTES_PER_VISIT, max(0, R.LOOK_LINES - queued))
+            # Rituals (the plan's D5): the part of the day of their first look
+            # today, and what the pet may say about it at this look.
+            ritual = model.look_ritual(self.state, user, *self._today(now))
             if birthday_delivery:
                 found = await self._notes(
-                    user, now, birthday_delivery=True, knows=knows
+                    user, now, birthday_delivery=True, knows=knows, ritual=ritual
                 )
             else:
-                found = await self._notes(user, now, knows=knows)
+                found = await self._notes(user, now, knows=knows, ritual=ritual)
             if not self._current():
                 # A reload or a removal while it waited: nothing said, nothing
                 # saved (its store would write over the new pet's, or bring a
@@ -2192,6 +2205,8 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                     )
                 elif scope == "mood":
                     self.people.drop_mood(user)  # said: the one entry is spent
+                elif scope == "ritual":
+                    model.ritual_said(model.bond_of(self.state, user), kind, key)
                 elif scope == "memory":
                     # A memory door's line (memory plan M1 S2): marked in their
                     # memory only, never `noted`, so "off" leaves no trace.
@@ -2404,6 +2419,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         now: float,
         birthday_delivery: bool = False,
         knows: Collection[str] = (),
+        ritual: dict[str, Any] | None = None,
     ) -> list[tuple[str, str, str, dict[str, Any]]]:
         """Private lines for one person, best first: (scope, kind, key, note).
         "pet" lines are this pet's own (said once each by this pet); "person"
@@ -2491,6 +2507,12 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                     model.deed_key(deed),
                     model.deed_note(deed, today),
                 )
+            )
+        # Their usual part of the day, or a look well before it (the plan's D5):
+        # about this look, so it is said now or not at all.
+        if ritual and "ritual" in knows:
+            out.append(
+                ("ritual", ritual["ritual"], today, {"kind": "ritual", **ritual})
             )
         # A sleep answer from this morning (deeds plan M3): one line this evening,
         # then the entry is spent. Only for a card that names the note.
@@ -3750,7 +3772,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             # only for a card that names them.
             # The card sends the field only after reading this, so a newer
             # cached card never sends an older server a field it refuses.
-            "visit_knows": ["deed", "memory_default", "sleep_wish"],
+            "visit_knows": ["deed", "memory_default", "sleep_wish", "ritual"],
             "birthday_phone": bool(person.get("birthday_phone")),
             "birthday_kept": bool(person.get("birthday")),
             # The countdown (plan 1.2): recomputed each tick, so the day's turn
@@ -4174,6 +4196,8 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             day, hour = self._today(now)
             if any(e["type"] == "recovered" for e in events):
                 self._deed(person, "cured", now)
+            if action == "feed":
+                self._run(person, "meal", now)
             if person is not None:
                 # Even at full hearts each person gets their first affectionate
                 # hello. Further praise must help or reinforce a new care action.
@@ -4225,7 +4249,8 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             # Deeds: what the pet would have said back to them (plan deeds). The
             # bond itself stays, as it always has.
             if user in self.state.bonds:
-                self.state.bonds[user].pop("deeds", None)
+                for key in ("deeds", "runs", "looks", "part_said", "early_said"):
+                    self.state.bonds[user].pop(key, None)  # rituals too (D5)
             # Retrying after failed I/O must write even if memory is already clean.
             await self.async_save_now()
 
@@ -4429,6 +4454,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             if info["paid"]:
                 events += self._bond(person, "game", "hop")
                 self._game_deeds(person, "hop", now, [])
+                self._run(person, "board", now)
                 if person:
                     events += model.favourite_game(state, person, "hop", day)
             if info["tidy"]:
@@ -4623,6 +4649,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             )
             events += self._bond(person, "game", "crate-push")
             self._game_deeds(person, "crate-push", now, [])
+            self._run(person, "board", now)
             if info["neat"]:
                 self._deed(person, "tidy", now, "crate-push")
             if person:
@@ -4943,6 +4970,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         )
         if tucked and person:
             model.bond_of(state, person)["tucked_at"] = now
+            self._run(person, "tuck", now)
             events.append({"type": "tucked_in", "user": person})
         echo = None
         if tucked and family_request:

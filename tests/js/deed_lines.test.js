@@ -80,7 +80,7 @@ test("the one who granted today's wish hears it in the evening line's place", ()
 });
 
 test("a kind or a shape this card does not know says nothing", () => {
-  assert.strictEqual(say("ritual", "yesterday"), null);
+  assert.strictEqual(say("someday", "yesterday"), null);
   assert.strictEqual(say("constructor", "yesterday"), null);
   assert.strictEqual(deedLine({ kind: "deed" }, "dev"), null);
 });
@@ -97,4 +97,44 @@ test("the card names the note kinds it knows only to a server that takes them", 
   assert.deepStrictEqual(named, served);
   const notes = src.match(/\nconst NOTES = \{[\s\S]*?\n\};/)[0];
   for (const kind of named) assert.match(notes, new RegExp(`\\n  ${kind}: `), kind);
+});
+
+// ---- D5: rituals -------------------------------------------------------------------------------
+const rates = fs.readFileSync(path.join(ROOT, "custom_components/virtual_pet/rates.py"), "utf8");
+const words = (name, text) => text.match(new RegExp(`\\n${name} = \\(([^)]*)\\)`))[1];
+
+test("D5: every run the server can mark has a line of its own, with no day word", () => {
+  const kinds = words("RUN_KINDS", model).match(/[a-z]+/g);
+  const marks = words("RITUAL_RUNS", rates).match(/\d+/g);
+  assert.deepStrictEqual(kinds, ["tuck", "meal", "board"]);
+  assert.deepStrictEqual(marks, ["3", "7"]);
+  for (const kind of kinds) {
+    for (const n of marks) {
+      for (const when of ["today", "yesterday", "other"]) {
+        const line = say("ritual", when, `${kind}${n}`);
+        assert.ok(DEED_LINES.ritual[`${kind}${n}`].includes(line), `${kind}${n} ${when}`);
+        // Said the same evening or days later: it names a run, never the day.
+        assert.ok(!/today|yesterday|the other day/.test(line), line);
+      }
+    }
+  }
+  assert.strictEqual(say("ritual", "yesterday", "nap3"), DEED_LINES.ritual.generic[0]);
+});
+
+test("D5: a line for each part of the day and for an early look; nothing for anything else", () => {
+  const table = src.match(/\nconst RITUAL_LINES = \{[\s\S]*?\n\};/)[0];
+  const fn = src.match(/\nfunction ritualLine\(n, device\) \{[\s\S]*?\n\}/)[0];
+  const ctx = { turnPick: (list) => list[0] };
+  vm.runInNewContext(`${table}${fn}\nthis.RITUAL_LINES = RITUAL_LINES; this.ritualLine = ritualLine;`, ctx);
+  const { RITUAL_LINES, ritualLine } = ctx;
+  const parts = words("DAY_PARTS", model).match(/[a-z]+/g);
+  assert.deepStrictEqual(Object.keys(RITUAL_LINES.part), parts);
+  for (const part of parts) assert.strictEqual(ritualLine({ kind: "ritual", ritual: "part", part }, "dev"), RITUAL_LINES.part[part][0]);
+  assert.strictEqual(ritualLine({ kind: "ritual", ritual: "early" }, "dev"), RITUAL_LINES.early[0]);
+  for (const n of [{ ritual: "late" }, { ritual: "part", part: "brunch" }, { ritual: "part" }, { ritual: "part", part: "constructor" }, {}]) {
+    assert.strictEqual(ritualLine({ kind: "ritual", ...n }, "dev"), null, JSON.stringify(n));
+  }
+  // Positive only (owner, 2026-12-23): no line about a late look, a missed day or a run that ended.
+  const all = [...Object.values(RITUAL_LINES.part).flat(), ...RITUAL_LINES.early, ...Object.values(DEED_LINES.ritual).flat()];
+  for (const line of all) assert.ok(!/\b(late|missed|miss|broke|ended|lost|where were)\b/i.test(line), line);
 });

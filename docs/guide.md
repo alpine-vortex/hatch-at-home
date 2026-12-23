@@ -858,6 +858,21 @@ erase everyone's, an admin can stop Home Assistant and delete
 `.storage/virtual_pet.people` (and any `virtual_pet.people.damaged.*` or
 `virtual_pet.people.corrupt.*` copies, which hold everyone's records and memory too).
 
+**What the pets notice you doing.** Each pet keeps, with your bond, a short list of
+things you did with it, to say one back to you later that day or on a following day,
+on your own screen: you cured it ("you made me better yesterday ♥"), your care granted
+its wish, a new best of yours at a game, a first game of a kind, a round number of
+games together, a tidy board, the shell you picked. It also counts days in a row for
+three things (tucking it in, a meal from you, the day's board) and says so at three and
+at seven ("three nights you've tucked me in ♥"); a run that ends says nothing. And it
+keeps the part of the day (morning, afternoon, evening or night) of your first look on
+each of your last 14 days with one, to say "my morning person ♥" now and then, or
+"you're early today ♪". Never a line about a late look or a missed day. All of it is
+kinds and dates, no words of yours; it is in that pet's save (so in backups), never on a
+sensor, a notification or Assist, and "forget my data" erases it on every pet that is
+loaded. On someone else's own screen, a pet may say by first name that you gave it its
+medicine or looked after it, as the status page's care log already shows.
+
 **Memory (on unless you turn it off).** With memory on, the pets keep a few
 things you told them for longer than a day, so they can bring them up later: the
 picks you made (tonight's dream, a game, a rain-or-sun guess, a great day) and which

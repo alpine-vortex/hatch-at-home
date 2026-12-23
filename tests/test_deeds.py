@@ -131,7 +131,7 @@ def test_a_said_deed_is_kept_a_month() -> None:
 
 def test_a_damaged_deed_is_dropped_alone_and_a_later_kind_is_kept_unsaid() -> None:
     good = {"day": DAY, "at": 1.0, "kind": "cured", "said": NEXT}
-    later = {"day": DAY, "at": 2.0, "kind": "ritual", "what": "crate-push"}
+    later = {"day": DAY, "at": 2.0, "kind": "someday", "what": "crate-push"}
     loaded = model._bond(
         {
             "points": 3,
@@ -277,6 +277,7 @@ async def test_a_new_best_is_a_deed_and_forget_my_data_clears_them(
         "deed",
         "memory_default",
         "sleep_wish",
+        "ritual",
     ]
     await coordinator.async_forget_games(me.id)
     assert "deeds" not in bond and bond["games"] == {"left_right": 5}
@@ -435,3 +436,207 @@ async def test_the_shell_you_picked_on_the_card_is_yours_and_a_service_call_is_n
     # Still on no sensor: who picked it is theirs alone.
     states = json.dumps([s.attributes for s in hass.states.async_all()], default=str)
     assert "chose" not in states and "deeds" not in states
+
+
+# --- D5: rituals ----------------------------------------------------------------
+# Runs (days in a row) and the part of the day a person usually looks in.
+
+
+def days(start: str, n: int) -> list[str]:
+    first = dt_util.parse_date(start)
+    assert first is not None
+    return [(first + timedelta(days=i)).isoformat() for i in range(n)]
+
+
+def test_a_run_counts_days_in_a_row_and_starts_over_after_a_gap() -> None:
+    pet = model.PetState.new("Pip", 0.0)
+    d = days("2026-12-01", 9)
+    assert model.run_step(pet, "u1", "tuck", d[0]) == 1
+    assert model.run_step(pet, "u1", "tuck", d[0]) is None  # the same day: once
+    assert model.run_step(pet, "u1", "tuck", d[1]) == 2
+    assert model.run_step(pet, "u1", "tuck", d[2]) == 3
+    assert model.run_step(pet, "u1", "meal", d[2]) == 1  # each thing its own run
+    assert model.run_step(pet, "u2", "tuck", d[2]) == 1  # each person their own
+    assert model.run_step(pet, "u1", "tuck", d[4]) == 1  # a day missed: over, quietly
+    assert model.bond_of(pet, "u1")["runs"]["tuck"] == {"n": 1, "day": d[4]}
+
+
+def test_the_parts_of_the_day() -> None:
+    parts = {h: model.day_part(h) for h in range(24)}
+    assert [h for h, p in parts.items() if p == "morning"] == list(range(5, 12))
+    assert [h for h, p in parts.items() if p == "afternoon"] == list(range(12, 17))
+    assert [h for h, p in parts.items() if p == "evening"] == list(range(17, 22))
+    assert [h for h, p in parts.items() if p == "night"] == [0, 1, 2, 3, 4, 22, 23]
+
+
+def looked(pet: model.PetState, user: str, start: str, hours: list[int]) -> list[Any]:
+    """One first look a day from `start`, at these hours: what each could say."""
+    return [
+        model.look_ritual(pet, user, day, hour)
+        for day, hour in zip(days(start, len(hours)), hours, strict=True)
+    ]
+
+
+def test_a_usual_part_needs_two_weeks_of_looks_mostly_in_one_part() -> None:
+    assert model.usual_part([["2026-12-01", "morning"]] * 13) is None
+    mostly = [["2026-12-01", "morning"]] * 10 + [["2026-12-01", "evening"]] * 4
+    assert model.usual_part(mostly) == "morning"
+    mixed = [["2026-12-01", "morning"]] * 9 + [["2026-12-01", "evening"]] * 5
+    assert model.usual_part(mixed) is None
+
+
+def test_my_morning_person_is_said_in_their_part_and_then_not_for_four_weeks() -> None:
+    pet = model.PetState.new("Pip", 0.0)
+    bond = model.bond_of(pet, "u1")
+    # Fourteen mornings: nothing to say while the pet is still learning it.
+    assert looked(pet, "u1", "2026-11-01", [8] * 14) == [None] * 14
+    said = {"ritual": "part", "part": "morning"}
+    assert model.look_ritual(pet, "u1", "2026-11-15", 9) == said
+    assert model.look_ritual(pet, "u1", "2026-11-15", 10) is None  # a day's first look
+    # Not said (no room, an older card): it comes again at the next such look.
+    assert model.look_ritual(pet, "u1", "2026-11-16", 9) == said
+    model.ritual_said(bond, "part", "2026-11-16")
+    assert looked(pet, "u1", "2026-11-17", [9] * 27) == [None] * 27
+    assert model.look_ritual(pet, "u1", "2026-12-14", 9) == said
+    assert len(bond["looks"]) == R.RITUAL_LOOK_DAYS  # only the last two weeks of looks
+
+
+def test_an_early_look_is_noticed_and_a_late_or_missing_one_never() -> None:
+    pet = model.PetState.new("Pip", 0.0)
+    bond = model.bond_of(pet, "u1")
+    assert looked(pet, "u1", "2026-11-01", [19] * 14) == [None] * 14  # evenings
+    early = {"ritual": "early"}
+    assert model.look_ritual(pet, "u1", "2026-11-15", 8) == early
+    model.ritual_said(bond, "early", "2026-11-15")
+    assert model.look_ritual(pet, "u1", "2026-11-16", 13) is None  # within the week
+    assert model.look_ritual(pet, "u1", "2026-11-22", 13) == early
+    # A look in the night is not "early", and a late one says nothing.
+    assert model.look_ritual(pet, "u1", "2026-11-23", 3) is None
+    assert model.look_ritual(pet, "u1", "2026-11-24", 23) is None
+    late = model.PetState.new("Pip", 0.0)
+    assert looked(late, "u1", "2026-11-01", [8] * 14 + [20]) == [None] * 15
+    # Days with no look at all are not counted against anyone: the list is of looks.
+    model.bond_of(late, "u1")["part_said"] = "2026-11-01"
+    assert model.look_ritual(late, "u1", "2026-12-20", 8) == {
+        "ritual": "part",
+        "part": "morning",
+    }
+
+
+def test_rituals_load_only_in_their_shape() -> None:
+    loaded = model._bond(
+        {
+            "points": 1,
+            "runs": {
+                "tuck": {"n": 3, "day": DAY, "extra": 1},
+                "meal": {"n": 0, "day": DAY},
+                "board": {"n": 2, "day": "yesterday"},
+                "nap": {"n": 2, "day": DAY},
+                "x": "y",
+            },
+            "looks": [[DAY, "morning"], [DAY, "brunch"], ["soon", "evening"], "x"]
+            + [[NEXT, "evening"]] * 20,
+            "part_said": "last week",
+            "early_said": DAY,
+        }
+    )
+    assert loaded["runs"] == {"tuck": {"n": 3, "day": DAY}}
+    assert loaded["looks"] == [[NEXT, "evening"]] * R.RITUAL_LOOK_DAYS
+    assert "part_said" not in loaded and loaded["early_said"] == DAY
+    assert model._bond({"points": 1, "looks": "often", "runs": 3}) == {
+        "points": 1,
+        "looks": [],
+        "runs": {},
+    }
+
+
+async def test_three_days_of_meals_from_one_person_get_a_line(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to("2026-12-21 08:00:00+00:00")
+    me = await hass.auth.async_create_user("Me", group_ids=["system-admin"])
+    hass_storage[STORE_KEY] = hatched_pet(dt_util.utcnow().timestamp(), hunger=30.0)
+    await setup(hass)
+    coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+
+    async def feed(user: str | None) -> None:
+        coordinator.state.hunger = 30.0
+        await hass.services.async_call(
+            "button",
+            "press",
+            {"entity_id": "button.pip_feed"},
+            blocking=True,
+            context=Context(user_id=user) if user else None,
+        )
+
+    await feed(None)  # an automation's meal is nobody's run
+    assert all("runs" not in bond for bond in coordinator.state.bonds.values())
+    await feed(me.id)
+    await feed(me.id)  # a second meal the same day: still one day
+    assert coordinator.state.bonds[me.id]["runs"]["meal"] == {
+        "n": 1,
+        "day": "2026-12-21",
+    }
+    freezer.move_to("2026-12-22 08:00:00+00:00")
+    await feed(me.id)
+    assert "deeds" not in coordinator.state.bonds[me.id]
+    freezer.move_to("2026-12-23 08:00:00+00:00")
+    await feed(me.id)
+    deeds = coordinator.state.bonds[me.id]["deeds"]
+    assert [(d["kind"], d["what"]) for d in deeds] == [("ritual", "meal3")]
+    # Said later, as any deed: not at once, then that evening.
+    assert await look(hass, me.id, knows=["deed"]) == []
+    freezer.move_to("2026-12-23 12:00:00+00:00")
+    assert await look(hass, me.id, knows=["deed"]) == [
+        {"kind": "deed", "deed": "ritual", "when": "today", "what": "meal3"}
+    ]
+    # Day four and five say nothing; a week does, once the gap between lines allows.
+    assert R.RITUAL_RUNS == (3, 7) and R.DEED_GAP_DAYS["ritual"] == 14
+    await coordinator.async_forget_games(me.id)
+    bond = coordinator.state.bonds[me.id]
+    assert not {"deeds", "runs", "looks", "part_said", "early_said"} & set(bond)
+
+
+async def test_the_usual_part_of_the_day_is_said_at_the_look_to_a_card_that_knows_it(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to("2026-12-23 09:00:00+00:00")
+    me = await hass.auth.async_create_user("Me", group_ids=["system-admin"])
+    hass_storage[STORE_KEY] = hatched_pet(dt_util.utcnow().timestamp())
+    await setup(hass)
+    coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+    bond = model.bond_of(coordinator.state, me.id)
+    bond["looks"] = [[d, "morning"] for d in days("2026-12-09", 14)]
+
+    async def notes(*knows: str) -> list[dict[str, Any]]:
+        coordinator._visits.clear()
+        data: dict[str, Any] = {"entity_id": "sensor.pip_mood"}
+        if knows:
+            data["knows"] = list(knows)
+        reply = await hass.services.async_call(
+            DOMAIN,
+            "visit",
+            data,
+            blocking=True,
+            return_response=True,
+            context=Context(user_id=me.id),
+        )
+        return [n for n in reply["notes"] if n["kind"] == "ritual"]
+
+    # An older card: the look is kept, nothing is said or marked said.
+    assert await notes() == []
+    assert bond["looks"][-1] == ["2026-12-23", "morning"]
+    assert "part_said" not in bond
+    freezer.move_to("2026-12-24 09:00:00+00:00")
+    assert await notes("ritual") == [
+        {"kind": "ritual", "ritual": "part", "part": "morning"}
+    ]
+    assert bond["part_said"] == "2026-12-24"
+    assert await notes("ritual") == []
+    # Never on a sensor.
+    states = json.dumps([s.as_dict() for s in hass.states.async_all()], default=str)
+    assert "ritual" not in states and "part_said" not in states

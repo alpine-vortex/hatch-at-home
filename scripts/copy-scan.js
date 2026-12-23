@@ -40,6 +40,7 @@ const COPY_TABLES = {
   MEAL_LINES: {},
   CRUMB_LINE: { fill: "visitor" },
   NAMED_CARE: { fill: "name" }, // deeds D4: someone else's care, by name
+  RITUAL_LINES: {}, // deeds D5: the usual part of the day, an early look
   TOGETHER_RECALL: {}, // deeds D0: the keepsake from the last species play
   DEED_LINES: {}, // deeds D1: what one person did, said back to them later
   MEMORY_DEFAULT_LINE: {}, // deeds M1: memory came on by default

@@ -890,6 +890,13 @@ const PRESETS = {
       out.push({ name: `deeds/${name}`, group: "deeds", label, species: "fox", stage: "adult", world: "woodland", width: 330,
         visitNote: { kind: "memory_default" }, ...extra });
     }
+    // Rituals (the plan's D5): a run's line and the two about a usual part of the day.
+    shot("ritual-tuck3", "three nights tucked in", { deed: "ritual", what: "tuck3" });
+    shot("ritual-meal7-300-bigtext", "a week of meals: 300, big text", { deed: "ritual", what: "meal7", when: "today" }, { width: 300, bigText: true });
+    for (const [name, note] of [["ritual-part", { kind: "ritual", ritual: "part", part: "afternoon" }], ["ritual-early", { kind: "ritual", ritual: "early" }]]) {
+      out.push({ name: `deeds/${name}`, group: "deeds", label: name, species: "fox", stage: "adult", world: "woodland", width: 300,
+        bigText: true, visitNote: note });
+    }
     // A tagged day's own words, a week and a year later (the plan's M4), at the typed cap.
     for (const [door, text, extra] of [["door1", "your piano recital", {}], ["door3", "your piano recital", {}],
       ["door1", "Wwwwwwwwwwwwwwwwwwww", { width: 300, bigText: true }]]) {

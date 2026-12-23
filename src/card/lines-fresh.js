@@ -186,6 +186,18 @@ const MEAL_LINES = {
 };
 // F-b: now and then, on a day a visitor came by here.
 const CRUMB_LINE = (v) => `saving a crumb for the ${v} ♪`;
+// Rituals (the plan's D5), about this look: the part of the day this person usually looks in
+// (`part`, said in that part, at most every four weeks), and a look well before it (`early`).
+// Nothing for a late look or a missed day. The server decides; these are its note's lines.
+const RITUAL_LINES = {
+  part: {
+    morning: ["my morning person ♥", "mornings are ours, aren't they ♥"],
+    afternoon: ["my afternoon person ♥", "afternoons are ours, aren't they ♥"],
+    evening: ["my evening person ♥", "evenings are ours, aren't they ♥"],
+    night: ["my night owl ♥", "nights are ours, aren't they ♥"],
+  },
+  early: ["you're early today ♪", "oh! an early hello today ♪"],
+};
 // Deeds D4: another person's care since this screen last looked, said by name in the away
 // note's place. Never on a shared screen (no names there) and never to the one who did it
 // (their own deed line says it). The name is the last-care sensor's `by`, which the status page
@@ -224,6 +236,17 @@ const DEED_LINES = {
     g50: ["fifty games together! I love them ♥"],
     g100: ["a hundred games together!! ♥"],
     generic: ["so many games together ♥"],
+  },
+  // Rituals (the plan's D5): days in a row this person did one thing, at three and at seven.
+  // Only ever a run that is going; one that ended has no line.
+  ritual: {
+    tuck3: ["three nights you've tucked me in ♥", "tucked in by you, three nights now ♥"],
+    tuck7: ["a whole week of you tucking me in ♥"],
+    meal3: ["three days in a row you've fed me ♪", "you've fed me three days running ♥"],
+    meal7: ["you've fed me every day this week ♥"],
+    board3: ["three days of boards with you ♪", "our third board day in a row ♪"],
+    board7: ["a whole week of boards with you ♪"],
+    generic: ["I love our little habits ♥"],
   },
   chose: {
     shell: ["I love the shell you picked ♥", "this shell! you picked well ♥"],

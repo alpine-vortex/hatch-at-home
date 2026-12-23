@@ -1,7 +1,7 @@
 # The pet recognises what you did, 2026-12-23 (plan)
 
 Status (2026-12-23): the owner answered the three questions the same day, yes to each
-("Owner answers"). Built on this branch: D0, D1, D2, the first half of D3, M2, M1, M3, D4 and M4 ("Build log"). Lines not yet built are
+("Owner answers"). Built on this branch: D0, D1, D2, the first half of D3, D4, D5 and M1 to M5 ("Build log"). Left, in TODO.md: the rest of D3, two names in D4, and a card-check section. Lines not yet built are
 drafts.
 
 ## Why
@@ -436,3 +436,28 @@ cannot pin an invitation.
   `_mine`, the visit reply, the channel snapshot) look for them. New tests: kept only
   with a tag from their own screen; not with memory off or the option off; the page and
   the forget; the two doors.
+
+### D5 (2026-12-23)
+
+- **Runs.** `bond["runs"][kind] = {n, day}` for `tuck`, `meal` and `board`
+  (`model.run_step`, coordinator `_run`): a tuck by a person in the evening, a meal a person
+  fed, a settled Hop or Crate board. One step a day; a missed day starts the run over with
+  no line. At 3 and 7 (`RITUAL_RUNS`) it writes a deed, kind `ritual`, `what` such as
+  `tuck3`, so the line comes through the deeds route: later that day or on a following
+  day, one a look, only to that person. The same run line at most every 14 days.
+- **Part of the day.** `bond["looks"]`: the part of the day of the first counted look on
+  each of the last 14 days with one (`model.look_ritual`, called in the visit). With 10
+  of 14 in one part, a look in that part may say "my morning person ♥" (at most every 28
+  days) and a look in an earlier part "you're early today ♪" (at most every 7; never for
+  a look in the night). These are about the look itself, so they are a visit note
+  (`ritual`, gated by `knows`), not a deed; one the card cannot say is not marked said.
+- Positive only, as the owner chose: no line, counter or note exists for a late look, a
+  missed day or a run that ended. `tests/js/deed_lines.test.js` holds that for the copy.
+- Kept in the pet's save with the bond (redacted from diagnostics with `bonds`), never on
+  a sensor; "forget my data" erases `runs`, `looks` and the two said-days with the deeds.
+- M5 (counts as words) needed no code of its own: the lines here and D3's milestones
+  ("our tenth game", "three nights") are the counts, written as words in scanned tables.
+  The "never count" rule still binds the memory doors, and no door line wants a count.
+- HANDOFF.md's "Not chosen" list now names rituals as chosen. Guide: a new paragraph,
+  "What the pets notice you doing", covers deeds and rituals.
+- Tests: `tests/test_deeds.py`, "D5: rituals"; `tests/js/deed_lines.test.js`.

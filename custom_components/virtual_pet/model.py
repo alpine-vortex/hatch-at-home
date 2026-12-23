@@ -323,7 +323,12 @@ def _iso_day(v: Any) -> bool:
 # Deeds (docs/plan-2026-12-23-deeds-and-memory.md): the things one person did that
 # the pet says back to them later, rarest first (the order they are said in). A
 # kind this version doesn't know is kept and never said (a later version's).
-DEED_KINDS = ("first", "milestone", "cured", "wish", "best", "chose", "tidy")
+DEED_KINDS = ("first", "milestone", "cured", "wish", "best", "ritual", "chose", "tidy")
+# Rituals (the plan's D5): the things a run is counted for, and the parts of the day a
+# look falls in, each from its first hour (the night runs past midnight to 05:00).
+RUN_KINDS = ("tuck", "meal", "board")
+DAY_PARTS = ("morning", "afternoon", "evening", "night")
+_PART_FROM = ((5, "morning"), (12, "afternoon"), (17, "evening"), (22, "night"))
 _DEED_WORD = re.compile(r"[a-z0-9_-]{1,32}")
 
 
@@ -401,6 +406,32 @@ def _bond(bond: dict[str, Any]) -> dict[str, Any]:
             out[key] = _int_map(out[key])
     if "deeds" in out:
         out["deeds"] = _deeds(out["deeds"])
+    # Rituals (the plan's D5): runs, the last days' looks, and when the two lines
+    # about a usual part of the day were last said. A damaged one is dropped alone.
+    if "runs" in out:
+        out["runs"] = {
+            k: {"n": r["n"], "day": r["day"]}
+            for k, r in _mapping(out["runs"]).items()
+            if k in RUN_KINDS
+            and isinstance(r, dict)
+            and isinstance(r.get("n"), int)
+            and not isinstance(r["n"], bool)
+            and 0 < r["n"] < 100000
+            and _iso_day(r.get("day"))
+        }
+    if "looks" in out:
+        looks = out["looks"] if isinstance(out["looks"], list) else []
+        out["looks"] = [
+            [x[0], x[1]]
+            for x in looks
+            if isinstance(x, list)
+            and len(x) == 2
+            and _iso_day(x[0])
+            and x[1] in DAY_PARTS
+        ][-R.RITUAL_LOOK_DAYS :]
+    for key in ("part_said", "early_said"):
+        if key in out and not _iso_day(out[key]):
+            del out[key]
     if "noted" in out:  # read only by != comparisons; "tucked" is a float
         out["noted"] = {
             k: x
@@ -4790,6 +4821,84 @@ def add_deed(
         deeds.append(deed)
     bond["deeds"] = deeds[-R.DEEDS_CAP :]
     return added
+
+
+def run_step(state: PetState, user: str, kind: str, today: str) -> int | None:
+    """One more day of a run (the plan's D5): this person did the thing today. The
+    run's length when today is new to it (1 after a gap: a run that ended starts
+    over, quietly), None when today was already counted."""
+    runs = bond_of(state, user).setdefault("runs", {})
+    run = runs.get(kind) or {}
+    if run.get("day") == today:
+        return None
+    yesterday = (date.fromisoformat(today) - timedelta(days=1)).isoformat()
+    n = run.get("n", 0) + 1 if run.get("day") == yesterday else 1
+    runs[kind] = {"n": n, "day": today}
+    return n
+
+
+def day_part(hour: int) -> str:
+    """The part of the day an hour falls in (DAY_PARTS)."""
+    part = "night"
+    for start, name in _PART_FROM:
+        if hour >= start:
+            part = name
+    return part
+
+
+def usual_part(looks: list[list[str]]) -> str | None:
+    """The part of the day most of this person's looks fall in, or None: only
+    with RITUAL_LOOK_DAYS days of looks, RITUAL_PART_SHARE of them in one part."""
+    if len(looks) < R.RITUAL_LOOK_DAYS:
+        return None
+    parts = [part for _, part in looks[-R.RITUAL_LOOK_DAYS :]]
+    for part in DAY_PARTS:
+        if parts.count(part) >= R.RITUAL_PART_SHARE:
+            return part
+    return None
+
+
+def look_ritual(
+    state: PetState, user: str, today: str, hour: int
+) -> dict[str, Any] | None:
+    """A person's first counted look of the day, kept as its part of the day (the
+    last RITUAL_LOOK_DAYS days with one), and what the pet may say about it: a
+    look in their usual part ({"ritual": "part", "part": ...}, at most every
+    RITUAL_PART_EVERY_DAYS) or one in an earlier part of the day ({"ritual":
+    "early"}, at most every RITUAL_EARLY_EVERY_DAYS; never for a look in the
+    night). Nothing for a late look or a missing one. `ritual_said` marks it."""
+    bond = bond_of(state, user)
+    looks = bond.setdefault("looks", [])
+    if looks and looks[-1][0] == today:
+        return None
+    usual = usual_part(looks)
+    part = day_part(hour)
+    looks.append([today, part])
+    del looks[: -R.RITUAL_LOOK_DAYS]
+    if usual is None:
+        return None
+
+    def due(key: str, every: int) -> bool:
+        last = bond.get(key)
+        day = date.fromisoformat(today)
+        return not last or (day - date.fromisoformat(last)).days >= every
+
+    if part == usual:
+        if due("part_said", R.RITUAL_PART_EVERY_DAYS):
+            return {"ritual": "part", "part": part}
+    elif (
+        part != "night"
+        and usual != "night"
+        and DAY_PARTS.index(part) < DAY_PARTS.index(usual)
+        and due("early_said", R.RITUAL_EARLY_EVERY_DAYS)
+    ):
+        return {"ritual": "early"}
+    return None
+
+
+def ritual_said(bond: dict[str, Any], ritual: str, today: str) -> None:
+    """The line about a usual part of the day was said today."""
+    bond["early_said" if ritual == "early" else "part_said"] = today
 
 
 def deed_due(

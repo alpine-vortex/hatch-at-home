@@ -366,15 +366,24 @@ function deedLine(n, device) {
   if (entry && !Array.isArray(entry)) entry = entry[{ today: "t", yesterday: "y" }[n.when] || "o"];
   return Array.isArray(entry) && entry.length ? turnPick(entry, `${device}|deed|${n.deed}|${n.what || ""}`) : null;
 }
+// The line for a ritual note about this look: {ritual: "part", part} or {ritual: "early"}. A
+// ritual or a part this card has no line for says nothing.
+function ritualLine(n, device) {
+  const list = n.ritual === "early" ? RITUAL_LINES.early
+    : n.ritual === "part" && Object.hasOwn(RITUAL_LINES.part, n.part || "") ? RITUAL_LINES.part[n.part] : null;
+  return list ? turnPick(list, `${device}|ritual|${n.ritual}`) : null;
+}
 // Deeds D4 (NAMED_CARE): the care rows that count, and how many by one person make "cared".
 const NAMED_CARE_ACTIONS = new Set(["feed", "snack", "play", "game", "clean", "medicine"]);
 const NAMED_CARE_ROWS = 3;
 // The note kinds this card names to the server's visit (`knows`): the server makes them only
 // for a card that says so. Each has a line in NOTES; the server lists the same in `visit_knows`.
-const VISIT_KNOWS = ["deed", "memory_default", "sleep_wish"];
+const VISIT_KNOWS = ["deed", "memory_default", "sleep_wish", "ritual"];
 const NOTES = {
   deed: (n, device) => deedLine(n, device),
   memory_default: () => MEMORY_DEFAULT_LINE,
+  // Their usual part of the day, or a look well before it (the plan's D5).
+  ritual: (n, device) => ritualLine(n, device),
   // This morning's "did you sleep well?" answer, back that evening (deeds plan M3).
   sleep_wish: (n) => (Object.hasOwn(SLEEP_WISH, n.slept) ? pick(SLEEP_WISH[n.slept]) : null),
   pet_birthday: (n) => (n.years ? `it's my birthday!! I'm ${n.years} today! ♥` : `I'm ${months(n.months)} old today! ♥`),
