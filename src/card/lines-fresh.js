@@ -186,6 +186,9 @@ const MEAL_LINES = {
 };
 // F-b: now and then, on a day a visitor came by here.
 const CRUMB_LINE = (v) => `saving a crumb for the ${v} ♪`;
+// Deeds D0: beside a species-play invitation, when its keepsake is from the last finished play.
+// Every species says these, so no body words (AGENTS.md, "Voice and wording").
+const TOGETHER_RECALL = ["I kept this from last time ♪", "look, from the last time we played ♥", "I saved this from our last play ♪"];
 // M-a: the day after a cure, at the first look. Never says "sick".
 const CURED_LINES = ["feeling much better today ♪", "I feel all better today ♥"];
 // G-a (E5): the game of the day, said once a day as the picker opens; a pet with no

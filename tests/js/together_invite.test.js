@@ -100,3 +100,52 @@ test("an opening schedules one timer on the ledger, a card without the activity 
   none.card._togetherOpening(none.s, "meal");
   assert.strictEqual(none.calls.later.length, 0);
 });
+
+// Deeds D0 (docs/plan-2026-12-23-deeds-and-memory.md): an invitation that shows the keepsake of
+// the last finished play tells the card, and the pet says it kept it.
+function visitHarness({ outcome, corner = true, invitation = true }) {
+  const source = fs.readFileSync(path.join(ROOT, "src/card/together-controller.js"), "utf8");
+  const visit = source.match(/    function visit\(newDay = false\) \{[\s\S]*?\n    \}\n    function extra\(/)[0]
+    .replace(/\n    function extra\($/, "");
+  const log = [];
+  const box = {
+    ready: () => true, s: { statusOpen: false }, state: { view: { outcome, preference: null } },
+    clear: () => {}, E: { route: (v) => (v == null ? null : v), invitations: () => () => null },
+    invite: () => (invitation ? { suggestion: null, spend: () => log.push("spend") } : null),
+    storage: null, ref: "pet-1", options: { date: () => "2026-12-23", recall: () => log.push("recall") },
+    keepsake: () => {}, message: () => {}, visitLine: () => "Kept for next time.", show: () => {},
+    wild: true, bird: false, kit: { invite: "", gift: "g", alternate: "a" }, prop: (x) => x, mushroom: "m",
+    offer: () => ({ isConnected: corner, setAttribute: () => {} }), card: {}, join: () => {}, title: "Play",
+    R: { routes: { fox: ["Dart", "Turn"] } }, id: "fox",
+  };
+  vm.runInNewContext(`${visit}this.visit = visit;`, box);
+  return { result: box.visit(), log };
+}
+
+test("the card hears of a keepsake only once its invitation is on the screen", () => {
+  assert.deepStrictEqual(visitHarness({ outcome: 1 }).log, ["spend", "recall"]);
+  assert.deepStrictEqual(visitHarness({ outcome: null }).log, ["spend"], "a first invitation has nothing to recall");
+  const crowded = visitHarness({ outcome: 1, corner: false });
+  assert.deepStrictEqual(crowded.log, [], "no free corner: nothing spent, nothing said");
+  assert.strictEqual(crowded.result, undefined);
+  const spent = visitHarness({ outcome: 1, invitation: false });
+  assert.deepStrictEqual(spent.log, [], "today's invitation already used");
+  assert.strictEqual(spent.result, "spent");
+});
+
+test("the pet says it kept the keepsake once a day, as flavour", () => {
+  const said = [];
+  const days = new Set();
+  const recall = { FLAVOUR: 1, TOGETHER_RECALL: ["a ♪", "b ♪"], turnPick: (list) => list[0],
+    oncePerDay: (name) => !days.has(name) && !!days.add(name), document: { hidden: false }, calm: () => false };
+  vm.runInNewContext(`class HatchPetCardWorldPuzzles {}\n${fs.readFileSync(path.join(ROOT, "src/card/card-together.js"), "utf8")}\nthis.T = HatchPetCardTogether;`, recall);
+  const card = new recall.T();
+  card._line = (s, cls, text, ms) => said.push([cls, text, ms]);
+  const s = { together: { ref: "pet-1" } };
+  card._togetherRecall(s);
+  card._togetherRecall(s);
+  assert.deepStrictEqual(said, [[1, "a ♪", 3500]]);
+  card._togetherRecall({ together: null });
+  assert.strictEqual(said.length, 1, "no play on this slide: nothing said");
+  assert.deepStrictEqual([...days], ["together-recall-pet-1"]);
+});

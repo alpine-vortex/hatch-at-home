@@ -39,6 +39,7 @@ const COPY_TABLES = {
   FIRST_NIGHT: {},
   MEAL_LINES: {},
   CRUMB_LINE: { fill: "visitor" },
+  TOGETHER_RECALL: {}, // deeds D0: the keepsake from the last species play
   CURED_LINES: {},
   GAME_PICK_LINES: {},
   LUCKY_LINE: {},

@@ -19,7 +19,7 @@ class HatchPetCardTogether extends HatchPetCardWorldPuzzles {
       return formatter.format(serverNow());
     };
     const play = TogetherScenes.create(this,s,s.speciesId,{
-      date,start:s.buttons.play,message:()=>{},
+      date,start:s.buttons.play,message:()=>{},recall:()=>this._togetherRecall(s),
       send:async payload=>{
         try { return await this._hass.callWS({type:"virtual_pet/together",...payload}); }
         catch (error) {
@@ -124,6 +124,16 @@ class HatchPetCardTogether extends HatchPetCardWorldPuzzles {
     // has passed (a crowded screen clears), never from the tick.
     else play.retryAt=Date.now()+60000;
     return shown===true;
+  }
+
+  // Deeds D0 (docs/plan-2026-12-23-deeds-and-memory.md): today's invitation shows the keepsake
+  // of the last finished play, and the pet says it kept it. Once a day per pet on this browser,
+  // as flavour: a busy bubble drops it, and the keepsake is on the screen either way. The board's
+  // own captions stay unshown (`message` above).
+  _togetherRecall(s) {
+    const ref = s.together?.ref;
+    if (!ref || !oncePerDay(`together-recall-${ref}`)) return;
+    this._line(s, FLAVOUR, turnPick(TOGETHER_RECALL, `${ref}|together-recall`), 3500);
   }
 
   // A pat, a meal or a slot's opening has just finished: the pet is calm and the

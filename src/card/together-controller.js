@@ -348,6 +348,9 @@ const TogetherScenes = (() => {
         return;
       }
       invitation.spend();
+      // Deeds D0 (plan-2026-12-23): the keepsake beside this invitation is from the last
+      // finished play. The offer is on the screen, so the card may say so.
+      if (last != null) options.recall?.();
       b.setAttribute("aria-label", title);
       b.setAttribute("aria-description", R.routes[id][item] + " offered. Both choices available.");
       return true;
