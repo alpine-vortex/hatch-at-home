@@ -463,6 +463,7 @@ const MEMORY_TAG_CHIPS = {
     work_thing: "work thing", something_else: "something else",
   },
   none: "no tag",
+  change: "Change the tag", // the picked tag's button over the field: its spoken label (U12)
 };
 // Doors 1 (a week after a tagged big day), 3 (a year after), 10 (the eve of a weekday
 // pattern) and 11 (the 12-month friendship day), by tag. They never say the day happened

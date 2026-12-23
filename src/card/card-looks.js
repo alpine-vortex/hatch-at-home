@@ -597,29 +597,6 @@ class HatchPetCardLooks extends HatchPetCardTick {
       return;
     }
     s.screen.querySelector(".askday")?.remove();
-    const box = document.createElement("div");
-    box.className = "askday asktext";
-    box.setAttribute("role", "group");
-    box.setAttribute("aria-label", BIG_DAY.what);
-    const input = document.createElement("input");
-    input.type = "text";
-    input.maxLength = FOLLOW_TEXT_MAX;
-    input.autocomplete = "off";
-    input.setAttribute("enterkeyhint", "done");
-    input.setAttribute("aria-label", BIG_DAY.what);
-    const ok = document.createElement("button");
-    ok.textContent = "ok";
-    const skip = document.createElement("button");
-    skip.textContent = "skip";
-    // Nothing typed here reaches the screen behind, or HA's own shortcuts (e, c, a, m).
-    for (const type of ["click", "change", "pointerdown", "pointerup", "keydown", "keyup", "keypress"]) {
-      box.addEventListener(type, (e) => e.stopPropagation());
-    }
-    ok.addEventListener("click", () => this._askTextEnd(s, cleanTyped(input.value), true));
-    skip.addEventListener("click", () => this._askTextEnd(s, null, true));
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") this._askTextEnd(s, cleanTyped(input.value), true);
-    });
     // Someone is using the box: its time starts again at each letter and each tag (UX audit 2026-12-23,
     // U7). It used to close 60 s after it opened, mid-word, and the words were dropped.
     step.keep = () => {
@@ -627,17 +604,58 @@ class HatchPetCardLooks extends HatchPetCardTick {
       step.until = Date.now() + ASK_MS + 1000;
       this._later(s, ASK_MS, () => this._askTextEnd(s), { key: "ask.text" }); // the same key: it replaces the last
     };
-    input.addEventListener("input", step.keep);
-    const tags = this._tagChips(s, step);
-    if (tags) box.append(...tags);
-    box.append(input, ok, skip);
-    s.screen.append(box);
-    this._askPlace(s, box);
-    // Where the chips' prompt would cover the pet's "what is it?" (300 px, the porthole; at
-    // 330 it only grazes the bubble's edge), it goes (FM s2784 Q3); the chip row's own
-    // label still says it to a screen reader.
-    if (tags && covers(tags[0], s.bubble)) {
-      tags[0].hidden = true;
+    const box = document.createElement("div");
+    box.setAttribute("role", "group");
+    // Nothing typed here reaches the screen behind, or HA's own shortcuts (e, c, a, m).
+    for (const type of ["click", "change", "pointerdown", "pointerup", "keydown", "keyup", "keypress"]) {
+      box.addEventListener(type, (e) => e.stopPropagation());
+    }
+    // Memory's tags come first, with the screen to themselves, then the field (UX audit 2026-12-23,
+    // U12, the owner's pick: nine chips beside the field were 26 px high with 11 px words). `phase`
+    // is "text" once a tag, or "no tag", has been tapped; with no chips to show it is the field at once.
+    const tags = step.phase === "text" ? null : this._tagChips(s, step);
+    if (tags) {
+      step.viaTags = true;
+      box.className = "askday asktext tagpick";
+      box.setAttribute("aria-label", MEMORY_TAG_CHIPS.q);
+      box.append(...tags);
+      s.screen.append(box);
+      this._askPlace(s, box);
+      // Where the chips' prompt would cover the pet's "what is it?", or squeeze the chips (300 and
+      // 330 px), it goes (FM s2784 Q3); the chip row's own label still says it to a screen reader.
+      if (box.classList.contains("tight") || covers(tags[0], s.bubble)) {
+        tags[0].hidden = true;
+        this._askPlace(s, box);
+      }
+      // Still squeezed (330 px): a pixel off each chip and gap lets three rows of 43 in, before
+      // _askPlace's own tight fit, which is the 300 px screen's.
+      if (box.classList.contains("tight")) {
+        box.classList.add("snug");
+        this._askPlace(s, box);
+      }
+    } else {
+      box.className = "askday asktext";
+      box.setAttribute("aria-label", BIG_DAY.what);
+      const input = document.createElement("input");
+      input.type = "text";
+      input.maxLength = FOLLOW_TEXT_MAX;
+      input.autocomplete = "off";
+      input.value = step.typed || ""; // what was typed before a look back at the tags
+      input.setAttribute("enterkeyhint", "done");
+      input.setAttribute("aria-label", BIG_DAY.what);
+      const ok = document.createElement("button");
+      ok.textContent = "ok";
+      const skip = document.createElement("button");
+      skip.textContent = "skip";
+      ok.addEventListener("click", () => this._askTextEnd(s, cleanTyped(input.value), true));
+      skip.addEventListener("click", () => this._askTextEnd(s, null, true));
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") this._askTextEnd(s, cleanTyped(input.value), true);
+      });
+      input.addEventListener("input", step.keep);
+      if (step.viaTags) box.append(this._tagBack(s, step, input));
+      box.append(input, ok, skip);
+      s.screen.append(box);
       this._askPlace(s, box);
     }
     step.box = box;
@@ -645,10 +663,32 @@ class HatchPetCardLooks extends HatchPetCardTick {
     this._later(s, ASK_MS, () => this._askTextEnd(s), { key: "ask.text" });
   }
 
-  // Memory's tag chips (plan M2, FM s2782 Q2), inside the text step's own box: the
-  // prompt, then "no tag" (picked) and the eight tags. A tap picks one into step.tag; the
-  // same chip again, or "no tag", clears it. Only while their memory is on, this pet allows
-  // it and the screen is their own; else null, and the box is as it ever was.
+  // The picked tag over the field, on a row of its own: a tap goes back to the tags to change it,
+  // and what was typed is kept (U12).
+  _tagBack(s, step, input) {
+    const label = step.tag ? MEMORY_TAG_CHIPS.labels[step.tag] : MEMORY_TAG_CHIPS.none;
+    const row = document.createElement("div");
+    row.className = "tagrow";
+    const back = document.createElement("button");
+    back.className = "tag tagback";
+    back.textContent = `‹ ${label}`;
+    back.setAttribute("aria-label", `${MEMORY_TAG_CHIPS.change}: ${label}`);
+    back.addEventListener("click", () => {
+      if (step.sent) return;
+      const keyed = this.shadowRoot?.activeElement === back;
+      step.typed = input.value;
+      step.phase = "tags";
+      this._askText(s, step);
+      if (keyed) step.box?.querySelector('button.tag[aria-pressed="true"]')?.focus({ preventScroll: true });
+    });
+    row.append(back);
+    return row;
+  }
+
+  // Memory's tag chips (plan M2, FM s2782 Q2), the text step's first screen (U12): the prompt, then
+  // "no tag" and the eight tags, the one picked so far pressed. A tap picks it into step.tag ("no
+  // tag": none) and goes on to the field. Only while their memory is on, this pet allows it and the
+  // screen is their own; else null, and the step is the field alone, as it ever was.
   _tagChips(s, step) {
     if (!this._mineSwitch(s, "memory_on", this._memoryOn) || !this._mineSwitch(s, "memory_allowed", s.memoryAllowed) ||
       sharedScreen()) return null;
@@ -665,21 +705,20 @@ class HatchPetCardLooks extends HatchPetCardTick {
       chip.dataset.tag = key;
       chip.textContent = label;
       chip.setAttribute("aria-label", label);
+      chip.setAttribute("aria-pressed", String(key === (step.tag || "")));
       return chip;
     });
-    const show = () => {
-      for (const chip of chips) chip.setAttribute("aria-pressed", String(chip.dataset.tag === (step.tag || "")));
-    };
     row.addEventListener("click", (e) => {
       const chip = e.target.closest("button.tag");
       if (!chip || step.sent) return;
-      step.tag = chip.dataset.tag && chip.dataset.tag !== step.tag ? chip.dataset.tag : null;
-      show();
-      step.keep?.(); // a tag picked is the box in use: its time starts again (U7)
+      const keyed = this.shadowRoot?.activeElement === chip;
+      step.tag = chip.dataset.tag || null;
+      step.phase = "text";
       this._tapped(chip, s, { perk: false });
+      this._askText(s, step); // the field, its time starting again (U7)
+      if (keyed) step.box?.querySelector("input")?.focus({ preventScroll: true }); // a keyboard's next move is to type
     });
     row.append(...chips);
-    show();
     return [prompt, row];
   }
 
