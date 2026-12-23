@@ -1,0 +1,223 @@
+# UX rough edges, 2026-12-23 (plan)
+
+Status (2026-12-23): written from [audit-2026-12-23-ux.md](audit-2026-12-23-ux.md). The U
+numbers are that audit's. Slice 1 is being built. Slice 6 waits for the owner's pick
+("Open question").
+
+## The bar
+
+A fix is done when the audit's test for that row passes (the eight tests under "What counts
+as a rough edge"), and:
+
+- It has a regression test that fails on the old code: a JS test on the `timer_trace.js`
+  sandbox or a pytest. A look gets a bench shot or a measured number as well.
+- New words follow AGENTS.md, "Voice and wording". A failure uses a stock line.
+- A card change is checked in Chromium and Firefox on the bench.
+- Each slice is one commit or a few, with its TODO.md line ticked in the same commit.
+
+## Order
+
+Six slices, by risk and by what gates them. Slices 1 to 4 and 6 are card only
+(`scripts/gate --auto` while building). Slice 5 is server code, so it needs every section.
+`scripts/ci-gate` runs once on the branch after the last slice, and again after any fix.
+
+| Slice | Rows | What |
+| --- | --- | --- |
+| 1 | U1, U6, U16, U17, U18, U23 | Card: what can't be read, and lines that go missing |
+| 2 | U4, U5, U10 | Card: a care press that fails, hangs or isn't allowed |
+| 3 | U7, U12 | Card: questions and the typed box |
+| 4 | U11, U21, U15 | Card: today's boards |
+| 5 | U2, U3, U13, U14, U19, U20, U24 | Server and Home Assistant screens |
+| 6 | U8, U9 | Card: the settings sheet |
+
+Left as it is: **U22** (the shell buttons at 300 px). The 43 px width is the mode bench's own
+floor for that width (`mode-pass.json`: 39.5, 43, 44), set in shell modes slice 4A. Widening
+them means a narrower gap or a smaller screen, and both were measured and turned down there.
+
+## Slice 1: what can't be read, and lines that go missing
+
+**U1. Today's line, "resting" and the dream line.** `style.js:1842` gives `.jdream, .stoday`
+the sheet's own ink at part strength: `color-mix(in srgb, #2f3a24 78%, var(--sheet-bg))`.
+The sheet's ink is `#2f3a24` in every world and `--sheet-bg` follows day, night, dim and
+backlight, so one rule covers them.
+- Test: `tests/js/sheet_ink.test.js` reads the rule from the card's text and fails if either
+  class uses `--hp-subink`; it computes the mixed ink against each of the four sheet
+  backgrounds and wants 4.5 to 1 or more.
+- Look: the contrast script again, six worlds, day and night, mono on; `--preset resting`.
+
+**U6. A refusal behind the status page.** `_startGame` (`card-games.js:24`) closes the status
+page before it writes "shh... sleeping" or "let me hatch first". `_toggleLights`
+(`card-flair.js:222`) closes it before its scene starts, as `_press` does
+(`card-actions.js:94`). The lay sheet stays open, as in `_press`.
+- Test: `tests/js/status_refusal.test.js`: with `show-status` on, Play on a sleeping pet and
+  Sleep each call `_toggleStatus` before `_write` or `_sceneStart`.
+
+**U16. "birthday on my phone" says nothing.** `card-status.js:635`: redraw first, then the
+line, the order the forget handlers use (`card-status.js:668`).
+- Test: in `tests/js/settings_copy.test.js` (new or beside the nearest): the call order.
+- Look: the switch script again: the line shows at 50, 300 and 1200 ms in both engines.
+
+**U17. "Pet not found" for someone who can't edit.** `card-build.js:712`: an admin keeps
+"Edit the card to pick them again."; anyone else reads "The pets this card shows aren't here
+any more. Ask whoever runs Home Assistant to pick them again."
+- Test: `tests/js/pet_not_found.test.js`, both logins.
+
+**U18. One wording for "it didn't work".** The stock line is "hmm, that didn't work. try
+again soon". It replaces the bare "hmm, that didn't work" where trying again is the next
+step: a care press (`card-actions.js:65`), the board calls (`card-board.js:38`,
+`card-crate.js:27`) and a server game that drops. Kept as they are, because each names a
+different next step: "hmm, that didn't work. tap Play again", Crate's "tap Next to retry",
+"Another screen saved first.". Changed to the stock line: "couldn't look just now. try later"
+(memory page). "Couldn't save." on an activity result gains its next step where the screen
+has one ("Couldn't save. Tap Retry save."). "hm, that one slipped away ♪" stays for a lost
+answer that the card sends again by itself, and goes where it does not (see U7).
+- Test: `tests/js/copy_voice.test.js` gains a rule: the bare line is not in the card's text.
+- card-check and the bench name some of these lines; each is updated in the same commit.
+
+**U23. The card while Home Assistant starts.** `_waiting` (`card-build.js:908`) writes
+"Home Assistant is starting. One moment." under the title when `hass.config.state` is not
+`RUNNING`, and "Loading your pets." otherwise.
+- Test: `tests/js/ha_starting.test.js` gains both cases.
+
+## Slice 2: a care press that fails, hangs or isn't allowed
+
+**U4. Medicine and clean on a failed call.** `_sceneFail` (`card-actions.js:335`): a scene
+with no `exit` ends at once, quietly (`_sceneEnd(s, { quiet: true })`), so the pill is not
+eaten and the broom does not finish. The mess and the sick look are redrawn from the state.
+- Test: `tests/js/scene_fail.test.js`: a rejected call during medicine and during clean ends
+  the scene before its cheer; feed keeps its exit beat.
+- Look: the meds script again: no cheer frame at 1700 ms.
+
+**U5. A second tap while the first is out, and a call with no end.** `_press`: when the
+button is in `_inflight`, only `_tapped` runs (the ring and the haptic), as lights does.
+`_call` gets the boards' 10 s deadline (`_boardRequest`'s way: a ledger timer, the call
+treated as thrown), so the pulse stops and the stock line shows.
+- Test: `tests/js/care_deadline.test.js`: one `_sceneStart` for two taps; at 10 s the button
+  leaves `pending` and the line is written; an answer before then leaves no timer.
+
+**U10. A login that may not press.** `_call`'s catch reads Home Assistant's error: code
+`unauthorized` writes "this login can't do that, sorry" (the wording of "this login can't
+name, sorry") and marks the slide, so the next presses say the line at once and start no
+scene. The mark goes when the user changes.
+- Test: in `care_deadline.test.js`: an `unauthorized` rejection gives the line; the second
+  press sends nothing and starts no scene; any other error gives the stock line.
+- Not built: greying the buttons before a first press. The card cannot ask Home Assistant
+  what a login may do without a call.
+
+## Slice 3: questions and the typed box
+
+**U7. The typed box.** An `input` event on the field restarts the 60 s timer
+(`card-looks.js:637`: the same key, `ask.text`, and `step.until`). When the send fails
+(`card-looks.js:689`), the pet says the stock line and the card keeps the words for the same
+question, the way `followTextKeep` keeps them after a save, so they are in the box if it is
+asked again that day.
+- Test: `tests/js/ask_text_timer.test.js`: typing at 50 s keeps the box at 61 s; no typing
+  closes it at 60 s; a failed send writes the line.
+
+**U12. Tag chips, steppers and big text.** Measured first on `--preset memorytags` and the
+birthday question at 284, 300, 330 and 420 px, then:
+- Tag chips: 32 px high with 4 px gaps where nine fit beside the field; where they do not
+  (the porthole, 284 px), the row scrolls sideways at 32 px, never 26.
+- With big text on: chips and the box's bubble 13 px (11 without).
+- Birthday steppers: 44 px wide. At 284 px the month's name shortens to three letters to make
+  room.
+- Test: the bench's own JSON for both presets (`rects`, overlaps) at each width; a rule in
+  `tests/js/motion_rule.test.js`'s neighbour for sizes if one exists, else
+  `tests/js/ask_sizes.test.js` reading the CSS.
+
+## Slice 4: today's boards
+
+**U11. A Hop win that did not save.** `card-board.js:814`: the line becomes "couldn't save
+the win. tap Restart to try again" and the restart key stays on for this one state. It sends
+the kept moves again (`_hopSend`). A second failure keeps the same line. A reload still sends
+them on opening the board (`card-board.js:297`).
+- Test: `tests/js/hop_deadline.test.js` gains: after a thrown settle the restart key is on,
+  its press calls `_hopSend` with the same moves, and no move is lost.
+
+**U21. Opening a board.** The row reads "opening…" while `hopLoading` or `crateLoading` is
+set (`card-board.js:194`, `card-crate.js:171`). A Hop reply the card can't use ends with the
+stock line (`card-board.js:213`), as Crate does.
+- Test: `tests/js/hop_board.test.js`: the row's text while loading; the line on a bad reply.
+
+**U15. Boards for a screen reader.** Crate Push: `.hgrid` gets `role="grid"` with a label,
+each cell `role="gridcell"` and a name ("wall", "floor", "crate", "spot", "crate on its
+spot", "your pet"), rewritten on each move; `.cnote` (already `role="status"`) says what the
+move did ("pushed a crate onto its spot. 2 of 3"). Hop: `hopCellLabel` names the cells it
+leaves out (pad, start, nest, water, stone, wall, sunk) and the pet's cell.
+- Test: `tests/js/board_labels.test.js`: every cell of a fixture board has a name; a move
+  changes two names and the note.
+- Not covered by a test: a real screen reader. It stays in the audit's "Not covered".
+
+## Slice 5: server and Home Assistant screens
+
+**U2. "notify me" with no phone.** `websocket_notify_me` (`__init__.py:1285`) answers
+`{phone: true | false}`: whether the signed-in person has a phone the pet can reach (the
+lookup `person_check` already makes for birthdays, moved into `notify.py` as
+`has_phone(hass, user_id)`). The switch still turns on. With `phone: false` the pet says
+"I can't find your phone yet. sign in to the Home Assistant app on it" in place of "I'll
+ping your phone! ♪", and the row keeps a note under it, "no phone found yet", until a later
+answer says otherwise. An older server sends no `phone`: the card behaves as now.
+- Tests: `tests/test_notify.py` (with and without a mobile_app entry for the user);
+  `tests/js/notify_phone.test.js` (the two lines, the note, the older server).
+
+**U3. Memory off.** In the options flow (`config_flow.py:567`), a save that turns memory off
+and would erase (off on every pet after this save) goes to a second step, `memory_erase`:
+"This erases what everyone told their pets. It can't be undone." with one switch, "Erase
+it", off by default. Off or Back returns to the page with nothing saved. A save that turns
+it off while another pet still has it on erases nothing and needs no step. The field's
+description loses its last sentence, which the step now says.
+- Tests: `tests/test_config_flow.py`: one pet (the step shows, nothing is erased until
+  confirmed), two pets (no step), confirm (erased, saved), decline (neither).
+- `strings.json` and `translations/en.json` change together.
+
+**U13. The dashboard field.** `dashboard_path` (`notify.py:574`) takes a full URL's path
+(`http://host:8123/lovelace/pets` becomes `/lovelace/pets`). The form refuses a value that
+still has a scheme, a space or no letters with "Pick a dashboard, or type its path, such as
+/lovelace/pets." Both forms that have the field use it.
+- Tests: `tests/test_config_flow.py` and `tests/test_notify.py`: a URL, a typo with a space,
+  a plain path, an empty field.
+
+**U14. A renamed or removed entity.** The coordinator listens for entity registry updates
+and runs `_check_mapped_entities` when a mapped entity is removed or its ID changes, so the
+repair shows within the minute. The guide's sentence becomes true.
+- Test: `tests/test_repairs.py` (or the file that holds the missing-entities repair): remove
+  and rename through the registry, no restart, the issue is there.
+
+**U19, U20, U24. Words.**
+- `options/step/notifications/description`: "...whoever turns on \"notify me\": the gear on
+  the pet's status screen."
+- The options menu's description gains "Each page saves and closes. Open the gear again for
+  the next one." Returning to the menu after a save was looked at: Home Assistant ends an
+  options flow on its save.
+- The welcome note (`notify.py:566`) and the README's step 3 gain the reload and "By card".
+- Tests: `tests/test_notify.py` for the note; the strings are checked by `hassfest` in CI.
+
+## Slice 6: the settings sheet
+
+**U8 and U9** are one change, because showing each switch's explanation makes the sheet
+longer. See "Open question" for the layout. Either way:
+
+- Each of "my day", "baby talk", "big text" and "birthday on my phone" gets its explanation
+  as a `.shellnote` line under its row, the text its `aria-label` has now. The label stays.
+- Tests: `tests/js/settings_notes.test.js` (each row's note is in the page's HTML and matches
+  its label); bench `--preset settings`, `settings-shared`, `settings-s7`, `bigtext` at 300,
+  330 and 420 px with the page's scroll height in the JSON.
+
+## Open question
+
+**How the settings sheet gets shorter** (U8). Owner's pick; slice 6 waits for it.
+
+- **A. Folding sections (my pick).** The sheet opens as its four headings, each a row:
+  "this screen ›", "for you ›", "for Pip ›", "shared screen ›". A tap opens that section in
+  place and closes the one that was open. The longest, "for you", is about two screens at
+  330 px in place of five. The "Scroll" button stays for an open section. The bench presets
+  that scroll to a row open its section first.
+- **B. A page per section.** The same four rows, each opening its own page with "‹ settings"
+  at the top, as the journal opens finds. One more level to go back through.
+- **C. Keep one list, add the explanations only.** The sheet grows by about 60 px.
+
+## After the last slice
+
+1. `scripts/ci-gate` on the branch; its link goes in the report.
+2. The audit gains a "Fixed" table: row, commit.
+3. Release notes and the version are the first mate's, at the batch.
