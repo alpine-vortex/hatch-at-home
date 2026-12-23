@@ -461,3 +461,21 @@ cannot pin an invitation.
 - HANDOFF.md's "Not chosen" list now names rituals as chosen. Guide: a new paragraph,
   "What the pets notice you doing", covers deeds and rituals.
 - Tests: `tests/test_deeds.py`, "D5: rituals"; `tests/js/deed_lines.test.js`.
+
+### Audit (2026-12-23)
+
+Two read-only reviews by a second model, one of the server and one of the card and its
+tests, over the whole branch against main.
+
+- Server: no findings. It ran no tests.
+- Card, fixed: a visit note's kind was looked up on `NOTES` without an own-key check, so a
+  malformed kind such as `constructor` could queue a non-string line. `noteLine` (ui-copy)
+  is now the one lookup: own keys only, strings only.
+- Card, fixed: "you've fed me every day this week" could be said for seven days that
+  cross a calendar week. Now "a whole week of meals from you ♥".
+- Card, rejected: "lines must not start with a capital I". The voice rule is the reverse
+  ("I", never "i"), and `tests/js/copy_voice.test.js` holds it.
+- Card, kept as a known limit: D4 tells the viewer's own care from someone else's by
+  display name, which is all the care log holds. A person renamed since the row was
+  written can hear their old name once, and two people with the same first name read
+  alike. A stable id on the log would put user ids on a sensor, so it stays as it is.

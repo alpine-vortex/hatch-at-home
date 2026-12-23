@@ -243,7 +243,7 @@ const DEED_LINES = {
     tuck3: ["three nights you've tucked me in ♥", "tucked in by you, three nights now ♥"],
     tuck7: ["a whole week of you tucking me in ♥"],
     meal3: ["three days in a row you've fed me ♪", "you've fed me three days running ♥"],
-    meal7: ["you've fed me every day this week ♥"],
+    meal7: ["a whole week of meals from you ♥"],
     board3: ["three days of boards with you ♪", "our third board day in a row ♪"],
     board7: ["a whole week of boards with you ♪"],
     generic: ["I love our little habits ♥"],

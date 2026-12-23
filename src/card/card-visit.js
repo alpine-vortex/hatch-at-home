@@ -474,7 +474,7 @@ class HatchPetCardVisit extends HatchPetCardLooks {
       this._queue(s, turnPick(DREAM_TAIL, `${device}|dreamtail`), 4000, { personal: true });
       return;
     }
-    let line = NOTES[note.kind]?.(note, s.ids?.device);
+    let line = noteLine(note, s.ids?.device);
     if (!line) return;
     if (note.kind === "deed" && note.deed === "cured" && s.queue) {
       // Deeds D1: the healer hears it was them. The plain day-after line would say the same
@@ -517,7 +517,7 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     }
   }
 
-  _birthdayLine(s, note, base = NOTES[note.kind]?.(note, s.ids?.device)) {
+  _birthdayLine(s, note, base = noteLine(note, s.ids?.device)) {
     if (!base) return null;
     const name = this._birthdayName(s);
     const party = note.kind === "your_birthday" && this._yourPartyOn(s);

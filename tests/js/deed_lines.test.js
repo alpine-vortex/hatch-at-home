@@ -138,3 +138,23 @@ test("D5: a line for each part of the day and for an early look; nothing for any
   const all = [...Object.values(RITUAL_LINES.part).flat(), ...RITUAL_LINES.early, ...Object.values(DEED_LINES.ritual).flat()];
   for (const line of all) assert.ok(!/\b(late|missed|miss|broke|ended|lost|where were)\b/i.test(line), line);
 });
+
+// Found by the 2026-12-23 audit: a note's kind is looked up as an own key only.
+test("a visit note says a line only for a kind the card holds, and only a string", () => {
+  const fn = src.match(/\nfunction noteLine\(note, device\) \{[\s\S]*?\n\}/)[0];
+  const ctx = {};
+  vm.runInNewContext(`const NOTES = { hello: () => "hi ♥", empty: () => "", odd: () => ({ text: "x" }), dev: (n, device) => device };
+    ${fn}\nthis.noteLine = noteLine;`, ctx);
+  const { noteLine } = ctx;
+  assert.strictEqual(noteLine({ kind: "hello" }, "d"), "hi ♥");
+  assert.strictEqual(noteLine({ kind: "dev" }, "d1"), "d1");
+  for (const kind of ["constructor", "toString", "__proto__", "hasOwnProperty", "a-later-kind", "", undefined, null, 5]) {
+    assert.strictEqual(noteLine({ kind }, "d"), null, String(kind));
+  }
+  assert.strictEqual(noteLine({ kind: "empty" }, "d"), null);
+  assert.strictEqual(noteLine({ kind: "odd" }, "d"), null);
+  assert.strictEqual(noteLine(null, "d"), null);
+  assert.strictEqual(noteLine(undefined, "d"), null);
+  // No other call into NOTES by a note's kind is left in the card.
+  assert.strictEqual(src.match(/NOTES\[note\.kind\]/g).length, 1);
+});

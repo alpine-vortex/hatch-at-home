@@ -376,6 +376,13 @@ function ritualLine(n, device) {
 // Deeds D4 (NAMED_CARE): the care rows that count, and how many by one person make "cared".
 const NAMED_CARE_ACTIONS = new Set(["feed", "snack", "play", "game", "clean", "medicine"]);
 const NAMED_CARE_ROWS = 3;
+// A visit note's line, or null: only for a kind NOTES itself holds (an own key, so a kind such
+// as "constructor" or one a later server adds says nothing) and only a string.
+function noteLine(note, device) {
+  if (!note || !Object.hasOwn(NOTES, note.kind ?? "")) return null;
+  const line = NOTES[note.kind](note, device);
+  return typeof line === "string" && line ? line : null;
+}
 // The note kinds this card names to the server's visit (`knows`): the server makes them only
 // for a card that says so. Each has a line in NOTES; the server lists the same in `visit_knows`.
 const VISIT_KNOWS = ["deed", "memory_default", "sleep_wish", "ritual"];
