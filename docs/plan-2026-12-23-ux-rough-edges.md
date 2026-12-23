@@ -1,8 +1,8 @@
 # UX rough edges, 2026-12-23 (plan)
 
 Status (2026-12-23): written from [audit-2026-12-23-ux.md](audit-2026-12-23-ux.md). The U
-numbers are that audit's. Slices 1 and 2 are built ("Build log"). Slice 6 waits for the owner's pick
-("Open question").
+numbers are that audit's. Slices 1 to 3 are built ("Build log"). Slice 6 and U12's tag chips
+wait for the owner's picks ("Open questions").
 
 ## The bar
 
@@ -108,24 +108,24 @@ scene. The mark goes when the user changes.
 
 ## Slice 3: questions and the typed box
 
-**U7. The typed box.** An `input` event on the field restarts the 60 s timer
-(`card-looks.js:637`: the same key, `ask.text`, and `step.until`). When the send fails
-(`card-looks.js:689`), the pet says the stock line and the card keeps the words for the same
-question, the way `followTextKeep` keeps them after a save, so they are in the box if it is
-asked again that day.
-- Test: `tests/js/ask_text_timer.test.js`: typing at 50 s keeps the box at 61 s; no typing
-  closes it at 60 s; a failed send writes the line.
+**U7. The typed box.** Each letter typed and each tag picked restarts the 60 s timer
+(`card-looks.js`, `step.keep`: the same ledger key, `ask.text`, and `step.until`). Words that
+fail to send go once more after 3 s, as an answer does (`ANSWER_RETRY_MS`); if they are lost
+again the pet says the lost answer's own line, "hm, that one slipped away ♪". A box left
+alone still closes at 60 s and sends the "yes" without words, as planned in memory M2: words
+nobody confirmed are not sent.
+- Test: `tests/js/ask_text_timer.test.js`: typing at 50 s keeps the box to 110 s; left alone it
+  closes at 60 s; one failed send is retried; two say the line; a "yes" with no words stays quiet.
+- Not built: keeping unsent words on the device for a later ask.
 
-**U12. Tag chips, steppers and big text.** Measured first on `--preset memorytags` and the
-birthday question at 284, 300, 330 and 420 px, then:
-- Tag chips: 32 px high with 4 px gaps where nine fit beside the field; where they do not
-  (the porthole, 284 px), the row scrolls sideways at 32 px, never 26.
-- With big text on: chips and the box's bubble 13 px (11 without).
-- Birthday steppers: 44 px wide. At 284 px the month's name shortens to three letters to make
-  room.
-- Test: the bench's own JSON for both presets (`rects`, overlaps) at each width; a rule in
-  `tests/js/motion_rule.test.js`'s neighbour for sizes if one exists, else
-  `tests/js/ask_sizes.test.js` reading the CSS.
+**U12. Tag chips, steppers and big text.** Measured on the bench at 300, 330 and 420 px.
+- **Tag chips: waits for a pick** ("Open questions", 2). At 300 px the screen is 148 px high
+  and holds the bubble (22 px), three rows of chips (26 px each) and the field's row (44 px),
+  with nothing over. Taller chips or bigger words need another layout, which is a design call.
+- **Birthday steppers: left as they are.** The arrows are 34 x 44 px with the month or day
+  between them. At 420 px the four arrows, ok and skip share one row by design
+  (`style.js:2020`, "slimmer keys (still 44 px tall)"); at 300 px two 44 px pairs come to
+  224 px in a 198 px screen. The question is asked once per person.
 
 ## Slice 4: today's boards
 
@@ -197,7 +197,7 @@ repair shows within the minute. The guide's sentence becomes true.
 ## Slice 6: the settings sheet
 
 **U8 and U9** are one change, because showing each switch's explanation makes the sheet
-longer. See "Open question" for the layout. Either way:
+longer. See "Open questions", 1, for the layout. Either way:
 
 - Each of "my day", "baby talk", "big text" and "birthday on my phone" gets its explanation
   as a `.shellnote` line under its row, the text its `aria-label` has now. The label stays.
@@ -205,9 +205,11 @@ longer. See "Open question" for the layout. Either way:
   its label); bench `--preset settings`, `settings-shared`, `settings-s7`, `bigtext` at 300,
   330 and 420 px with the page's scroll height in the JSON.
 
-## Open question
+## Open questions
 
-**How the settings sheet gets shorter** (U8). Owner's pick; slice 6 waits for it.
+Both are the owner's picks. Slices 1 to 5 do not wait for them.
+
+**1. How the settings sheet gets shorter** (U8). Slice 6 waits for it.
 
 - **A. Folding sections (my pick).** The sheet opens as its four headings, each a row:
   "this screen ›", "for you ›", "for Pip ›", "shared screen ›". A tap opens that section in
@@ -217,6 +219,15 @@ longer. See "Open question" for the layout. Either way:
 - **B. A page per section.** The same four rows, each opening its own page with "‹ settings"
   at the top, as the journal opens finds. One more level to go back through.
 - **C. Keep one list, add the explanations only.** The sheet grows by about 60 px.
+
+**2. The big day's tag chips** (U12): nine chips at 26 px beside the field.
+
+- **A. Two steps (my pick).** The tags get the screen to themselves first, at 44 px with
+  "no tag" among them, and big text applies; a tap goes on to the field with ok and skip.
+  One more tap for everyone who is asked.
+- **B. One row that scrolls sideways,** 40 px chips above the field. About four show at a
+  time; the rest need a swipe nobody is told about.
+- **C. Leave them.**
 
 ## Build log
 
@@ -233,6 +244,9 @@ longer. See "Open question" for the layout. Either way:
   (`_denied`), for care, Sleep and a game's call. Seen on the bench in both engines: no cheer
   under the failure line, one scene for two taps. Tests: `care_call`, and `care_reactions`
   now pins medicine ending at once.
+
+- **Slice 3** (2026-12-23). U7 as above. U12: measured; the steppers are left and the tag
+  chips wait for a pick. Test: `ask_text_timer`.
 
 ## After the last slice
 

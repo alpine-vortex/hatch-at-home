@@ -18,11 +18,12 @@ From docs/audit-2026-12-23-ux.md; each slice is in docs/plan-2026-12-23-ux-rough
 
 - [x] Fix the lines that can't be read or go missing — slice 1: U1, U6, U16, U17, U18, U23 (2026-12-23)
 - [x] Fix a care press that fails, hangs or isn't allowed — slice 2: U4, U5, U10 (2026-12-23)
-- [ ] Fix the typed box's timer and the small question controls — slice 3: U7, U12
+- [x] Fix the typed box's timer — slice 3: U7 (2026-12-23)
+- [ ] Give the big day's tag chips a layout with room — U12, waits for the pick: "Open questions", 2 [owner]
 - [ ] Fix today's boards: a lost Hop win, opening, labels — slice 4: U11, U21, U15
 - [ ] Fix the server and Home Assistant screens — slice 5: U2, U3, U13, U14, U19, U20, U24
 - [ ] Shorten the settings sheet and show what each switch does — slice 6: U8, U9 [owner]
-  - Waits for the layout pick: "Open question" in the plan
+  - Waits for the layout pick: "Open questions", 1, in the plan
 - [ ] Run ci-gate on the branch and add the audit's Fixed table — after slice 6
 
 ### Review fixes (2026-12-19)
