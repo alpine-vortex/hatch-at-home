@@ -740,7 +740,7 @@ async function shellChecks({ page, context, check, cur, evaluate, inject, inject
   const shared = await card.evaluate((el) => {
     const s = el._slides[el._index];
     const out = { heads: [...s.status.querySelectorAll(".sec")].map((h) => h.textContent), button: !!s.status.querySelector(".shellrow"),
-      ro: s.status.querySelector(".shellro")?.textContent.trim(), note: s.status.querySelector(".shellnote:not(.restnote)")?.textContent, // the resting row (R1) has its own note
+      ro: s.status.querySelector(".shellro")?.textContent.trim(), note: s.status.querySelector(".shellnote:not(.restnote):not(.swnote)")?.textContent, // the resting row (R1) and a switch (U9) have their own notes
       rest: s.status.querySelector(".restro")?.textContent };
     s.picker = true; // the picker can't be reached, even asked for directly
     el._renderStatus(s, []);
@@ -11322,7 +11322,7 @@ async function main() {
       const sent = [];
       const had = { mine: s.mine, follow: el._followOk, shared: localStorage.getItem("hatch-shared-screen") };
       const box = () => s.screen.querySelector(".askday.asktext");
-      const chips = () => [...(box()?.querySelectorAll("button.tag") || [])];
+      const chips = () => [...(box()?.querySelectorAll(".tags button.tag") || [])]; // not the pick over the field, a .tag too
       const open = (kind = "big_day", day = "2999-12-30") => {
         el._askTextStart(s, entity, kind, day);
         s.queue?.find((q) => q.ask)?.then();
