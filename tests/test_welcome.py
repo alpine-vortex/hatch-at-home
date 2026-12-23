@@ -132,8 +132,13 @@ async def test_without_a_dashboard_the_welcome_has_no_link(
 
 
 PLAIN_LINK = "[Open the pet shelf](/lovelace-pets/shelf)"
-IF_MISSING = "If it isn't there, add the Hatch at Home pet shelf card."
-NO_DASHBOARD = "To meet Pip, add the Hatch at Home pet shelf card to a dashboard."
+# U24: both lines say where the card is (the By card tab) and to reload the page.
+ADD_CARD = (
+    "Edit a dashboard, then Add card, then the By card tab. "
+    "If the card isn't listed, reload the browser page."
+)
+IF_MISSING = f"If it isn't there, add the Hatch at Home pet shelf card. {ADD_CARD}"
+NO_DASHBOARD = f"To meet Pip, add the Hatch at Home pet shelf card. {ADD_CARD}"
 
 
 async def test_no_dashboard_anywhere_tells_the_admin_to_add_the_card(

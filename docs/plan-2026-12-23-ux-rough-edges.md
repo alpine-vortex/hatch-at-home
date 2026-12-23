@@ -165,47 +165,57 @@ the mode's live node (`s.modeLive`, hidden text with `role="status"`).
 
 ## Slice 5: server and Home Assistant screens
 
-**U2. "notify me" with no phone.** `websocket_notify_me` (`__init__.py:1285`) answers
-`{phone: true | false}`: whether the signed-in person has a phone the pet can reach (the
-lookup `person_check` already makes for birthdays, moved into `notify.py` as
-`has_phone(hass, user_id)`). The switch still turns on. With `phone: false` the pet says
-"I can't find your phone yet. sign in to the Home Assistant app on it" in place of "I'll
-ping your phone! ♪", and the row keeps a note under it, "no phone found yet", until a later
-answer says otherwise. An older server sends no `phone`: the card behaves as now.
-- Tests: `tests/test_notify.py` (with and without a mobile_app entry for the user);
+**U2. "notify me" with no phone.** `websocket_notify_me` (`__init__.py`) answers
+`{phone: true | false}`: whether the signed-in person has a phone the pet can reach
+(`notify.phones`, the lookup the birthday check and the phone question already use). The
+switch still turns on. With `phone: false` the pet says "I can't find your phone yet" in
+place of "I'll ping your phone! ♪" (a bubble line holds 40 letters), and the row keeps a
+note under it, "no phone found yet. sign in to the Home Assistant app on it", until a later
+answer says otherwise. An older server
+sends no `phone`: the card behaves as before.
+- Limit: the note lives on the open card (`s.noPhone`). A reload of the page drops it until
+  the switch is pressed again; the private channel does not carry it.
+- Tests: `tests/test_channel.py` (with and without a mobile_app entry for the user);
   `tests/js/notify_phone.test.js` (the two lines, the note, the older server).
 
-**U3. Memory off.** In the options flow (`config_flow.py:567`), a save that turns memory off
-and would erase (off on every pet after this save) goes to a second step, `memory_erase`:
-"This erases what everyone told their pets. It can't be undone." with one switch, "Erase
-it", off by default. Off or Back returns to the page with nothing saved. A save that turns
-it off while another pet still has it on erases nothing and needs no step. The field's
-description loses its last sentence, which the step now says.
-- Tests: `tests/test_config_flow.py`: one pet (the step shows, nothing is erased until
-  confirmed), two pets (no step), confirm (erased, saved), decline (neither).
+**U3. Memory off.** In the options flow (`config_flow.py`, `_topic_step`), a save that turns
+memory off and would erase (`people.memory_at_stake`: no other pet allows it, and someone
+has memory kept) goes to a second step, `memory_erase`: what goes, that it can't be undone,
+and one switch, "Erase it and turn memory off", off by default. Left off, the People page
+comes back as it was typed, with memory on and nothing saved. A save that erases nothing
+(another pet still allows it, or nobody told a pet anything) needs no step. Removing a pet
+still erases without asking: Home Assistant's own delete dialog is the only step there.
+- Tests: `tests/test_memory.py`: the step shows and nothing is erased until confirmed;
+  declined (the page is back, the other typed values kept, nothing saved); confirmed (erased,
+  saved); two pets (no step); nobody remembered (no step).
 - `strings.json` and `translations/en.json` change together.
 
-**U13. The dashboard field.** `dashboard_path` (`notify.py:574`) takes a full URL's path
-(`http://host:8123/lovelace/pets` becomes `/lovelace/pets`). The form refuses a value that
-still has a scheme, a space or no letters with "Pick a dashboard, or type its path, such as
-/lovelace/pets." Both forms that have the field use it.
-- Tests: `tests/test_config_flow.py` and `tests/test_notify.py`: a URL, a typo with a space,
-  a plain path, an empty field.
+**U13. The dashboard field.** `dashboard_path` (`notify.py`) takes a pasted address's path
+(`http://host:8123/lovelace/pets` becomes `/lovelace/pets`), also for a value an older
+version stored as `/http://...`. Both forms refuse a typed value with a space in it, with no
+letter or digit, or that is an address with no path (`dashboard_typo`): "Pick a dashboard,
+or type its path, such as /lovelace/pets."
+- Tests: `tests/test_config_flow.py` (both forms: four typos, an address, a path, an empty
+  field) and `tests/test_notify.py` (the two functions).
 
-**U14. A renamed or removed entity.** The coordinator listens for entity registry updates
-and runs `_check_mapped_entities` when a mapped entity is removed or its ID changes, so the
-repair shows within the minute. The guide's sentence becomes true.
-- Test: `tests/test_repairs.py` (or the file that holds the missing-entities repair): remove
-  and rename through the registry, no restart, the issue is there.
+**U14. A renamed or removed entity.** The pet's own state listener marks a mapped entity
+that went or came back, and a listener on the entity registry does the same for a rename or
+a removal of a mapped entity (a to-do list has no state listener). The next debounced look
+at the house (10 s) runs `_check_mapped_entities`, so the repair shows, and clears, with no
+restart. The guide says so.
+- Test: `tests/test_repairs.py`: a state removed, the same one back, a rename and a registry
+  removal, each within one debounce.
 
 **U19, U20, U24. Words.**
 - `options/step/notifications/description`: "...whoever turns on \"notify me\": the gear on
   the pet's status screen."
-- The options menu's description gains "Each page saves and closes. Open the gear again for
+- The options menu's description gains "Each page saves and closes: open the gear again for
   the next one." Returning to the menu after a save was looked at: Home Assistant ends an
   options flow on its save.
-- The welcome note (`notify.py:566`) and the README's step 3 gain the reload and "By card".
-- Tests: `tests/test_notify.py` for the note; the strings are checked by `hassfest` in CI.
+- The welcome note's two lines (`notify.ADD_CARD`) gain the By card tab and the reload. The
+  README's step 3 already named By card; it gains the reload.
+- Tests: `tests/test_welcome.py` for the note, `tests/test_config_flow.py` for the strings;
+  `hassfest` checks the files in CI.
 
 ## Slice 6: the settings sheet
 
@@ -220,7 +230,8 @@ longer. See "Open questions", 1, for the layout. Either way:
 
 ## Open questions
 
-Both are the owner's picks. Slices 1 to 5 do not wait for them.
+Both were the owner's picks, and both are answered (owner, 2026-12-23): **1 is A, folding
+sections; 2 is A, two steps.** The options are kept here as they were asked.
 
 **1. How the settings sheet gets shorter** (U8). Slice 6 waits for it.
 
@@ -265,6 +276,10 @@ Both are the owner's picks. Slices 1 to 5 do not wait for them.
   key (see above). U21 and U15 as above. The two boards' failure lines are the stock line
   now, so `copy_voice` bans the bare one everywhere. Tests: `hop_deadline` (5 new),
   `hop_settle`, `board_labels`; card-check's Hop row expects the new line.
+
+- **Slice 5** (2026-12-23). U2, U3, U13, U14, U19, U20 and U24 as above. Two changes from
+  the first plan: U3 asks only when there is something to erase, and a declined erase keeps
+  what was typed on the page; U14 uses the pet's own debounce and no new timer.
 
 ## After the last slice
 

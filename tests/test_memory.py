@@ -645,8 +645,85 @@ async def turn_memory(hass: HomeAssistant, entry_id: str, on: bool) -> None:
     form = await open_topic(hass, entry_id, "people")
     values = shown(form) | {CONF_MEMORY: on}
     result = await hass.config_entries.options.async_configure(form["flow_id"], values)
+    if result.get("step_id") == "memory_erase":  # the save would erase: confirmed
+        result = await hass.config_entries.options.async_configure(
+            form["flow_id"], {"erase": True}
+        )
     assert result["type"] == "create_entry"
     await hass.async_block_till_done()
+
+
+async def test_memory_off_on_the_last_pet_asks_before_it_erases(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """UX audit 2026-12-23, U3: the erase was one switch and one Submit. Now a
+    second step says what goes, with its own switch, off by default."""
+    pet = await start(hass, hass_storage, {"u": {"memory": full_memory()}})
+    form = await open_topic(hass, "test_pet", "people")
+    values = shown(form) | {CONF_MEMORY: False, "away_after": 3.5}
+    step = await hass.config_entries.options.async_configure(form["flow_id"], values)
+    assert step["type"] == "form" and step["step_id"] == "memory_erase"
+    assert shown(step) == {"erase": False}
+    assert step["description_placeholders"] == {"name": "Pip"}
+    # Nothing has happened yet.
+    assert pet.people.memory_on("u")
+    assert hass.config_entries.async_get_entry("test_pet").options.get(
+        CONF_MEMORY, True
+    )
+    # Left off: back on the page as it was typed, memory on again, nothing saved.
+    back = await hass.config_entries.options.async_configure(
+        form["flow_id"], {"erase": False}
+    )
+    assert back["type"] == "form" and back["step_id"] == "people"
+    assert shown(back)[CONF_MEMORY] is True
+    assert shown(back)["away_after"] == 3.5
+    assert pet.people.memory_on("u")
+    assert "away_after" not in hass.config_entries.async_get_entry("test_pet").options
+    # Off again, and confirmed this time: erased, then saved.
+    step = await hass.config_entries.options.async_configure(
+        form["flow_id"], shown(back) | {CONF_MEMORY: False}
+    )
+    assert step["step_id"] == "memory_erase"
+    people = pet.people
+    done = await hass.config_entries.options.async_configure(
+        form["flow_id"], {"erase": True}
+    )
+    assert done["type"] == "create_entry"
+    await hass.async_block_till_done()
+    assert not people.memory_on("u")
+    assert "memory" not in saved_people(hass_storage)["u"]
+    entry = hass.config_entries.async_get_entry("test_pet")
+    assert entry.options[CONF_MEMORY] is False
+    assert entry.options["away_after"] == 3.5
+
+
+async def test_memory_off_with_nothing_to_erase_asks_nothing(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """No step while another pet still allows it, or when nobody told a pet
+    anything: the save erases nothing then."""
+    pet = await start(hass, hass_storage, {"u": {"memory": full_memory()}})
+    moss = a_pet(hass, "moss")
+    assert await hass.config_entries.async_setup(moss.entry_id)
+    await hass.async_block_till_done()
+    form = await open_topic(hass, "test_pet", "people")
+    saved = await hass.config_entries.options.async_configure(
+        form["flow_id"], shown(form) | {CONF_MEMORY: False}
+    )
+    assert saved["type"] == "create_entry"
+    await hass.async_block_till_done()
+    assert pet.people.memory_on("u")
+
+
+async def test_memory_off_with_nobody_remembered_asks_nothing(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    await start(hass, hass_storage, {"v": {"my_day": True}})
+    form = await open_topic(hass, "test_pet", "people")
+    saved = await hass.config_entries.options.async_configure(
+        form["flow_id"], shown(form) | {CONF_MEMORY: False}
+    )
+    assert saved["type"] == "create_entry"
 
 
 async def test_an_unrelated_option_on_the_only_pet_erases_nothing(

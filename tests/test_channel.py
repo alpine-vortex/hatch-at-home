@@ -345,8 +345,17 @@ async def test_the_commands_stay_off_the_bus(
     client = await hass_ws_client(hass, ada_token)
     events = async_capture_events(hass, MATCH_ALL)
     entity = {"entity_id": "sensor.pip_life_stage"}
-    assert (await command(client, "notify_me", **entity, enabled=True))["success"]
+    turned_on = await command(client, "notify_me", **entity, enabled=True)
+    assert turned_on["success"]
+    # No phone of hers in the Home Assistant app: the reply says so (U2).
+    assert turned_on["result"] == {"phone": False}
     assert ada.id in coordinator.state.notify_users
+    MockConfigEntry(
+        domain="mobile_app", data={"user_id": ada.id, "device_name": "hers"}
+    ).add_to_hass(hass)
+    async_mock_service(hass, "notify", "mobile_app_hers")
+    again = await command(client, "notify_me", **entity, enabled=True)
+    assert again["result"] == {"phone": True}
     assert (await command(client, "my_day", **entity, enabled=True))["success"]
     assert hass.data[DOMAIN]["people"].my_day(ada.id)
     await hass.async_block_till_done()

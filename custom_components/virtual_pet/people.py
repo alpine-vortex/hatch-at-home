@@ -1744,6 +1744,24 @@ def tomorrow(today: str) -> str:
     return (date.fromisoformat(today) + timedelta(days=1)).isoformat()
 
 
+def _others_allow_memory(hass: HomeAssistant, leaving: str) -> bool:
+    return any(
+        entry.options.get(CONF_MEMORY, True)
+        for entry in hass.config_entries.async_entries(DOMAIN, include_ignore=False)
+        if entry.entry_id != leaving
+    )
+
+
+def memory_at_stake(hass: HomeAssistant, leaving: str) -> int:
+    """How many people's memory turning it off on this pet would erase now: none
+    while another pet allows it, or with nothing kept. The options flow asks
+    before it saves when this is not 0 (UX audit 2026-12-23, U3)."""
+    people: People | None = hass.data.get(DOMAIN, {}).get("people")
+    if people is None or _others_allow_memory(hass, leaving):
+        return 0
+    return sum("memory" in person for person in people.data["people"].values())
+
+
 async def async_erase_unless_allowed(hass: HomeAssistant, leaving: str) -> int:
     """The admin erase (memory plan section 5, FM Q-C): when no pet entry but the one
     leaving (an options save turning memory off on it, or its removal) allows
@@ -1751,11 +1769,7 @@ async def async_erase_unless_allowed(hass: HomeAssistant, leaving: str) -> int:
     pets (a reload has none loaded), and disabled entries count; an ignored
     discovery is no pet. A store that isn't set up skips it. How many records had
     memory."""
-    if any(
-        entry.options.get(CONF_MEMORY, True)
-        for entry in hass.config_entries.async_entries(DOMAIN, include_ignore=False)
-        if entry.entry_id != leaving
-    ):
+    if _others_allow_memory(hass, leaving):
         return 0
     people: People | None = hass.data.get(DOMAIN, {}).get("people")
     if people is None:

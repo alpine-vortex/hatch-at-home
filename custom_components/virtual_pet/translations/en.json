@@ -36,7 +36,8 @@
       }
     },
     "error": {
-      "name_taken": "Another pet here already has that name."
+      "name_taken": "Another pet here already has that name.",
+      "dashboard_path": "Pick a dashboard, or type its path, such as /lovelace/pets."
     },
     "abort": {
       "no_worlds": "No pet worlds are ready yet. Reinstall the integration files and try again.",
@@ -47,7 +48,7 @@
     "step": {
       "init": {
         "title": "What the pet notices",
-        "description": "Pick what {name} notices. Everything is optional, and the house never hurts the pet: it only changes its mood, its scene and what it asks for.",
+        "description": "Pick what {name} notices. Everything is optional, and the house never hurts the pet: it only changes its mood, its scene and what it asks for. Each page saves and closes: open the gear again for the next one.",
         "menu_options": {
           "bedtime": "Bedtime",
           "people": "People and privacy",
@@ -100,7 +101,17 @@
           "sitter_settles": "On: if the pet was fussing for attention when the sitter arrived (not a real need), the sitter settles it. Off: the fussing waits for you.",
           "privacy": "On: sensors, Assist and the mood show your pet napping when nobody is home, and the pet never names anyone. The card still shows the sitter. For a wall tablet, also turn on \"shared screen\" in the card's settings.",
           "house_words_private": "On: news headlines and a house moment's own words are said on the card only, never kept on the pet's sensors (automations still get a headline). Off: they sit on the last-care sensor for a while, like the pet's other moments.",
-          "memory": "On: memory is on for each person unless they turn it off, on their own screen, and this pet keeps their picks and tags (dates and fixed choices, and their own words for a day they tagged; never names) until they forget them. Off: this pet keeps and says nothing from memory. Off on every pet erases what everyone told their pets."
+          "memory": "On: memory is on for each person unless they turn it off, on their own screen, and this pet keeps their picks and tags (dates and fixed choices, and their own words for a day they tagged; never names) until they forget them. Off: this pet keeps and says nothing from memory. Off on every pet erases what everyone told their pets, after asking you."
+        }
+      },
+      "memory_erase": {
+        "title": "Erase what the pets remember?",
+        "description": "No other pet allows memory, so turning it off on {name} erases what everyone told their pets: their picks, tags, dates and the words for a day they tagged. It can't be undone.",
+        "data": {
+          "erase": "Erase it and turn memory off"
+        },
+        "data_description": {
+          "erase": "Off: go back to the page with memory left on and nothing saved."
         }
       },
       "weather": {
@@ -181,7 +192,7 @@
       },
       "notifications": {
         "title": "Phone notifications",
-        "description": "Phone notifications go to whoever taps \"notify me\" on the pet's status screen.",
+        "description": "Phone notifications go to whoever turns on \"notify me\": the gear on the pet's status screen.",
         "data": {
           "dashboard": "Dashboard to open",
           "evening_note": "Evening note"
@@ -195,7 +206,8 @@
     "error": {
       "comfort_range": "\"Too cold below\" must be lower than \"Too warm above\".",
       "same_times": "Bedtime and wake time can't be the same, or the pet would never sleep.",
-      "fireplace_temperature": "Pick the fireplace's switch, power sensor or climate entity. A temperature sensor is always above 0, so the fire would always look lit."
+      "fireplace_temperature": "Pick the fireplace's switch, power sensor or climate entity. A temperature sensor is always above 0, so the fire would always look lit.",
+      "dashboard_path": "Pick a dashboard, or type its path, such as /lovelace/pets."
     }
   },
   "entity": {

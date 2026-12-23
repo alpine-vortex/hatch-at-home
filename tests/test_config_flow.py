@@ -162,6 +162,99 @@ async def test_a_cleared_dashboard_stays_cleared_when_the_name_is_taken(
     assert (marker.description or {}).get("suggested_value") is None
 
 
+# UX audit 2026-12-23, U13: the field kept any typed value. A pasted address was
+# stored as "/http://..." and a typo stayed, so a tap on a notification went nowhere.
+TYPOS = ["my pets", "http://homeassistant.local:8123", "//", "?"]
+
+
+@pytest.mark.parametrize("typed", TYPOS)
+async def test_adding_a_pet_refuses_a_dashboard_that_cant_be_a_path(
+    hass: HomeAssistant, typed: str
+) -> None:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_NAME: "Pip", "world": "terrarium", "dashboard": typed}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"dashboard": "dashboard_path"}
+    marker = next(k for k in result["data_schema"].schema if k == "dashboard")
+    assert marker.description["suggested_value"] == typed  # kept, to be fixed
+
+
+async def test_adding_a_pet_takes_the_path_of_a_pasted_address(
+    hass: HomeAssistant,
+) -> None:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            CONF_NAME: "Pip",
+            "world": "terrarium",
+            "dashboard": "http://homeassistant.local:8123/lovelace/pets",
+        },
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"]["dashboard"] == "/lovelace/pets"
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize("typed", TYPOS)
+async def test_the_notifications_page_refuses_a_dashboard_that_cant_be_a_path(
+    hass: HomeAssistant, typed: str
+) -> None:
+    config = add_pet_with(hass, dashboard="/pets/shelf")
+    result = await save_topic(
+        hass, config.entry_id, "notifications", {"dashboard": typed}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"dashboard": "dashboard_path"}
+    assert config.options["dashboard"] == "/pets/shelf"
+
+
+async def test_the_notifications_page_takes_a_path_an_address_or_nothing(
+    hass: HomeAssistant,
+) -> None:
+    config = add_pet_with(hass)
+    for typed, stored in (
+        ("https://ha.example/lovelace/pets?kiosk", "/lovelace/pets?kiosk"),
+        ("lovelace/pets", "/lovelace/pets"),
+        ("/dashboard-pets/0", "/dashboard-pets/0"),
+    ):
+        result = await save_topic(
+            hass, config.entry_id, "notifications", {"dashboard": typed}
+        )
+        assert result["type"] is FlowResultType.CREATE_ENTRY, typed
+        assert config.options["dashboard"] == stored
+    result = await save_topic(hass, config.entry_id, "notifications", {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert "dashboard" not in config.options
+
+
+def test_the_dashboard_error_has_its_words_in_both_flows() -> None:
+    strings = _strings()
+    for flow in ("config", "options"):
+        assert strings[flow]["error"]["dashboard_path"] == (
+            "Pick a dashboard, or type its path, such as /lovelace/pets."
+        )
+
+
+def test_the_erase_step_and_the_menu_say_what_happens() -> None:
+    """U3, U19, U20: the confirm step's words, where "notify me" is, and that a
+    page closes the dialog."""
+    steps = _strings()["options"]["step"]
+    erase = steps["memory_erase"]
+    assert erase["title"] and "can't be undone" in erase["description"]
+    assert list(erase["data"]) == ["erase"] == list(erase["data_description"])
+    assert (
+        "the gear on the pet's status screen" in steps["notifications"]["description"]
+    )
+    assert "Each page saves and closes" in steps["init"]["description"]
+
+
 # --- The options menu (S5) --------------------------------------------------
 
 PACKAGE = Path(config_flow.__file__).parent
