@@ -1,8 +1,8 @@
 # UX rough edges, 2026-12-23 (plan)
 
 Status (2026-12-23): written from [audit-2026-12-23-ux.md](audit-2026-12-23-ux.md). The U
-numbers are that audit's. Slices 1 to 3 are built ("Build log"). Slice 6 and U12's tag chips
-wait for the owner's picks ("Open questions").
+numbers are that audit's. All six slices and U12's tag chips are built ("Build log"); the two
+owner's picks are in "Open questions". U22 is left as it is.
 
 ## The bar
 
@@ -119,9 +119,25 @@ nobody confirmed are not sent.
 - Not built: keeping unsent words on the device for a later ask.
 
 **U12. Tag chips, steppers and big text.** Measured on the bench at 300, 330 and 420 px.
-- **Tag chips: waits for a pick** ("Open questions", 2). At 300 px the screen is 148 px high
-  and holds the bubble (22 px), three rows of chips (26 px each) and the field's row (44 px),
-  with nothing over. Taller chips or bigger words need another layout, which is a design call.
+- **Tag chips: two steps** (the owner's pick, "Open questions", 2). Before: at 300 px the
+  screen is 148 px high and held the bubble (22 px), three rows of chips (26 px each, 11 px
+  words) and the field's row (44 px), with nothing over.
+  - The typed step opens on the tags alone: "no tag" and the eight, three to a row. A tap
+    picks one and goes on to the field with ok and skip.
+  - Over the field the pick is a chip, "‹ show". A tap on it goes back to the tags with what
+    was typed kept. It replaces "the same chip again clears it": "no tag" is a chip.
+  - The step still ends once however it ends, with the tag picked so far. The tags screen
+    has no ok or skip: left alone for a minute it sends the "yes" with no tag and no words.
+  - With memory off, not allowed, or a shared screen, the step is the field alone, as before.
+  - **Measured** (Chromium and Firefox, 300 to 420 px, big text, the porthole): 44 px chips
+    with 13 px words at 360 px and wider (15 px in big text); 43 px at 330 px; **36 px with
+    12 px words at 300 px**, and in the porthole at 330 px. Three rows of 44 do not fit under
+    the pet's question in a 148 px screen, and the question stays. The first plan said 44 px
+    everywhere. The field's four controls are 44 px at every width.
+  - The chips' own prompt hides below 390 px, where it would squeeze them; the group's label
+    still says it to a screen reader.
+  - "something" is wider than a third of a narrow screen in big text. Its column takes the
+    word's width and the other two share the rest, so no label breaks inside a word.
 - **Birthday steppers: left as they are.** The arrows are 34 x 44 px with the month or day
   between them. At 420 px the four arrows, ok and skip share one row by design
   (`style.js:2020`, "slimmer keys (still 44 px tall)"); at 300 px two 44 px pairs come to
@@ -298,6 +314,11 @@ sections; 2 is A, two steps.** The options are kept here as they were asked.
 
 - **Slice 6** (2026-12-23). U8 and U9 as above, with U2's card half (the line and the note
   under "notify me"). Seen on the bench in both engines.
+
+- **U12, the tag chips** (2026-12-23). Two steps, as above; chips 26 px before, 44, 43 or 36
+  after by width. Seen on the bench in both engines (`--preset memorytags`, 17 shots). Tests:
+  `memory_tags` (the two steps, the way back, the fit, the grid rule); card-check's
+  `memorytags` rows.
 
 ## After the last slice
 

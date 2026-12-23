@@ -1,9 +1,11 @@
 // Memory M2 on the card (docs/plan-2026-11-02-memory.md sections 6a, 8, 10): the tag chips
-// inside the big day's (and weekend's) typed step. node --test tests/js
-// The row is there only while their memory is on, this pet allows it and the screen is
-// their own; a tap picks one tag into step.tag (again, or "no tag", clears it); however the
-// step ends, the one "yes" is sent once, with the tag so far and shared: false; with memory
-// off the box is as it was and the send has no tag.
+// of the big day's (and weekend's) typed step. node --test tests/js
+// The chips are there only while their memory is on, this pet allows it and the screen is
+// their own. They are the step's first screen (UX audit 2026-12-23, U12): a tap picks one tag
+// into step.tag ("no tag": none) and goes on to the field, where the picked tag is a chip that
+// goes back, keeping what was typed. However the step ends, the one "yes" is sent once, with
+// the tag so far and shared: false; with memory off the box is the field alone and the send
+// has no tag.
 const test = require("node:test");
 const assert = require("node:assert");
 const vm = require("vm");
@@ -18,13 +20,18 @@ const grab = (re) => {
 const method = (name) => grab(new RegExp(`\\n  (?:async )?${name}\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}\\n`)).trim();
 const table = (name) => grab(new RegExp(`\\nconst ${name} = \\{[\\s\\S]*?\\n\\};\\n`));
 
-// Just enough DOM for the typed step's box: elements, attributes, listeners that bubble.
+// Just enough DOM for the typed step's box: elements, classes, attributes, listeners that bubble.
 const DOM = `
 class El {
   constructor(tag) {
     this.tagName = tag.toUpperCase(); this.children = []; this.attrs = {}; this.dataset = {};
     this.listeners = {}; this.className = ""; this.textContent = ""; this.value = ""; this.parent = null;
-    this.classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
+    const names = () => this.className.split(" ").filter(Boolean);
+    this.classList = {
+      add: (c) => { if (!names().includes(c)) this.className = [...names(), c].join(" "); },
+      remove: (c) => { this.className = names().filter((n) => n !== c).join(" "); },
+      contains: (c) => names().includes(c),
+    };
   }
   setAttribute(k, v) { this.attrs[k] = String(v); }
   getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
@@ -33,10 +40,13 @@ class El {
   remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); this.parent = null; }
   closest(sel) {
     const [tag, cls] = sel.split(".");
-    for (let e = this; e; e = e.parent) if (e.tagName === tag.toUpperCase() && e.className.split(" ").includes(cls)) return e;
+    for (let e = this; e; e = e.parent) if (e.tagName === tag.toUpperCase() && e.classList.contains(cls)) return e;
     return null;
   }
-  querySelector() { return null; }
+  // ".cls" only: the one shape the step asks the screen for.
+  querySelector(sel) {
+    return /^\\.[a-z]+$/.test(sel) ? this.all().slice(1).find((e) => e.classList.contains(sel.slice(1))) || null : null;
+  }
   // Laid out only when the test gives its class a box (RECTS), else not shown.
   get offsetHeight() { return RECTS[this.className] ? RECTS[this.className].bottom - RECTS[this.className].top : 0; }
   getBoundingClientRect() { return RECTS[this.className]; }
@@ -80,18 +90,24 @@ function load({ shared = false } = {}) {
      const followTextKeep = () => {};`,
     `function makeCard(mine) {
       const card = {
-        calls: [], said: [], tapped: 0, placed: 0,
+        calls: [], said: [], tapped: 0, placed: 0, fit: null,
         ...ADAPT,
         _followOk: true,
         _memoryOn: undefined,
         _hass: { user: { id: "ada" }, callWS(msg) { card.calls.push(msg); return Promise.resolve({ until: "2026-11-10" }); } },
         _line(s, who, text) { card.said.push(text); },
-        _askPlace() { card.placed += 1; },
+        // The real one measures; a test says how each try fits: fit(box, nth try) true is "tight".
+        _askPlace(s, box) {
+          card.placed += 1;
+          box.classList.remove("tight");
+          if (card.fit?.(box, card.placed)) box.classList.add("tight");
+        },
         _tapped() { card.tapped += 1; },
         ${method("_mineSwitch")},
         ${method("_sendFollow")},
         ${method("_askTextStart")},
         ${method("_askText")},
+        ${method("_tagBack")},
         ${method("_tagChips")},
         ${method("_askTextEnd")},
       };
@@ -107,31 +123,42 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
 const flush = () => new Promise((r) => setImmediate(r));
 const ON = { memory_on: true, memory_allowed: true };
 
-// The box the step put on the screen once its line has been said.
-function open(out, mine = ON, kind = "big_day", day = "2026-11-06") {
+// The step once its line has been said. The box is read fresh each time: the tags and the
+// field are two boxes, one after the other.
+function open(out, mine = ON, kind = "big_day", day = "2026-11-06", fit = null) {
   const { card, s } = out.makeCard(mine);
+  card.fit = fit;
   card._askTextStart(s, "e", kind, day);
   if (s.queue?.length) s.queue.shift().then();
-  const box = s.screen.children.find((c) => c.className === "askday asktext");
-  const chips = box ? box.all().filter((e) => e.className === "tag") : [];
-  const button = (label) => box.children.find((c) => c.tagName === "BUTTON" && c.textContent === label);
-  const input = box?.children.find((c) => c.tagName === "INPUT");
-  return { card, s, box, chips, button, input, chip: (key) => chips.find((c) => c.dataset.tag === key) };
+  const o = {
+    card, s,
+    get boxes() { return s.screen.children.filter((c) => c.classList.contains("askday")); },
+    get box() { return o.boxes[0]; },
+    get chips() { return o.box ? o.box.all().filter((e) => e.className === "tag") : []; },
+    get input() { return o.box?.children.find((c) => c.tagName === "INPUT"); },
+    get back() { return o.box?.all().find((e) => e.classList.contains("tagback")); },
+    get shape() { return o.box.children.map((c) => c.className || c.tagName); },
+    button: (label) => o.box.children.find((c) => c.tagName === "BUTTON" && c.textContent === label),
+    chip: (key) => o.chips.find((c) => c.dataset.tag === key),
+    pick: (key) => o.chip(key).fire("click"),
+  };
+  return o;
 }
 
 test("where the prompt would cover the pet's bubble it is hidden, the row keeps it as its label", () => {
   const out = load();
   const box = (top, bottom) => ({ left: 10, right: 200, top, bottom });
   out.RECTS.bubble = box(10, 40);
-  out.RECTS.tagq = box(16, 30); // over its words (300 px: 29 px into it; the porthole: 22)
+  out.RECTS.tagq = box(16, 30); // over its words (the porthole: 22 px into it)
   let o = open(out);
   let prompt = o.box.children.find((c) => c.className === "tagq");
   assert.equal(prompt.hidden, true);
   assert.equal(o.card.placed, 2, "placed again without it");
   const row = o.box.children.find((c) => c.className === "tags");
   assert.equal(row.getAttribute("aria-label"), "what kind of day is it?");
+  assert.equal(o.box.getAttribute("aria-label"), "what kind of day is it?");
   assert.equal(o.chips.length, 9);
-  for (const [top, bottom] of [[32, 46], [50, 64]]) { // grazing its edge (330: 8 px), under it (420)
+  for (const [top, bottom] of [[32, 46], [50, 64]]) { // grazing its edge, under it (420)
     out.RECTS.tagq = box(top, bottom);
     o = open(out);
     prompt = o.box.children.find((c) => c.className === "tagq");
@@ -144,27 +171,119 @@ test("where the prompt would cover the pet's bubble it is hidden, the row keeps 
   assert.ok(!o.box.children.find((c) => c.className === "tagq").hidden);
 });
 
-test("the chips have the approved words: the prompt, no tag first, then the eight", () => {
+// U12: the chips keep 44 px where the screen has the room. Where it has not, the prompt goes
+// first, then a pixel off each chip and gap ("snug", 330 px), and only then the tight fit (300).
+test("a squeezed tags screen gives up its prompt, then goes snug, then tight", () => {
   const out = load();
-  const { box, chips } = open(out);
-  const prompt = box.children.find((c) => c.className === "tagq");
-  assert.equal(prompt.textContent, "what kind of day is it?");
-  assert.deepEqual(chips.map((c) => c.textContent),
-    ["no tag", "exam", "match", "show", "trip", "party", "lesson", "work thing", "something else"]);
-  assert.deepEqual(chips.map((c) => c.dataset.tag),
-    ["", "exam", "match", "show", "trip", "party", "lesson", "work_thing", "something_else"]);
-  assert.deepEqual(chips.map((c) => c.getAttribute("aria-label")), chips.map((c) => c.textContent));
-  assert.equal(chips[0].getAttribute("aria-pressed"), "true"); // "no tag", the default
-  assert.ok(chips.slice(1).every((c) => c.getAttribute("aria-pressed") === "false"));
-  // In the one box, before its input, ok and skip: no stage of its own.
-  assert.deepEqual(box.children.map((c) => c.className || c.tagName), ["tagq", "tags", "INPUT", "BUTTON", "BUTTON"]);
+  const prompt = (o) => o.box.children.find((c) => c.classList.contains("tagq"));
+  let o = open(out); // 420: room for all of it
+  assert.equal(o.box.className, "askday asktext tagpick");
+  assert.ok(!prompt(o).hidden);
+  assert.equal(o.card.placed, 1);
+  o = open(out, ON, "big_day", "2026-11-06", (box, n) => n === 1); // the prompt was the squeeze
+  assert.equal(prompt(o).hidden, true);
+  assert.equal(o.box.className, "askday asktext tagpick");
+  assert.equal(o.card.placed, 2);
+  o = open(out, ON, "big_day", "2026-11-06", (box, n) => n < 3); // 330: fits once snug
+  assert.equal(prompt(o).hidden, true);
+  assert.equal(o.box.className, "askday asktext tagpick snug");
+  assert.equal(o.card.placed, 3);
+  o = open(out, ON, "big_day", "2026-11-06", () => true); // 300: tight as well
+  assert.equal(prompt(o).hidden, true);
+  assert.ok(o.box.classList.contains("snug") && o.box.classList.contains("tight"));
+  assert.equal(o.card.placed, 3);
+  assert.equal(o.chips.length, 9, "all nine, whatever the fit");
 });
 
-test("the row is there only with memory on, allowed here, on their own screen", () => {
+test("the chips have the approved words: the prompt, no tag first, then the eight", () => {
+  const out = load();
+  const o = open(out);
+  const prompt = o.box.children.find((c) => c.className === "tagq");
+  assert.equal(prompt.textContent, "what kind of day is it?");
+  assert.deepEqual(o.chips.map((c) => c.textContent),
+    ["no tag", "exam", "match", "show", "trip", "party", "lesson", "work thing", "something else"]);
+  assert.deepEqual(o.chips.map((c) => c.dataset.tag),
+    ["", "exam", "match", "show", "trip", "party", "lesson", "work_thing", "something_else"]);
+  assert.deepEqual(o.chips.map((c) => c.getAttribute("aria-label")), o.chips.map((c) => c.textContent));
+  assert.equal(o.chips[0].getAttribute("aria-pressed"), "true"); // "no tag", the default
+  assert.ok(o.chips.slice(1).every((c) => c.getAttribute("aria-pressed") === "false"));
+  // The tags have the screen to themselves: no field, ok or skip beside them.
+  assert.deepEqual(o.shape, ["tagq", "tags"]);
+});
+
+test("a tap picks the tag and goes on to the field, the tag over it", () => {
+  const o = open(load());
+  o.pick("show");
+  assert.equal(o.s.textStep.tag, "show");
+  assert.equal(o.boxes.length, 1, "one box at a time");
+  assert.equal(o.box.className, "askday asktext");
+  assert.equal(o.box.getAttribute("aria-label"), "what is it?");
+  assert.deepEqual(o.shape, ["tagrow", "INPUT", "BUTTON", "BUTTON"]);
+  assert.equal(o.back.textContent, "‹ show");
+  assert.equal(o.back.getAttribute("aria-label"), "Change the tag: show");
+  assert.equal(o.chips.length, 0);
+  assert.equal(o.card.tapped, 1);
+  assert.equal(o.card.calls.length, 0); // a tap sends nothing
+});
+
+test("no tag goes on to the field too, with no tag kept", () => {
+  const o = open(load());
+  o.pick("lesson");
+  o.back.fire("click");
+  o.pick("");
+  assert.equal(o.s.textStep.tag, null);
+  assert.equal(o.back.textContent, "‹ no tag");
+  assert.equal(o.back.getAttribute("aria-label"), "Change the tag: no tag");
+});
+
+test("the tag over the field goes back to the tags, and what was typed is kept", async () => {
+  const o = open(load());
+  o.pick("show");
+  o.input.value = "the play";
+  o.back.fire("click");
+  assert.deepEqual(o.shape, ["tagq", "tags"]);
+  assert.equal(o.boxes.length, 1);
+  assert.equal(o.s.textStep.tag, "show", "still picked until another is");
+  assert.equal(o.chip("show").getAttribute("aria-pressed"), "true");
+  assert.equal(o.chip("").getAttribute("aria-pressed"), "false");
+  o.pick("trip");
+  assert.equal(o.s.textStep.tag, "trip");
+  assert.equal(o.back.textContent, "‹ trip");
+  assert.equal(o.input.value, "the play");
+  assert.equal(o.card.calls.length, 0);
+  o.button("ok").fire("click");
+  await flush();
+  assert.equal(o.card.calls.length, 1);
+  assert.equal(o.card.calls[0].tag, "trip");
+  assert.equal(o.card.calls[0].text, "the play");
+});
+
+// U7: the step's time starts again at each tag, each look back and each letter.
+test("each tap, each look back and each letter give the step its time again", () => {
+  const out = load();
+  const o = open(out);
+  const live = () => out.timers.filter(Boolean);
+  assert.equal(live().length, 1);
+  let last = live()[0];
+  const fresh = (what) => {
+    assert.equal(live().length, 1, `${what}: one end timer`);
+    assert.notEqual(live()[0], last, `${what}: a new one`);
+    last = live()[0];
+  };
+  o.pick("match");
+  fresh("a tag");
+  o.input.fire("input");
+  fresh("a letter");
+  o.back.fire("click");
+  fresh("a look back");
+});
+
+test("the chips are there only with memory on, allowed here, on their own screen", () => {
   for (const mine of [{ memory_on: false, memory_allowed: true }, { memory_on: true, memory_allowed: false }, {}, null]) {
-    const { box, chips } = open(load(), mine);
-    assert.equal(chips.length, 0, JSON.stringify(mine));
-    assert.deepEqual(box.children.map((c) => c.tagName), ["INPUT", "BUTTON", "BUTTON"]); // as it was
+    const o = open(load(), mine);
+    assert.equal(o.chips.length, 0, JSON.stringify(mine));
+    assert.deepEqual(o.shape, ["INPUT", "BUTTON", "BUTTON"]); // the field alone, as it was: no tag to go back to
+    assert.equal(o.box.className, "askday asktext");
   }
   // The visit reply's flags stand in until the channel's mine (what the settings row reads).
   const out = load();
@@ -185,25 +304,6 @@ test("a shared screen gets no box and no chips: the yes goes at once, with no ta
   assert.deepEqual(card.calls, []); // a shared screen sends no follow-up at all
 });
 
-test("a tap picks one tag; the same chip again, or no tag, clears it", () => {
-  const { s, chip, card } = open(load());
-  chip("show").fire("click");
-  assert.equal(s.textStep.tag, "show");
-  assert.equal(chip("show").getAttribute("aria-pressed"), "true");
-  assert.equal(chip("").getAttribute("aria-pressed"), "false");
-  chip("trip").fire("click");
-  assert.equal(s.textStep.tag, "trip");
-  assert.equal(chip("show").getAttribute("aria-pressed"), "false");
-  chip("trip").fire("click");
-  assert.equal(s.textStep.tag, null);
-  assert.equal(chip("").getAttribute("aria-pressed"), "true");
-  chip("lesson").fire("click");
-  chip("").fire("click");
-  assert.equal(s.textStep.tag, null);
-  assert.equal(card.tapped, 5);
-  assert.equal(card.calls.length, 0); // a tap sends nothing
-});
-
 // Every way the typed step ends: ok, skip, an empty ok, Enter, the timer, and the tick's
 // end (a slide switch or a hidden tab both call _askTextEnd(s) with nothing).
 const ENDS = {
@@ -219,9 +319,14 @@ for (const [name, end] of Object.entries(ENDS)) {
   test(`${name}: the one yes carries the tag and shared: false, once`, async () => {
     const out = load();
     const o = open(out);
-    o.chip("match").fire("click");
+    o.pick("match");
+    const { box, input } = o;
+    const ok = o.button("ok");
+    const skip = o.button("skip");
     end(o, out);
-    end(o, out); // a second end is nothing
+    // A second end is nothing, by the box's own controls or the card's.
+    if (input.value) ok.fire("click");
+    skip.fire("click");
     o.card._askTextEnd(o.s);
     await flush();
     assert.equal(o.card.calls.length, 1);
@@ -232,16 +337,47 @@ for (const [name, end] of Object.entries(ENDS)) {
     assert.equal(msg.question, "big_day");
     assert.equal(msg.day, "2026-11-06");
     assert.equal(msg.text, ["ok", "enter"].includes(name) ? "the play" : undefined);
-    assert.equal(o.box.parent, null); // the box is gone
+    assert.equal(box.parent, null); // the box is gone
+    assert.equal(o.boxes.length, 0);
   });
 
   test(`${name}: with no tag picked the yes has no tag key`, async () => {
     const out = load();
     const o = open(out);
+    o.pick("");
     end(o, out);
     await flush();
     assert.equal(o.card.calls.length, 1);
     assert.ok(!("tag" in o.card.calls[0]));
+  });
+}
+
+// The tags screen has no ok or skip of its own: left alone, or left behind, it ends as the
+// field does, with the one "yes" and whatever tag was picked on an earlier look.
+for (const name of ["timer", "tick"]) {
+  test(`${name} on the tags screen: the one yes, with no tag and no words`, async () => {
+    const out = load();
+    const o = open(out);
+    const { box } = o;
+    ENDS[name](o, out);
+    await flush();
+    assert.equal(o.card.calls.length, 1);
+    assert.deepEqual(plain(o.card.calls[0]), { type: "virtual_pet/answer", entity_id: "e", question: "big_day",
+      answer: "yes", day: "2026-11-06", shared: false });
+    assert.equal(box.parent, null);
+  });
+
+  test(`${name} on a look back at the tags: the tag picked before goes, the typed words do not`, async () => {
+    const out = load();
+    const o = open(out);
+    o.pick("party");
+    o.input.value = "half a thought";
+    o.back.fire("click");
+    ENDS[name](o, out);
+    await flush();
+    assert.equal(o.card.calls.length, 1);
+    assert.equal(o.card.calls[0].tag, "party");
+    assert.ok(!("text" in o.card.calls[0]), "only ok or Enter send words");
   });
 }
 
@@ -256,7 +392,7 @@ test("with memory off the box has no chips and the send has no tag key", async (
 
 test("a weekend's step sends its tag the same way, with no day", async () => {
   const o = open(load(), ON, "weekend", null);
-  o.chip("something_else").fire("click");
+  o.pick("something_else");
   o.button("skip").fire("click");
   await flush();
   assert.deepEqual(plain(o.card.calls), [{ type: "virtual_pet/answer", entity_id: "e", question: "weekend",
@@ -265,17 +401,35 @@ test("a weekend's step sends its tag the same way, with no day", async () => {
 
 test("a tap after the step has ended changes nothing", async () => {
   const o = open(load());
+  const stale = o.chip("show"); // a chip of the tags screen
+  o.pick("");
+  const { back } = o;
   o.button("skip").fire("click");
-  o.chip("show").fire("click");
+  stale.fire("click");
+  back.fire("click");
   await flush();
   assert.equal(o.card.calls.length, 1);
   assert.ok(!("tag" in o.card.calls[0]));
+  assert.equal(o.boxes.length, 0, "no box comes back");
 });
 
 test("the chip labels are text, never markup", () => {
   assert.match(method("_tagChips"), /chip\.textContent = label/);
   assert.match(method("_tagChips"), /prompt\.textContent = MEMORY_TAG_CHIPS\.q/);
-  assert.doesNotMatch(method("_tagChips"), /innerHTML/);
+  assert.match(method("_tagBack"), /back\.textContent = /);
+  for (const name of ["_tagChips", "_tagBack", "_askText"]) assert.doesNotMatch(method(name), /innerHTML/);
+});
+
+// U12: "something" is wider than a third of a 300 px screen in big text, and of the porthole's.
+// The column takes the word's width (min-content), which only break-word leaves a word.
+test("the chip grid gives a long word its width, so no label breaks inside a word", () => {
+  const rule = (sel) => grab(new RegExp(`\\n  ${sel.replace(/[.\[\]"=]/g, "\\$&")}[^{}]*\\{[^}]*\\}`));
+  assert.match(rule(".screen .askday.asktext .tags "), /grid-template-columns: repeat\(3, minmax\(min-content, 1fr\)\)/);
+  const chip = rule(".screen .askday.asktext .tags button.tag,");
+  assert.match(chip, /overflow-wrap: break-word/);
+  assert.match(chip, /white-space: normal/);
+  assert.match(chip, /min-height: 44px/);
+  assert.doesNotMatch(src, /\.tags button\.tag[^}]*overflow-wrap: anywhere/);
 });
 
 // Doors 1, 3 and 11 (plan 6a): the approved line by the note's tag; a tag with no line

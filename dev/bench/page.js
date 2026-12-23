@@ -1249,8 +1249,9 @@
     }
     // `textStep`: the big day's (or weekend's) typed step through the card's own
     // _askTextStart and _askText, its line in the bubble and the box held (no timer):
-    // {kind, day, tag}. With mine's memory_on and memory_allowed the box has memory's tag
-    // chips (plan M2), `tag` picked by a tap.
+    // {kind, day, tag}. With mine's memory_on and memory_allowed the step opens on memory's tag
+    // chips (plan M2; UX audit 2026-12-23, U12: a screen of their own). `tag` taps one, which goes
+    // on to the field with the pick over it; `tag: ""` taps "no tag".
     if (shot.textStep) {
       const ts = shot.textStep;
       card._followOk = true;
@@ -1264,12 +1265,11 @@
         card._askText(cur, step);
         clearTimeout(step.timer);
         step.until = Date.now() + 1e9;
-        const chip = ts.tag && cur.screen.querySelector(`.askday button.tag[data-tag="${ts.tag}"]`);
+        const chip = typeof ts.tag === "string" && cur.screen.querySelector(`.askday button.tag[data-tag="${ts.tag}"]`);
         if (chip) {
-          chip.click();
-          chip.classList.remove("tap-feedback", "tapped", "pressed");
+          chip.click(); // the field's box replaces the chips'
+          step.until = Date.now() + 1e9;
         }
-        card._askPlace(cur, step.box);
       }
     }
     // The sitter's view, as the channel sends it (`house.sitter`), unless the shot has no channel.

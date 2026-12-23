@@ -19,7 +19,7 @@ From docs/audit-2026-12-23-ux.md; each slice is in docs/plan-2026-12-23-ux-rough
 - [x] Fix the lines that can't be read or go missing — slice 1: U1, U6, U16, U17, U18, U23 (2026-12-23)
 - [x] Fix a care press that fails, hangs or isn't allowed — slice 2: U4, U5, U10 (2026-12-23)
 - [x] Fix the typed box's timer — slice 3: U7 (2026-12-23)
-- [ ] Give the big day's tag chips a layout with room — U12: two steps, the owner's pick
+- [x] Give the big day's tag chips a layout with room — U12: two steps, the owner's pick (2026-12-23)
 - [x] Fix today's boards: a lost Hop win, opening, labels — slice 4: U11, U21, U15 (2026-12-23)
 - [x] Fix the server and Home Assistant screens — slice 5: U2, U3, U13, U14, U19, U20, U24 (2026-12-23)
 - [x] Shorten the settings sheet and show what each switch does — slice 6: U8, U9 (2026-12-23)

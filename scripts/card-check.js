@@ -11301,11 +11301,12 @@ async function main() {
   }
   if (enter("memorytags")) {
   // Memory M2 (docs/plan-2026-11-02-memory.md sections 6a, 8 "Acceptance", 10 "Tags"): the
-  // tag chips inside the big day's typed step, in the real card. With memory on and allowed
-  // the box has the prompt and nine chips (no tag first, picked); a tap picks one; ok sends
-  // the one "yes" once, with the tag and shared: false; without memory there is no row and
-  // no tag; the labels are text. The answer is caught here (the server's side is
-  // pytest's: tests/test_memory.py, "M2: the tags").
+  // tag chips of the big day's typed step, in the real card. With memory on and allowed the
+  // step opens on the prompt and nine chips (no tag first, picked), the screen to themselves
+  // (UX audit 2026-12-23, U12); a tap picks one and goes on to the field, the pick over it, a
+  // tap on which goes back with the typed words kept; ok sends the one "yes" once, with the
+  // tag and shared: false; without memory there are no chips and no tag; the labels are text.
+  // The answer is caught here (the server's side is pytest's: tests/test_memory.py, "M2: the tags").
   await pinAwake(card, "memorytags");
   {
     const src = fs.readFileSync(path.join(__dirname, "..", "custom_components", "virtual_pet", "frontend", "hatch-pet-card.js"), "utf8");
@@ -11338,6 +11339,19 @@ async function main() {
           pressed: chips().map((c) => c.getAttribute("aria-pressed")),
           order: [...(b?.children || [])].map((c) => c.className || c.tagName),
           shown: !!b && chips().every((c) => c.offsetParent !== null),
+          // U12: a chip is 44 px high where the screen has the room, 43 once snug, 36 once tight.
+          fit: [...(b?.classList || [])].filter((c) => c === "snug" || c === "tight"),
+          low: Math.min(...chips().map((c) => c.getBoundingClientRect().height)),
+          // No label breaks inside a word: each chip's widest word against the room it has.
+          split: (() => {
+            const cv = document.createElement("canvas").getContext("2d");
+            return chips().filter((c) => {
+              const cs = getComputedStyle(c);
+              cv.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+              const room = c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+              return Math.max(...c.textContent.split(" ").map((w) => cv.measureText(w).width)) > room + 0.5;
+            }).map((c) => c.textContent);
+          })(),
           // Every chip inside the screen, none under another (the row fits).
           inside: (() => {
             const sr = s.screen.getBoundingClientRect();
@@ -11354,13 +11368,19 @@ async function main() {
           el._card.classList.toggle("mono", hadMono);
         }
         chips().find((c) => c.dataset.tag === "show")?.click();
-        out.tapped = { tag: s.textStep?.tag, pressed: chips().find((c) => c.dataset.tag === "show")?.getAttribute("aria-pressed"), sent: answers().length };
-        chips().find((c) => c.dataset.tag === "show")?.click();
-        out.untapped = s.textStep?.tag ?? null;
-        chips().find((c) => c.dataset.tag === "lesson")?.click();
-        const input = b?.querySelector("input");
+        const back = () => box()?.querySelector(".tagback");
+        out.tapped = { tag: s.textStep?.tag, sent: answers().length, boxes: s.screen.querySelectorAll(".askday").length,
+          order: [...(box()?.children || [])].map((c) => c.className || c.tagName), chips: chips().length,
+          back: back()?.textContent, label: back()?.getAttribute("aria-label"),
+          low: Math.min(...[...(box()?.querySelectorAll("input, button") || [])].map((c) => c.getBoundingClientRect().height)) };
+        const input = box()?.querySelector("input");
         if (input) input.value = "piano";
-        [...(b?.querySelectorAll(":scope > button") || [])].find((x) => x.textContent === "ok")?.click();
+        back()?.click();
+        out.back = { chips: chips().length, tag: s.textStep?.tag, boxes: s.screen.querySelectorAll(".askday").length,
+          pressed: chips().filter((c) => c.getAttribute("aria-pressed") === "true").map((c) => c.dataset.tag) };
+        chips().find((c) => c.dataset.tag === "lesson")?.click();
+        out.back.kept = box()?.querySelector("input")?.value;
+        [...(box()?.querySelectorAll(":scope > button") || [])].find((x) => x.textContent === "ok")?.click();
         el._askTextEnd(s); // the tick's end after: nothing more
         await new Promise((r) => setTimeout(r, 50));
         out.sent = answers().map((m) => ({ ...m }));
@@ -11402,17 +11422,26 @@ async function main() {
       return out;
     });
     const keys = ["", "exam", "match", "show", "trip", "party", "lesson", "work_thing", "something_else"];
-    check("memory M2: with memory on the typed step's box has the prompt and nine chips, no tag first and picked, in the one box",
+    check("memory M2: with memory on the typed step opens on the prompt and nine chips, no tag first and picked, the screen to themselves",
       m2.on.prompt === CHIPS.q && JSON.stringify(m2.on.keys) === JSON.stringify(keys) &&
         JSON.stringify(m2.on.labels) === JSON.stringify([CHIPS.none, ...Object.values(CHIPS.labels)]) &&
         m2.on.pressed[0] === "true" && m2.on.pressed.slice(1).every((p) => p === "false") &&
-        JSON.stringify(m2.on.order) === JSON.stringify(["tagq", "tags", "INPUT", "BUTTON", "BUTTON"]) && m2.on.shown,
+        JSON.stringify(m2.on.order) === JSON.stringify(["tagq", "tags"]) && m2.on.shown,
       JSON.stringify(m2.on));
     check("memory M2: every chip shows inside the screen", m2.on.inside, JSON.stringify(m2.on));
+    check("memory M2 (U12): a chip is 44 px high, 43 on a snug screen, 36 on a tight one",
+      m2.on.low >= (m2.on.fit.includes("tight") ? 36 : m2.on.fit.includes("snug") ? 43 : 44) - 0.5, JSON.stringify(m2.on));
+    check("memory M2 (U12): no chip's label breaks inside a word", m2.on.split.length === 0, JSON.stringify(m2.on.split));
     check("memory M2: in mono the picked chip's fill and text colours differ from an unpicked one (dark fill, light text)",
       m2.mono.picked.bg !== m2.mono.unpicked.bg && m2.mono.picked.fg !== m2.mono.unpicked.fg, JSON.stringify(m2.mono));
-    check("memory M2: a tap picks the tag (and sends nothing); the same chip again clears it",
-      m2.tapped.tag === "show" && m2.tapped.pressed === "true" && m2.tapped.sent === 0 && m2.untapped === null, JSON.stringify(m2.tapped));
+    check("memory M2 (U12): a tap picks the tag (and sends nothing) and goes on to the field, the pick over it",
+      m2.tapped.tag === "show" && m2.tapped.sent === 0 && m2.tapped.boxes === 1 && m2.tapped.chips === 0 &&
+        JSON.stringify(m2.tapped.order) === JSON.stringify(["tagrow", "INPUT", "BUTTON", "BUTTON"]) &&
+        m2.tapped.back === `‹ ${CHIPS.labels.show}` && m2.tapped.label === `${CHIPS.change}: ${CHIPS.labels.show}` &&
+        m2.tapped.low >= 43.5, JSON.stringify(m2.tapped));
+    check("memory M2 (U12): the pick over the field goes back to the tags, it pressed, and the typed words are kept",
+      m2.back.chips === 9 && m2.back.boxes === 1 && m2.back.tag === "show" && JSON.stringify(m2.back.pressed) === JSON.stringify(["show"]) &&
+        m2.back.kept === "piano", JSON.stringify(m2.back));
     const one = m2.sent[0] || {};
     check("memory M2: ok sends the one yes once, with the tag, the words and shared: false",
       m2.sent.length === 1 && one.question === "big_day" && one.answer === "yes" && one.tag === "lesson" &&
