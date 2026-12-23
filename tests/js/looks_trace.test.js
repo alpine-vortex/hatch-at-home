@@ -228,7 +228,8 @@ test("_giftPop on a shared screen puts nothing up", () => {
 
 const TEXT = {
   methods: ["_askText", "_askTextEnd"], screen: true, returns: { _tagChips: null, _sendFollow: Promise.resolve(false) },
-  globals: { ASK_MS: 60000, BIG_DAY: { what: "what is it?", kept: "kept" }, FOLLOW_TEXT_MAX: 40, cleanTyped: (v) => v, covers: () => false },
+  // ANSWER_RETRY_MS: the stub's send fails, and words that fail go once more (tests/js/ask_text_timer.test.js)
+  globals: { ASK_MS: 60000, ANSWER_RETRY_MS: 3000, BIG_DAY: { what: "what is it?", kept: "kept" }, FOLLOW_TEXT_MAX: 40, cleanTyped: (v) => v, covers: () => false },
 };
 function textStep(w, over = {}) {
   const step = w.slide.textStep = { entity: "sensor.life_stage", kind: "big_day", day: null, sent: false, until: w.base + 120000, ...over };

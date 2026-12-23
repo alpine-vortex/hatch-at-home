@@ -620,6 +620,14 @@ class HatchPetCardLooks extends HatchPetCardTick {
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") this._askTextEnd(s, cleanTyped(input.value), true);
     });
+    // Someone is using the box: its time starts again at each letter and each tag (UX audit 2026-12-23,
+    // U7). It used to close 60 s after it opened, mid-word, and the words were dropped.
+    step.keep = () => {
+      if (s.textStep !== step || step.sent) return;
+      step.until = Date.now() + ASK_MS + 1000;
+      this._later(s, ASK_MS, () => this._askTextEnd(s), { key: "ask.text" }); // the same key: it replaces the last
+    };
+    input.addEventListener("input", step.keep);
     const tags = this._tagChips(s, step);
     if (tags) box.append(...tags);
     box.append(input, ok, skip);
@@ -667,6 +675,7 @@ class HatchPetCardLooks extends HatchPetCardTick {
       if (!chip || step.sent) return;
       step.tag = chip.dataset.tag && chip.dataset.tag !== step.tag ? chip.dataset.tag : null;
       show();
+      step.keep?.(); // a tag picked is the box in use: its time starts again (U7)
       this._tapped(chip, s, { perk: false });
     });
     row.append(...chips);
@@ -686,10 +695,23 @@ class HatchPetCardLooks extends HatchPetCardTick {
     // "I'll remember" only once the server kept it (a step ending past midnight is refused).
     const kind = step.kind || "big_day";
     const user = this._hass?.user?.id;
-    this._sendFollow(s, step.entity, kind, "yes", text, step.day, step.tag).then((ok) => {
+    const send = () => this._sendFollow(s, step.entity, kind, "yes", text, step.day, step.tag);
+    const kept = (ok) => {
       if (ok && text && user && typeof ok.until === "string") followTextKeep(user, kind, text, ok.until);
       else if (ok && user) followTextKeep(user, kind, "", "0000-00-00"); // no words: an old copy goes
       if (ok && said && s.ids?.["sensor.life_stage"] === step.entity) this._line(s, MINE, BIG_DAY.kept, 3500);
+    };
+    send().then((ok) => {
+      if (ok || !text) {
+        kept(ok);
+        return;
+      }
+      // Typed words that did not arrive: sent once more, as an answer is (ANSWER_RETRY_MS), and if they
+      // are lost the pet says so, in the lost answer's own line. Before, nothing was said (U7).
+      this._later(s, ANSWER_RETRY_MS, () => send().then((again) => {
+        kept(again);
+        if (!again && s.ids?.["sensor.life_stage"] === step.entity) this._line(s, MINE, "hm, that one slipped away ♪", 3500, { write: true });
+      }));
     });
   }
 
