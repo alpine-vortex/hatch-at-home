@@ -746,6 +746,7 @@ class HatchPetCardSheets extends HatchPetCardStatus {
       return;
     }
     const line = SETUP_COPY.nameSaved(name);
+    this._deedBeat(s, "name"); // deeds D3: the name they chose (never from a shared screen)
     const stage = this._state(s, "sensor.life_stage")?.state;
     const from = s.nameFrom;
     this._closeName(s);

@@ -641,3 +641,242 @@ async def test_the_usual_part_of_the_day_is_said_at_the_look_to_a_card_that_know
     # Never on a sensor.
     states = json.dumps([s.as_dict() for s in hass.states.async_all()], default=str)
     assert "ritual" not in states and "part_said" not in states
+
+
+# --- D3, the second half: firsts, an answered call, and what only the card sees ---
+
+
+def test_a_first_is_only_what_the_record_proves() -> None:
+    pet = model.PetState.new("Pip", 0.0)
+    rng = __import__("random").Random(1)
+    # A bond that starts now knows its firsts.
+    model.add_bond(pet, "new", "visit", DAY, rng)
+    assert model.bond_of(pet, "new")["firsts"] == {}
+    assert model.first_time(pet, "new", "tuck", DAY)
+    assert not model.first_time(pet, "new", "tuck", NEXT)
+    assert model.first_time(pet, "new", "outing", NEXT)
+    # A bond older than the record has done everything with this generation...
+    pet.bonds["old"] = {"points": 40, "since": "2026-01-01"}
+    assert not model.first_time(pet, "old", "tuck", DAY)
+    assert not model.first_time(pet, "old", "outing", DAY)
+    # ... and so has one from before the first day was kept.
+    pet.bonds["older"] = {"points": 40}
+    model.add_bond(pet, "older", "visit", DAY, rng)
+    assert "firsts" not in pet.bonds["older"]
+    assert not model.first_time(pet, "older", "tuck", DAY)
+    # The next generation's firsts are firsts again, for everyone, once.
+    pet.generation += 1
+    for user in ("new", "old", "older"):
+        assert model.first_time(pet, user, "tuck", NEXT), user
+        assert not model.first_time(pet, user, "tuck", NEXT), user
+        # Only this generation's marks are kept.
+        assert set(pet.bonds[user]["firsts"]) == {"2|tuck"}
+
+
+def test_firsts_load_only_in_their_shape() -> None:
+    loaded = model._bond(
+        {
+            "points": 1,
+            "firsts": {
+                "3|tuck": DAY,
+                "3|*": DAY,
+                "3|Typed words!": DAY,
+                "tuck": DAY,
+                "3|outing": "soon",
+                4: DAY,
+            },
+        }
+    )
+    assert loaded["firsts"] == {"3|tuck": DAY, "3|*": DAY}
+    # Damaged: gone, which reads as "older than the record" (nothing is a first).
+    assert "firsts" not in model._bond({"points": 1, "firsts": ["3|tuck"]})
+
+
+async def test_care_that_closes_a_call_is_the_carers_deed(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to("2026-12-23 15:00:00+00:00")
+    me = await hass.auth.async_create_user("Me", group_ids=["system-admin"])
+    now = dt_util.utcnow().timestamp()
+    stored = hatched_pet(now, hunger=10.0)
+    stored["data"]["call"] = {
+        "reason": "hunger",
+        "started": now - 300,
+        "deadline": now + 600,
+    }
+    hass_storage[STORE_KEY] = stored
+    await setup(hass)
+    coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+    assert coordinator.state.call is not None
+    await hass.services.async_call(
+        "button", "press", {"entity_id": "button.pip_feed"}, blocking=True
+    )
+    # An automation's feed leaves the call open or closes it: either way no deed.
+    assert all("deeds" not in bond for bond in coordinator.state.bonds.values())
+    coordinator.state.hunger = 10.0
+    coordinator.state.call = model.Call("hunger", now - 300, now + 600)
+    for _ in range(4):
+        if coordinator.state.call is None:
+            break
+        await hass.services.async_call(
+            "button",
+            "press",
+            {"entity_id": "button.pip_feed"},
+            blocking=True,
+            context=Context(user_id=me.id),
+        )
+    assert coordinator.state.call is None
+    deeds = coordinator.state.bonds[me.id]["deeds"]
+    assert [d["kind"] for d in deeds if d["kind"] == "answered"] == ["answered"]
+    await next_morning(hass, freezer)
+    said = await look(hass, me.id, knows=["deed"])
+    assert {"kind": "deed", "deed": "answered", "when": "yesterday"} in said
+    # The next day's answered call is not kept: its line would come every day.
+    coordinator.state.hunger = 10.0
+    stamp = dt_util.utcnow().timestamp()
+    coordinator.state.call = model.Call("hunger", stamp - 300, stamp + 600)
+    for _ in range(4):
+        if coordinator.state.call is None:
+            break
+        await hass.services.async_call(
+            "button",
+            "press",
+            {"entity_id": "button.pip_feed"},
+            blocking=True,
+            context=Context(user_id=me.id),
+        )
+    assert coordinator.state.call is None
+    deeds = coordinator.state.bonds[me.id]["deeds"]
+    assert len([d for d in deeds if d["kind"] == "answered"]) == 1
+
+
+async def test_a_first_tuck_is_a_deed_once_a_generation(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to("2026-12-23 21:00:00+00:00")
+    me = await hass.auth.async_create_user("Me", group_ids=["system-admin"])
+    old = await hass.auth.async_create_user("Old", group_ids=["system-admin"])
+    hass_storage[STORE_KEY] = hatched_pet(
+        dt_util.utcnow().timestamp(),
+        bonds={old.id: {"points": 30, "since": "2026-01-01"}},
+    )
+    await setup(hass)
+    coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+
+    async def tuck(user: Any) -> None:
+        await coordinator.async_set_lights_out(False)
+        await hass.services.async_call(
+            "switch",
+            "turn_on",
+            {"entity_id": "switch.pip_lights_out"},
+            blocking=True,
+            context=Context(user_id=user.id),
+        )
+
+    await tuck(old)  # a long-standing friend: not told "our first"
+    assert "deeds" not in coordinator.state.bonds[old.id]
+    await tuck(me)
+    await tuck(me)
+    deeds = coordinator.state.bonds[me.id]["deeds"]
+    assert [(d["kind"], d.get("what")) for d in deeds] == [("first", "tuck")]
+
+
+async def beat(client: Any, kind: str, **data: Any) -> dict[str, Any]:
+    await client.send_json_auto_id(
+        {
+            "type": f"{DOMAIN}/deed",
+            "entity_id": "sensor.pip_life_stage",
+            "kind": kind,
+            **data,
+        }
+    )
+    while (msg := await client.receive_json())["type"] == "event":
+        pass
+    return msg
+
+
+async def test_what_only_the_card_sees_is_kept_as_fixed_words(
+    hass: HomeAssistant,
+    now: float,
+    hass_storage: dict[str, Any],
+    hass_ws_client: Any,
+    hass_admin_user: Any,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    me = hass_admin_user.id
+    hass_storage[STORE_KEY] = hatched_pet(now)
+    await setup(hass)
+    coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+    assert coordinator._mine(me)["deed_beats"] == list(model.DEED_BEATS)
+    client = await hass_ws_client(hass)
+    assert (await beat(client, "flop"))["result"] == {"kept": True}
+    assert (await beat(client, "flop"))["success"]  # the same day: the same deed
+    # The first outing and species play are firsts; the next outing names its ending.
+    assert (await beat(client, "outing", what="pool"))["success"]
+    assert (await beat(client, "together"))["success"]
+    assert (await beat(client, "together"))["success"]
+    assert (await beat(client, "outing", what="ridge"))["success"]
+    assert (await beat(client, "outing", what="typed words"))["success"]
+    assert (await beat(client, "name"))["success"]
+    assert (await beat(client, "home"))["success"]
+    deeds = coordinator.state.bonds[me]["deeds"]
+    assert [(d["kind"], d.get("what")) for d in deeds] == [
+        ("flop", None),
+        ("first", "outing"),
+        ("first", "together"),
+        ("outing", "ridge"),
+        ("outing", None),
+        ("chose", "name"),
+        ("chose", "home"),
+    ]
+    # A kind the server has no beat for is refused by the schema, and nothing is kept.
+    refused = await beat(client, "medicine")
+    assert not refused["success"] and refused["error"]["code"] == "invalid_format"
+    refused = await beat(client, "flop", what="x" * 33)
+    assert not refused["success"]
+    assert len(coordinator.state.bonds[me]["deeds"]) == 7
+    # On no sensor; forget my data clears the deeds and the firsts.
+    states = json.dumps([s.attributes for s in hass.states.async_all()], default=str)
+    assert "flop" not in states and "deed" not in states
+    await coordinator.async_forget_games(me)
+    assert "deeds" not in coordinator.state.bonds[me]
+    assert "firsts" not in coordinator.state.bonds[me]
+    # The pats come most days: a flop is kept once a week.
+    freezer.move_to("2026-12-25 15:00:00+00:00")
+    assert (await beat(client, "flop"))["success"]
+    freezer.move_to("2026-12-27 15:00:00+00:00")
+    assert (await beat(client, "flop"))["success"]
+    flops = [d for d in coordinator.state.bonds[me]["deeds"] if d["kind"] == "flop"]
+    assert [d["day"] for d in flops] == ["2026-12-25"]
+
+
+async def test_each_generation_has_its_own_first_game(
+    hass: HomeAssistant, now: float, hass_storage: dict[str, Any]
+) -> None:
+    me = await hass.auth.async_create_user("Me", group_ids=["system-admin"])
+    hass_storage[STORE_KEY] = hatched_pet(
+        now,
+        happiness=50.0,
+        generation=2,
+        bonds={
+            me.id: {
+                "points": 30,
+                "since": "2026-01-01",
+                "games": {"left_right": 12},
+                "best": {"left_right": 99},
+                "firsts": {"1|left_right": "2026-01-02"},
+            }
+        },
+    )
+    await setup(hass)
+    await game(hass, user=me)
+    for _ in range(5):
+        await game(hass, user=me, guess="left")
+    coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+    bond = coordinator.state.bonds[me.id]
+    assert [(d["kind"], d["what"]) for d in bond["deeds"]] == [("first", "left_right")]
+    assert bond["firsts"] == {"2|left_right": "2026-12-23"}

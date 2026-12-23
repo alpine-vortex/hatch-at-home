@@ -323,7 +323,30 @@ def _iso_day(v: Any) -> bool:
 # Deeds (docs/plan-2026-12-23-deeds-and-memory.md): the things one person did that
 # the pet says back to them later, rarest first (the order they are said in). A
 # kind this version doesn't know is kept and never said (a later version's).
-DEED_KINDS = ("first", "milestone", "cured", "wish", "best", "ritual", "chose", "tidy")
+DEED_KINDS = (
+    "first",
+    "milestone",
+    "cured",
+    "answered",
+    "wish",
+    "best",
+    "ritual",
+    "chose",
+    "tidy",
+    "outing",
+    "flop",
+)
+# What the card tells the server a person did on their own screen (the `deed`
+# websocket beat), and the things each may name: the server cannot tell a shared
+# screen from a person's own, and a pat is never sent. `together` is only ever a
+# first; `name` and `home` (a saved furnishing layout) are each a `chose`.
+DEED_BEATS: dict[str, tuple[str, ...]] = {
+    "flop": (),
+    "outing": ("pool", "ridge"),
+    "together": (),
+    "name": (),
+    "home": (),
+}
 # Rituals (the plan's D5): the things a run is counted for, and the parts of the day a
 # look falls in, each from its first hour (the night runs past midnight to 05:00).
 RUN_KINDS = ("tuck", "meal", "board")
@@ -406,6 +429,19 @@ def _bond(bond: dict[str, Any]) -> dict[str, Any]:
             out[key] = _int_map(out[key])
     if "deeds" in out:
         out["deeds"] = _deeds(out["deeds"])
+    # Firsts (first_time): "<generation>|<thing>" to the day. Not a dict: dropped,
+    # which reads as a bond older than the record (nothing is a first for now).
+    if "firsts" in out:
+        if isinstance(out["firsts"], dict):
+            out["firsts"] = {
+                k: day
+                for k, day in out["firsts"].items()
+                if isinstance(k, str)
+                and re.fullmatch(r"\d{1,6}\|(\*|[a-z0-9_-]{1,32})", k)
+                and _iso_day(day)
+            }
+        else:
+            del out["firsts"]
     # Rituals (the plan's D5): runs, the last days' looks, and when the two lines
     # about a usual part of the day were last said. A damaged one is dropped alone.
     if "runs" in out:
@@ -4823,6 +4859,32 @@ def add_deed(
     return added
 
 
+def _bond_is_new(bond: dict[str, Any]) -> bool:
+    """A bond with no past: no first day, no points, no games. One with a past
+    and no first day is from before that day was kept."""
+    return "since" not in bond and not bond["points"] and not bond.get("games")
+
+
+def first_time(state: PetState, user: str, thing: str, today: str) -> bool:
+    """Whether this is the first time this person did the thing with this
+    generation of the pet (plan deeds, `first`), and it is marked either way.
+    Only what the record proves: a bond older than the record (no `firsts`) has,
+    for the generation it is found in, done everything already ("<gen>|*"), so
+    a long-standing household is not told "our first" about an old habit. An
+    earlier generation's marks go: only this one's are read."""
+    bond = bond_of(state, user)
+    gen = str(state.generation)
+    firsts = bond.get("firsts")
+    if not isinstance(firsts, dict):
+        firsts = {} if _bond_is_new(bond) else {f"{gen}|*": today}
+    firsts = {k: day for k, day in firsts.items() if k.split("|")[0] == gen}
+    bond["firsts"] = firsts
+    if f"{gen}|*" in firsts or f"{gen}|{thing}" in firsts:
+        return False
+    firsts[f"{gen}|{thing}"] = today
+    return True
+
+
 def run_step(state: PetState, user: str, kind: str, today: str) -> int | None:
     """One more day of a run (the plan's D5): this person did the thing today. The
     run's length when today is new to it (1 after a gap: a run that ended starts
@@ -4967,6 +5029,8 @@ def add_bond(
     """Bond points for one person; they never go down. A new level may unlock
     something for that person: a nickname, a favourite game of theirs."""
     bond = bond_of(state, user)
+    if _bond_is_new(bond):
+        bond.setdefault("firsts", {})  # its firsts are known (first_time)
     bond.setdefault("since", today)  # the day they first met
     if bond.get("day") != today:
         bond.update(day=today, today=0, visited=False)

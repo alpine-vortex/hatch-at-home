@@ -1862,6 +1862,49 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         if n in R.RITUAL_RUNS:
             self._deed(person, "ritual", now, f"{kind}{n}")
 
+    def _answered(
+        self, person: str | None, now: float, events: list[model.Event]
+    ) -> None:
+        """This person's care closed a call the pet was making (plan deeds,
+        `answered`): never a whine it was only trying on (a "fake" call)."""
+        if any(
+            e["type"] == "call_answered" and e.get("reason") != "fake" for e in events
+        ):
+            self._deed(person, "answered", now)
+
+    async def async_deed_beat(
+        self, user: str, kind: str, what: str | None = None
+    ) -> bool:
+        """What the card says this person did on their own screen (the `deed`
+        websocket beat; model.DEED_BEATS): the tenth pat in a run, a finished
+        outing or species play, the name or the furnishings they chose. The server can't tell a
+        shared screen from a person's own, and a pat is never sent, so the card
+        says it, as it does a look. Kept as any deed is: fixed words only, one
+        a day per kind and thing, with the kind's own gap."""
+        if self.state is None or not self._current():
+            return False
+        async with self.gameplay_lock:
+            if self.state is None or not self._current():
+                return False
+            now = self._now()
+            day = self._today(now)[0]
+            if kind == "flop":
+                self._deed(user, "flop", now)
+            elif kind == "outing":
+                if model.first_time(self.state, user, "outing", day):
+                    self._deed(user, "first", now, "outing")
+                else:
+                    self._deed(user, "outing", now, what)
+            elif kind == "together":
+                if model.first_time(self.state, user, "together", day):
+                    self._deed(user, "first", now, "together")
+            elif kind in ("name", "home"):
+                self._deed(user, "chose", now, kind)
+            else:
+                return False
+            self._save()
+        return True
+
     def _game_deeds(
         self, person: str | None, game: str, now: float, events: list[model.Event]
     ) -> None:
@@ -1871,7 +1914,10 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         if person is None or self.state is None:
             return
         games = model.bond_of(self.state, person).get("games", {})
-        if games.get(game) == 1:
+        # Their first of this kind ever (the counter proves it), or their first
+        # with this generation of the pet (the bond's `firsts`).
+        fresh = model.first_time(self.state, person, game, self._today(now)[0])
+        if games.get(game) == 1 or fresh:
             self._deed(person, "first", now, game)
         if (total := sum(games.values())) in R.DEED_MILESTONES:
             self._deed(person, "milestone", now, f"g{total}")
@@ -3830,6 +3876,9 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             # Deeds D4: the last-care rows someone else wrote, by account, so
             # the card never says a person's own care back to them by name.
             "others_care": self.others_care(user),
+            # The `deed` beats this server takes (model.DEED_BEATS): the card
+            # sends one only after reading its kind here.
+            "deed_beats": list(model.DEED_BEATS),
             "birthday_phone": bool(person.get("birthday_phone")),
             "birthday_kept": bool(person.get("birthday")),
             # The countdown (plan 1.2): recomputed each tick, so the day's turn
@@ -4279,6 +4328,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             day, hour = self._today(now)
             if any(e["type"] == "recovered" for e in events):
                 self._deed(person, "cured", now)
+            self._answered(person, now, events)
             if action == "feed":
                 self._run(person, "meal", now)
             if person is not None:
@@ -4333,7 +4383,14 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             # Deeds: what the pet would have said back to them (plan deeds). The
             # bond itself stays, as it always has.
             if user in self.state.bonds:
-                for key in ("deeds", "runs", "looks", "part_said", "early_said"):
+                for key in (
+                    "deeds",
+                    "firsts",
+                    "runs",
+                    "looks",
+                    "part_said",
+                    "early_said",
+                ):
                     self.state.bonds[user].pop(key, None)  # rituals too (D5)
             # Their account on a care row or today's wish (D4): the row and its
             # shown name stay, as they always have.
@@ -4406,6 +4463,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                 if not events and info["result"] != model.OK:
                     return info
             self._sign(player, now)  # a shared screen's row is nobody's
+            self._answered(player, now, events)
             for event in list(events):
                 if (
                     event["type"] == "game_finished"
@@ -5061,6 +5119,8 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         if tucked and person:
             model.bond_of(state, person)["tucked_at"] = now
             self._run(person, "tuck", now)
+            if model.first_time(state, person, "tuck", day):
+                self._deed(person, "first", now, "tuck")
             events.append({"type": "tucked_in", "user": person})
         echo = None
         if tucked and family_request:

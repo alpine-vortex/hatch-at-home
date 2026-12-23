@@ -253,8 +253,18 @@ const DEED_LINES = {
   },
   chose: {
     shell: ["I love the shell you picked ♥", "this shell! you picked well ♥"],
+    name: ["I love the name you chose for me ♥", "my name! you chose so well ♥"],
+    home: ["I love how you set up my home ♥", "my home looks lovely! thank you ♥"],
     generic: ["I love what you picked for me ♥"],
   },
+  // Deeds D3: their care closed a call; a finished Tidepool outing (by its ending); the tenth pat.
+  answered: { t: ["you came when I called today ♥"], y: ["you came when I called yesterday ♥", "I called, and there you were ♥"], o: ["you came when I called ♥"] },
+  outing: {
+    pool: ["I dreamed of the sea star we saw ♪", "that sea star! five wavy arms ♪"],
+    ridge: ["our green sea glass! so shiny ♪", "the sea glass we found! so green ♪"],
+    generic: ["what an outing we had ♪"],
+  },
+  flop: { t: ["you patted me till I flopped ♪"], y: ["so many pats yesterday! I flopped ♪"], o: ["all those pats the other day ♥"] },
   tidy: {
     hop: { t: ["today's hop, so tidy ♪"], y: ["yesterday's hop was so tidy ♪"], o: ["that tidy hop the other day ♪"] },
     "crate-push": { t: ["today's crates, so neat ♪"], y: ["yesterday's crates, so neat ♪"], o: ["those neat crates the other day ♪"] },
@@ -266,6 +276,9 @@ const DEED_LINES = {
     dig: { t: ["I loved our first berry dig today ♪"], y: ["I loved our first berry dig yesterday ♪"], o: ["I keep thinking of our first berry dig ♪"] },
     hop: { t: ["I loved our first hop board today ♪"], y: ["I loved our first hop board yesterday ♪"], o: ["I keep thinking of our first hop board ♪"] },
     "crate-push": { t: ["our first crate push today! so fun ♪"], y: ["our first crate push yesterday! so fun ♪"], o: ["I keep thinking of our first crate push"] },
+    tuck: ["the first time you tucked me in ♥", "our first tuck-in! I slept so well ♥"],
+    together: ["our first play like that! I loved it ♪"],
+    outing: ["our first outing! I loved it ♪", "our first outing! what a day ♪"],
     generic: ["our first go at that! I loved it ♪"],
   },
 };

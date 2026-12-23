@@ -63,6 +63,20 @@ class HatchPetCardVisit extends HatchPetCardLooks {
     return this._bag(s, "away", AWAY_FRAMES).replace("{bits}", list.join(" and "));
   }
 
+  // Deeds D3: something this person did on this screen that only the card saw (the tenth pat, a
+  // finished outing or species play, the name they chose). Told to a server that takes the kind
+  // (`deed_beats` in the private view), never from a shared screen (whoever is signed in there did
+  // not do it). Nothing waits on it; the pet says it back at a later look.
+  _deedBeat(s, kind, what) {
+    const id = s.ids?.["sensor.life_stage"];
+    if (!id || sharedScreen() || !s.mine?.deed_beats?.includes?.(kind)) return;
+    const msg = { type: "virtual_pet/deed", entity_id: id, kind };
+    if (what) msg.what = what;
+    this._hass.callWS(msg).catch(() => {
+      // a deed is a nicety: a lost one is not sent again
+    });
+  }
+
   // Deeds D4: the household hears who did it. Someone else's care since this screen last looked
   // (the last-care log's `by`, which the status page shows), as one line with their first name:
   // their medicine, else NAMED_CARE_ROWS acts of care by one person. null: on a shared screen
@@ -326,7 +340,10 @@ class HatchPetCardVisit extends HatchPetCardLooks {
         this._setBirthdayReply(s, reply);
         this._houseTipOff(s, reply.house_birthday_in); // birthday plan 4.4
         if (reply.follow === 1) this._followOk = true; // F1: it takes typed text and follow-ups
-        (reply.notes || []).forEach((note) => this._note(s, note, !!reply.made_room));
+        // Deeds D3: "the first time you tucked me in" says the tuck; the plain thanks steps aside.
+        const firstTuck = (reply.notes || []).some((n) => n?.kind === "deed" && n.deed === "first" && n.what === "tuck");
+        (reply.notes || []).filter((n) => !(firstTuck && n?.kind === "tucked_in"))
+          .forEach((note) => this._note(s, note, !!reply.made_room));
         const ask = reply.ask;
         if (QUESTIONS[ask] && !s.asking) {
           s.asking = true;

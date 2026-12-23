@@ -158,3 +158,57 @@ test("a visit note says a line only for a kind the card holds, and only a string
   // No other call into NOTES by a note's kind is left in the card.
   assert.strictEqual(src.match(/NOTES\[note\.kind\]/g).length, 1);
 });
+
+// Deeds D3, the second half: an answered call, an outing, the pat flop, the name, more firsts.
+test("the later deeds name their thing", () => {
+  assert.match(say("answered", "yesterday"), /called/);
+  assert.match(say("answered", "today"), /today/);
+  assert.match(say("outing", "yesterday", "pool"), /sea star/);
+  assert.match(say("outing", "yesterday", "ridge"), /sea glass/);
+  assert.strictEqual(say("outing", "yesterday", "a-later-route"), DEED_LINES.outing.generic[0]);
+  assert.match(say("flop", "today"), /flopped/);
+  assert.match(say("chose", "yesterday", "name"), /name/);
+  assert.match(say("chose", "yesterday", "home"), /home/);
+  for (const thing of ["tuck", "together", "outing"]) {
+    assert.notStrictEqual(say("first", "yesterday", thing), DEED_LINES.first.generic[0], thing);
+  }
+  // The outing's endings are the server's own list (model.DEED_BEATS) and the card's check.
+  const beats = model.match(/\nDEED_BEATS: [^=]*= \{([\s\S]*?)\n\}/)[1];
+  assert.deepStrictEqual([...beats.matchAll(/"([a-z]+)": \(([^)]*)\)/g)].map((m) => [m[1], m[2].match(/[a-z]+/g) || []]),
+    [["flop", []], ["outing", ["pool", "ridge"]], ["together", []], ["name", []], ["home", []]]);
+  assert.deepStrictEqual(Object.keys(DEED_LINES.outing), ["pool", "ridge", "generic"]);
+});
+
+test("the card tells the server the five things only it sees, never from a shared screen", () => {
+  const beat = src.match(/\n  _deedBeat\(s, kind, what\) \{[\s\S]*?\n  \}\n/)[0];
+  const sent = [];
+  const world = { shared: false };
+  const box = { sharedScreen: () => world.shared, out: null };
+  vm.runInNewContext(`const o = {${beat}}; this.out = o;`, box);
+  const card = Object.assign(Object.create(box.out), { _hass: { callWS: (msg) => { sent.push(msg); return Promise.resolve({}); } } });
+  const slide = (beats) => ({ ids: { "sensor.life_stage": "sensor.pip_life_stage" }, mine: beats ? { deed_beats: beats } : {} });
+  card._deedBeat(slide(["flop", "outing"]), "flop");
+  card._deedBeat(slide(["flop", "outing"]), "outing", "pool");
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(sent)), [
+    { type: "virtual_pet/deed", entity_id: "sensor.pip_life_stage", kind: "flop" },
+    { type: "virtual_pet/deed", entity_id: "sensor.pip_life_stage", kind: "outing", what: "pool" },
+  ]);
+  sent.length = 0;
+  card._deedBeat(slide(["flop"]), "name"); // a server that takes no such beat
+  card._deedBeat(slide(null), "flop"); // an older server
+  card._deedBeat({ ids: {}, mine: { deed_beats: ["flop"] } }, "flop"); // no pet entity
+  world.shared = true;
+  card._deedBeat(slide(["flop"]), "flop");
+  assert.deepStrictEqual(sent, []);
+  // The four places it is sent from.
+  assert.match(src, /if \(step\.flop\) this\._deedBeat\(s, "flop"\);/);
+  assert.match(src, /this\._deedBeat\(s, "outing", reply\.completed\);/);
+  assert.match(src, /if \(reply\?\.result === "ok"\) this\._deedBeat\(s, "together"\);/);
+  assert.match(src, /const line = SETUP_COPY\.nameSaved\(name\);\n\s+this\._deedBeat\(s, "name"\);/);
+  assert.match(src, /if \(reply\.result === "ok" && layout\.slots\.some\(Boolean\)\) this\._deedBeat\(s, "home"\);/);
+  assert.strictEqual(src.match(/this\._deedBeat\(/g).length, 5);
+});
+
+test("the first tuck's line takes the plain thanks' place in one look", () => {
+  assert.match(src, /const firstTuck = \(reply\.notes \|\| \[\]\)\.some\(\(n\) => n\?\.kind === "deed" && n\.deed === "first" && n\.what === "tuck"\);\n\s+\(reply\.notes \|\| \[\]\)\.filter\(\(n\) => !\(firstTuck && n\?\.kind === "tucked_in"\)\)/);
+});

@@ -21,7 +21,9 @@ function furnishing() {
   const s = { activity: {}, worldKey: "woodland", house: { gameplay: { pet_ref: "pet", habitat: view() } } };
   let lost = false;
   let timeout = null;
+  const beats = [];
   Object.assign(card, { isConnected: true, _activityUpdate() {}, _activityClose() { s.activity = null; }, _habitatBuild: () => null,
+    _deedBeat(_s, kind) { beats.push(kind); }, // deeds D3: a saved layout is the person's choice
     _stop() { timeout = null; }, _later(_, ms, run) { timeout = run; },
     _hass: { callWS(msg) {
       const slots = plain(msg.slots);
@@ -34,7 +36,7 @@ function furnishing() {
     } } });
   const edit = { activity: s.activity, ref: "pet", base: card._habitatRead(s), draft: [null, null], spot: 0, chosen: true };
   s.habitatEdit = edit;
-  return { server, edit,
+  return { server, edit, beats,
     save: async (slots) => { edit.draft = slots; void card._habitatConfirm(s, edit); await flush(); },
     lose: async (slots) => {
       lost = true;
@@ -73,6 +75,11 @@ test("furnishing: two answers lost in a row still keep the third draft", async (
   await h.save([null, "cup"]);
   assert.deepEqual(h.server.slots, [null, "cup"]);
   assert.equal(h.edit.note, "Furnishings saved.");
+  // Deeds D3: only a save whose answer arrived is told as a choice, and never an emptied home.
+  assert.deepEqual(h.beats, ["home"]);
+  await h.save([null, null]);
+  assert.equal(h.edit.note, "Furnishings saved.");
+  assert.deepEqual(h.beats, ["home"]);
 });
 
 test("furnishing: another screen's save is still a conflict, also after a lost answer", async () => {

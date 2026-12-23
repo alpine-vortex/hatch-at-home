@@ -48,6 +48,7 @@ from . import (
     family_bedtime,
     habitat,
     household_hop,
+    model,
     notify,
     outing,
     pond_channel,
@@ -361,6 +362,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     websocket_api.async_register_command(hass, websocket_notify_me)
     websocket_api.async_register_command(hass, websocket_linked)
     websocket_api.async_register_command(hass, websocket_greeted)
+    websocket_api.async_register_command(hass, websocket_deed)
     websocket_api.async_register_command(hass, websocket_my_day)
     websocket_api.async_register_command(hass, websocket_open_on)
     websocket_api.async_register_command(hass, websocket_rest_offer)
@@ -1349,6 +1351,40 @@ def websocket_greeted(
         return
     pet.social_greet()
     connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/deed",
+        vol.Required("entity_id"): cv.entity_id,
+        vol.Required("kind"): vol.In(tuple(model.DEED_BEATS)),
+        vol.Optional("what"): vol.All(str, vol.Length(max=32)),
+    }
+)
+@websocket_api.async_response
+async def websocket_deed(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
+) -> None:
+    """Something the signed-in person did on their own screen that only the card
+    saw (plan deeds D3): the tenth pat in a run, a finished outing or species
+    play, the name they chose. Fixed words only; a thing this kind doesn't name
+    is dropped. Kept on their own bond and said back to them alone, later."""
+    entity = er.async_get(hass).async_get(msg["entity_id"])
+    pet: PetCoordinator | None = (
+        hass.data[DOMAIN]["pets"].get(entity.config_entry_id) if entity else None
+    )
+    if pet is None:
+        connection.send_error(msg["id"], "no_pet", "No pet owns that entity")
+        return
+    user = connection.user
+    if user.system_generated:
+        connection.send_result(msg["id"], {"kept": False})
+        return
+    what = msg.get("what")
+    if what not in model.DEED_BEATS[msg["kind"]]:
+        what = None
+    kept = await pet.async_deed_beat(user.id, msg["kind"], what)
+    connection.send_result(msg["id"], {"kept": kept})
 
 
 @websocket_api.websocket_command(

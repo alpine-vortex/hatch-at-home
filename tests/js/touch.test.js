@@ -95,7 +95,7 @@ test("patStep: 11+ is the quiet; pats in it do not count or extend it; the first
 
 // A card with the real _pat ladder around stubs that record what happens.
 function card({ calm = false, random = 0.99, klass = [], mood = "content", drawn = "adult", egg = false, asleep = false } = {}) {
-  const log = { reacted: [], animated: [], lines: [], hearts: 0, looks: 0, poses: 0, togetherZones: [], patZones: [] };
+  const log = { reacted: [], animated: [], lines: [], hearts: 0, looks: 0, poses: 0, togetherZones: [], patZones: [], beats: [] };
   const classes = new Set(klass);
   const ctx = {
     calm: () => calm, Date, Number, Math: { ...Math, random: () => random }, MINE: 4, pick: (l) => l[0],
@@ -111,6 +111,7 @@ function card({ calm = false, random = 0.99, klass = [], mood = "content", drawn
   const self = {
     ...ctx.api, ...adapters(), // the ledger the lean's timers go on (nothing is scheduled)
     _patOn: () => true, _swiped: false, _tapped: () => {}, _chirp: () => {}, _look: () => { log.looks++; },
+    _deedBeat: (_s, kind) => log.beats.push(kind),
     _animate: (_s, _el, cls) => log.animated.push(cls), _moving: () => {},
     _reactFrames: (_s, kind, opts) => log.reacted.push([kind, opts]),
     _togetherPat: (slide, step, spot) => {
@@ -183,6 +184,9 @@ test("the table: the body wiggles, its third pat is ticklish, 4-6 the habit move
   for (let i = 0; i < 12; i++) q.tap(...HEAD_L, 1000 + i * 1000);
   assert.deepStrictEqual(q.log.animated.slice(-2), ["pat-soft", "pat-soft"], "past 10: pat-soft only");
   assert.strictEqual(q.log.reacted.filter((r) => r[0] === "flopped").length, 1, "one flop");
+  // Deeds D3: the flop is the one pat the server hears of, once a run.
+  assert.deepStrictEqual(b.log.beats, ["flop"]);
+  assert.deepStrictEqual(q.log.beats, ["flop"]);
 });
 
 test("the third B key pat reaches the body tickle zone", () => {

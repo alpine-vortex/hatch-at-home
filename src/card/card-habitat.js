@@ -472,6 +472,8 @@ class HatchPetCardHabitat extends HatchPetCardShoreCrab {
     edit.base = latest?.revision > layout.revision ? latest : layout;
     edit.draft = [...edit.base.slots];
     edit.request = null;
+    // Deeds D3: a saved layout with something in it is this person's choice (never a shared screen's).
+    if (reply.result === "ok" && layout.slots.some(Boolean)) this._deedBeat(s, "home");
     edit.note = reply.result === "changed" ? "Another screen saved first. Choose a spot and item."
       : reply.result === "illegal" ? "That doesn't fit there. Choose a spot and item." : "Furnishings saved.";
     s.habitatReceipt = { ref: edit.ref, layout: edit.base };

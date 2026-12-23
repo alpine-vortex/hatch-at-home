@@ -177,6 +177,7 @@ class HatchPetCardOuting extends HatchPetCardPondChannel {
       return;
     }
     if (action === "return" && reply.result === "ok" && ["pool", "ridge"].includes(reply.completed)) {
+      this._deedBeat(s, "outing", reply.completed); // deeds D3
       this._activityClose(s, "complete");
       return;
     }

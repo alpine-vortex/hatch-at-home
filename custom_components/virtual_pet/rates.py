@@ -579,7 +579,14 @@ DEEDS_PER_DAY = 2  # deed lines one person hears from one pet in a day
 DEED_LATER_HOURS = 3.0  # the same day, a deed is said only this long after it
 # A deed that could come every day is kept only this many days after the last of its
 # kind and thing, so its line stays worth hearing (a granted wish, a tidy board).
-DEED_GAP_DAYS = {"wish": 4, "tidy": 7, "ritual": 14}
+DEED_GAP_DAYS = {
+    "wish": 4,
+    "tidy": 7,
+    "ritual": 14,
+    "answered": 4,
+    "outing": 4,
+    "flop": 7,
+}
 # Rituals (the plan's D5): a run is days in a row a person did one thing with this pet
 # (a tuck, a meal, the day's board); its line comes at these lengths. A run that ends
 # says nothing.

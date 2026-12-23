@@ -909,6 +909,21 @@ const PRESETS = {
       out.push({ name: `deeds/${name}`, group: "deeds", label: `by name: ${say}`, species: "fox", stage: "adult", world: "woodland",
         width: 330, say, ...extra });
     }
+    // A tuck and a granted wish by someone else: the server's `named` visit note, through _note.
+    for (const [name, note, extra] of [["named-wish", { what: "wish", name: "Sam Carter" }, {}],
+      ["named-tuck-long-300-bigtext", { what: "tuck", name: "Bartholomewington Smith" }, { width: 300, bigText: true }]]) {
+      out.push({ name: `deeds/${name}`, group: "deeds", label: `by name: ${note.what}${extra.width ? "" : " (a shared first name)"}`, species: "fox", stage: "adult", world: "woodland",
+        width: 330, visitNote: { kind: "named", ...note }, ...extra });
+    }
+    // The later deeds (D3): an answered call, an outing by its ending, the flop, the name, more firsts.
+    shot("answered", "you came when I called", { deed: "answered" });
+    shot("outing-pool", "the outing's sea star", { deed: "outing", what: "pool" }, { species: "otter", world: "tidepool" });
+    shot("outing-ridge", "the outing's sea glass", { deed: "outing", what: "ridge" }, { species: "otter", world: "tidepool" });
+    shot("flop-today", "the tenth pat, later the same day", { deed: "flop", when: "today" });
+    shot("flop-300-bigtext", "the flop, the day after: 300, big text", { deed: "flop" }, { width: 300, bigText: true });
+    shot("chose-name-300-bigtext", "the name you chose: 300, big text", { deed: "chose", what: "name" }, { width: 300, bigText: true });
+    shot("chose-home", "the furnishings you chose", { deed: "chose", what: "home" });
+    for (const thing of ["tuck", "together", "outing"]) shot(`first-${thing}`, `a first: ${thing}`, { deed: "first", what: thing });
     // The evening after "did you sleep well?" (the plan's M3).
     for (const slept of ["not_really", "great"]) {
       out.push({ name: `deeds/sleep-${slept}`, group: "deeds", label: `sleep wish: ${slept}`, species: "fox", stage: "adult",

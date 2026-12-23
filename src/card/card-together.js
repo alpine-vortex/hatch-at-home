@@ -21,7 +21,11 @@ class HatchPetCardTogether extends HatchPetCardWorldPuzzles {
     const play = TogetherScenes.create(this,s,s.speciesId,{
       date,start:s.buttons.play,message:()=>{},recall:()=>this._togetherRecall(s),
       send:async payload=>{
-        try { return await this._hass.callWS({type:"virtual_pet/together",...payload}); }
+        try {
+          const reply = await this._hass.callWS({type:"virtual_pet/together",...payload});
+          if (reply?.result === "ok") this._deedBeat(s, "together"); // deeds D3: a first is said later
+          return reply;
+        }
         catch (error) {
           if (error?.code === "forbidden") return {result:"forbidden"};
           if (error?.code === "unknown_command") return {result:"unsupported"};

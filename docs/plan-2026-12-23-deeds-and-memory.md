@@ -506,3 +506,32 @@ known limit and the two names D4 left out.
   not named. Lines: `NAMED_CARE.tuck`, `NAMED_CARE.wish`.
 - Tests: `tests/test_named.py` (6), `tests/js/named_care.test.js` (10).
 
+### D3, second half (2026-12-23)
+
+- **`answered`**: a person's care, or their game, closed a call the pet was making
+  (`call_answered`, never a "fake" call it was only trying on). No thing is kept with it,
+  and it is kept at most every 4 days.
+- **Firsts by generation** (`bond["firsts"]`, `model.first_time`): `"<generation>|<thing>"`
+  to the day, this generation's only. A bond that starts now knows its firsts. A bond with
+  a past and no `firsts` key has, for the generation it is found in, done everything
+  (`"<generation>|*"`), so a long-standing household is not told "our first" about an old
+  habit; its next generation's firsts are firsts again. Things: each game, Hop, Crate
+  Push (the counter still proves a first ever), a tuck, species play, an outing.
+- **What only the card sees: the `virtual_pet/deed` beat.** The server cannot tell a
+  shared screen from a person's own, and a pat is never sent. So the card says five
+  things, from a person's own screen only, to a server that lists the kind
+  (`deed_beats` in the private view; `model.DEED_BEATS`): `flop` (the tenth pat in a run,
+  kept at most weekly), `outing` (a finished Tidepool outing, with its ending `pool` or
+  `ridge`; the first is a `first`, later ones at most every 4 days an ending),
+  `together` (a finished species play; only ever a `first`), `name` (the name they
+  chose) and `home` (a saved furnishing layout with something in it), each a `chose`.
+  Fixed words only: a thing the kind does not name is dropped. This is how the name gets
+  its shared-screen guard, which D3's first half lacked.
+- The first tuck's line ("the first time you tucked me in ♥") takes the plain tuck-in
+  thanks' place when both come in one look.
+- A card cached from before this slice knows `deed` and has no line for the new kinds, so
+  it would spend one unseen. No such card exists outside this branch.
+- Tests: `tests/test_deeds.py` ("D3, the second half", 6), `tests/js/deed_lines.test.js`
+  (3 more), `tests/js/touch.test.js` (the flop's beat). Bench: 12 more `deeds` shots,
+  Chromium and Firefox.
+

@@ -1230,6 +1230,7 @@ class HatchPetCardTick extends HatchPetCardSitter {
     const sleepyOrSick = ["sleepy", "sick"].includes(s.moodState);
     // The tenth and the body's third pat have a line of their own; sleepy and sick keep their one line (it's news).
     const milestone = !sleepyOrSick && (step.flop ? "flop" : step.n === 3 && spot.zone === "body" ? "ticklish" : null);
+    if (step.flop) this._deedBeat(s, "flop"); // deeds D3: the one pat the server hears of
     const cooling = now - (s.patAt || 0) < PAT_COOLDOWN_MS;
     if ((cooling && !milestone) || !this._patMayTalk(s, !!milestone)) {
       this._tapped(s.pat);
