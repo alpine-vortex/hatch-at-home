@@ -2955,3 +2955,171 @@ def test_the_day_memory_came_on_loads_only_as_a_day() -> None:
     assert P._person({"memory_default": "2026-12-23"})["memory_default"] == "2026-12-23"
     for bad in ("20261223", "yesterday", 5, None, ["2026-12-23"]):
         assert "memory_default" not in P._person({"memory_default": bad})
+
+
+# --- Deeds plan M3: answers that got no reply ---------------------------------------
+# One mood answer is kept in memory, replaced by the next, for two days at most.
+
+MOOD_DAY = "2026-12-23"
+ON = {**READY, "memory": {"on": True, "since": "2026-12-01"}, "memory_asked": True}
+
+
+async def a_look(hass: HomeAssistant, user: str, *knows: str) -> dict[str, Any]:
+    hass.config_entries.async_entries(DOMAIN)[0].runtime_data._visits.clear()
+    data: dict[str, Any] = {"entity_id": "sensor.pip_mood"}
+    if knows:
+        data["knows"] = list(knows)
+    return await hass.services.async_call(
+        DOMAIN,
+        "visit",
+        data,
+        blocking=True,
+        return_response=True,
+        context=Context(user_id=user),
+    )
+
+
+def wishes(reply: dict[str, Any]) -> list[dict[str, Any]]:
+    return [n for n in reply["notes"] if n["kind"] == "sleep_wish"]
+
+
+@pytest.mark.parametrize("slept", ["not_really", "great"])
+async def test_a_sleep_answer_gets_one_line_that_evening(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    hass_ws_client: Any,
+    freezer: Any,
+    slept: str,
+) -> None:
+    freezer.move_to(f"{MOOD_DAY} 09:00:00+00:00")
+    ada, token = await a_user(hass)
+    pet = await ready_pet(hass, hass_storage, freezer, ada.id, copy.deepcopy(ON))
+    assert (await a_look(hass, ada.id, "sleep_wish"))["ask"] == "slept"
+    client = await hass_ws_client(hass, token)
+    assert (await answer(client, "slept", slept, shared=False))["success"]
+    assert pet.people.mood(ada.id) == {"day": MOOD_DAY, "ask": "slept", "answer": slept}
+    freezer.move_to(f"{MOOD_DAY} 14:00:00+00:00")
+    assert wishes(await a_look(hass, ada.id, "sleep_wish")) == []  # not before evening
+    freezer.move_to(f"{MOOD_DAY} 18:30:00+00:00")
+    assert wishes(await a_look(hass, ada.id)) == []  # a card with no line for it
+    assert pet.people.mood(ada.id)  # not spent on it
+    reply = await a_look(hass, ada.id, "sleep_wish")
+    assert wishes(reply) == [{"kind": "sleep_wish", "slept": slept}]
+    assert pet.people.mood(ada.id) is None  # said: spent
+    assert wishes(await a_look(hass, ada.id, "sleep_wish")) == []
+
+
+async def test_a_sleep_answer_is_kept_only_from_todays_ask_with_memory_on(
+    hass: HomeAssistant, hass_storage: dict[str, Any], hass_ws_client: Any, freezer: Any
+) -> None:
+    freezer.move_to(f"{MOOD_DAY} 09:00:00+00:00")
+    ada, token = await a_user(hass)
+    pet = await ready_pet(hass, hass_storage, freezer, ada.id, copy.deepcopy(ON))
+    client = await hass_ws_client(hass, token)
+    # Not asked this morning.
+    assert not (await answer(client, "slept", "great", shared=False))["success"]
+    assert (await a_look(hass, ada.id))["ask"] == "slept"
+    # "ok" is not an answer the server takes; a shared or an old card's is refused.
+    assert not (await answer(client, "slept", "ok", shared=False))["success"]
+    assert not (await answer(client, "slept", "great", shared=True))["success"]
+    assert not (await answer(client, "slept", "great"))["success"]
+    assert pet.people.mood(ada.id) is None
+    # Memory off: refused, nothing kept.
+    assert (await switch(client, False, shared=False))["success"]
+    assert not (await answer(client, "slept", "great", shared=False))["success"]
+    assert "memory" not in pet.people.data["people"][ada.id]
+
+
+async def test_a_pet_that_may_not_remember_keeps_no_sleep_answer(
+    hass: HomeAssistant, hass_storage: dict[str, Any], hass_ws_client: Any, freezer: Any
+) -> None:
+    freezer.move_to(f"{MOOD_DAY} 09:00:00+00:00")
+    ada, token = await a_user(hass)
+    pet = await ready_pet(
+        hass, hass_storage, freezer, ada.id, copy.deepcopy(ON), **{CONF_MEMORY: False}
+    )
+    assert (await a_look(hass, ada.id))["ask"] == "slept"
+    client = await hass_ws_client(hass, token)
+    assert not (await answer(client, "slept", "not_really", shared=False))["success"]
+    assert pet.people.mood(ada.id) is None
+
+
+async def test_a_tough_days_softer_morning_survives_a_restart_with_memory_on(
+    hass: HomeAssistant, hass_storage: dict[str, Any], hass_ws_client: Any, freezer: Any
+) -> None:
+    freezer.move_to(f"{MOOD_DAY} 17:00:00+00:00")
+    ada, token = await a_user(hass)
+    record = copy.deepcopy(ON)
+    record["asked"] = {"day": MOOD_DAY, "later": True, "later_kind": "how_day"}
+    record["memory"]["mood"] = {"day": MOOD_DAY, "ask": "slept", "answer": "great"}
+    pet = await ready_pet(hass, hass_storage, freezer, ada.id, record)
+    client = await hass_ws_client(hass, token)
+    assert (await answer(client, "how_day", "tough", shared=False))["success"]
+    # The latest answer only: the morning's is replaced.
+    kept = {"day": MOOD_DAY, "ask": "how_day", "answer": "tough"}
+    assert pet.people.mood(ada.id) == kept
+    assert wishes(await a_look(hass, ada.id, "sleep_wish")) == []
+    pet.people._moods.clear()  # a restart: the run's own copy is gone
+    freezer.move_to("2026-12-24 08:00:00+00:00")
+    assert "look" in pet._mine(ada.id)["follow_at"]
+    assert await pet.async_follow(ada.id) == {"kind": "soft", "beat": "morning"}
+    assert pet.people.mood(ada.id) is None  # said: spent
+    assert await pet.async_follow(ada.id) == {}
+    assert "look" not in pet._mine(ada.id)["follow_at"]
+
+
+async def test_with_memory_off_a_tough_day_is_kept_as_before(
+    hass: HomeAssistant, hass_storage: dict[str, Any], hass_ws_client: Any, freezer: Any
+) -> None:
+    """In this run only, as a date: nothing on disk, and a restart forgets it."""
+    freezer.move_to(f"{MOOD_DAY} 17:00:00+00:00")
+    ada, token = await a_user(hass)
+    record = {**READY, "memory_asked": True}
+    record["asked"] = {"day": MOOD_DAY, "later": True, "later_kind": "how_day"}
+    pet = await ready_pet(hass, hass_storage, freezer, ada.id, record)
+    client = await hass_ws_client(hass, token)
+    assert (await answer(client, "how_day", "tough", shared=False))["success"]
+    assert "memory" not in pet.people.data["people"][ada.id]
+    assert pet.people._moods[ada.id] == {"kind": "soft", "day": MOOD_DAY}
+    pet.people._moods.clear()
+    freezer.move_to("2026-12-24 08:00:00+00:00")
+    assert await pet.async_follow(ada.id) == {}
+
+
+async def test_a_kept_mood_is_read_only_where_the_pet_may_and_goes_after_two_days(
+    hass: HomeAssistant, hass_storage: dict[str, Any], freezer: Any
+) -> None:
+    freezer.move_to(f"{MOOD_DAY} 17:00:00+00:00")
+    record = copy.deepcopy(ON)
+    record["memory"]["mood"] = {"day": MOOD_DAY, "ask": "how_day", "answer": "tough"}
+    pet = await start(hass, hass_storage, {"u": record})
+    people = pet.people
+    assert people.follow_at("u", "2026-12-24", 8, None, True) == ["look"]
+    assert people.follow_at("u", "2026-12-24", 8, None, False) == []
+    assert people.follow_at("u", "2026-12-24", 8, None) == []
+    assert people.follow_due("u", "2026-12-24", 8) == {}  # no leave to read: unspent
+    assert people.mood("u")
+    people.prune("2026-12-24")
+    assert people.mood("u")
+    people.prune("2026-12-25")
+    assert people.mood("u") is None
+    assert people.memory_on("u")  # only the mood has a limit
+
+
+def test_a_kept_mood_loads_only_in_its_shape() -> None:
+    def load(mood: Any) -> Any:
+        return P._person({"memory": {"on": True, "mood": mood}})["memory"].get("mood")
+
+    good = {"day": "2026-12-23", "ask": "slept", "answer": "not_really"}
+    assert load({**good, "extra": "x"}) == good
+    assert load({"day": "2026-12-23", "ask": "big_how", "answer": "tough"})
+    for bad in (
+        None,
+        "tough",
+        {"day": "20261223", "ask": "slept", "answer": "great"},
+        {"day": "2026-12-23", "ask": "slept", "answer": "tough"},
+        {"day": "2026-12-23", "ask": "how_day", "answer": "great"},
+        {"day": "2026-12-23", "ask": "dream", "answer": "sea"},
+        {"day": "2026-12-23", "ask": ["slept"], "answer": "great"},
+    ):
+        assert load(bad) is None, bad

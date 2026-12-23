@@ -393,6 +393,12 @@ const MEMORY_ASK = {
 // Memory on by default (plan deeds M1): said once, the first look after it came on. The
 // settings row "remember me" turns it off.
 const MEMORY_DEFAULT_LINE = "I'll remember what you tell me ♥";
+// The evening after "did you sleep well?" (deeds plan M3), by the answer the server kept:
+// "not really" or "great" ("ok" is kept nowhere). Said once, on their own screen.
+const SLEEP_WISH = {
+  not_really: ["hope tonight's sleep is a good one ♥", "wishing you a deep sleep tonight ♥"],
+  great: ["here's to another good sleep tonight ♪", "sleep as well tonight as last night ♥"],
+};
 const MEMORY_DOORS = {
   door2: "yesterday was a great one! ♥",
   door4: (pick) => `dreaming of ${pick} lately, hehe`,

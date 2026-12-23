@@ -2190,6 +2190,8 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                     model.deed_said(
                         model.bond_of(self.state, user), key, self._today(now)[0]
                     )
+                elif scope == "mood":
+                    self.people.drop_mood(user)  # said: the one entry is spent
                 elif scope == "memory":
                     # A memory door's line (memory plan M1 S2): marked in their
                     # memory only, never `noted`, so "off" leaves no trace.
@@ -2490,6 +2492,17 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                     model.deed_note(deed, today),
                 )
             )
+        # A sleep answer from this morning (deeds plan M3): one line this evening,
+        # then the entry is spent. Only for a card that names the note.
+        mood = (mem or {}).get("mood") if "sleep_wish" in knows else None
+        if (
+            mood
+            and mood["ask"] == "slept"
+            and mood["day"] == today
+            and hour >= R.MOOD_EVENING_FROM
+        ):
+            wish = {"kind": "sleep_wish", "slept": mood["answer"]}
+            out.append(("mood", "sleep_wish", today, wish))
         guess = person.get("guess") or {}
         if guess.get("day") and (
             guess["day"] < today
@@ -2800,6 +2813,10 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                     self.people.remember(user, "great", {"day": today, "ask": question})
                 elif question in ("how_day", "big_how"):
                     self.people.set_mood(user, today)  # memory only (E13)
+                    # With their memory on it is also their one kept mood answer
+                    # (deeds plan M3), so the softer morning survives a restart.
+                    if keep:
+                        self.people.keep_mood(user, question, answer, today)
                 elif question == "game":
                     # The choice, said back by this pet tomorrow (F6).
                     self.people.open_follow(
@@ -2844,6 +2861,21 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                         self.people.save()
             self._push_everywhere()  # their follow_at
             return kept
+        if question == "slept":
+            # The morning's "did you sleep well?" (deeds plan M3): their one kept
+            # mood answer, for a line that evening. Only today's ask, from their
+            # own screen, while their memory is on and this pet allows it; else
+            # refused and nothing kept (the card sends it only then).
+            if answer not in P.ANSWERS["slept"]:
+                raise ValueError("Not an answer the pet keeps")
+            today = self._today(self._now())[0]
+            async with self.people.lock(user):
+                asked = self.people.data["people"].get(user, {}).get("asked") or {}
+                if not (asked.get("day") == today and asked.get("morning")):
+                    raise ValueError("It didn't ask that")
+                if not (keep and self.people.keep_mood(user, question, answer, today)):
+                    raise ValueError("Not an answer the pet keeps")
+            return None
         if question == "birthday":
             # Theirs, kept only in the people store; "skip" sticks. Never echoed.
             person = self.people.person(user)
@@ -2965,7 +2997,9 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         hold once the player can see it."""
         today, hour = self._today(self._now())
         async with self.people.lock(user):
-            beat = self.people.follow_due(user, today, hour, self.pet_id, at, hold)
+            beat = self.people.follow_due(
+                user, today, hour, self.pet_id, at, hold, self.memory_allowed
+            )
         if beat and not beat.get("deferred") and not hold:
             self._push_everywhere()  # their follow_at
         return beat
@@ -3716,7 +3750,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             # only for a card that names them.
             # The card sends the field only after reading this, so a newer
             # cached card never sends an older server a field it refuses.
-            "visit_knows": ["deed", "memory_default"],
+            "visit_knows": ["deed", "memory_default", "sleep_wish"],
             "birthday_phone": bool(person.get("birthday_phone")),
             "birthday_kept": bool(person.get("birthday")),
             # The countdown (plan 1.2): recomputed each tick, so the day's turn
@@ -3755,7 +3789,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             # Where a follow-up beat may wait for them today ("look", "picker"), so
             # their card keeps a first-look slot only then (F1); never what it is.
             "follow_at": self.people.follow_at(
-                user, *self._today(self._now()), self.pet_id
+                user, *self._today(self._now()), self.pet_id, self.memory_allowed
             ),
             # Home Assistant's day and evening, which decide the beats (audit 0.43.0
             # F-03): the card's evening gate and daily marker follow these.

@@ -890,6 +890,11 @@ const PRESETS = {
       out.push({ name: `deeds/${name}`, group: "deeds", label, species: "fox", stage: "adult", world: "woodland", width: 330,
         visitNote: { kind: "memory_default" }, ...extra });
     }
+    // The evening after "did you sleep well?" (the plan's M3).
+    for (const slept of ["not_really", "great"]) {
+      out.push({ name: `deeds/sleep-${slept}`, group: "deeds", label: `sleep wish: ${slept}`, species: "fox", stage: "adult",
+        world: "woodland", width: 300, bigText: true, visitNote: { kind: "sleep_wish", slept } });
+    }
     return out;
   },
   // The "things you told me" page (memory plan M3a, section 9) on the status sheet: the link,

@@ -559,6 +559,10 @@ MEMORY_CHOSEN_KEPT = 7  # memory_chosen_days' length on disk (the loader's bound
 # a door is said at any waking look). Door 2 the day after a great day; doors 1 and 3
 # on their day or up to MEMORY_DOOR_WAIT_DAYS later; doors 4, 5 and 12 at most once a week.
 MEMORY_DOOR_WAIT_DAYS = 2
+# The latest mood answer (deeds plan M3): one entry in a person's memory, dropped
+# after this many days; a morning's sleep answer gets its line from this hour.
+MOOD_KEEP_DAYS = 2
+MOOD_EVENING_FROM = 18
 MEMORY_DOOR_GAP_DAYS = 7
 # Door 10 (memory plan M2): a weekday pattern said at most once in this many days, one
 # spacing across every pattern (FM s2782 Q5).

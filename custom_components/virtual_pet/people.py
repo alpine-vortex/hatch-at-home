@@ -63,6 +63,10 @@ ANSWERS: dict[str, tuple[str, ...]] = {
     # person's memory is on (memory plan M1b: door 2, never a soft morning; the handler
     # refuses it otherwise); "ok" stays on the card.
     "how_day": ("tough", "great"),
+    # The morning's "did you sleep well?" (deeds plan M3): kept only while the person's
+    # memory is on (the handler refuses it otherwise), for a line that evening; "ok"
+    # stays on the card.
+    "slept": ("not_really", "great"),
     "big_day": ("yes", "no"),  # "anything big this week?" (owner Q3 A, opp #2)
     "big_how": ("tough", "great"),  # the big day's evening "how did it go?" (opp #1)
     "weekend": ("yes", "no"),  # F5; "no" is the card's "not really"
@@ -121,6 +125,16 @@ DAY_ZONES = {"work", "school"}
 FOLLOW_CLASSES: dict[str, tuple[str, ...]] = {
     "mood": ("soft",),
     "event": ("big_day", "weekend", "game", "trick"),
+}
+# The latest mood answer (deeds plan M3), kept in a person's memory as one entry,
+# replaced by the next and dropped after R.MOOD_KEEP_DAYS: so a tough day's softer
+# morning survives a restart, a sleep answer gets a line that evening, and no list of
+# bad days ever exists. With memory off nothing is kept (the tough day stays in
+# People._moods, as before).
+MOODS: dict[str, tuple[str, ...]] = {
+    "how_day": ("tough",),
+    "big_how": ("tough",),
+    "slept": ("not_really", "great"),
 }
 FOLLOW_EVENT_MAX_DAYS = 7
 FOLLOW_ASK_PER_WEEK = 2  # follow-up asks per person per 7 days
@@ -602,6 +616,13 @@ class People:
                 changed = True
             if (mem := person.get("memory")) and _cap_memory(mem):
                 changed = True  # memory has no time limit (Q4 C): only the caps
+            mood = (person.get("memory") or {}).get("mood")
+            if (
+                mood
+                and (day - date.fromisoformat(mood["day"])).days >= R.MOOD_KEEP_DAYS
+            ):
+                del person["memory"]["mood"]  # the one entry with a limit (deeds M3)
+                changed = True
             asked = person.get("follow_asked")
             if asked:
                 kept = [d for d in asked if (day - date.fromisoformat(d)).days < 7]
@@ -670,6 +691,35 @@ class People:
         a date: not the answer, not a time."""
         self._moods[user] = {"kind": "soft", "day": today}
 
+    def keep_mood(self, user: str, ask: str, answer: str, today: str) -> bool:
+        """The latest mood answer in their memory (deeds plan M3): one entry,
+        replacing the last. False, and nothing kept, while their memory is off.
+        The caller holds their lock and has checked this pet allows memory."""
+        mem = self.memory(user)
+        if mem is None or answer not in MOODS.get(ask, ()):
+            return False
+        mem["mood"] = {"day": today, "ask": ask, "answer": answer}
+        self.save()
+        return True
+
+    def mood(self, user: str) -> dict[str, str] | None:
+        """Their kept mood answer, or None."""
+        return (self.memory(user) or {}).get("mood")
+
+    def drop_mood(self, user: str) -> None:
+        """Its line was said: the entry is spent."""
+        mem = self.memory(user)
+        if mem and mem.pop("mood", None):
+            self.save()
+
+    def _soft_day(self, user: str, memory: bool) -> str | None:
+        """The tough day a softer morning is owed for: this run's (People._moods),
+        or the one kept in their memory where this pet may read it (deeds M3)."""
+        if mood := self._moods.get(user):
+            return mood["day"]
+        kept = self.mood(user) if memory else None
+        return kept["day"] if kept and kept["answer"] == "tough" else None
+
     def open_follow(
         self, user: str, kind: str, today: str, text: Any = None, **extra: str
     ) -> None:
@@ -698,6 +748,7 @@ class People:
         pet: str | None = None,
         at: str = "look",
         hold: bool = False,
+        memory: bool = False,
     ) -> dict[str, Any]:
         """The beat due for this person now, marked said (the caller holds their
         lock, with no await before this returns): {kind, beat, text?, choice?}, {} or
@@ -753,8 +804,10 @@ class People:
                 self._texts.pop(user, None)
             self.save()
             return out
-        if self._mood_due(user, today, hour, kinds):
-            del self._moods[user]
+        if self._mood_due(user, today, hour, kinds, memory):
+            self._moods.pop(user, None)
+            if (self.mood(user) or {}).get("answer") == "tough":
+                self.drop_mood(user)
             return {"kind": "soft", "beat": "morning"}
         return {}
 
@@ -766,20 +819,32 @@ class People:
         return {"follow_day": today, "follow_evening": hour >= FOLLOW_EVENING_HOUR}
 
     def _mood_due(
-        self, user: str, today: str, hour: int, kinds: tuple[str, ...]
+        self,
+        user: str,
+        today: str,
+        hour: int,
+        kinds: tuple[str, ...],
+        memory: bool = False,
     ) -> bool:
         """A tough day's softer morning is due: the next day, from the morning
-        hour (audit s2635 L1: not a night owl's 00:20 look)."""
-        mood = self._moods.get(user)
+        hour (audit s2635 L1: not a night owl's 00:20 look). memory: this pet may
+        read their memory, where the day survives a restart (deeds M3)."""
+        day = self._soft_day(user, memory)
         return bool(
-            mood
-            and mood["kind"] in kinds
+            day
+            and "soft" in kinds
             and hour >= R.ASK_MORNING_FROM
-            and date.fromisoformat(mood["day"]) + timedelta(days=1)
-            == date.fromisoformat(today)
+            and date.fromisoformat(day) + timedelta(days=1) == date.fromisoformat(today)
         )
 
-    def follow_at(self, user: str, today: str, hour: int, pet: str | None) -> list[str]:
+    def follow_at(
+        self,
+        user: str,
+        today: str,
+        hour: int,
+        pet: str | None,
+        memory: bool = False,
+    ) -> list[str]:
         """Where a beat is waiting for this person now, from this pet ("look",
         "picker"): so their card keeps a first-look slot only then (audit s2635
         L2: a big day's evening waits for its hour, not all afternoon). The
@@ -789,7 +854,7 @@ class People:
         event = self.open_event(user)
         if event and _event_beat(event, today, hour, pet):
             out.add("picker" if event["kind"] == "game" else "look")
-        if self._mood_due(user, today, hour, ("soft",)):
+        if self._mood_due(user, today, hour, ("soft",), memory):
             out.add("look")
         return sorted(out)
 
@@ -1019,6 +1084,14 @@ def _memory(v: Any) -> dict[str, Any] | None:
     }
     if said:
         out["said"] = said
+    mood = v.get("mood")
+    if (
+        isinstance(mood, dict)
+        and _memory_day(mood.get("day"))
+        and isinstance(mood.get("ask"), str)
+        and mood.get("answer") in MOODS.get(mood["ask"], ())
+    ):
+        out["mood"] = {k: mood[k] for k in ("day", "ask", "answer")}
     return out
 
 

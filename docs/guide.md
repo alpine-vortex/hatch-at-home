@@ -859,9 +859,12 @@ erase everyone's, an admin can stop Home Assistant and delete
 things you told them for longer than a day, so they can bring them up later: the
 picks you made (tonight's dream, a game, a rain-or-sun guess, a great day) and which
 kind of big day or weekend you said was coming, each with its date. Only choices from fixed
-lists and dates: never typed words, never anyone's name, no times or places, and no
-tough days. It is per person and one switch for every pet, kept in the people store,
-until you forget it. It comes on by itself the first time a pet greets you on your own
+lists and dates: never typed words, never anyone's name, no times or places. It
+is per person and one switch for every pet, kept in the people store, until you forget
+it. One thing has a limit: your latest answer to "did you sleep well?" ("great" or "not
+really") or a "tough" to "how was your day?" is kept as a single entry, replaced by the
+next one and dropped after two days at most, so there is never a list of them. It is
+not on the "things you told me" page; turning memory off or "forget my data" erases it. It comes on by itself the first time a pet greets you on your own
 screen (where the pet's option allows it), and the pet tells you once: "I'll remember what
 you tell me ♥". It does not come on for someone who once answered "not now", or who has
 ever used the switch: they keep what they chose. The switch is "remember me" in settings
@@ -952,8 +955,13 @@ Things to know:
   so turn it off there too.
 
 **Follow-ups.** Answer "tough" to "how was your day?" and the pet keeps only the
-date, in memory, to be a little softer the next morning on your own screen; a restart
-forgets it, and "ok" never leaves the card ("great" only while memory is on, above). Say "yes" to "anything big this
+date, to be a little softer the next morning on your own screen. With memory off it is
+held in Home Assistant's memory only, and a restart forgets it; with memory on it is the
+one kept entry above, so a restart doesn't lose the softer morning. "ok" never leaves
+the card ("great" only while memory is on, above). Answer "great" or "not really" to
+"did you sleep well?" with memory on and the pet says one line that evening (from
+18:00, on your own screen): "hope tonight's sleep is a good one ♥"; then the entry is
+gone. With memory off that answer never leaves the card. Say "yes" to "anything big this
 week?" (and pick the day) or "anything fun this weekend?" and it keeps that day (the date, not what it is) for a
 week at most, to wish you luck or welcome you back. "what should we play tomorrow?" and
 "should I learn a new trick?" keep only your pick, for that pet. What you type in "what

@@ -735,6 +735,13 @@ class HatchPetCardVisit extends HatchPetCardLooks {
       // (memory plan M1b, door 2); else it stays on the card, as ever. The server checks too.
       if (howLike && answer === "great" && this._mineSwitch(s, "memory_on", this._memoryOn) &&
         this._mineSwitch(s, "memory_allowed", s.memoryAllowed)) this._sendFollow(s, entity, kind, "great");
+      // The morning's sleep answer (deeds plan M3), for a line that evening: only to a server
+      // that makes the line (visit_knows), while their memory is on and this pet allows it.
+      // "ok" stays on the card. The server checks too.
+      if (kind === "slept" && answer !== "ok" && s.mine?.visit_knows?.includes?.("sleep_wish") &&
+        this._mineSwitch(s, "memory_on", this._memoryOn) && this._mineSwitch(s, "memory_allowed", s.memoryAllowed)) {
+        this._sendFollow(s, entity, "slept", answer === "great" ? "great" : "not_really");
+      }
       if (kind === "big_day_day") this._askTextStart(s, entity, "big_day", answer);
       if (kind === "weekend" && answer === "yes") this._askTextStart(s, entity, kind);
       if (kind === "game") this._sendFollow(s, entity, "game", answer); // F6: the choice

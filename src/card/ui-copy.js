@@ -368,10 +368,12 @@ function deedLine(n, device) {
 }
 // The note kinds this card names to the server's visit (`knows`): the server makes them only
 // for a card that says so. Each has a line in NOTES; the server lists the same in `visit_knows`.
-const VISIT_KNOWS = ["deed", "memory_default"];
+const VISIT_KNOWS = ["deed", "memory_default", "sleep_wish"];
 const NOTES = {
   deed: (n, device) => deedLine(n, device),
   memory_default: () => MEMORY_DEFAULT_LINE,
+  // This morning's "did you sleep well?" answer, back that evening (deeds plan M3).
+  sleep_wish: (n) => (Object.hasOwn(SLEEP_WISH, n.slept) ? pick(SLEEP_WISH[n.slept]) : null),
   pet_birthday: (n) => (n.years ? `it's my birthday!! I'm ${n.years} today! ♥` : `I'm ${months(n.months)} old today! ♥`),
   birthday_friends: (n) => `I'm ${months(n.months)} old! friends from day one ♥`,
   // The template (_note puts the name in): one a day per pet, in turns.

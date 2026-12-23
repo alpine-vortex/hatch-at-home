@@ -1,7 +1,7 @@
 # The pet recognises what you did, 2026-12-23 (plan)
 
 Status (2026-12-23): the owner answered the three questions the same day, yes to each
-("Owner answers"). Built on this branch: D0, D1, D2, the first half of D3, M2 and M1 ("Build log"). Lines not yet built are
+("Owner answers"). Built on this branch: D0, D1, D2, the first half of D3, M2, M1 and M3 ("Build log"). Lines not yet built are
 drafts.
 
 ## Why
@@ -371,3 +371,23 @@ cannot pin an invitation.
   stays off for anyone it had come on for (they hold `memory_asked`) until they use the row.
 - Tests: `tests/test_memory.py`, "Deeds plan M1". One test in `tests/test_forget.py` now
   expects the mark after a look and an erase. Guide, option text and feature list updated.
+
+### M3 (2026-12-23)
+
+- One entry, `memory["mood"] = {day, ask, answer}` (`People.keep_mood`), replaced by the
+  next answer and pruned after `MOOD_KEEP_DAYS` (2). It lives inside the memory record, so
+  every erase path already takes it, and a pet whose option is off neither writes nor
+  reads it. It is not on the "things you told me" page; the guide says so.
+- "did you sleep well?": the card now sends "great" and "not really" (as `not_really`)
+  when memory is on and allowed and the server lists `sleep_wish` in `visit_knows`. The
+  server takes it only for this morning's ask, from the person's own screen. The line is
+  a visit note, `{"kind": "sleep_wish", "slept": ...}`, from 18:00 the same day
+  (`MOOD_EVENING_FROM`), said once, then the entry is spent.
+- Changed from the plan: "great" also gets its line the same evening ("here's to another
+  good sleep tonight ♪"), not the next day. A next-morning line would sit beside the same
+  question being asked again.
+- A "tough" day is also written to the entry while memory is on, so the softer morning
+  survives a restart. With memory off it is as before: this run only.
+- Not built: a weekend "yes" without words. It already has Monday's "welcome back from
+  the weekend ♪"; the 11-02 note that it ended at the reply was out of date.
+- Tests: `tests/test_memory.py`, "Deeds plan M3"; `tests/js/sleep_wish.test.js`.
