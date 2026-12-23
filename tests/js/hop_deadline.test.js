@@ -63,3 +63,75 @@ test("a board fetch the server never answers ends the picker after 10 s with the
   assert.strictEqual(ended.args[1], "it got lost");
   assert.strictEqual(w.director.pending(s), 0);
 });
+
+// ---- UX audit 2026-12-23, U11 and U21 ----
+
+test("while the board is fetched the picker says it is opening", async () => {
+  const w = world({ methods, globals: { ...globals, HOP_COPY: { failed: "it got lost", opening: "opening…" } }, fields: { _hopFetch: never } });
+  const { card, slide: s } = w;
+  s.ids = { "sensor.mood": "sensor.mood" };
+  const picking = s.game = { picking: true };
+  card._hopOpen(s);
+  await flush();
+  const said = w.calls.filter((c) => c.name === "_pickerSay");
+  assert.strictEqual(said.length, 1);
+  assert.strictEqual(said[0].args[1], picking);
+  assert.strictEqual(said[0].args[2], "opening…");
+});
+
+test("a reply the rules cannot play, or a refusal with no line, ends the picker with the failed line", async () => {
+  for (const reply of [{ result: "ok", id: 5 }, { result: "who_knows" }]) {
+    const w = world({ methods, globals: { ...globals, HATCH_HOP: { valid: () => false }, HOP_WARNED: new Set(), console: { warn() {} } },
+      fields: { _hopFetch: async () => reply } });
+    const { card, slide: s } = w;
+    s.ids = { "sensor.mood": "sensor.mood" };
+    s.game = { picking: true };
+    await card._hopOpen(s);
+    const end = w.calls.find((c) => c.name === "_endGame");
+    assert.ok(end, "the picker ends");
+    assert.strictEqual(end.args[1], "it got lost", JSON.stringify(reply));
+  }
+});
+
+// _hopSettled over an outcome the test gives: an unsettled list with a warning, as a thrown or refused settle.
+function settled(result) {
+  const w = world({ methods: ["_hopSettled"], globals: { HOP_RESEND_MS: 4000, HOP_WARNED: new Set(), BOARD_FIND: {}, REFUSALS: {},
+    HOP_COPY: { unsaved: "couldn't save the win", failed: "the stock line" }, console: { warn() {} },
+    hopSettleOutcome: () => ({ clear: false, settled: false, refusal: null, reload: false, tidy: false, warn: { code: result } }) } });
+  const { card, slide: s } = w;
+  const g = s.game = { kind: "hop", id: "b1", key: "k", day: "2026-06-15", moves: [1, 2], done: true };
+  w.sends = [];
+  card._hopSend = (slide) => { w.sends.push(w.now); };
+  card._hopSettled(s, g, "ab", { result });
+  return { w, s, g };
+}
+
+test("a win the server did not take says how to retry, and its moves are kept", () => {
+  const { w, g } = settled("thrown");
+  assert.strictEqual(g.prompt, "couldn't save the win");
+  assert.strictEqual(g.settled, false);
+  assert.ok(!w.calls.some((c) => c.name === "_hopStore"), "the parked list is not dropped");
+  assert.strictEqual(w.calls.find((c) => c.name === "_write").args[1], "couldn't save the win");
+});
+
+test("a thrown settle goes once more by itself after 4 s, and only once", () => {
+  const { w, s, g } = settled("thrown");
+  w.run(3990);
+  assert.deepStrictEqual(w.sends, []);
+  w.run(20);
+  assert.deepStrictEqual(w.sends, [4000]);
+  w.card._hopSettled(s, g, "ab", { result: "thrown" }); // the second try threw too
+  w.run(10000);
+  assert.deepStrictEqual(w.sends, [4000], "no loop");
+});
+
+test("a list the server refused is not sent again by itself, and a board that was left is not either", () => {
+  const refused = settled("illegal");
+  refused.w.run(10000);
+  assert.deepStrictEqual(refused.w.sends, []);
+  assert.strictEqual(refused.g.prompt, "the stock line", "opening the board again would not help: no retry line");
+  const left = settled("thrown");
+  left.s.game = null; // quit
+  left.w.run(10000);
+  assert.deepStrictEqual(left.w.sends, []);
+});

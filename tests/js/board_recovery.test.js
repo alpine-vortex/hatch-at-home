@@ -28,7 +28,7 @@ function setup() {
     "_chirp", "_stop", "_hold"]) card[fn] = () => {};
   card._later = (_, ms, fn) => { card.expire = fn; };
   card._write = (_, text) => { card.line = text; };
-  card._crateBuild = () => { s.game.el = { cells: [], wrap: { classList: { toggle() {} } }, grid: {} }; };
+  card._crateBuild = () => { s.game.el = { cells: [], wrap: { classList: { toggle() {} } }, grid: { setAttribute() {} } }; };
   const start = () => card._crateStart(s, reply, "normal", 1);
   start();
   return { card, s, start, storage, ctx };
