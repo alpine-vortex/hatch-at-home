@@ -44,13 +44,15 @@ class HatchPetCardSheets extends HatchPetCardStatus {
   }
 
   // Back on the settings sheet from a page under it (the shell picker, "add a shell"): the row that
-  // led there takes the focus and sits halfway down, not wherever the other page's scroll was.
+  // led there takes the focus and sits halfway down, not wherever the other page's scroll was. On a
+  // short screen (149 px at 300) halfway would tuck its top under the sticky band: it stops 2 px clear.
   _settingsBackTo(s, link) {
     if (!link) return;
     link.focus({ preventScroll: true });
     const box = s.status.getBoundingClientRect();
     const at = link.getBoundingClientRect();
-    s.status.scrollTop += (at.top + at.bottom - box.top - box.bottom) / 2;
+    const band = s.status.querySelector(".shead")?.getBoundingClientRect().bottom ?? box.top;
+    s.status.scrollTop += Math.min((at.top + at.bottom - box.top - box.bottom) / 2, at.top - band - 2);
   }
 
   // The picker: the world's own first, then every finish by group; a locked one shows

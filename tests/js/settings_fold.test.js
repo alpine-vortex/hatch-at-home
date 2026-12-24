@@ -91,13 +91,20 @@ test("V16: back from the shell picker, and from \"add a shell\", the row that le
   const w = world({ methods: ["_settingsBackTo"] });
   const s = w.slide;
   let focused = null;
-  s.status = { scrollTop: 0, getBoundingClientRect: () => ({ top: 100, bottom: 300 }) };
+  let band = 150;
+  s.status = { scrollTop: 0, getBoundingClientRect: () => ({ top: 100, bottom: 300 }),
+    querySelector: (q) => (q === ".shead" ? { getBoundingClientRect: () => ({ bottom: band }) } : null) };
   const link = { focus: (o) => { focused = o; }, getBoundingClientRect: () => ({ top: 560, bottom: 604 }) };
   w.card._settingsBackTo(s, link);
   assert.deepStrictEqual({ ...focused }, { preventScroll: true });
   assert.strictEqual(s.status.scrollTop, 382, "the row's middle (582) at the box's middle (200)");
   w.card._settingsBackTo(s, null); // a sheet without the row: left where it is
   assert.strictEqual(s.status.scrollTop, 382);
+  // A short screen: halfway would put the row's top (178) under the band (to 190): it stops 2 px clear.
+  s.status.scrollTop = 0;
+  band = 190;
+  w.card._settingsBackTo(s, link);
+  assert.strictEqual(s.status.scrollTop, 368, "the row's top (560) at the band's foot and 2 px (192)");
   const back = (cls, row) => new RegExp(`querySelector\\("\\.${cls}"\\)\\.addEventListener\\("click", \\(e\\) => \\{[\\s\\S]{0,420}?this\\._settingsBackTo\\(s, s\\.status\\.querySelector\\("\\.${row}"\\)\\);`);
   assert.match(src, back("pback", "shellrow"));
   assert.match(src, back("aback", "addshell"));
