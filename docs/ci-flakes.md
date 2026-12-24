@@ -31,3 +31,4 @@ date, run id, shard, check). A check listed twice gets fixed next.
 - 2026-12-23 run 51405772588 shard 2/5: a wish coming true is celebrated over the sunset said with it (first day of winter! ❄ | best day ever! ♥)
 - 2026-12-23 run 51405772588 shard 2/5: halloween extras show (ghost true (winter's here! ❄)) — second try
 - 2026-12-23 run 51405772588 shard 2/5: a turkey walks by and geese fly over (turkey true (a treat! ♪)) — second try
+- 2026-12-24 run 51603806850 shard 3/5: memory M3a: localStorage and sessionStorage are byte-identical before, during and after the page
