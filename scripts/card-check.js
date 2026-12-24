@@ -561,6 +561,9 @@ async function shellChecks({ page, context, check, cur, evaluate, inject, inject
       if (view === "settings") await cur().locator(".status .pback").click();
       if (view === "status") await cur().locator(".status .sback").click();
       await page.waitForTimeout(300);
+      // Back from the picker lands on the shell row now (UX second pass, V16), with rows passing under the
+      // sticky band as on any scrolled page. The boxes are measured at the sheet's top, where none does.
+      if (view === "settings") await card.evaluate((el) => { el._slides[el._index].status.scrollTop = 0; });
       const m = await measure(view);
       boxCounts[`${width}-${view}`] = m.n;
       if (m.small.length || m.overlap.length || (m.hidden.length && width > 300) || m.posTab || m.n < 2) boxIssues.push(`${width} ${view}: ${JSON.stringify(m)}`);
