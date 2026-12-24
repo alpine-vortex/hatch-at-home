@@ -12,7 +12,7 @@
         "data_description": {
           "name": "What everyone calls it: on the card, in notifications and to voice assistants. It also names the pet's entities, like button.pip_feed.",
           "world": "Sets the device's look and which creatures can hatch. The egg picks one by surprise.",
-          "dashboard": "Optional. Where you'll put the pet shelf card. Tapping one of this pet's notifications opens it, and so does the welcome. Pick one or type a path, like /lovelace/pets."
+          "dashboard": "Optional. Where you'll put the pet shelf card. Tapping one of this pet's notifications opens it, and so does the welcome. Pick one or type a path, like /lovelace/pets. On a new Home Assistant the built-in Overview takes no cards: first add a dashboard under Settings → Dashboards → Add dashboard."
         }
       },
       "reconfigure": {
@@ -101,12 +101,12 @@
           "sitter_settles": "On: if the pet was fussing for attention when the sitter arrived (not a real need), the sitter settles it. Off: the fussing waits for you.",
           "privacy": "On: sensors, Assist and the mood show your pet napping when nobody is home, and the pet never names anyone. The card still shows the sitter. For a wall tablet, also turn on \"shared screen\" in the card's settings.",
           "house_words_private": "On: news headlines and a house moment's own words are said on the card only, never kept on the pet's sensors (automations still get a headline). Off: they sit on the last-care sensor for a while, like the pet's other moments.",
-          "memory": "On: memory is on for each person unless they turn it off, on their own screen, and this pet keeps their picks and tags (dates and fixed choices, and their own words for a day they tagged; never names) until they forget them. Off: this pet keeps and says nothing from memory. Off on every pet erases what everyone told their pets, after asking you."
+          "memory": "On: memory is on for each person unless they turn it off, on their own screen, and this pet keeps their picks and tags (dates and fixed choices, and their own words for a day they tagged; never names) until they forget them. Off: this pet keeps and says nothing from memory. Off on every pet erases what everyone told their pets, after asking you. A disabled pet with this option on counts as one that still allows it."
         }
       },
       "memory_erase": {
         "title": "Erase what the pets remember?",
-        "description": "No other pet allows memory, so turning it off on {name} erases what everyone told their pets: their picks, tags, dates and the words for a day they tagged. It can't be undone.",
+        "description": "No other pet allows memory, so turning it off on {name} erases anything people told their pets: their picks, their tags with the dates of the tagged days, and their own words for those days. It can't be undone. Birthdays are kept.\n\nIt also turns memory off for each person who has it on. For them it stays off, even if this option is turned back on, until they switch \"remember me\" on again themselves.",
         "data": {
           "erase": "Erase it and turn memory off"
         },
@@ -192,13 +192,13 @@
       },
       "notifications": {
         "title": "Phone notifications",
-        "description": "Phone notifications go to whoever turns on \"notify me\": the gear on the pet's status screen.",
+        "description": "Phone notifications go to whoever turns on \"notify me\": the gear on the pet's status screen, under \"for you\".",
         "data": {
           "dashboard": "Dashboard to open",
           "evening_note": "Evening note"
         },
         "data_description": {
-          "dashboard": "Tapping one of this pet's notifications opens this dashboard. Pick one or type a path, like /lovelace/pets. Empty opens the app as it was.",
+          "dashboard": "Tapping one of this pet's notifications opens this dashboard. Pick one or type a path, like /lovelace/pets. Empty opens the app as it was. On a new Home Assistant the built-in Overview takes no cards: first add a dashboard under Settings → Dashboards → Add dashboard.",
           "evening_note": "Once a day, about an hour before bedtime, a quiet note from the pet about its day: who came by and what it found. It goes to whoever has \"notify me\" on, without a sound."
         }
       }

@@ -40,7 +40,7 @@ The egg decides which of that world's creatures hatches. See `docs/design-worlds
 4. Settings → Devices & services → Add integration → search **Hatch at Home**,
    then name your pet and pick its world: Woodland, Terrarium, Hearth, Tidepool, Pond
    or Night Sky (five creatures each). Add the integration again for each extra pet device.
-5. **Add the card:** edit a dashboard → Add card → **By card** → **Hatch at Home pet shelf**
+5. **Add the card:** edit a dashboard (a new Home Assistant needs one added first) → Add card → **By card** → **Hatch at Home pet shelf**
    (see *Add the card* below). The egg hatches in about half an hour.
 
 ### Add the card
@@ -48,6 +48,9 @@ The egg decides which of that world's creatures hatches. See `docs/design-worlds
 The integration loads the card on every dashboard by itself; there's no resource
 to add and no Advanced mode needed. After installing or updating, restart HA and
 reload the browser page. On a phone or wall tablet, pull to refresh.
+
+On a new Home Assistant the built-in Overview takes no cards: first add a dashboard
+under Settings → Dashboards → **Add dashboard**.
 
 Edit a dashboard → Add card → open the **By card** tab → search **Hatch at Home pet
 shelf**. The dialog can open on **By entity**, where that search finds nothing. With no
@@ -789,7 +792,7 @@ Who is home decides whether the pet is with you or has a sitter over. The privac
 | The sitter comes after | 2 h | With nobody home this long, a sitter looks after your pet. It still gets older and hungry, and the sitter feeds it and tidies up at set times. | 2 h |
 | The sitter calms a fussy pet | on | On: if the pet was fussing for attention when the sitter arrived (not a real need), the sitter settles it. Off: the fussing waits for you. | on |
 | Keep presence private | on | On: sensors, Assist and the mood show your pet napping when nobody is home, and the pet never names anyone. The card still shows the sitter. For a wall tablet, also turn on "shared screen" in the card's settings. Turn it off to see "with the sitter" on the mood sensor and in Assist. | default |
-| Pets may remember what people tell them | on | Memory is on for each person unless they turn it off, on their own screen (see "Memory" under Privacy below); this pet then keeps their picks and tags (dates and fixed choices, and their own words for a day they tagged) until they forget them. Off: this pet keeps, says and asks nothing from memory. (If you turn it off on only some pets, the pet with it off may use the day's one question slot first, and the others then don't ask that day.) Off on every pet, or removing a pet when no other pet allows it, erases everyone's memory; turned back on, it stays off for anyone it had already come on for until they switch it on. Per pet. | default |
+| Pets may remember what people tell them | on | Memory is on for each person unless they turn it off, on their own screen (see "Memory" under Privacy below); this pet then keeps their picks and tags (dates and fixed choices, and their own words for a day they tagged) until they forget them. Off: this pet keeps, says and asks nothing from memory. (If you turn it off on only some pets, the pet with it off may use the day's one question slot first, and the others then don't ask that day.) Off on every pet, or removing a pet when no other pet allows it, erases everyone's memory (birthdays are kept); a disabled pet with this option on counts as one that still allows it. Turned back on, memory stays off for anyone it had already come on for until they switch "remember me" on again. Per pet. | default |
 | Keep house words off sensors | off | Off: a news headline (`virtual_pet.share_news`) and a Custom house moment's own words (`virtual_pet.react`) sit on the pet's last-care sensor for a while, like its other moments, where any dashboard or template can read them. On: the open cards say them live, shared screens too, and they're kept nowhere: not on a sensor, not for a card opened later. The `virtual_pet_news` event keeps its headline either way (it's your automation's own words); `virtual_pet_house_moment` never carries the words while this is on. Per pet. | default |
 
 While the sitter is here the pet lives on as at home: it gets older and hungry, and
@@ -827,7 +830,7 @@ attribute and its `by`. Restarts still freeze the pet, as always; the sitter doe
 
 | Field | Default | What it does |
 | --- | --- | --- |
-| Dashboard to open | none | Tapping one of this pet's phone notifications opens this dashboard, with the card on this pet. Pick one or type a path, like `/lovelace/pets`. Empty opens the app as it was. A pasted address keeps only its path, and a value with a space in it is refused. Setup offers a second pet the first pet's dashboard to start with. |
+| Dashboard to open | none | Tapping one of this pet's phone notifications opens this dashboard, with the card on this pet. Pick one or type a path, like `/lovelace/pets`. Empty opens the app as it was. A pasted address keeps only its path. A value with a space in it is refused, and so is a dashboard that doesn't exist or the built-in Overview of a new Home Assistant, which takes no cards (add a dashboard first under Settings → Dashboards → Add dashboard). Setup offers a second pet the first pet's dashboard to start with. |
 | Evening note | off | Once a day, in the hour before bedtime (at its own minute, a new one each day, so two pets don't write at once), a quiet note from the pet about its day: who came by and what it found ("the chickadee came by today, and I found a pine cone! ♥"), or that it was a quiet day. It goes without a sound to whoever has "notify me" on, and not from a pet already asleep, resting or still an egg. |
 
 If two people's phones have the same name in Home Assistant, only one of them can be
@@ -992,8 +995,13 @@ Things to know:
   privacy options (on by default) lets that pet keep, say and ask about memory. Off on
   one pet only quiets that pet. Off on every pet erases everyone's memory at once:
   the options page asks first, with a switch that starts off, and leaving it off saves
-  nothing. So does removing a pet when no other pet allows it, and that asks nothing. A disabled pet's option still counts,
-  so turn it off there too.
+  nothing. It asks whenever someone's memory is on, even if they have told the pets
+  nothing yet. What goes is people's picks, their tags with the dates of the tagged days,
+  and their own words for those days; birthdays are kept. It also turns memory off for each
+  person who has it on, and it stays off, even if the option is turned back on, until they
+  switch "remember me" on again themselves. The same goes for removing a pet when no other
+  pet allows memory, but that asks nothing. A disabled pet's option still counts: with it on,
+  that pet still allows memory, so turn it off there too.
 
 **Follow-ups.** Answer "tough" to "how was your day?" and the pet keeps only the
 date, to be a little softer the next morning on your own screen. With memory off it is
@@ -1024,7 +1032,8 @@ delete `.storage/virtual_pet.people` (and any `virtual_pet.people.damaged.*` or 
 
 If an entity named in these settings is later renamed or removed, Settings →
 **Repairs** says which ones, within a few seconds and with no restart. Submit the repair to make the pet forget them (nothing else
-in its settings changes), or open the options page it names to pick the new ones.
+in its settings changes), or open the options page it names to pick the new ones. If they
+all come back, the repair clears by itself.
 
 ### Fixed rules (not settings)
 
@@ -1366,7 +1375,7 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
   pet updates, too).
 - **Notifications:** opt in per person. They go to a phone signed in to the Home Assistant app as you;
   with none, the pet says it can't find your phone and the row says to sign in to the app.
-  In settings (the gear on the status screen), tap "notify me" to get
+  In settings (the gear on the status screen), under "for you", tap "notify me" to get
   this pet's calls (each need has three phrasings, one a day: "I'm hungry!" one day,
   "tweet! my tummy's rumbling!" another), sickness, hatching, growing up, new or deeper traits, the season's
   first snow and frost, new eggs, and a holiday greeting on the morning of Halloween

@@ -1297,10 +1297,11 @@ async def websocket_notify_me(
         return
     await pet.async_set_notify(connection.user.id, msg["enabled"])
     # Whether this person has a phone the pet can reach (the Home Assistant app,
-    # signed in as them): the card says so when there is none, as nothing would
-    # arrive (UX audit 2026-12-23, U2). Told to the asker only.
+    # signed in as them): the card says so when there is none, and why, as nothing
+    # would arrive (UX audit 2026-12-23, U2 and V9). Told to the asker only.
+    why = notify.why_no_phone(hass, connection.user.id)
     connection.send_result(
-        msg["id"], {"phone": bool(notify.phones(hass, connection.user.id))}
+        msg["id"], {"phone": False, "why": why} if why else {"phone": True}
     )
 
 

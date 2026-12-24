@@ -347,15 +347,24 @@ async def test_the_commands_stay_off_the_bus(
     entity = {"entity_id": "sensor.pip_life_stage"}
     turned_on = await command(client, "notify_me", **entity, enabled=True)
     assert turned_on["success"]
-    # No phone of hers in the Home Assistant app: the reply says so (U2).
-    assert turned_on["result"] == {"phone": False}
+    # No phone of hers in the Home Assistant app: the reply says so (U2), and
+    # why (V9).
+    assert turned_on["result"] == {"phone": False, "why": "none"}
     assert ada.id in coordinator.state.notify_users
     MockConfigEntry(
         domain="mobile_app", data={"user_id": ada.id, "device_name": "hers"}
     ).add_to_hass(hass)
+    silent = await command(client, "notify_me", **entity, enabled=True)
+    assert silent["result"] == {"phone": False, "why": "push"}
     async_mock_service(hass, "notify", "mobile_app_hers")
     again = await command(client, "notify_me", **entity, enabled=True)
     assert again["result"] == {"phone": True}
+    namesake = MockConfigEntry(
+        domain="mobile_app", data={"user_id": "bob", "device_name": "Hers"}
+    )
+    namesake.add_to_hass(hass)
+    shared = await command(client, "notify_me", **entity, enabled=True)
+    assert shared["result"] == {"phone": False, "why": "name"}
     assert (await command(client, "my_day", **entity, enabled=True))["success"]
     assert hass.data[DOMAIN]["people"].my_day(ada.id)
     await hass.async_block_till_done()

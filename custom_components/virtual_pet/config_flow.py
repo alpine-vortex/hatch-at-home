@@ -254,7 +254,7 @@ class VirtualPetConfigFlow(ConfigFlow, domain=DOMAIN):
             name = user_input[CONF_NAME].strip() or self._free_name()
             if name_taken(self.hass, name):
                 errors[CONF_NAME] = "name_taken"
-            if notify.dashboard_typo(user_input.get(CONF_DASHBOARD)):
+            if _dashboard_refused(self.hass, user_input.get(CONF_DASHBOARD)):
                 errors[CONF_DASHBOARD] = "dashboard_path"
         if user_input is not None and not errors:
             return self._create_pet(
@@ -343,16 +343,47 @@ class VirtualPetConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
 
+def _house_dashboards(hass: HomeAssistant) -> dict[str, str] | None:
+    """url path -> title of the house's dashboards, or None when Home Assistant's
+    own list isn't there. Read only, so no dependency on lovelace or frontend.
+
+    "lovelace" is one only when its panel has a mode: without, the frontend sends
+    /lovelace to the built-in Overview, which takes no cards (UX audit, V2).
+    """
+    dashboards = getattr(hass.data.get("lovelace"), "dashboards", None)
+    if dashboards is None:
+        return None
+    panel = (hass.data.get("frontend_panels") or {}).get("lovelace")
+    found = {}
+    if (getattr(panel, "config", None) or {}).get("mode"):
+        found["lovelace"] = "Overview"
+    for url_path, dashboard in dashboards.items():
+        if url_path and (url_path != "lovelace" or url_path in found):
+            config = getattr(dashboard, "config", None) or {}
+            found[url_path] = config.get("title") or found.get(url_path) or url_path
+    return found
+
+
 def _dashboards(hass: HomeAssistant) -> SelectSelector:
     """The house's dashboards to pick from; any other path can be typed in."""
-    options = [SelectOptionDict(value="/lovelace", label="Overview")]
-    lovelace = hass.data.get("lovelace")  # read only, so no dependency on it
-    for url_path, dashboard in (getattr(lovelace, "dashboards", None) or {}).items():
-        config = getattr(dashboard, "config", None) or {}
-        if url_path and url_path != "map":
-            title = config.get("title") or url_path
-            options.append(SelectOptionDict(value=f"/{url_path}", label=title))
+    options = [
+        SelectOptionDict(value=f"/{url_path}", label=title)
+        for url_path, title in (_house_dashboards(hass) or {}).items()
+        if url_path != "map"
+    ]
     return SelectSelector(SelectSelectorConfig(options=options, custom_value=True))
+
+
+def _dashboard_refused(hass: HomeAssistant, typed: str | None) -> bool:
+    """A typed dashboard a tap on a notification couldn't open: not a path, or
+    not on a dashboard this house has (when there is a list to check)."""
+    if notify.dashboard_typo(typed):
+        return True
+    path = notify.dashboard_path(typed)
+    known = _house_dashboards(hass)
+    if path is None or known is None:
+        return False
+    return path[1:].partition("?")[0].partition("/")[0] not in known
 
 
 def _entities(
@@ -595,8 +626,9 @@ class PetOptionsFlow(OptionsFlowWithReload):
             entered = {k: v for k, v in user_input.items() if v not in (None, "", [])}
             new = self._merge(topic, entered)
             errors = self._errors(topic, new)
-            if notify.dashboard_typo(entered.get(CONF_DASHBOARD)):
+            if _dashboard_refused(self.hass, entered.get(CONF_DASHBOARD)):
                 # As typed: the merge has already made a path of it, or nothing.
+                # And only this page's: a stored one never blocks another page.
                 errors[CONF_DASHBOARD] = "dashboard_path"
             if not errors:
                 if self.config_entry.options.get(CONF_MEMORY, True) and not new.get(

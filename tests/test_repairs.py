@@ -132,6 +132,28 @@ async def test_an_entity_that_goes_while_running_is_reported_without_a_restart(
     registry.async_remove(chores)
     await settle(hass, freezer)
     assert named() == f"{lamp}, {chores}"
+    # The list added again with the same ID (V13): no restart, no Fix.
+    again = registry.async_get_or_create("todo", "test", "chores").entity_id
+    assert again == chores
+    await settle(hass, freezer)
+    assert named() == lamp
+
+
+async def test_a_fix_opened_with_nothing_missing_closes_the_repair(
+    hass: HomeAssistant, hass_client: Any
+) -> None:
+    """V13: the form named no entity. As the Fix button opens it, over HTTP."""
+    config = await start(hass, tv=["media_player.gone"])
+    hass.states.async_set("media_player.gone", "off")  # back, before the debounce
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE) is not None
+    client = await hass_client()
+    reply = await client.post(
+        "/api/repairs/issues/fix", json={"handler": DOMAIN, "issue_id": ISSUE}
+    )
+    assert reply.status == 200
+    assert (await reply.json())["type"] == "create_entry"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE) is None
+    assert config.options["tv"] == ["media_player.gone"]
 
 
 def test_forget_leaves_every_other_option_untouched() -> None:
