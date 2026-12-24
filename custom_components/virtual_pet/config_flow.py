@@ -114,10 +114,12 @@ class VirtualPetConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     def _household_dashboard(self) -> str | None:
-        """The dashboard of the first pet here that has one."""
+        """The dashboard of the first pet here that has one the form would take:
+        an old one the house no longer has (a new Home Assistant's /lovelace)
+        would come back as an error on a field nobody typed in."""
         for entry in self._async_current_entries():
             path = notify.dashboard_path(entry.options.get(CONF_DASHBOARD))
-            if path:
+            if path and not _dashboard_refused(self.hass, path):
                 return path
         return None
 

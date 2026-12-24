@@ -320,6 +320,45 @@ sections; 2 is A, two steps.** The options are kept here as they were asked.
   `memory_tags` (the two steps, the way back, the fit, the grid rule); card-check's
   `memorytags` rows.
 
+## Second pass (2026-12-23)
+
+A fresh review of the changed screens found 20 more rough edges
+(docs/audit-2026-12-23-ux-2.md, V1 to V20). The owner chose to fix all of them. Each has a
+test; the audit's "Fixed" table has the commit and what a fix stops short of.
+
+- **The boards** (V1, V7, V8, V17). A finished Hop board shows its end line in the note
+  over the board, not in the bubble under it. A login that may not play is told so, once,
+  and not to reopen the board. At 300 px the picker's line is the short one from the start
+  ("costs 10 energy"), so "opening…" is not swapped for "pick a game!", and Crate push's
+  three levels and Back fit with big text. Test: `board_end_line`.
+- **The typed step and a hung care press** (V4, V5, V6). Medicine and clean wait at a gate
+  for the server's yes (1000 and 200 ms), as feed does: an answer in time leaves the scene
+  as it was, and without one the pill is not taken and the mess is not swept. "what is it?"
+  stays up as long as its tags or field do and goes with them. A send with no answer in 10 s
+  is said to be lost, and is not sent again. Play ends the step at once (`_clearAsk`).
+  Words typed and not confirmed are still dropped, as the first plan chose. Tests:
+  `ask_text_timer`, `care_reactions`.
+- **The settings sheet** (V3, V9, V16, V18). The sheet takes no scroll anchoring and a
+  redraw keeps its scroll, which ends the 315 px jump. Back from the shell picker lands on
+  the shell row (`_settingsBackTo`, shared with "add a shell"). A heading's mark has empty
+  alt text. The no-phone note follows the server's reason: no phone signed in, a phone that
+  shares its name, or one Home Assistant can't send to yet. Tests: `settings_fold`,
+  `notify_phone`.
+- **The server and Home Assistant's screens** (V2, V9 to V15, V19, V20). The dashboard list
+  comes from the house's own dashboards: Overview only when the house has a saved one, and
+  once. A path that is not one of them is refused in both forms, and the forms, the welcome
+  note, README and the guide say to add a dashboard first on a new Home Assistant. An address
+  typed without its scheme keeps only its path, and a "#fragment" is dropped. The memory
+  texts say that the erase turns memory off per person until they turn it on again, that
+  birthdays are kept and that a disabled pet's option counts. V12 still asks with nothing
+  told, because the erase also turns each person's memory off. A mapped entity made again
+  with its old ID clears its repair, and Fix with nothing missing closes it. A second pet is
+  not offered a stored dashboard the house no longer has. Tests: `test_config_flow`,
+  `test_notify`, `test_memory`, `test_repairs`, `test_welcome`.
+
+Card-check's care rows give a scene its answer before they seek it, since medicine and clean
+now wait for one.
+
 ## After the last slice
 
 1. `scripts/ci-gate` on the branch; its link goes in the report.

@@ -265,7 +265,28 @@ async def test_a_second_pet_starts_with_the_households_dashboard(
         options={"dashboard": "/pets/shelf"},
         entry_id="test_moss",
     ).add_to_hass(hass)
+    await make_dashboards(hass, "pets")
     assert await dashboard_suggestion(hass) == "/pets/shelf"
+
+
+async def test_a_second_pet_is_not_offered_a_dashboard_the_house_lacks(
+    hass: HomeAssistant,
+) -> None:
+    """V2: a first pet set up on a new Home Assistant kept "/lovelace", which no
+    longer opens a dashboard. Offered again, it came back as an error on a field
+    nobody had typed in. A later pet's dashboard that exists is offered."""
+    for name, dashboard in (("Pip", "/lovelace"), ("Moss", "/dashboard-pets/0")):
+        MockConfigEntry(
+            domain=DOMAIN,
+            title=name,
+            data={CONF_NAME: name, "world": "woodland"},
+            options={"dashboard": dashboard},
+            entry_id=f"test_{name.lower()}",
+        ).add_to_hass(hass)
+    assert await async_setup_component(hass, "frontend", {})
+    assert await dashboard_suggestion(hass) is None
+    await make_dashboards(hass, "dashboard-pets")
+    assert await dashboard_suggestion(hass) == "/dashboard-pets/0"
 
 
 async def test_a_cleared_dashboard_stays_cleared_when_the_name_is_taken(
@@ -369,7 +390,7 @@ def test_the_dashboard_error_has_its_words_in_both_flows() -> None:
     strings = _strings()
     for flow in ("config", "options"):
         assert strings[flow]["error"]["dashboard_path"] == (
-            "Pick a dashboard, or type its path, such as /lovelace/pets."
+            "Pick a dashboard, or type the path of one this house has, such as /dashboard-pets."
         )
 
 

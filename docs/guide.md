@@ -454,7 +454,8 @@ download, restart. HACS replaces the folder you made.
   leaves the sheet open. When the pet has something to say about a change ("no phone
   pings, ok ♪"), it says it in a small bubble with its head under the top row; and when
   you leave the sheet after some changes, the pet may remark on the last one. The sheet has
-up to four parts, in this order:
+up to four parts, in this order. Each part is a heading that starts shut: tap it to open
+its rows, and the one that was open shuts.
   - **this screen**, in two groups. *sound*: sounds here, and babble (for pets with a
     voice). Babble waits for "sounds here": with that off its row reads "needs sounds"
     and can't be switched. *look*: screen effects here, holiday names, mono screen and
@@ -830,7 +831,7 @@ attribute and its `by`. Restarts still freeze the pet, as always; the sitter doe
 
 | Field | Default | What it does |
 | --- | --- | --- |
-| Dashboard to open | none | Tapping one of this pet's phone notifications opens this dashboard, with the card on this pet. Pick one or type a path, like `/lovelace/pets`. Empty opens the app as it was. A pasted address keeps only its path. A value with a space in it is refused, and so is a dashboard that doesn't exist or the built-in Overview of a new Home Assistant, which takes no cards (add a dashboard first under Settings → Dashboards → Add dashboard). Setup offers a second pet the first pet's dashboard to start with. |
+| Dashboard to open | none | Tapping one of this pet's phone notifications opens this dashboard, with the card on this pet. Pick one or type a path, like `/dashboard-pets`. Empty opens the app as it was. A pasted address keeps only its path. A value with a space in it is refused, and so is a dashboard that doesn't exist or the built-in Overview of a new Home Assistant, which takes no cards (add a dashboard first under Settings → Dashboards → Add dashboard). Setup offers a second pet the first pet's dashboard to start with. |
 | Evening note | off | Once a day, in the hour before bedtime (at its own minute, a new one each day, so two pets don't write at once), a quiet note from the pet about its day: who came by and what it found ("the chickadee came by today, and I found a pine cone! ♥"), or that it was a quiet day. It goes without a sound to whoever has "notify me" on, and not from a pet already asleep, resting or still an egg. |
 
 If two people's phones have the same name in Home Assistant, only one of them can be
@@ -1375,6 +1376,9 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
   pet updates, too).
 - **Notifications:** opt in per person. They go to a phone signed in to the Home Assistant app as you;
   with none, the pet says it can't find your phone and the row says to sign in to the app.
+  If your phone has the same name as another person's, or the app can't get notifications
+  yet, the pet says it can't reach your phone and the row says to rename it or to allow
+  notifications in the app.
   In settings (the gear on the status screen), under "for you", tap "notify me" to get
   this pet's calls (each need has three phrasings, one a day: "I'm hungry!" one day,
   "tweet! my tummy's rumbling!" another), sickness, hatching, growing up, new or deeper traits, the season's
@@ -1461,7 +1465,7 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
   on an empty card an admin gets "add a pet ›", which opens Home Assistant's add dialog.
 - **Dashboard with the pet shelf:** when you add a pet (or later, in its options under
   Phone notifications), pick the dashboard that tapping its notifications opens, the
-  welcome included, or type a path like `/lovelace/pets`.
+  welcome included, or type a path like `/dashboard-pets`.
 - **Restarts never hurt it.** HA downtime freezes the pet: nothing decays,
   ages or expires while HA is off.
 

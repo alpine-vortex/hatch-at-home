@@ -12,7 +12,7 @@
         "data_description": {
           "name": "What everyone calls it: on the card, in notifications and to voice assistants. It also names the pet's entities, like button.pip_feed.",
           "world": "Sets the device's look and which creatures can hatch. The egg picks one by surprise.",
-          "dashboard": "Optional. Where you'll put the pet shelf card. Tapping one of this pet's notifications opens it, and so does the welcome. Pick one or type a path, like /lovelace/pets. On a new Home Assistant the built-in Overview takes no cards: first add a dashboard under Settings → Dashboards → Add dashboard."
+          "dashboard": "Optional. Where you'll put the pet shelf card. Tapping one of this pet's notifications opens it, and so does the welcome. Pick one or type a path, like /dashboard-pets. On a new Home Assistant the built-in Overview takes no cards: first add a dashboard under Settings → Dashboards → Add dashboard."
         }
       },
       "reconfigure": {
@@ -37,7 +37,7 @@
     },
     "error": {
       "name_taken": "Another pet here already has that name.",
-      "dashboard_path": "Pick a dashboard, or type its path, such as /lovelace/pets."
+      "dashboard_path": "Pick a dashboard, or type the path of one this house has, such as /dashboard-pets."
     },
     "abort": {
       "no_worlds": "No pet worlds are ready yet. Reinstall the integration files and try again.",
@@ -198,7 +198,7 @@
           "evening_note": "Evening note"
         },
         "data_description": {
-          "dashboard": "Tapping one of this pet's notifications opens this dashboard. Pick one or type a path, like /lovelace/pets. Empty opens the app as it was. On a new Home Assistant the built-in Overview takes no cards: first add a dashboard under Settings → Dashboards → Add dashboard.",
+          "dashboard": "Tapping one of this pet's notifications opens this dashboard. Pick one or type a path, like /dashboard-pets. Empty opens the app as it was. On a new Home Assistant the built-in Overview takes no cards: first add a dashboard under Settings → Dashboards → Add dashboard.",
           "evening_note": "Once a day, about an hour before bedtime, a quiet note from the pet about its day: who came by and what it found. It goes to whoever has \"notify me\" on, without a sound."
         }
       }
@@ -207,7 +207,7 @@
       "comfort_range": "\"Too cold below\" must be lower than \"Too warm above\".",
       "same_times": "Bedtime and wake time can't be the same, or the pet would never sleep.",
       "fireplace_temperature": "Pick the fireplace's switch, power sensor or climate entity. A temperature sensor is always above 0, so the fire would always look lit.",
-      "dashboard_path": "Pick a dashboard, or type its path, such as /lovelace/pets."
+      "dashboard_path": "Pick a dashboard, or type the path of one this house has, such as /dashboard-pets."
     }
   },
   "entity": {
