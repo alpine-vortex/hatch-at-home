@@ -42,6 +42,8 @@ class HatchPetCardTick extends HatchPetCardSitter {
       // F1: the typed step ends (with no text) on a slide switch, a hidden tab or its time.
       if (s.textStep && (document.hidden || s !== this._slides[this._index] || Date.now() > s.textStep.until)) {
         this._askTextEnd(s);
+      } else if (s.textStep) {
+        this._askTextLine(s); // its question stays up with it (V5)
       }
       this._modeGuard(s); // a shell mode's idle exit, which must not wait for a hass push
       if (seen) this._sitterTick(s); // the sitter's frame, step and idle: the one timer (sitter plan S3a)

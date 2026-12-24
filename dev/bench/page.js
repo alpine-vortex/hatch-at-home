@@ -715,7 +715,10 @@
         // `answer`: {at, result} answers it at that scene ms, through the card's own _sceneAnswer
         // (with none, a scene with a gate holds there, then gives up 2 s on: plan 4.3).
         // A list of them is each in turn (an ok, then a full: the push-away after the gate).
-        const answers = [].concat(shot.answer || []);
+        // Medicine and clean wait for the answer too (UX audit 2, V4): a shot of theirs that names none
+        // gets the ordinary one, an ok at 100 ms; `answer: null` is the call that hangs.
+        const quick = ["medicine", "clean"].includes(shot.care) && shot.answer === undefined ? [{ at: 100, result: "ok" }] : [];
+        const answers = [].concat(shot.answer || quick);
         let spent = 0;
         let liveSpent = 0;
         let called = shot.calledAt === false;

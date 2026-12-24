@@ -603,6 +603,7 @@ class HatchPetCardLooks extends HatchPetCardTick {
       if (s.textStep !== step || step.sent) return;
       step.until = Date.now() + ASK_MS + 1000;
       this._later(s, ASK_MS, () => this._askTextEnd(s), { key: "ask.text" }); // the same key: it replaces the last
+      this._askTextLine(s);
     };
     const box = document.createElement("div");
     box.setAttribute("role", "group");
@@ -661,6 +662,24 @@ class HatchPetCardLooks extends HatchPetCardTick {
     step.box = box;
     step.until = Date.now() + ASK_MS + 1000;
     this._later(s, ASK_MS, () => this._askTextEnd(s), { key: "ask.text" });
+    this._askTextLine(s);
+  }
+
+  // The pet's "what is it?" stays up for as long as the tags or the field under it do (UX second
+  // pass 2026-12-23, V5). The line had a minute of its own, from when it was asked: the time on the
+  // tags came out of it, and a field kept open by typing outlived its question. Each tag, each
+  // letter and each tick renews it; once another line is done, the tick says it again.
+  _askTextLine(s) {
+    const step = s.textStep;
+    if (!step?.box || step.sent) return;
+    const now = Date.now();
+    if (askTextOn(s)) {
+      s.sayUntil = Math.max(s.sayUntil || 0, step.until);
+      return;
+    }
+    if (s.sayUntil > now || s.queue?.some((q) => q.ask && q.text === BIG_DAY.what)) return; // a line on show, or it is on its way back
+    this._write(s, BIG_DAY.what, Math.max(0, step.until - now), KEPT);
+    s.sayEntry = { text: BIG_DAY.what, ms: ASK_MS, ask: true, cls: KEPT, shownAt: now };
   }
 
   // The picked tag over the field, on a row of its own: a tap goes back to the tags to change it,
@@ -731,16 +750,41 @@ class HatchPetCardLooks extends HatchPetCardTick {
     this._stop(s, { key: "ask.text" });
     s.asking = false;
     if (s.queue?.length) s.queue = s.queue.filter((q) => q.text !== BIG_DAY.what || !q.ask);
+    // The question goes with its field (UX second pass 2026-12-23, V6): after an app or pet switch,
+    // or an ok the server was slow to answer, it stayed up with nothing to answer it. The next tick
+    // says the mood's line.
+    if (askTextOn(s)) this._write(s, "", 0);
     // "I'll remember" only once the server kept it (a step ending past midnight is refused).
     const kind = step.kind || "big_day";
     const user = this._hass?.user?.id;
-    const send = () => this._sendFollow(s, step.entity, kind, "yes", text, step.day, step.tag);
+    // A send the server never answers gives up after CALL_DEADLINE_MS, as a care call does (V6):
+    // before, nothing was said at all.
+    const send = () => {
+      const target = {};
+      const late = new Promise((resolve) => {
+        const expire = () => resolve(SEND_LATE);
+        this._later(s, CALL_DEADLINE_MS, expire, { target, undo: expire });
+      });
+      return Promise.race([this._sendFollow(s, step.entity, kind, "yes", text, step.day, step.tag), late]).then((reply) => {
+        this._stop(s, { target }); // answered: its deadline goes
+        return reply;
+      });
+    };
+    const slipped = () => {
+      if (s.ids?.["sensor.life_stage"] === step.entity) this._line(s, MINE, "hm, that one slipped away ♪", 3500, { write: true });
+    };
     const kept = (ok) => {
       if (ok && text && user && typeof ok.until === "string") followTextKeep(user, kind, text, ok.until);
       else if (ok && user) followTextKeep(user, kind, "", "0000-00-00"); // no words: an old copy goes
       if (ok && said && s.ids?.["sensor.life_stage"] === step.entity) this._line(s, MINE, BIG_DAY.kept, 3500);
     };
     send().then((ok) => {
+      if (ok === SEND_LATE) {
+        // No answer in 10 s: a second send would wait as long. Words are said to be lost; a bare
+        // "yes" stays quiet, as it does when it is refused.
+        if (text) slipped();
+        return;
+      }
       if (ok || !text) {
         kept(ok);
         return;
@@ -748,8 +792,9 @@ class HatchPetCardLooks extends HatchPetCardTick {
       // Typed words that did not arrive: sent once more, as an answer is (ANSWER_RETRY_MS), and if they
       // are lost the pet says so, in the lost answer's own line. Before, nothing was said (U7).
       this._later(s, ANSWER_RETRY_MS, () => send().then((again) => {
-        kept(again);
-        if (!again && s.ids?.["sensor.life_stage"] === step.entity) this._line(s, MINE, "hm, that one slipped away ♪", 3500, { write: true });
+        const got = again === SEND_LATE ? false : again;
+        kept(got);
+        if (!got) slipped();
       }));
     });
   }

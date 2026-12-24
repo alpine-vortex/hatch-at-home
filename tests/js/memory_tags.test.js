@@ -88,6 +88,7 @@ function load({ shared = false } = {}) {
      const BIG_DAY = { what: "what is it?", kept: "i'll remember ♥" };
      const cleanTyped = (t) => (typeof t === "string" && t.trim()) || null;
      const followTextKeep = () => {};`,
+    grab(/\nconst askTextOn = [^\n]*\n/), grab(/\nconst SEND_LATE = [^\n]*\n/), grab(/\nconst CALL_DEADLINE_MS = [^\n]*\n/),
     `function makeCard(mine) {
       const card = {
         calls: [], said: [], tapped: 0, placed: 0, fit: null,
@@ -107,6 +108,8 @@ function load({ shared = false } = {}) {
         ${method("_sendFollow")},
         ${method("_askTextStart")},
         ${method("_askText")},
+        ${method("_askTextLine")},
+        _write(s, text) { s.bubble.textContent = text; s.sayEntry = null; },
         ${method("_tagBack")},
         ${method("_tagChips")},
         ${method("_askTextEnd")},

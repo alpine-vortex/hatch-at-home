@@ -18,8 +18,11 @@ function fixture() {
     clearTimeout, audioPark() {}, audioWake() {}, AWAY_NOTE_AFTER_MS: 60000,
     followTextKeep() {}, PASSING_CLASSES: new Set(), nameShows: () => true,
   };
+  // The typed step's end reads these (UX second pass 2026-12-23, V6): its question on show, its send's deadline.
+  const line = (part, name) => source(part).match(new RegExp(`\\nconst ${name} = [^\\n]*\\n`))[0];
   const { Card, stash, read, epoch } = vm.runInNewContext(`
     ${prefs.slice(prefs.indexOf("const ANSWERS_KEY"), prefs.indexOf("let lastChirp"))}
+    ${line("ui-copy", "askTextOn")}${line("ui-copy", "SEND_LATE")}${line("lines", "CALL_DEADLINE_MS")}
     ${source("card-base")}
     class HatchPetCardTick extends HatchPetCardBase {}
     ${source("card-looks")}
@@ -39,7 +42,7 @@ test("a hidden tab immediately removes the draft and finishes once without text"
   let removed = 0;
   const slide = { textStep: { entity: "e", box: { remove() { removed++; } } } };
   Object.assign(card, {
-    _slides: [slide], _index: 0, _stop() {}, _memoryPageClose() {}, _stopTyping() {}, _dirPause() {}, _dirView() {},
+    _slides: [slide], _index: 0, _stop() {}, _later() {}, _memoryPageClose() {}, _stopTyping() {}, _dirPause() {}, _dirView() {},
     _sendFollow: async (...args) => { sent.push(args[4]); },
   });
   document.addEventListener("visibilitychange", card._onHidden);

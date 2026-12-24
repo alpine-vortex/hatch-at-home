@@ -1729,8 +1729,13 @@ const STYLE = `
     width: 100%; min-height: 44px; border: 0; border-bottom: 2px dotted #2f3a24; border-radius: 0;
     background: none; padding: 0 2px 0 0; color: inherit; font: inherit; font-size: 11px; letter-spacing: 1px;
     text-align: left; text-transform: uppercase; cursor: pointer; }
-  .secfold::after { content: "›"; font-size: 15px; line-height: 1; letter-spacing: 0; transition: rotate .15s ease-out; }
+  .secfold::after { content: "›"; content: "›" / ""; font-size: 15px; line-height: 1; letter-spacing: 0; transition: rotate .15s ease-out; }
   .secfold[aria-expanded="true"]::after { rotate: 90deg; }
+  /* The mark is not part of the heading's name: it was read as "this screen ›" (UX second pass
+     2026-12-23, V18; the first "content" is for a browser without the alt form). And the sheet takes
+     no scroll anchoring: a redraw shows every row and then folds the shut ones, and anchoring took
+     that height off the scroll, so the row under a finger jumped some 315 px (V3). */
+  .status:has(.secfold) { overflow-anchor: none; }
   .secfold:focus-visible { outline: 2px solid #2f3a24; outline-offset: -2px; }
   .status:has(.scrollstep) .sec.secfold { margin-top: 0; }
   .status:has(.scrollstep) .sec.secfold + .ssub { align-self: flex-start; margin-top: 6px; padding-bottom: 0; } /* under the button, not on its line */

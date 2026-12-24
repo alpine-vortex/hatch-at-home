@@ -434,7 +434,7 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       ${swnote("bigtext")}
       ${sharedScreen() ? "" : sec("you", "for you")}
       ${sharedScreen() ? "" : row(null, "notify me", `<span><button class="bell notify" aria-label="notify me" aria-pressed="${notifying}">${notifying ? "on" : "off"}</button></span>`)}
-      ${!sharedScreen() && notifying && s.noPhone ? `<div class="shellnote nophone">${NO_PHONE_NOTE}</div>` : ""}
+      ${!sharedScreen() && notifying && s.noPhone ? `<div class="shellnote nophone">${noPhoneNote(s.noPhoneWhy)}</div>` : ""}
       ${bond && myDay === undefined ? row(null, "my day", `<span>…</span>`) : ""}
       ${bond && myDay !== undefined ? row(null, "my day", `<span><button class="bell myday" aria-label="my day: let the pet notice your steps, sleep, alarm and trips" aria-pressed="${!!myDay}">${myDay ? "on" : "off"}</button></span>`) + swnote("myday") : ""}
       ${memory}
@@ -451,8 +451,14 @@ class HatchPetCardStatus extends HatchPetCardMoment {
       <div class="shellnote sharednote">a family tablet? give it its own login, and we'll make friends ♥</div>
       ${this._hass.user?.is_admin && !sharedScreen() ? `<div class="shellnote sharedprivacy">${SETUP_COPY.sharedPrivacy}</div>` : ""}
       <div class="shellnote buildnote">Hatch ${VERSION} · ${BUILD}</div>`;
+    // A redraw draws every section's rows, and _settingsFold then hides the shut ones. Scroll
+    // anchoring took the height that went (about 315 px above "for you") off the scroll, so the row
+    // under a finger jumped away (UX second pass 2026-12-23, V3). The sheet has anchoring off
+    // (style.js) and a redraw of the sheet on show keeps its place.
+    const top = s.status.querySelector(".secfold") ? s.status.scrollTop : null;
     if (!this._setStatus(s, html)) return;
     this._settingsFold(s);
+    if (top !== null && s.status.scrollTop !== top) s.status.scrollTop = top;
     this._savesPending(s); // a call still out: its new button waits too
     // A heading opens its section and shuts the one that was open; a tap on the open one shuts it.
     s.status.querySelectorAll(".secfold").forEach((heading) => heading.addEventListener("click", (e) => {

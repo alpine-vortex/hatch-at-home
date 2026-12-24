@@ -17,6 +17,15 @@ const SWITCH_NOTES = {
 // The note under "notify me" while it is on and the signed-in person has no phone in the Home Assistant
 // app (UX audit 2026-12-23, U2). Page text, like the sheet's other notes: lowercase, not a bubble line.
 const NO_PHONE_NOTE = "no phone found yet. sign in to the Home Assistant app on it";
+// Why the server found none (UX second pass 2026-12-23, V9): a person who was signed in was told to
+// sign in. "name": their phone has the same name as another person's, so messages to it are held
+// back. "push": the app is signed in and Home Assistant has no way to send to it yet. Anything else,
+// and an older server that gives no reason: the sign-in note.
+const NO_PHONE_WHY = {
+  name: "another phone here has the same name. rename yours in the Home Assistant app",
+  push: "your phone can't get messages yet. allow notifications in the Home Assistant app",
+};
+const noPhoneNote = (why) => (Object.hasOwn(NO_PHONE_WHY, why) ? NO_PHONE_WHY[why] : NO_PHONE_NOTE);
 // Approved lines the scan's nag words ("again", "forgot...") would refuse: a retry, "just us",
 // and the two that say a forget worked. Not nagging, so unscanned.
 const SETTINGS_AGAIN = {
@@ -188,6 +197,11 @@ const cleanTyped = (value) => {
 // the daily limit holds across pets and devices. "keep" answers go back to the
 // server (virtual_pet/answer); the others stay on the card.
 const ASK_MS = 60000; // a question stays this long (it was not asked for, so focus stays put)
+// The typed step's own question is the line on show (UX second pass 2026-12-23, V5, V6): _askTextLine
+// keeps it up while the step lives, _askTextEnd takes it down. SEND_LATE is what its send becomes
+// when the server has not answered by CALL_DEADLINE_MS.
+const askTextOn = (s) => !!s.sayEntry?.ask && s.sayEntry.text === BIG_DAY.what;
+const SEND_LATE = "late";
 const QUESTIONS = {
   // F4: one a world; the buttons are this pet's world's visitors (options), by name.
   fav_visitor: { q: FAVV_LINES.q, keep: true, answers: {},

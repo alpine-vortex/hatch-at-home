@@ -6,19 +6,20 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { world } = require("./timer_trace");
 
-const COPY = { notifyOn: "on line", notifyOff: "off line", notifyNoPhone: "no phone line" };
+const COPY = { notifyOn: "on line", notifyOff: "off line", notifyNoPhone: "no phone line", notifyNoReach: "no reach line" };
 
 // A status box that holds the "notify me" row: the switch, its row, and what follows the row.
 function page(noteThere = false) {
-  const note = { classList: { contains: (c) => c === "nophone" }, remove() { row.nextElementSibling = null; } };
+  const note = { textContent: "the note", classList: { contains: (c) => c === "nophone" }, remove() { row.nextElementSibling = null; } };
   const row = { nextElementSibling: noteThere ? note : null, html: [],
     insertAdjacentHTML(where, html) { row.html.push([where, html]); row.nextElementSibling = note; } };
   const button = { attrs: {}, textContent: "", setAttribute(k, v) { button.attrs[k] = v; }, closest: () => row };
-  return { row, button, status: { querySelector: (q) => (q === ".bell.notify" ? button : null) } };
+  return { row, button, note, status: { querySelector: (q) => (q === ".bell.notify" ? button : null) } };
 }
 
 async function turn(enabled, reply, { noteThere = false, throws = false } = {}) {
-  const w = world({ methods: ["_setNotify", "_notifyNote"], globals: { SETTINGS_COPY: COPY, NO_PHONE_NOTE: "the note" } });
+  const w = world({ methods: ["_setNotify", "_notifyNote"], consts: ["noPhoneNote"],
+    globals: { SETTINGS_COPY: COPY, NO_PHONE_NOTE: "the note", NO_PHONE_WHY: { name: "the name note", push: "the push note" } } });
   const p = page(noteThere);
   const s = w.slide;
   s.status = p.status;
@@ -76,9 +77,40 @@ test("the note is not written twice, and a failed call changes nothing", async (
   assert.deepStrictEqual(failed.p.row.html, []);
 });
 
+// UX second pass 2026-12-23, V9: "sign in to the Home Assistant app" was shown to people who were signed
+// in. The reply now says why no phone was found, and the note and the pet's line follow it.
+test("a phone held back for its name, or with no way to send: its own note, and \"can't reach\"", async () => {
+  for (const [why, note] of [["name", "the name note"], ["push", "the push note"]]) {
+    const r = await turn(true, { phone: false, why });
+    assert.strictEqual(r.s.noPhoneWhy, why);
+    assert.deepStrictEqual(r.said, ["no reach line"], why);
+    assert.deepStrictEqual(r.p.row.html, [["afterend", `<div class="shellnote nophone">${note}</div>`]]);
+  }
+});
+
+test("no phone signed in, a reason this card does not know, or none given: the sign-in note", async () => {
+  for (const why of ["none", "constructor", undefined]) {
+    const r = await turn(true, { phone: false, why });
+    assert.strictEqual(r.s.noPhoneWhy, null);
+    assert.deepStrictEqual(r.said, ["no phone line"], String(why));
+    assert.deepStrictEqual(r.p.row.html, [["afterend", '<div class="shellnote nophone">the note</div>']]);
+  }
+});
+
+test("a note already there is rewritten when the reason changes, and a phone found forgets the reason", async () => {
+  const r = await turn(true, { phone: false, why: "name" }, { noteThere: true });
+  assert.deepStrictEqual(r.p.row.html, [], "not a second note");
+  assert.strictEqual(r.p.note.textContent, "the name note");
+  const found = await turn(true, { phone: true, why: "name" }, { noteThere: true });
+  assert.strictEqual(found.s.noPhoneWhy, null);
+});
+
 test("the sheet's own draw writes the note from the slide, and the copy is the pet's", () => {
   const src = require("./card-source");
-  assert.match(src, /notifying && s\.noPhone \? `<div class="shellnote nophone">\$\{NO_PHONE_NOTE\}<\/div>`/);
+  assert.match(src, /notifying && s\.noPhone \? `<div class="shellnote nophone">\$\{noPhoneNote\(s\.noPhoneWhy\)\}<\/div>`/);
+  assert.match(src, /name: "another phone here has the same name\. rename yours in the Home Assistant app"/);
+  assert.match(src, /push: "your phone can't get messages yet\. allow notifications in the Home Assistant app"/);
+  assert.match(src, /notifyNoReach: "I can't reach your phone yet"/);
   assert.match(src, /notifyNoPhone: "I can't find your phone yet"/);
   assert.match(src, /const NO_PHONE_NOTE = "no phone found yet\. sign in to the Home Assistant app on it";/);
 });

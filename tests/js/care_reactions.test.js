@@ -276,7 +276,26 @@ test("the scene clock: real time to the gate, stuck there with no answer, resume
   assert.deepStrictEqual([300, 900, 1000, 1400].map((t) => self._sceneClock(sc, t).te), [300, 650, 650, 1050]);
   sc.answerAt = 200; // in before the gate: one continuous beat
   assert.deepStrictEqual([300, 650, 1400].map((t) => self._sceneClock(sc, t).te), [300, 650, 1400]);
-  assert.strictEqual(self._sceneClock({ gate: null, answerAt: null }, 5000).te, 5000); // medicine, clean: no gate
+  assert.strictEqual(self._sceneClock({ gate: null, answerAt: null }, 5000).te, 5000); // a scene with no gate
+});
+
+// UX second pass 2026-12-23, V4: medicine and clean had no gate, so a call the server never answered
+// still showed the pill taken and the cheer, or the mess swept and the sparkle, and "that didn't work" came at 10 s.
+test("medicine and clean wait for the server's yes: a hung call stops short of the gulp and the sweep", () => {
+  const block = src.slice(src.indexOf("const SCENES = {"), src.indexOf("\n};\n", src.indexOf("const SCENES = {")) + 4);
+  const real = vm.runInNewContext(`${block}\nSCENES;`, {});
+  assert.strictEqual(real.medicine.gate, 1000);
+  assert.strictEqual(real.clean.gate, 200);
+  const { self } = sceneCard();
+  for (const kind of ["medicine", "clean"]) {
+    const sc = { gate: real[kind].gate, answerAt: null };
+    const at = (t) => self._sceneClock(sc, t);
+    assert.strictEqual(at(real[kind].ms).te, sc.gate, `${kind}: its own clock stays at the gate`);
+    assert.strictEqual(at(sc.gate + 2000).late, true, `${kind}: it gives up after the hold`);
+    // An answer in a tenth of a second, as a real one is: the scene runs straight through.
+    sc.answerAt = 100;
+    assert.deepStrictEqual([500, 1700, real[kind].ms].map((t) => at(t).te), [500, 1700, real[kind].ms], kind);
+  }
 });
 
 test("a hold past 2 s is the exit beat, then the scene ends with a late owe", () => {
