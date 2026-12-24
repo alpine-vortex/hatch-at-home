@@ -25,6 +25,16 @@ From docs/audit-2026-12-23-ux.md; each slice is in docs/plan-2026-12-23-ux-rough
 - [x] Shorten the settings sheet and show what each switch does — slice 6: U8, U9 (2026-12-23)
 - [x] Run ci-gate on the branch and add the audit's Fixed table — after slice 6 (2026-12-23)
 
+### UX rough edges, second pass (2026-12-23)
+
+From docs/audit-2026-12-23-ux-2.md; the owner chose to fix all 20.
+
+- [x] Fix the boards: a Hop board's end shows its words, a refused win, "opening…" and the levels at 300 px — V1, V7, V8, V17 (2026-12-23)
+- [ ] Fix the typed step and a hung care press — V4, V5, V6
+- [ ] Fix the settings sheet: the jump, the picker's way back, the heading's mark, the no-phone note — V3, V9, V16, V18
+- [ ] Fix the server and Home Assistant screens — V2, V9, V10, V11, V12, V13, V14, V15, V19, V20
+- [ ] Run ci-gate and add the second audit's Fixed table — after the four above
+
 ### Review fixes (2026-12-19)
 
 From the Opus review in bb thread thr_sf2ymiu6rv (repro steps there). Each fix

@@ -358,13 +358,15 @@ class HatchPetCardGames extends HatchPetCardCare {
 
   // The picker's line in the bubble, with the games fitted under it. A long line the games
   // can't sit clear of (a phone's narrow screen) is said for 2 s, then "pick a game!" (F6).
-  _pickerSay(s, g, line) {
+  // `short` is the line to fall back to where `line` doesn't fit beside the picker: "pick a game!" for
+  // the games, the boards' own for theirs (the price, "opening…": UX audit 2, V8). The same line: it stays.
+  _pickerSay(s, g, line, short = PICK_SHORT) {
     g.prompt = line;
     this._write(s, line, 60000);
-    if (this._fitPicker(s) || line === PICK_SHORT) return;
+    if (this._fitPicker(s) || line === short) return;
     this._gameLater(s, g, 2000, () => {
-      g.prompt = PICK_SHORT;
-      this._write(s, PICK_SHORT, 60000);
+      g.prompt = short;
+      this._write(s, short, 60000);
       this._fitPicker(s);
     });
   }
