@@ -62,7 +62,7 @@ jobs:
           npm install --no-save terser@5.44.0
           node scripts/build-card.js --min
       - name: Zip the integration
-        run: cd custom_components/virtual_pet && zip -qr "$GITHUB_WORKSPACE/virtual_pet.zip" . -x '__pycache__/*' '*/__pycache__/*'
+        run: cd custom_components/virtual_pet && zip -qr -9 -X "$GITHUB_WORKSPACE/virtual_pet.zip" . -x '__pycache__/*' '*/__pycache__/*'
       - name: The zip holds the card
         run: |
           unzip -p virtual_pet.zip frontend/hatch-pet-card.js > "$RUNNER_TEMP/card.js"
