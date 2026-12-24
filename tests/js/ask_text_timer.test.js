@@ -110,3 +110,126 @@ test("a yes with no words is sent once and stays quiet, as before", async () => 
   assert.strictEqual(t.sends(), 1);
   assert.deepStrictEqual(t.lines(), []);
 });
+
+// ---- UX second pass 2026-12-23, V5: the pet's "what is it?" stays up as long as the step does ----
+
+const question = (w) => ({ text: "what is it?", ask: true, cls: "kept", ms: 60000, shownAt: w.base + w.now });
+const writes = (w) => w.calls.filter((c) => c.name === "_write").map((c) => c.args.slice(1));
+
+// The box with the real _askTextLine, and the question on show as _sayLine leaves it.
+function asked() {
+  const w = world({ methods: ["_askText", "_askTextLine"], globals, screen: true });
+  const { card, slide: s } = w;
+  s.ids = { "sensor.life_stage": "sensor.stage" };
+  s.sayEntry = question(w);
+  s.sayUntil = w.base + 60000;
+  const step = s.textStep = { entity: "sensor.stage", kind: "big_day", day: "2026-06-20", sent: false };
+  return { w, card, s, step };
+}
+
+test("the question's time is the step's: the tags and each letter renew it", () => {
+  const { w, card, s, step } = asked();
+  w.run(40000); // forty seconds on the tags
+  card._askText(s, step);
+  assert.strictEqual(s.sayUntil, step.until, "the field opens with a whole minute of its question");
+  const input = s.screen.children.at(-1).children.find((k) => k.name.startsWith("input"));
+  w.run(50000);
+  input.dispatch("input");
+  assert.strictEqual(s.sayUntil, w.base + w.now + 61000);
+  assert.deepStrictEqual(writes(w), [], "it was never taken down, so it is not written again");
+});
+
+test("once another line is done, the question is said again for what is left of the step", () => {
+  const { w, card, s, step } = asked();
+  card._askText(s, step);
+  s.sayEntry = null; // a care line took the bubble
+  s.sayUntil = w.base + w.now + 3500;
+  card._askTextLine(s);
+  assert.deepStrictEqual(writes(w), [], "not over a line on show");
+  w.run(4000);
+  s.sayUntil = 0; // the tick, once the line's time is up
+  card._askTextLine(s);
+  assert.deepStrictEqual(writes(w), [["what is it?", step.until - (w.base + w.now), "kept"]]);
+  assert.strictEqual(s.sayEntry.text, "what is it?");
+  assert.strictEqual(s.sayEntry.ask, true);
+});
+
+test("no question is written before the box is up, after the step is sent, or while it waits in the queue", () => {
+  const { w, card, s, step } = asked();
+  s.sayEntry = null;
+  s.sayUntil = 0;
+  card._askTextLine(s); // the question is still on its way: no box yet
+  card._askText(s, step);
+  w.calls.length = 0;
+  s.sayEntry = null;
+  s.sayUntil = 0;
+  s.queue = [{ text: "what is it?", ask: true }]; // cut off by a press: _sayLine says it again
+  card._askTextLine(s);
+  s.queue = [];
+  step.sent = true;
+  card._askTextLine(s);
+  assert.deepStrictEqual(writes(w), []);
+});
+
+test("the tick keeps the question up for a step it does not end", () => {
+  const src = require("./card-source");
+  const tick = src.slice(src.indexOf("\n  _tick("), src.indexOf("\n  _tick(") + 6000);
+  assert.match(tick, /this\._askTextEnd\(s\);\n\s*\} else if \(s\.textStep\) \{\n\s*this\._askTextLine\(s\);/);
+});
+
+// ---- V6: the question goes with its field, and a send that hangs is said to be lost ----
+
+test("the end takes its own question down, and leaves another line alone", () => {
+  for (const [entry, want] of [[true, [["", 0]]], [false, []]]) {
+    const t = ending([{ until: "2026-06-20" }]);
+    t.s.sayEntry = entry ? question(t.w) : null;
+    t.s.sayUntil = t.w.base + 30000;
+    t.w.card._askTextEnd(t.s);
+    assert.deepStrictEqual(writes(t.w), want, entry ? "its question" : "another line");
+  }
+});
+
+test("words the server never answers are said to be lost at 10 s, with no second send", async () => {
+  const t = ending([]);
+  t.w.card._sendFollow = () => { t.hung = (t.hung || 0) + 1; return new Promise(() => {}); };
+  t.w.card._askTextEnd(t.s, "my exam", true);
+  t.w.run(9990);
+  await flush();
+  assert.deepStrictEqual(t.lines(), []);
+  t.w.run(20);
+  await flush();
+  assert.deepStrictEqual(t.lines(), ["hm, that one slipped away ♪"]);
+  t.w.run(30000);
+  await flush();
+  assert.strictEqual(t.hung, 1);
+  assert.deepStrictEqual(t.lines(), ["hm, that one slipped away ♪"], "said once");
+  assert.deepStrictEqual(t.kept, []);
+});
+
+test("a bare yes the server never answers stays quiet", async () => {
+  const t = ending([]);
+  t.w.card._sendFollow = () => new Promise(() => {});
+  t.w.card._askTextEnd(t.s, null, true);
+  t.w.run(15000);
+  await flush();
+  assert.deepStrictEqual(t.lines(), []);
+});
+
+test("an answered send leaves no deadline behind", async () => {
+  const t = ending([{ until: "2026-06-20" }]);
+  t.w.card._askTextEnd(t.s, "my exam", true);
+  assert.strictEqual(t.w.pendingTimers(), 1);
+  await flush();
+  assert.strictEqual(t.w.pendingTimers(), 0);
+});
+
+test("a game or an activity taking the screen ends the typed step with its box", () => {
+  const w = world({ methods: ["_clearAsk"], globals, screen: true });
+  const { card, slide: s } = w;
+  s.textStep = { entity: "sensor.stage", sent: false };
+  card._clearAsk(s);
+  assert.strictEqual(w.calls.filter((c) => c.name === "_askTextEnd").length, 1);
+  s.textStep = null;
+  card._clearAsk(s);
+  assert.strictEqual(w.calls.filter((c) => c.name === "_askTextEnd").length, 1, "no step: nothing to end");
+});

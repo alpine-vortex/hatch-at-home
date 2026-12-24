@@ -43,6 +43,16 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     if (s.device && s.world) this._dress(s, this._shellKey(s));
   }
 
+  // Back on the settings sheet from a page under it (the shell picker, "add a shell"): the row that
+  // led there takes the focus and sits halfway down, not wherever the other page's scroll was.
+  _settingsBackTo(s, link) {
+    if (!link) return;
+    link.focus({ preventScroll: true });
+    const box = s.status.getBoundingClientRect();
+    const at = link.getBoundingClientRect();
+    s.status.scrollTop += (at.top + at.bottom - box.top - box.bottom) / 2;
+  }
+
   // The picker: the world's own first, then every finish by group; a locked one shows
   // the stage that opens it. Drawn from the saved pick only, so a hass update leaves
   // it (and its scroll) alone; the preview's mark is put on in place (_pickerMarks).
@@ -82,8 +92,9 @@ class HatchPetCardSheets extends HatchPetCardStatus {
       this._tapped(e.currentTarget);
       this._closePicker(s);
       this._renderStatus(s, log());
+      // Back at the shell row, not at the sheet's top with the row some 370 px down (V16).
       s.status.scrollTop = 0;
-      s.status.querySelector(".shellrow")?.focus({ preventScroll: true });
+      this._settingsBackTo(s, s.status.querySelector(".shellrow"));
     });
     s.status.querySelectorAll(".tile").forEach((t) => t.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -248,12 +259,7 @@ class HatchPetCardSheets extends HatchPetCardStatus {
       this._tapped(e.currentTarget);
       this._closeAddShell(s);
       this._renderStatus(s, this._state(s, "sensor.last_care")?.attributes.log || []);
-      const link = s.status.querySelector(".addshell");
-      if (!link) return;
-      link.focus({ preventScroll: true });
-      const box = s.status.getBoundingClientRect(); // the link's place, halfway down, not the list's old scroll
-      const at = link.getBoundingClientRect();
-      s.status.scrollTop += (at.top + at.bottom - box.top - box.bottom) / 2;
+      this._settingsBackTo(s, s.status.querySelector(".addshell"));
     });
     s.status.querySelectorAll(".addworld").forEach((b) => b.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -1096,7 +1102,9 @@ class HatchPetCardSheets extends HatchPetCardStatus {
     const row = s.status.querySelector(".bell.notify")?.closest(".row");
     if (!row) return;
     const note = row.nextElementSibling?.classList.contains("nophone") ? row.nextElementSibling : null;
-    if (s.noPhone && !note) row.insertAdjacentHTML("afterend", `<div class="shellnote nophone">${NO_PHONE_NOTE}</div>`);
+    const text = noPhoneNote(s.noPhoneWhy); // what to do depends on why (V9)
+    if (s.noPhone && !note) row.insertAdjacentHTML("afterend", `<div class="shellnote nophone">${text}</div>`);
+    else if (s.noPhone && note.textContent !== text) note.textContent = text;
     if (!s.noPhone) note?.remove();
   }
 
@@ -1118,8 +1126,11 @@ class HatchPetCardSheets extends HatchPetCardStatus {
       // nothing would arrive, so the pet says that and the row keeps a note. An older server says
       // nothing: as before.
       s.noPhone = enabled && reply?.phone === false;
+      // And why (V9): "name" and "push" are a phone that is signed in, so "sign in" would be wrong.
+      s.noPhoneWhy = s.noPhone && Object.hasOwn(NO_PHONE_WHY, reply.why) ? reply.why : null;
       this._notifyNote(s);
-      this._statusMessage(s, !enabled ? SETTINGS_COPY.notifyOff : s.noPhone ? SETTINGS_COPY.notifyNoPhone : SETTINGS_COPY.notifyOn);
+      const none = s.noPhoneWhy ? SETTINGS_COPY.notifyNoReach : SETTINGS_COPY.notifyNoPhone;
+      this._statusMessage(s, !enabled ? SETTINGS_COPY.notifyOff : s.noPhone ? none : SETTINGS_COPY.notifyOn);
       this._settingsChanged(s, enabled && !s.noPhone ? "notifyOn" : null);
       return true;
     } catch (err) {

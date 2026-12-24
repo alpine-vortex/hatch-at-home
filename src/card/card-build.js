@@ -1162,6 +1162,9 @@ class HatchPetCardBuild extends HatchPetCardBase {
 
   // Take an open question off the screen (a game, another pet on this slide).
   _clearAsk(s) {
+    // The typed step ends with its box (UX second pass 2026-12-23, V6): Play took the field away and
+    // left the step waiting, so its "yes" went up to a minute later and "what is it?" stayed up.
+    if (s.textStep) this._askTextEnd(s);
     s.screen?.querySelector(".askday")?.remove();
     this._stop(s, { key: "ask" });
     s.asking = false;

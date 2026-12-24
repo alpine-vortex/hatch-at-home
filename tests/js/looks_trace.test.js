@@ -229,7 +229,9 @@ test("_giftPop on a shared screen puts nothing up", () => {
 const TEXT = {
   methods: ["_askText", "_askTextEnd"], screen: true, returns: { _tagChips: null, _sendFollow: Promise.resolve(false) },
   // ANSWER_RETRY_MS: the stub's send fails, and words that fail go once more (tests/js/ask_text_timer.test.js)
-  globals: { ASK_MS: 60000, ANSWER_RETRY_MS: 3000, BIG_DAY: { what: "what is it?", kept: "kept" }, FOLLOW_TEXT_MAX: 40, cleanTyped: (v) => v, covers: () => false },
+  // MINE: a send still out when the clock has run past its deadline is said to be lost (UX second pass, V6)
+  globals: { ASK_MS: 60000, ANSWER_RETRY_MS: 3000, BIG_DAY: { what: "what is it?", kept: "kept" }, FOLLOW_TEXT_MAX: 40, MINE: "mine",
+    cleanTyped: (v) => v, covers: () => false },
 };
 function textStep(w, over = {}) {
   const step = w.slide.textStep = { entity: "sensor.life_stage", kind: "big_day", day: null, sent: false, until: w.base + 120000, ...over };
@@ -264,7 +266,8 @@ test("_askTextEnd before the time (ok, skip, a slide switch, a hidden tab) cance
   w.run(20000);
   w.card._askTextEnd(w.slide, "hello", true);
   assert.strictEqual(w.slide.textStep, null);
-  assert.strictEqual(w.pendingTimers(), 0);
+  assert.strictEqual(w.card._has(w.slide, { key: "ask.text" }), false);
+  assert.strictEqual(w.pendingTimers(), 1, "only the send's own deadline (UX second pass, V6)");
   w.run(100000);
   const sent = w.calls.filter((c) => c.name === "_sendFollow");
   assert.strictEqual(sent.length, 1);
@@ -277,7 +280,8 @@ test("the tick ends the text step now on a hidden tab (existing, unchanged): the
   textStep(w);
   w.run(5000);
   w.card._askTextEnd(w.slide); // what card-tick's `document.hidden || ...` calls
-  assert.strictEqual(w.pendingTimers(), 0);
+  assert.strictEqual(w.card._has(w.slide, { key: "ask.text" }), false);
+  assert.strictEqual(w.pendingTimers(), 1, "only the send's own deadline (UX second pass, V6)");
   assert.strictEqual(w.slide.asking, false);
 });
 
@@ -287,7 +291,8 @@ test("_askText for another pet's step, or a stale one, ends it at once and start
   w.slide.ids["sensor.life_stage"] = "sensor.life_stage";
   w.card._askText(w.slide, step);
   assert.strictEqual(w.slide.textStep, null);
-  assert.strictEqual(w.horizon(), 0);
+  assert.strictEqual(w.card._has(w.slide, { key: "ask.text" }), false);
+  assert.strictEqual(w.horizon(), 10000, "only the send's own deadline (UX second pass, V6)");
 });
 
 // ---- R76, R77: the question's end, and the focus re-arm (A1) ----

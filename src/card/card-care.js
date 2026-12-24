@@ -26,6 +26,10 @@ const SCENES = {
   medicine: {
     ms: 2200,
     skippable: true,
+    // The pill is taken only once the server has said yes: a call that hangs used to play the gulp
+    // and the cheer, then "that didn't work" at 10 s (UX audit 2, V4). An answer comes in well under
+    // a second, so the scene is as it was; with none it waits here, leaning in, then gives up.
+    gate: 1000,
     due(s, mood) {
       return (mood.attributes.flags || []).includes("sick");
     },
@@ -79,6 +83,7 @@ const SCENES = {
   clean: {
     ms: 2300,
     skippable: true,
+    gate: 200, // the broom waits at the edge for the answer, before it reaches a mess (V4, as medicine)
     chirp: (s) => s.world?.mess === "murk" ? "net" : "sweep",
     due(s) {
       const poop = Number.parseFloat(this._state(s, "sensor.poop")?.state); // unavailable, unknown, NaN: no scene (4.2)
