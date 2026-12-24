@@ -773,6 +773,9 @@ async def test_memory_off_with_nobody_remembered_asks_nothing(
         form["flow_id"], shown(form) | {CONF_MEMORY: False}
     )
     assert saved["type"] == "create_entry"
+    await (
+        hass.async_block_till_done()
+    )  # the reload the save starts, or its timer lingers
 
 
 async def test_an_unrelated_option_on_the_only_pet_erases_nothing(

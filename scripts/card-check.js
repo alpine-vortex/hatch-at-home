@@ -14499,7 +14499,8 @@ async function main() {
           return key === "sensor.poop" && st ? { ...st, state: "2" } : st;
         };
         el._sceneStart(s, "clean");
-        if (s.scene) { s.scene.paused = true; el._sceneRender(s, 2000); r.splash = { src: src() }; el._sceneEnd(s, { quiet: true }); }
+        // answerAt: the server's yes is in. Clean waits for it at 200 ms now (UX second pass, V4).
+        if (s.scene) { s.scene.paused = true; s.scene.answerAt = 0; el._sceneRender(s, 2000); r.splash = { src: src() }; el._sceneEnd(s, { quiet: true }); }
         else r.splash = { src: "no scene" };
         el._state = realState;
         reset();
@@ -16366,13 +16367,19 @@ async function main() {
       sc.paused = true;
       const left = () => s.poops.filter((p) => p.style.display !== "none" && !p.classList.contains("scene-gone")).length;
       const counts = [];
+      // The broom waits at its 200 ms gate for the server's yes (UX second pass, V4), so the sweep is
+      // sampled as with an answer at the tap; `hold` is how long this run's answer kept it there.
+      const answerAt = sc.answerAt;
+      sc.answerAt = 0;
       for (let t = 0; t <= 1800; t += 50) {
         el._sceneRender(s, t);
         counts.push(left());
       }
+      sc.answerAt = answerAt;
       el._sceneRender(s, performance.now() - sc.start);
       sc.paused = false;
-      return { counts, broom: !!s.screen.querySelector(".scene-broom"), dust: !!s.screen.querySelector(".scene-dust") };
+      return { counts, broom: !!s.screen.querySelector(".scene-broom"), dust: !!s.screen.querySelector(".scene-dust"),
+        hold: Math.max(0, (answerAt ?? 0) - (sc.gate ?? 0)) };
     });
     await shot("care-clean-mid");
     const cleanEnd = await waitEnd();
@@ -16385,7 +16392,7 @@ async function main() {
       counts.every((n, i) => i === 0 || n <= counts[i - 1]), counts.join(""));
     check("clean: then a clean room with its sparkle, after about 2 s",
       !cleanEnd.scene && cleanEnd.poops === 0 && cleanEnd.props === 0 && cleanEnd.end?.at >= 1500 &&
-      cleanEnd.end?.at <= 2600 && !/already clean/.test(cleanEnd.line), JSON.stringify(cleanEnd));
+      cleanEnd.end?.at <= 2600 + (sweep?.hold || 0) && !/already clean/.test(cleanEnd.line), JSON.stringify({ ...cleanEnd, hold: sweep?.hold }));
 
     // Interruptions end the scene at once, on the news.
     await sceneState(pet, "medicine");
@@ -16515,6 +16522,7 @@ async function main() {
             if (!s.scene) return null;
             s.scene.paused = true;
             s.scene.ms = Infinity;
+            s.scene.answerAt ??= 0; // the server's yes is in: both scenes wait for it at their gate (UX second pass, V4)
             el._sceneRender(s, t);
             return { net: !!s.screen.querySelector(".scene-net"), murk: s.murk.style.maskImage };
           }, t);
