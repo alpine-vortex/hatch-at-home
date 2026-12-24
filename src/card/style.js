@@ -565,6 +565,12 @@ const STYLE = `
     text-align: center; }
   .game .gpick.wrap.snug button:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center;
     width: calc(50% - 1.5px); }
+  /* Five buttons (Crate Push's levels: three, practice, Back) are three rows of two, which end below a
+     149 px screen (300 px, big text: Back was cut off, UX audit 2, V17). Three to a row, then: the
+     fourth takes two cells and the fifth the last one. */
+  .game .gpick.wrap.snug:has(> button:nth-child(5):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .game .gpick.wrap.snug button:nth-child(4):nth-last-child(2) { grid-column: span 2; }
+  .game .gpick.wrap.snug button:nth-child(5):last-child { grid-column: auto; justify-self: stretch; width: auto; }
   /* F2: the pile's leaves, or higher or lower's number, beside the pet (opposite the bubble,
      under the close button), so its face shows all game. */
   .game .gnum { position: absolute; right: 5%; top: 34%;

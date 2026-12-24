@@ -94,6 +94,8 @@ const hopSettleOutcome = (reply, game) => {
   if (result === "egg" || result === "asleep") {
     return { ...HOP_NOTHING, kind: "refused", refusal: result, tidy };
   }
+  // Home Assistant refused this login (_hopSend): no retry can work, so no warning and no resend.
+  if (result === "denied") return { ...HOP_NOTHING, kind: "refused", refusal: "denied", tidy };
   const known = ["illegal", "not_won", "too_long", "thrown"].includes(result) ? result
     : result === undefined ? "no_reply" : "unknown";
   const warn = { code: known };
@@ -196,7 +198,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
     const tired = this._pickerAvailability(s);
     if (changed || s.game.tired !== tired) this._fitPicker(s);
     if (s.game.tired !== undefined && s.game.tired !== tired && (s.game.boards || s.game.levels)) {
-      this._pickerSay?.(s, s.game, this._boardsPrompt(s)); // the line follows energy across 15
+      this._pickerSay?.(s, s.game, this._boardsPrompt(s), this._boardsShort(s)); // the line follows energy across 15
     }
     s.game.tired = tired;
   }
@@ -214,7 +216,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
     picking.hopLoading = true;
     // The fetch can take up to its 10 s deadline, and a second press is ignored: the picker says it is
     // on its way (UX audit 2026-12-23, U21). A board replacing itself (`from`) has no picker.
-    if (!from) this._pickerSay?.(s, picking, HOP_COPY.opening);
+    if (!from) this._pickerSay?.(s, picking, HOP_COPY.opening, HOP_COPY.opening); // kept at 300 px too (V8)
     if (s.scene) this._sceneEnd(s, { quiet: true }); // a live care scene leaves no bowl or prop under the grid
     let reply;
     try {
@@ -311,6 +313,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
       g.prompt = g.tidy ? HOP_COPY.tidy : HOP_COPY.solved;
       this._write(s, g.prompt, 60000);
       s.sayUntil = Date.now() + 60000;
+      this._hopNote(s); // drawn before its line was known
     } else if (g.moves.length < HATCH_HOP.MAX_MOVES) {
       s.sayUntil = 0;
       g.prompt = null;
@@ -426,11 +429,14 @@ class HatchPetCardBoard extends HatchPetCardGames {
   // The visible how-to (armed, or one landing selected). It sits where it covers no valid cell, the piece or the
   // selection: in the free margin above or below the board if that is tall enough, else over the rows that
   // hold none of them (the bottom-most first). If no such place exists it stays off and the live region speaks.
+  // A finished board's line (solved, the reward, a win that was not saved) and the move limit's show here
+  // too: the bubble they are written to lies under the board, so they were never seen (UX audit 2, V1).
   _hopNote(s) {
     const g = s.game;
     const note = g?.el?.note;
     if (!note) return;
-    const text = g.done ? "" : g.lit != null ? HOP_COPY.selectedNote
+    const text = g.done ? g.prompt || "" : g.moves.length === HATCH_HOP.MAX_MOVES ? BOARD_LIMIT
+      : g.lit != null ? HOP_COPY.selectedNote
       : g.special ? (this._hopLandings(g).length ? HOP_COPY.armedNote(HOP_COPY.armedMove[g.board.family] || this._hopSpecialName(g), g.board.family === "glide", g.st.uses)
         : HOP_COPY.armedNone(this._hopSpecialName(g))) : "";
     note.hidden = !text;
@@ -799,12 +805,20 @@ class HatchPetCardBoard extends HatchPetCardGames {
     const entity = s.ids?.["sensor.mood"];
     if (!entity || g?.kind !== "hop") return;
     const moves = HATCH_HOP.encode(g.moves);
+    // A login Home Assistant refused before will be refused again: the line, and no call (UX audit 2, V7).
+    const key = `hop:${entity}`;
+    if (s.denied?.has(key) && s.denied.get(key) === this._hass?.user?.id) {
+      this._hopSettled(s, g, moves, { result: "denied" });
+      return;
+    }
     let reply;
     g.settling = true; // the idle exit waits for the answer (D7)
     try {
       reply = await this._boardRequest(s, this._hopSettle(entity, g.id, moves));
     } catch (err) {
-      reply = { result: "thrown" };
+      const denied = err?.code === "unauthorized";
+      if (denied) (s.denied ||= new Map()).set(key, this._hass?.user?.id);
+      reply = { result: denied ? "denied" : "thrown" };
     }
     g.settling = false;
     this._hopSettled(s, g, moves, reply);
@@ -838,7 +852,9 @@ class HatchPetCardBoard extends HatchPetCardGames {
       // A call that was lost (it threw, or came back with nothing) says how to retry; a list the server
       // answered and did not take (illegal, not_won, too_long) would be turned down again: the stock line.
       const lost = typeof reply?.result !== "string" || reply.result === "thrown";
-      g.prompt = out.refusal ? REFUSALS[out.refusal] : lost ? HOP_COPY.unsaved : HOP_COPY.failed;
+      // A login that may not play is told so, as for a care (U10): "open the board again" could never work.
+      g.prompt = out.refusal === "denied" ? SETUP_COPY.readOnly : out.refusal ? REFUSALS[out.refusal]
+        : lost ? HOP_COPY.unsaved : HOP_COPY.failed;
       // A call that threw (offline, the 10 s deadline) may go through a moment later: once more by
       // itself, while this board is still up. A list the server refused is not sent again here.
       if (reply?.result === "thrown" && !g.resent) {

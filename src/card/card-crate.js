@@ -13,6 +13,8 @@ const CRATE_COPY = {
   boardsAria: "Crate Push, three levels",
   pickBoard: "which board?",
   pick: "joy per win · costs 10 energy",
+  pickShort: "costs 10 energy", // where the long one doesn't fit (300 px): the price stays (UX audit 2, V8)
+  tiredShort: "needs 15 energy",
   level: { easy: "Easy +14", normal: "Normal +20", hard: "Hard +26" },
   levelAria: { easy: "Easy crates", normal: "Normal crates", hard: "Hard crates" },
   step: { left: "Push left", up: "Push up", down: "Push down", right: "Push right" },
@@ -140,15 +142,25 @@ class HatchPetCardCrate extends HatchPetCardBoard {
       });
     }
     picking.prompt = this._boardsPrompt(s);
-    this._pickerSay?.(s, picking, picking.prompt);
+    this._pickerSay?.(s, picking, picking.prompt, this._boardsShort(s));
     pick.querySelector("[data-board]:not(:disabled)")?.focus({ preventScroll: true });
   }
 
   // The line over Today's boards or the levels, which follows energy (called again when it crosses 15).
   _boardsPrompt(s) {
+    // A 300 px card (a 244 px slide) has no room for the long line beside the levels: the short one at
+    // once, where it used to show for 2 s with its last word under a button (UX audit 2, V8).
+    if (this._slideW < 260) return this._boardsShort(s);
     const tired = this._pickerAvailability(s);
     return s.game?.levels ? (tired ? "needs 15 energy. practice is free" : CRATE_COPY.pick)
       : tired ? "try free crate practice" : CRATE_COPY.pickBoard;
+  }
+
+  // Its short form, for a picker the line doesn't fit beside (300 px): the price or the reason stays in
+  // place of the games picker's "pick a game!" (UX audit 2, V8). "which board?" is as short as it gets.
+  _boardsShort(s) {
+    const tired = this._pickerAvailability(s);
+    return s.game?.levels ? (tired ? CRATE_COPY.tiredShort : CRATE_COPY.pickShort) : CRATE_COPY.pickBoard;
   }
 
   // The level choice: the picker's own area shows the levels instead of the games; any way out of the
@@ -175,7 +187,7 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     }
     picking.levels = true;
     picking.prompt = this._boardsPrompt(s);
-    this._pickerSay?.(s, picking, picking.prompt);
+    this._pickerSay?.(s, picking, picking.prompt, this._boardsShort(s));
     pick.querySelector("[data-crate]:not(:disabled)")?.focus({ preventScroll: true });
   }
 
@@ -189,7 +201,7 @@ class HatchPetCardCrate extends HatchPetCardBoard {
     const id = s.ids?.["sensor.mood"];
     if (!id) return;
     picking.crateLoading = true;
-    this._pickerSay?.(s, picking, HOP_COPY.opening); // up to the 10 s deadline, more presses ignored: say so (UX audit 2026-12-23, U21)
+    this._pickerSay?.(s, picking, HOP_COPY.opening, HOP_COPY.opening); // up to the 10 s deadline, more presses ignored: say so (UX audit 2026-12-23, U21)
     if (s.scene) this._sceneEnd(s, { quiet: true });
     let reply;
     try {
