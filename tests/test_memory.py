@@ -715,6 +715,55 @@ async def test_memory_off_with_nothing_to_erase_asks_nothing(
     assert pet.people.memory_on("u")
 
 
+async def test_memory_on_with_nothing_told_still_asks(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """V12: that save turns the person's memory off for good, so it asks. V11: it
+    stays off for them with the option back on, and their birthday is kept."""
+    pet = await start(
+        hass,
+        hass_storage,
+        {
+            "u": {
+                "memory": {"on": True, "since": "2026-11-01"},
+                "memory_asked": True,
+                "birthday": "03-14",
+            }
+        },
+    )
+    people = pet.people
+    form = await open_topic(hass, "test_pet", "people")
+    step = await hass.config_entries.options.async_configure(
+        form["flow_id"], shown(form) | {CONF_MEMORY: False}
+    )
+    assert step["step_id"] == "memory_erase"
+    await hass.config_entries.options.async_configure(form["flow_id"], {"erase": True})
+    await hass.async_block_till_done()
+    await turn_memory(hass, "test_pet", True)
+    assert not people.default_memory("u", "2026-11-03")
+    assert not people.memory_on("u")
+    assert people.person("u")["birthday"] == "03-14"
+
+
+async def test_memory_off_beside_a_disabled_pet_that_allows_it_erases_nothing(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """V20: as the field says."""
+    pet = await start(hass, hass_storage, {"u": {"memory": full_memory()}})
+    moss = a_pet(hass, "moss")
+    await hass.config_entries.async_set_disabled_by(
+        moss.entry_id, ConfigEntryDisabler.USER
+    )
+    people = pet.people
+    form = await open_topic(hass, "test_pet", "people")
+    saved = await hass.config_entries.options.async_configure(
+        form["flow_id"], shown(form) | {CONF_MEMORY: False}
+    )
+    assert saved["type"] == "create_entry"
+    await hass.async_block_till_done()
+    assert people.memory_on("u")
+
+
 async def test_memory_off_with_nobody_remembered_asks_nothing(
     hass: HomeAssistant, hass_storage: dict[str, Any]
 ) -> None:
@@ -1043,6 +1092,9 @@ GUIDE_STRINGS = (
     "children",
     "baby talk",
     "disabled pet's option still counts",
+    "birthdays are kept",
+    "their tags with the dates of the tagged days",
+    'until they switch "remember me" on again themselves',
     "kept in each pet's own save, not the people store",
     'goes with "forget my data" on every pet that is loaded',
     "memory stays off until you turn it on",

@@ -566,6 +566,8 @@ def welcome(name: str) -> str:
 # How to add the card, as the guide says it: the tab the dialog may not open on,
 # and the reload a new install needs (UX audit 2026-12-23, U24).
 ADD_CARD = (
+    "On a new Home Assistant the built-in Overview takes no cards: first add a "
+    "dashboard under Settings → Dashboards → Add dashboard. "  # V2
     "Edit a dashboard, then Add card, then the By card tab. "
     "If the card isn't listed, reload the browser page."
 )
@@ -579,14 +581,20 @@ def welcome_no_dashboard(name: str) -> str:
     return f"To meet {name}, add the Hatch at Home pet shelf card. {ADD_CARD}"
 
 
-_ADDRESS = re.compile(r"^/*[A-Za-z][A-Za-z0-9+.-]*://[^/?#]*")
+# A scheme and its host; "http//" with the colon dropped counts as one.
+_ADDRESS = re.compile(r"^/*(?:[A-Za-z][A-Za-z0-9+.-]*://|[Hh][Tt]{2}[Pp][Ss]?//)[^/?]*")
+# A first segment with a "." or ":" in it: a host, never a dashboard.
+_HOST = re.compile(r"^/*[^/?.:]*[.:][^/?]*")
 
 
 def dashboard_path(value: str | None) -> str | None:
     """A dashboard path as notifications want it: "/name/view", or None. A pasted
-    address ("http://host:8123/lovelace/pets") gives its path, also one that an
-    older version stored as "/http://..."."""
-    value = _ADDRESS.sub("", (value or "").strip()).strip("/")
+    address gives its path, with its scheme ("http://host:8123/lovelace/pets") or
+    without ("host:8123/lovelace/pets"), also one that an older version stored
+    with a "/" before it. A "#fragment" is dropped: open_on's parameter would land
+    behind it."""
+    value = (value or "").partition("#")[0].strip()
+    value = _HOST.sub("", _ADDRESS.sub("", value)).strip("/")
     return f"/{value}" if value else None
 
 
@@ -672,6 +680,25 @@ def phones(
         if not registered_only or hass.services.has_service("notify", service):
             services.append(service)
     return services
+
+
+def why_no_phone(hass: HomeAssistant, user_id: str) -> str | None:
+    """Why this user has no phone the pet can reach (phones finds none), for the
+    card to say what to do; None when there is one.
+
+    "name": their phone's service could reach somebody else's phone of the same
+    name. "push": the app is registered, with no notify service (it may not send
+    notifications yet). "none": no phone signed in to the app as them.
+    """
+    if phones(hass, user_id):
+        return None
+    mine = [e for e in _app_entries(hass) if e.data.get("user_id") == user_id]
+    if not mine:
+        return "none"
+    # phones held these back for their name alone: a service there is reachable.
+    if any(hass.services.has_service("notify", _service(e)) for e in mine):
+        return "name"
+    return "push"
 
 
 # The house's repair for a message held back by a shared phone name.

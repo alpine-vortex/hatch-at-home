@@ -18,7 +18,7 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.virtual_pet.const import DOMAIN
 
-from .test_config_flow import save_topic
+from .test_config_flow import make_dashboards, save_topic
 from .test_init import (  # noqa: F401
     STORE_KEY,
     call_texts,
@@ -48,6 +48,8 @@ async def phones(hass: HomeAssistant) -> dict[str, list]:
 async def add_pet(hass: HomeAssistant, **extra: Any) -> config_entries.ConfigEntry:
     """Add a pet the way a person does: through the integration's setup form."""
     await hass.config.async_set_time_zone("UTC")
+    if "dashboard" in extra:
+        await make_dashboards(hass, extra["dashboard"].partition("/")[0])
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
@@ -133,7 +135,10 @@ async def test_without_a_dashboard_the_welcome_has_no_link(
 
 PLAIN_LINK = "[Open the pet shelf](/lovelace-pets/shelf)"
 # U24: both lines say where the card is (the By card tab) and to reload the page.
+# V2: and that a new Home Assistant needs a dashboard first.
 ADD_CARD = (
+    "On a new Home Assistant the built-in Overview takes no cards: first add a "
+    "dashboard under Settings → Dashboards → Add dashboard. "
     "Edit a dashboard, then Add card, then the By card tab. "
     "If the card isn't listed, reload the browser page."
 )
@@ -229,6 +234,7 @@ async def test_the_dashboard_opens_from_every_notification(
 ) -> None:
     hass_storage[STORE_KEY] = hatched_pet(now, hunger=26.0)
     entry = await setup(hass)
+    await make_dashboards(hass, "pets")
     result = await save_topic(
         hass, entry.entry_id, "notifications", {"dashboard": "/pets"}
     )

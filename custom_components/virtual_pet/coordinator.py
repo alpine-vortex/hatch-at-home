@@ -931,14 +931,13 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         )
 
         # A to-do list has no state listener here, and a rename is the registry's
-        # news first: either way the mapped entities are looked at again.
+        # news first: either way the mapped entities are looked at again. So is one
+        # created again with its old ID, whose repair then clears (V13).
         mapped = set(ids) | set(self.config_entry.options.get(CONF_CHORES) or [])
 
         @callback
         def registry_changed(event: Event[er.EventEntityRegistryUpdatedData]) -> None:
             data = event.data
-            if data["action"] == "create":
-                return
             if {data["entity_id"], data.get("old_entity_id")} & mapped:
                 self._mapped_changed = True
                 self._home_debouncer.async_schedule_call()

@@ -7,11 +7,14 @@ from pathlib import Path
 from typing import Any
 
 from homeassistant import config_entries
+from homeassistant.components.frontend import async_register_built_in_panel
+from homeassistant.components.lovelace.dashboard import LovelaceStorage
 from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.setup import async_setup_component
 from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -110,6 +113,130 @@ async def test_any_world_can_still_be_picked(hass: HomeAssistant) -> None:
     assert result["data"]["world"] == "woodland"
 
 
+async def make_dashboards(hass: HomeAssistant, *url_paths: str) -> None:
+    """Give the house these dashboards, as Settings, Dashboards does. "lovelace" is
+    the saved Overview that Home Assistant makes of an older install's."""
+    assert await async_setup_component(hass, "frontend", {})
+    for url_path in url_paths:
+        item = {"id": url_path, "url_path": url_path, "title": url_path.title()}
+        hass.data["lovelace"].dashboards[url_path] = LovelaceStorage(hass, item)
+        async_register_built_in_panel(
+            hass,
+            "lovelace",
+            frontend_url_path=url_path,
+            config={"mode": "storage"},
+            update=url_path in hass.data["frontend_panels"],
+        )
+
+
+async def offered(hass: HomeAssistant) -> list[tuple[str, str]]:
+    """The dashboards the add form lists."""
+    form = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    options = form["data_schema"].schema["dashboard"].config["options"]
+    return [(o["value"], o["label"]) for o in options]
+
+
+async def test_a_new_home_assistant_offers_no_dashboard(hass: HomeAssistant) -> None:
+    """V2: with no saved Overview, /lovelace opens the built-in one, which takes no
+    cards. It was the one dashboard on the list."""
+    assert await async_setup_component(hass, "frontend", {})
+    assert hass.data["frontend_panels"]["lovelace"].config is None
+    assert await offered(hass) == []
+    await make_dashboards(hass, "dashboard-pets", "map")
+    assert await offered(hass) == [("/dashboard-pets", "Dashboard-Pets")]
+
+
+async def test_a_migrated_overview_is_offered_once(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """V19: Home Assistant makes a dashboard of an older install's Overview."""
+    hass_storage["lovelace"] = {
+        "version": 1,
+        "key": "lovelace",
+        "data": {"config": {"views": []}},
+    }
+    assert await async_setup_component(hass, "frontend", {})
+    assert "lovelace" in hass.data["lovelace"].dashboards
+    assert await offered(hass) == [("/lovelace", "Overview")]
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "/lovelace",
+        "/lovelace/pets",
+        "Pets",
+        "/Dashboard-Pets/0",
+        "/config/integrations",
+        "/?kiosk=1",
+    ],
+)
+async def test_a_dashboard_the_house_does_not_have_is_refused(
+    hass: HomeAssistant, typed: str
+) -> None:
+    """V2 and V14, in both forms; every typed value stays to be fixed."""
+    await make_dashboards(hass, "dashboard-pets")
+    form = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        form["flow_id"], {CONF_NAME: "Moss", "world": "terrarium", "dashboard": typed}
+    )
+    assert result["errors"] == {"dashboard": "dashboard_path"}
+    assert shown(result)["dashboard"] == typed
+    config = add_pet_with(hass)
+    result = await save_topic(
+        hass, config.entry_id, "notifications", {"dashboard": typed}
+    )
+    assert result["errors"] == {"dashboard": "dashboard_path"}
+    assert "dashboard" not in config.options
+
+
+async def test_a_typed_dashboard_saves_with_no_list_to_check(
+    hass: HomeAssistant,
+) -> None:
+    """Without Home Assistant's list any path is taken, and the empty list still
+    takes a typed value."""
+    config = add_pet_with(hass)
+    assert await async_setup_component(hass, "frontend", {})
+    hass.data.pop("lovelace")
+    form = await open_topic(hass, config.entry_id, "notifications")
+    assert form["data_schema"].schema["dashboard"].config["options"] == []
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], {"dashboard": "/anywhere/pets", "evening_note": False}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert config.options["dashboard"] == "/anywhere/pets"
+    await hass.async_block_till_done()
+
+
+async def test_a_stored_dashboard_that_went_blocks_only_its_own_page(
+    hass: HomeAssistant,
+) -> None:
+    config = add_pet_with(hass, dashboard="/lovelace")
+    assert await async_setup_component(hass, "frontend", {})
+    form = await open_topic(hass, config.entry_id, "notifications")
+    assert shown(form)["dashboard"] == "/lovelace"
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], shown(form)
+    )
+    assert result["errors"] == {"dashboard": "dashboard_path"}
+    hass.config_entries.options.async_abort(form["flow_id"])
+    form = await open_topic(hass, config.entry_id, "bedtime")
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], shown(form)
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert config.options["dashboard"] == "/lovelace"
+    # Emptied, its own page saves too.
+    result = await save_topic(hass, config.entry_id, "notifications", {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert "dashboard" not in config.options
+
+
 async def dashboard_suggestion(hass: HomeAssistant) -> Any:
     """The Dashboard field's suggested value on the user step."""
     result = await hass.config_entries.flow.async_init(
@@ -186,6 +313,7 @@ async def test_adding_a_pet_refuses_a_dashboard_that_cant_be_a_path(
 async def test_adding_a_pet_takes_the_path_of_a_pasted_address(
     hass: HomeAssistant,
 ) -> None:
+    await make_dashboards(hass, "lovelace")
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
@@ -218,10 +346,13 @@ async def test_the_notifications_page_refuses_a_dashboard_that_cant_be_a_path(
 async def test_the_notifications_page_takes_a_path_an_address_or_nothing(
     hass: HomeAssistant,
 ) -> None:
+    await make_dashboards(hass, "lovelace", "dashboard-pets")
     config = add_pet_with(hass)
     for typed, stored in (
         ("https://ha.example/lovelace/pets?kiosk", "/lovelace/pets?kiosk"),
         ("lovelace/pets", "/lovelace/pets"),
+        ("homeassistant.local:8123/lovelace/pets", "/lovelace/pets"),
+        ("/lovelace?kiosk", "/lovelace?kiosk"),
         ("/dashboard-pets/0", "/dashboard-pets/0"),
     ):
         result = await save_topic(
@@ -248,10 +379,32 @@ def test_the_erase_step_and_the_menu_say_what_happens() -> None:
     steps = _strings()["options"]["step"]
     erase = steps["memory_erase"]
     assert erase["title"] and "can't be undone" in erase["description"]
+    # V11, V12: what stays off, what is kept, and whose dates go.
+    for said in (
+        "stays off, even if this option is turned back on",
+        'until they switch "remember me" on again themselves',
+        "Birthdays are kept",
+        "the dates of the tagged days",
+        "anything people told",  # true when nobody told a pet anything
+    ):
+        assert said in erase["description"], said
+    # V20: a disabled pet still holds the erase back.
+    memory = steps["people"]["data_description"]["memory"]
+    assert (
+        "A disabled pet with this option on counts as one that still allows" in memory
+    )
     assert list(erase["data"]) == ["erase"] == list(erase["data_description"])
     assert (
-        "the gear on the pet's status screen" in steps["notifications"]["description"]
+        'the gear on the pet\'s status screen, under "for you"'
+        in steps["notifications"]["description"]
     )
+    # V2: both dashboard fields say what to do when no dashboard takes a card.
+    for field in (
+        steps["notifications"]["data_description"]["dashboard"],
+        _strings()["config"]["step"]["user"]["data_description"]["dashboard"],
+    ):
+        assert "the built-in Overview takes no cards" in field
+        assert "Settings → Dashboards → Add dashboard" in field
     assert "Each page saves and closes" in steps["init"]["description"]
 
 
@@ -383,6 +536,7 @@ async def test_saving_each_topic_unchanged_leaves_the_options_equal(
 ) -> None:
     if fahrenheit:
         hass.config.units = US_CUSTOMARY_SYSTEM
+    await make_dashboards(hass, "lovelace")
     config = add_pet_with(hass, **FULL)
     for topic in TOPICS:
         form = await open_topic(hass, config.entry_id, topic)

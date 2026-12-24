@@ -93,17 +93,19 @@ class ForgetMissingFlow(RepairsFlow):
             return self.async_abort(reason="entry_gone")
         # Recomputed now, not read from the issue: one that came back is kept.
         missing = missing_entity_ids(self.hass, entry.options)
+        if not missing:
+            # All back: nothing to ask or change. Finishing clears the repair.
+            return self.async_create_entry(data={})
         if user_input is None:
             return self.async_show_form(
                 step_id="confirm",
                 data_schema=vol.Schema({}),
                 description_placeholders=placeholders(self.hass, entry, missing),
             )
-        if missing:
-            self.hass.config_entries.async_update_entry(
-                entry, options=forget(entry.options, missing)
-            )
-            await self.hass.config_entries.async_reload(entry.entry_id)
+        self.hass.config_entries.async_update_entry(
+            entry, options=forget(entry.options, missing)
+        )
+        await self.hass.config_entries.async_reload(entry.entry_id)
         return self.async_create_entry(data={})
 
 

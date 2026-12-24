@@ -681,6 +681,23 @@ async def test_the_repair_goes_when_a_phone_is_renamed(
         ("https://ha.example/pets/shelf?kiosk", "/pets/shelf?kiosk"),
         ("/http://homeassistant.local:8123/lovelace/pets", "/lovelace/pets"),
         ("http://homeassistant.local:8123", None),
+        # V10: an address without its scheme, also as an older version stored it.
+        ("homeassistant.local:8123/lovelace/pets", "/lovelace/pets"),
+        ("/homeassistant.local:8123/lovelace/pets", "/lovelace/pets"),
+        ("192.168.1.5:8123/lovelace/pets", "/lovelace/pets"),
+        ("ha.example.com/lovelace/pets", "/lovelace/pets"),
+        ("localhost:8123/lovelace/pets?kiosk", "/lovelace/pets?kiosk"),
+        ("homeassistant.local:8123", None),
+        # V14: the colon dropped, and a fragment.
+        ("http//ha.local/lovelace/pets", "/lovelace/pets"),
+        ("https//homeassistant/lovelace/pets", "/lovelace/pets"),
+        ("/lovelace/pets#top", "/lovelace/pets"),
+        ("/lovelace/pets/?kiosk #top", "/lovelace/pets/?kiosk"),
+        ("#top", None),
+        # A "." or ":" further on is no host.
+        ("/pets?x=a.b", "/pets?x=a.b"),
+        ("/pets/v1.2?t=10:30", "/pets/v1.2?t=10:30"),
+        ("lovelace//pets", "/lovelace//pets"),
     ],
 )
 def test_a_dashboard_path_from_what_was_typed(
@@ -701,7 +718,38 @@ def test_a_dashboard_path_from_what_was_typed(
         ("http://homeassistant.local:8123", True),  # an address and no dashboard
         ("//", True),
         ("?", True),
+        ("homeassistant.local:8123/lovelace/pets", False),
+        ("homeassistant.local:8123", True),
+        ("#top", True),
     ],
 )
 def test_a_typed_dashboard_that_cant_be_a_path(typed: str | None, typo: bool) -> None:
     assert notify.dashboard_typo(typed) is typo
+
+
+def test_the_pet_to_open_never_lands_behind_a_fragment() -> None:
+    path = notify.dashboard_path("/lovelace/pets#top")
+    assert notify.open_on(path, "abc") == "/lovelace/pets?hatch_pet=abc"
+
+
+async def test_why_a_person_has_no_phone_the_pet_can_reach(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    """V9: one reason each, with the real app integration."""
+    users = await _app(
+        hass,
+        aioclient_mock,
+        [("Ada", "iPhone"), ("Bob", "iPhone"), ("Cid", "Tablet"), ("Ada", "Watch")],
+    )
+    assert notify.why_no_phone(hass, users["Bob"]) is None  # the name reaches his
+    assert notify.why_no_phone(hass, users["Ada"]) is None  # her watch hears it
+    assert notify.why_no_phone(hass, "nobody") == "none"
+    # Her watch may not get notifications: the shared name is what holds her back.
+    hass.services.async_remove("notify", "mobile_app_watch")
+    assert notify.phones(hass, users["Ada"]) == []
+    assert notify.why_no_phone(hass, users["Ada"]) == "name"
+    hass.services.async_remove("notify", "mobile_app_tablet")
+    assert notify.why_no_phone(hass, users["Cid"]) == "push"
+    # A shared name with no service at all: the app has to be allowed first.
+    hass.services.async_remove("notify", "mobile_app_iphone")
+    assert notify.why_no_phone(hass, users["Ada"]) == "push"
