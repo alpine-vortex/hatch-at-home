@@ -43,6 +43,7 @@ import voluptuous as vol
 
 from . import (
     activity_support,
+    app_api,
     channel,
     crate_push,
     family_bedtime,
@@ -345,6 +346,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         "pets": {},
         "recalls": notify.Recalls(),
         "watchers": {},
+        # Taken once, like the card's hash above.
+        "asset_manifest": await hass.async_add_executor_job(app_api.manifest_hash),
     }
     websocket_api.async_register_command(hass, websocket_answer)
     websocket_api.async_register_command(hass, websocket_follow)
@@ -383,6 +386,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     turns.register(hass)
     shells.register(hass)
     tasting.register(hass)
+    app_api.register(hass)
 
     @callback
     def phone_changed(_change: ConfigEntryChange, entry: ConfigEntry) -> None:
