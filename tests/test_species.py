@@ -64,6 +64,9 @@ def test_every_referenced_sprite_exists(species: str) -> None:
             f"{species} signature.{stage}"
         )
         names += frames
+    for stage, move in (sp.get("moves") or {}).items():
+        assert stage in sp["stages"], f"{species} moves.{stage}"
+        names += move["frames"]
     for prop in (sp.get("props") or {}).values():
         names += prop if isinstance(prop, list) else [prop]
     names += list((sp.get("backgrounds") or {}).values())
@@ -256,6 +259,37 @@ def test_together_art_registration(species: str) -> None:
             if species not in {"bird", "squirrel"}:
                 assert set(np.unique(alpha)) == {0, 255}
             assert np.array_equal(rgba, rgba[::2, ::2].repeat(2, 0).repeat(2, 1))
+
+
+def move_problems(species: str) -> list[str]:
+    """The phone app's drawings of getting about (sprites/README.md, "moves")."""
+    folder = SPRITES / species
+    problems = []
+    named = set()
+    for stage, move in (
+        json.loads((folder / "species.json").read_text()).get("moves") or {}
+    ).items():
+        if move["frames"] != [f"{stage}_move_{i}" for i in (1, 2, 3, 4)]:
+            problems.append(f"{stage}: four frames in order")
+        stride = move.get("stride")
+        if stride is not None and not 4 <= stride <= 40:
+            problems.append(f"{stage}: stride {stride}")
+        for name in move["frames"]:
+            named.add(f"{name}.png")
+            with Image.open(folder / f"{name}.png") as image:
+                bounds = image.convert("RGBA").getchannel("A").getbbox()
+                if image.size != (256, 256) or not bounds:
+                    problems.append(f"{name}: {image.size}")
+                elif stride is not None and bounds[3] != 224:
+                    problems.append(f"{name}: a walker's feet at {bounds[3]}")
+    if named != {p.name for p in folder.glob("*_move_[1-4].png")}:
+        problems.append("a drawing species.json does not name")
+    return problems
+
+
+@pytest.mark.parametrize("species", READY)
+def test_the_apps_moves_are_four_drawings_on_the_ground(species: str) -> None:
+    assert move_problems(species) == []
 
 
 def test_the_grid_rule_fails_a_64_frame_in_a_128_species() -> None:
