@@ -816,7 +816,7 @@ class HatchPetCardBoard extends HatchPetCardGames {
     try {
       reply = await this._boardRequest(s, this._hopSettle(entity, g.id, moves));
     } catch (err) {
-      const denied = err?.code === "unauthorized";
+      const denied = refusedLogin(err);
       if (denied) (s.denied ||= new Map()).set(key, this._hass?.user?.id);
       reply = { result: denied ? "denied" : "thrown" };
     }

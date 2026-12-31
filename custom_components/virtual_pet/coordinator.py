@@ -3623,7 +3623,44 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         card = self._postcard(event)
         for nickname, group in by_nickname.items():
             personal = notify.to_friend(text, nickname) if nickname else text
-            self._send(group, personal, tag, buttons, level, picture, card)
+            if buttons:
+                self.config_entry.async_create_background_task(
+                    self.hass,
+                    self._send_call(group, personal, tag, buttons, level, picture),
+                    f"{DOMAIN} notify",
+                )
+            else:
+                self._send(group, personal, tag, None, level, picture, card)
+
+    async def _send_call(
+        self,
+        users: list[str],
+        text: str,
+        tag: str,
+        buttons: list[dict[str, str]],
+        level: str | None,
+        picture: str | None,
+    ) -> None:
+        """A call, each person with the buttons their login may press."""
+        groups: dict[tuple[int, ...], list[str]] = {}
+        for user in users:
+            may = tuple(
+                [
+                    n
+                    for n, button in enumerate(buttons)
+                    if (parsed := notify.parse_action(button["action"]))
+                    and await self._may_answer(user, parsed[2])
+                ]
+            )
+            groups.setdefault(may, []).append(user)
+        for may, group in groups.items():
+            self._send(group, text, tag, [buttons[n] for n in may], level, picture)
+
+    async def _may_answer(self, user: str | None, key: str) -> bool:
+        """Whether this login may do what a notification's button does."""
+        return await activity_support.may_press(
+            self.hass, self, user, notify.answer_control(key)
+        )
 
     def _picture(self, reason: str | None) -> str | None:
         """Its own look beside a notification's words (a call: its need's face),
@@ -3766,6 +3803,10 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             return True
 
         if self._phone_call is None or token != self._phone_call[0]:
+            return
+        # A login that may only look (its permission can go after the notification
+        # went out). The call stays open for the others' phones.
+        if not await self._may_answer(context.user_id, key):
             return
         if key == "lights_out":
             async with self.gameplay_lock:

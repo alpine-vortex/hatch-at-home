@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 import json
+import random
 from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
@@ -116,6 +117,34 @@ def test_an_unsaid_deed_waits_three_days_then_goes() -> None:
     # The next write drops it from the save.
     model.add_deed(pet, "u1", "cured", 9.0, gone)
     assert [d["kind"] for d in bond["deeds"]] == ["cured"]
+
+
+def test_an_egg_leaves_behind_what_the_parent_lived_through() -> None:
+    pet, bond = pet_with(
+        (DAY, "cured", None),
+        (DAY, "answered", None),
+        (DAY, "wish", "play"),
+        (DAY, "first", "hop"),
+        (DAY, "chose", "shell"),
+        (DAY, "chose", "name"),
+        (DAY, "milestone", "g10"),
+        (DAY, "best", "dig"),
+        (DAY, "tidy", "hop"),
+    )
+    bond["deeds"][-1]["said"] = DAY  # kept: the gap before the next one
+    bond |= {"runs": {"meal": {"n": 2, "day": DAY}}, "tucked_at": 5.0}
+    pet.age_hours = 5000.0
+    egg, events = model.lay_egg(pet, 10.0, random.Random(1))
+    assert events and egg.generation == pet.generation + 1
+    heir = egg.bonds["u1"]
+    assert [(d["kind"], d.get("what")) for d in heir["deeds"]] == [
+        ("chose", "name"),
+        ("milestone", "g10"),
+        ("best", "dig"),
+        ("tidy", "hop"),
+    ]
+    assert "runs" not in heir and "tucked_at" not in heir
+    assert len(bond["deeds"]) == 9  # the parent's own are untouched
 
 
 def test_a_said_deed_is_kept_a_month() -> None:

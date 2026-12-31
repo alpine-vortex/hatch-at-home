@@ -140,6 +140,70 @@ async def test_two_phones_settle_at_once(hass, pet, hass_ws_client):  # noqa: F8
     assert pet.state.games[GAME]["played"] == 1
 
 
+async def second_phone(hass, hass_ws_client, user) -> Any:
+    """Another phone signed in as this person: a login of its own."""
+    token = await hass.auth.async_create_refresh_token(user, "https://phone.example/")
+    return await hass_ws_client(hass, hass.auth.async_create_access_token(token))
+
+
+async def test_two_phones_of_one_person_each_have_a_round(
+    hass,
+    pet,  # noqa: F811
+    hass_ws_client,
+    hass_admin_user,
+):
+    one = await hass_ws_client(hass)
+    two = await second_phone(hass, hass_ws_client, hass_admin_user)
+    first, second = await start(one, pet), await start(two, pet)
+    assert first["ticket_id"] != second["ticket_id"]
+    assert (await start(one, pet))["ticket_id"] == first["ticket_id"]
+
+    paid = await finish(one, pet, first["ticket_id"], 1)
+    assert "phone" not in paid
+    assert (await finish(two, pet, second["ticket_id"], 2))["result"] == "ok"
+    # The first phone never heard its answer: the other's round hasn't replaced it.
+    assert await finish(one, pet, first["ticket_id"], 1) == paid
+    assert pet.state.games[GAME]["played"] == 2
+
+
+async def test_a_round_begun_before_the_update_is_settled(
+    hass,
+    pet,  # noqa: F811
+    hass_ws_client,
+    hass_admin_user,
+):
+    """Up to 0.61 a person had one ticket and one receipt, not in a list."""
+    client, me = await hass_ws_client(hass), hass_admin_user.id
+    ticket = (await start(client, pet))["ticket_id"]
+    record = pet.state.unknown[model.APP_GAMES_KEY]
+    ((old,),) = record["tickets"].values()
+    old.pop("phone")
+    told = {"result": "ok", "request_id": rid(7), "won": True}
+    pet.state.unknown[model.APP_GAMES_KEY] = {
+        "tickets": {me: old},
+        "receipts": {me: told},
+    }
+    assert await finish(client, pet, rid(8), 7) == told
+    assert (await start(client, pet))["ticket_id"] == ticket
+    assert (await finish(client, pet, ticket, 1))["result"] == "ok"
+
+
+async def test_only_so_many_phones_are_kept(
+    hass,
+    pet,  # noqa: F811
+    hass_ws_client,
+    hass_admin_user,
+):
+    for n in range(app_games.PHONES_KEPT + 1):
+        pet.state.energy = 90.0  # rounds are tiring
+        phone = await second_phone(hass, hass_ws_client, hass_admin_user)
+        await finish(phone, pet, (await start(phone, pet))["ticket_id"], n + 1)
+        await start(phone, pet)
+    record = pet.state.unknown[model.APP_GAMES_KEY]
+    for part in ("tickets", "receipts"):
+        assert len(record[part][hass_admin_user.id]) == app_games.PHONES_KEPT
+
+
 async def test_a_failed_save_is_settled_by_asking_again(
     hass,
     pet,  # noqa: F811
@@ -167,7 +231,7 @@ async def test_a_failed_save_is_settled_by_asking_again(
     assert pet.state.games[GAME]["played"] == 1
     saved = hass_storage[STORE_KEY]["data"]
     assert saved["games"][GAME]["played"] == 1
-    (receipt,) = saved[model.APP_GAMES_KEY]["receipts"].values()
+    ((receipt,),) = saved[model.APP_GAMES_KEY]["receipts"].values()
     assert receipt["request_id"] == rid(1)
 
 
@@ -227,7 +291,7 @@ async def test_old_and_foreign_tickets(hass, pet, hass_ws_client):  # noqa: F811
     assert (await finish(client, pet, ticket, pet_ref="0" * 32))[
         "result"
     ] == "pet_changed"
-    (mine,) = pet.state.unknown[model.APP_GAMES_KEY]["tickets"].values()
+    ((mine,),) = pet.state.unknown[model.APP_GAMES_KEY]["tickets"].values()
     mine["at"] -= app_games.TICKET_SECONDS
     assert (await finish(client, pet, ticket))["result"] == "expired"
     assert (await start(client, pet))["ticket_id"] != ticket

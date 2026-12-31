@@ -446,6 +446,7 @@ app draws them; the card keeps its two frames.
   legs' colour a little darker, not the warm shade of the standing sprite (owner).
 - Squirrel (one bound) and bird (one wing beat): a sheet each from the Codex image tool with
   `adult_content_1` as the reference, cut at 2 px per art pixel, the head matched to
-  `adult_content_1` for scale, the colours reduced to its palette, the outline closed.
+  `adult_content_1` for scale, the colours reduced to near its palette (4 or 5 shades in each
+  are not in it), the outline closed.
 - Hamster: the body from such a sheet, the paws from the script.
 - Walkers stand on y=224 in all four. In the air the squirrel and the bird do not.

@@ -71,7 +71,7 @@ class HatchPetCardActions extends HatchPetCardMemory {
       return true;
     } catch (err) {
       this._hold(this._dirCard, button, "failed", 400); // adds it; unkeyed, as the bare timer was
-      const denied = err?.code === "unauthorized";
+      const denied = refusedLogin(err);
       if (denied && s) (s.denied ||= new Map()).set(entityId, this._hass.user?.id);
       // The stock line, with its next step (U18); a login that can't is told so, not to try again.
       this._write(s, denied ? SETUP_COPY.readOnly : SETTINGS_AGAIN.failed, 3500);

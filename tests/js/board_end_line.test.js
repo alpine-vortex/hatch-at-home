@@ -73,7 +73,7 @@ const SEND = { methods: ["_hopSend", "_boardRequest"], globals: { HATCH_HOP: { e
 
 test("V7: Home Assistant's refusal of a settle is kept for that login, and the next win sends nothing", async () => {
   let calls = 0;
-  const refuse = async () => { calls += 1; throw Object.assign(new Error("no"), { code: "unauthorized" }); };
+  const refuse = async () => { calls += 1; throw { code: "home_assistant_error", message: "Unauthorized" }; };
   const w = world({ ...SEND, fields: { _hopSettle: refuse, _hass: { user: { id: "kid" } } } });
   const { card, slide: s } = w;
   s.ids = { "sensor.mood": "sensor.mood" };

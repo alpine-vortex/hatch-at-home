@@ -2798,6 +2798,23 @@ def egg_trait(state: PetState, rng: random.Random) -> tuple[str, int] | None:
     return trait, level
 
 
+def _leave_with_parent(bond: dict[str, Any]) -> None:
+    """Drop from an egg's copy of a bond what the parent would still have said about
+    its own life ("you made me better yesterday"): the hatchling wasn't there. What
+    is true of any pet here stays: a round number of games, a best, the name. A deed
+    already said stays too, for the gaps between lines."""
+    if "deeds" in bond:
+        bond["deeds"] = [
+            deed
+            for deed in bond["deeds"]
+            if deed.get("said")
+            or deed["kind"] in ("milestone", "best")
+            or (deed["kind"], deed.get("what")) == ("chose", "name")
+        ]
+    bond.pop("runs", None)  # days in a row, with the parent
+    bond.pop("tucked_at", None)  # last night's tuck
+
+
 def lay_egg(
     state: PetState, now: float, rng: random.Random, ref: str | None = None
 ) -> tuple[PetState, list[Event]]:
@@ -2828,6 +2845,8 @@ def lay_egg(
     egg.journal = [*state.journal, record]
     egg.notify_users = list(state.notify_users)
     egg.bonds = copy.deepcopy(state.bonds)  # the family stays close to the device
+    for bond in egg.bonds.values():
+        _leave_with_parent(bond)
     egg.firsts = dict(state.firsts)  # the household's season, not the pet's
     egg.unknown = dict(getattr(state, "unknown", {}))  # a later version's keys
     egg.unknown.pop("shell_finish", None)  # the old pet's look, not the egg's

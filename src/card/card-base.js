@@ -1,3 +1,6 @@
+// Home Assistant refused this login the service. For a service call the code is only
+// "home_assistant_error"; the message is the error's class name.
+const refusedLogin = (err) => err?.code === "unauthorized" || (err?.code === "home_assistant_error" && err.message === "Unauthorized");
 class HatchPetCardBase extends HTMLElement {
   static getStubConfig() {
     return {};
