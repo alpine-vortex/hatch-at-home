@@ -41,7 +41,7 @@ async def finish(
     **data: Any,
 ) -> dict[str, Any]:
     sent = {"ticket_id": ticket, "request_id": rid(request), "score": score}
-    reply = await ask(client, pet, "finish", **{"outcome": "complete", **sent, **data})
+    reply = await ask(client, pet, "finish", **{**sent, **data})
     assert reply["success"], reply
     return reply["result"]
 
@@ -142,7 +142,6 @@ async def test_a_failed_save_is_settled_by_asking_again(
     asked = {
         "ticket_id": ticket,
         "request_id": rid(1),
-        "outcome": "complete",
         "score": 5,
     }
     with monkeypatch.context() as broken:
@@ -207,16 +206,6 @@ async def test_a_tired_pet_starts_nothing_but_is_paid(hass, pet, hass_ws_client)
     assert (await start(client, pet))["result"] == "egg"
 
 
-async def test_giving_up_costs_nothing(hass, pet, hass_ws_client):  # noqa: F811
-    client = await hass_ws_client(hass)
-    before = facts(pet)
-    ticket = (await start(client, pet))["ticket_id"]
-    reply = await finish(client, pet, ticket, outcome="quit", score=0)
-    assert reply == {"result": "ok", "request_id": rid(1)}
-    assert (await finish(client, pet, ticket, 2))["result"] == "expired"
-    assert facts(pet) == before
-
-
 async def test_old_and_foreign_tickets(hass, pet, hass_ws_client):  # noqa: F811
     client = await hass_ws_client(hass)
     ticket = (await start(client, pet))["ticket_id"]
@@ -254,7 +243,7 @@ async def test_only_who_may_play(pet, looker, hass_read_only_user):  # noqa: F81
 async def test_a_score_has_a_ceiling(hass, pet, hass_ws_client):  # noqa: F811
     client = await hass_ws_client(hass)
     ticket = (await start(client, pet))["ticket_id"]
-    sent = {"ticket_id": ticket, "request_id": rid(1), "outcome": "complete"}
+    sent = {"ticket_id": ticket, "request_id": rid(1)}
     reply = await ask(client, pet, "finish", **sent, score=R.GAME_ROUNDS + 1)
     assert reply["error"]["code"] == "invalid_format"
 

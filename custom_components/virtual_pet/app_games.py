@@ -157,15 +157,17 @@ async def _finish(
     ticket = _ticket(state, user.id, game, msg["pet_ref"], now)
     if ticket.get("id") != msg["ticket_id"]:
         return {"result": "expired"}
-    reply: dict[str, Any] = {"result": model.OK, "request_id": msg["request_id"]}
-    if msg["outcome"] == "complete":
-        pet._advance(now)
-        refusal = _refusal(pet, state)
-        # A tired pet has still played: only a start asks for the energy.
-        if refusal not in (None, "too_tired"):
-            pet._publish()
-            return {"result": refusal}
-        reply |= _settle(pet, state, user, game, msg["score"])
+    pet._advance(now)
+    refusal = _refusal(pet, state)
+    # A tired pet has still played: only a start asks for the energy.
+    if refusal not in (None, "too_tired"):
+        pet._publish()
+        return {"result": refusal}
+    reply = {
+        "result": model.OK,
+        "request_id": msg["request_id"],
+        **_settle(pet, state, user, game, msg["score"]),
+    }
     _keep(state, "tickets", user.id, None)
     _keep(state, "receipts", user.id, reply)
     pet._save()
@@ -221,7 +223,6 @@ async def websocket_game_start(
         **_ROUND,
         vol.Required("ticket_id"): _REF,
         vol.Required("request_id"): _REF,
-        vol.Required("outcome"): vol.In(["complete", "quit"]),
         vol.Required("score"): vol.All(
             vol.Coerce(int), vol.Range(min=0, max=R.GAME_ROUNDS)
         ),
@@ -231,7 +232,8 @@ async def websocket_game_start(
 async def websocket_game_finish(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Settle a round once. "quit" gives the ticket back: no cost and no pay."""
+    """Settle a finished round once. A round given up is not sent: its ticket waits for
+    the next start."""
     await _answer(hass, connection, msg, _finish)
 
 
