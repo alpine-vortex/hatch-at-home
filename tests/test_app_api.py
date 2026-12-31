@@ -9,8 +9,12 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 import pytest
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_mock_service,
+)
 
-from custom_components.virtual_pet import app_api, model
+from custom_components.virtual_pet import app_api, model, notify
 from custom_components.virtual_pet.activity_support import gameplay_lock, incarnation
 from custom_components.virtual_pet.const import DOMAIN
 
@@ -145,7 +149,7 @@ async def test_the_art_list_is_offered_only_when_built(
     hass.data[DOMAIN]["asset_manifest"] = None
     reply = await bootstrap(client)
     assert reply["asset_manifest_url"] is None
-    assert reply["capabilities"] == ["app_care_v1", "app_games_v1"]
+    assert reply["capabilities"] == ["app_care_v1", "app_taps_v1", "app_games_v1"]
 
 
 async def test_care_answers_as_the_button_would(
@@ -223,3 +227,48 @@ async def test_care_is_for_the_pet_it_was_pressed_for(hass, pet, hass_ws_client)
     pet._who = slow
     assert (await care(client, pet, "feed"))["result"]["result"] == "pet_changed"
     assert pet.state.care_log == before
+
+
+async def test_taps_open_the_app_for_whoever_asked(
+    hass, pet, hass_ws_client, hass_admin_user, hass_read_only_user, looker
+):
+    client = await hass_ws_client(hass)
+    assert (await bootstrap(client))["user"]["taps"] is None
+    app = "org.example.hatch"
+    for bad in ("hatch", "a.b;end", "a.b#Intent", "a b.c", "", 7, "a." + "b" * 99):
+        reply = await command(client, "app/taps", package=bad, shared=False)
+        assert reply["error"]["code"] == "invalid_format", bad
+    reply = await command(client, "app/taps", package=app, shared=True)
+    assert reply["error"]["code"] == "shared"
+    assert (await command(client, "app/taps", package=app, shared=False))["success"]
+    assert (await bootstrap(client))["user"]["taps"] == app
+    assert (await bootstrap(client, shared=True))["user"]["taps"] is None
+    assert (await bootstrap(looker))["user"]["taps"] is None
+
+    for user, name in ((hass_admin_user, "Mine"), (hass_read_only_user, "Theirs")):
+        MockConfigEntry(
+            domain="mobile_app", data={"user_id": user.id, "device_name": name}
+        ).add_to_hass(hass)
+    mine = async_mock_service(hass, "notify", "mobile_app_mine")
+    theirs = async_mock_service(hass, "notify", "mobile_app_theirs")
+    both = [hass_admin_user.id, hass_read_only_user.id]
+    device = pet.device_id
+    assert device
+    await notify.send(hass, both, "hi", "t", url="/pets", device=device)
+    data = mine[0].data["data"]
+    assert data["clickAction"] == (
+        f"intent://pet/{device}#Intent;scheme=hatch;package={app};end"
+    )
+    assert data["url"] == "/pets"  # an iPhone has no such app
+    assert theirs[0].data["data"]["clickAction"] == "/pets"
+    await notify.send(hass, both, "hi", "t")
+    assert mine[1].data["data"]["clickAction"].startswith("intent://pets#Intent;")
+    assert "clickAction" not in theirs[1].data["data"]
+
+    # The pet's own message carries its device, a bundle of one too.
+    pet._send([hass_admin_user.id], "hi", "t")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert f"pet/{device}#" in mine[2].data["data"]["clickAction"]
+
+    assert (await command(client, "app/taps", package=None, shared=False))["success"]
+    assert (await bootstrap(client))["user"]["taps"] is None

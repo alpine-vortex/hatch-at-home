@@ -288,6 +288,7 @@ class Asking:
     url: str | None = None  # a tap opens it (its open_url)
     # Its look (icon_url), signed when sent.
     look: Callable[[], str | None] | None = None
+    device: str | None = None  # its device ID, for a tap that opens hatch-app
 
 
 # (users, text, the one pet a bundle names alone, if so: its title, look and link).
@@ -625,6 +626,13 @@ def open_on(dashboard: str | None, device: str | None) -> str | None:
     return f"{dashboard}{'&' if '?' in dashboard else '?'}{OPEN_PARAM}={device}"
 
 
+def app_link(package: str, device: str | None) -> str:
+    """A tap opens hatch-app on this pet (its device ID), as the Home Assistant
+    app for Android wants a link to another app. No device: the app."""
+    where = f"pet/{device}" if device else "pets"
+    return f"intent://{where}#Intent;scheme=hatch;package={package};end"
+
+
 def _service(entry: ConfigEntry) -> str:
     """The notify service Home Assistant names after this phone."""
     return f"mobile_app_{slugify(entry.data.get('device_name', ''))}"
@@ -731,10 +739,13 @@ async def send(
     icon_url: str | None = None,
     title: str | None = None,
     image: str | None = None,
+    device: str | None = None,
 ) -> bool:
     """Send to every phone of every subscribed user (None: every phone in the
     house); a failure only logs. A phone that shares its name with somebody else's
-    may be held back (phones), and a repair says so. A url is what tapping the notification opens.
+    may be held back (phones), and a repair says so. A url is what tapping the notification opens;
+    on the Android phones of someone who asked for hatch-app (virtual_pet/app/taps)
+    it is that app, on the pet with this device ID.
     A title is the pet's name over its own words: iOS shows the icon_url as the
     sender's picture only on a notification with a title.
     A level: "time-sensitive" (a call: may break through a focus the person
@@ -763,14 +774,17 @@ async def send(
         data["icon_url"] = icon_url
     if image:
         data["image"] = image
+    opens: dict[str, str] = {}  # the phones whose taps open hatch-app
     if user_ids is None:
         services = phones(hass, None)
     else:
-        services = [
-            service
-            for user_id in user_ids
-            for service in phones(hass, user_id, registered_only=delivered is None)
-        ]
+        services = []
+        people = hass.data.get(DOMAIN, {}).get("people")
+        for user_id in user_ids:
+            theirs = phones(hass, user_id, registered_only=delivered is None)
+            services += theirs
+            if people is not None and (package := people.phone_app(user_id)):
+                opens |= dict.fromkeys(theirs, app_link(package, device))
         withheld = {name for user_id in user_ids for name in _withheld(hass, user_id)}
         if withheld and text != "clear_notification":
             ir.async_create_issue(
@@ -788,7 +802,12 @@ async def send(
             await hass.services.async_call(
                 "notify",
                 service,
-                {"message": text, "data": data}
+                {
+                    "message": text,
+                    "data": data | {"clickAction": opens[service]}
+                    if service in opens
+                    else data,
+                }
                 | ({"title": title} if title and text != "clear_notification" else {}),
                 blocking=True,
             )

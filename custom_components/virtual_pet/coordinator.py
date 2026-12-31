@@ -452,10 +452,14 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
     def open_url(self) -> str | None:
         """The dashboard, with the card told to open on this pet (its device), so
         a tap on its own notification shows it, not the person's favourite."""
+        return notify.open_on(self.dashboard, self.device_id)
+
+    @property
+    def device_id(self) -> str | None:
         device = dr.async_get(self.hass).async_get_device_by_identifier(
             (DOMAIN, self.pet_id), self.pet_id
         )
-        return notify.open_on(self.dashboard, device.id if device else None)
+        return device.id if device else None
 
     @property
     def voice(self) -> notify.Voice:
@@ -3380,7 +3384,12 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             )
             assert closest.state is not None
             text = notify.birthday(person.get("call_me") or closest.bond_for(user)[1])
-            sender = (closest.state.name, closest.open_url, closest._picture(None))
+            sender = (
+                closest.state.name,
+                closest.open_url,
+                closest._picture(None),
+                closest.device_id,
+            )
             self.config_entry.async_create_background_task(
                 self.hass,
                 self._send_birthday(user, birthday, year, text, attempt, sender),
@@ -3394,10 +3403,11 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         year: str,
         text: str,
         attempt: tuple[str, float, set[str]],
-        sender: tuple[str, str | None, str | None] | None = None,
+        sender: tuple[str, str | None, str | None, str | None] | None = None,
     ) -> None:
-        """sender: the closest pet's name (the title), open url and picture."""
-        title, url, picture = sender or (None, self.dashboard, None)
+        """sender: the closest pet's name (the title), open url, picture and
+        device ID."""
+        title, url, picture, device = sender or (None, self.dashboard, None, None)
         attempts = self.people.birthday_pushes
         today, _, delivered = attempt
         try:
@@ -3420,6 +3430,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                     delivered=delivered,
                     icon_url=picture,
                     title=title,
+                    device=device,
                 )
             if (
                 accepted
@@ -3489,6 +3500,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             lambda user: self.bond_for(user)[1],
             self.open_url,
             lambda: self._picture(reason),
+            device=self.device_id,
         )
 
     def _call_day(self, event_type: str = "call_started") -> date:
@@ -3526,6 +3538,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             url=one.url if one else self.dashboard,
             icon_url=one.look() if one and one.look else None,
             title=one.name if one else None,
+            device=one.device if one else None,
         )
 
     def _notify(
@@ -3728,6 +3741,7 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
                 icon_url=icon_url,
                 title=self.state.name if self.state else None,
                 image=image,
+                device=self.device_id,
             ),
             f"{DOMAIN} notify",
         )

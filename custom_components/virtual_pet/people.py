@@ -367,6 +367,19 @@ class People:
         pet = self.data["people"].get(user, {}).get("open_on")
         return pet if isinstance(pet, str) else None
 
+    def phone_app(self, user: str) -> str | None:
+        """The Android app a tap on their pets' notifications opens (its package
+        name), or None for the dashboard."""
+        app = self.data["people"].get(user, {}).get("phone_app")
+        return app if valid_package(app) else None
+
+    def set_phone_app(self, user: str, package: str | None) -> None:
+        """Not saved: the caller saves."""
+        if package is None:
+            self.person(user).pop("phone_app", None)
+        else:
+            self.person(user)["phone_app"] = package
+
     def house_open_on(self) -> str | None:
         """Where shared screens open: the household's, no person's."""
         pet = self.data.get("house", {}).get("open_on")
@@ -889,6 +902,14 @@ PARTIES_KEPT = 10
 _FORGET_KEEPS = ("birthday_skipped", "memory_asked", "memory_chosen_days")
 
 
+_PACKAGE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+")
+
+
+def valid_package(v: Any) -> bool:
+    """An Android package name. It goes into a link, so nothing else may pass."""
+    return isinstance(v, str) and len(v) <= 100 and _PACKAGE.fullmatch(v) is not None
+
+
 # Each key a person's record uses, and the shape its readers expect. A key that
 # doesn't match is dropped (the pets ask, or note it, again); keys this version
 # doesn't know are kept as they are.
@@ -925,6 +946,7 @@ _PERSON_KEYS: dict[str, Any] = {
     "asked": lambda v: isinstance(v, dict) and isinstance(v.get("day"), str),
     "phone_asked": lambda v: isinstance(v, bool),  # the phone question (top10 1a)
     "open_on": lambda v: isinstance(v, str),  # a pet's entry id (favourite §5.2)
+    "phone_app": lambda v: valid_package(v),  # hatch-app's package on their phone
     # The rest offer was answered ("rest them" or "not now", favourite §6.4); not
     # kept by forget, so it can come once more after.
     "rest_offer": lambda v: isinstance(v, bool),

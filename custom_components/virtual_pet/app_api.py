@@ -27,10 +27,11 @@ from . import activity_support, app_games, model
 from .const import DOMAIN, FRONTEND_URL, VERSION
 from .coordinator import PetCoordinator
 from .names import pet_name
+from .people import valid_package
 
 API_VERSION = 1
 MIN_CLIENT_API_VERSION = 1
-CAPABILITIES = ("app_care_v1", app_games.CAPABILITY)
+CAPABILITIES = ("app_care_v1", "app_taps_v1", app_games.CAPABILITY)
 MANIFEST_CAPABILITY = "asset_manifest_v1"
 MANIFEST_PATH = Path(__file__).parent / "frontend" / "asset_manifest.json"
 
@@ -56,6 +57,12 @@ CONTROLS = {
     "lights_out": "switch.lights_out",
     "resting": "switch.resting",
 }
+
+
+def valid_package_name(value: Any) -> str:
+    if not valid_package(value):
+        raise vol.Invalid("not an Android package name")
+    return str(value)
 
 
 def manifest_hash(path: Path | None = None) -> str | None:
@@ -151,7 +158,12 @@ def websocket_bootstrap(
                 *CAPABILITIES,
                 *([MANIFEST_CAPABILITY] if manifest else []),
             ],
-            "user": {"id": user.id, "is_admin": user.is_admin},
+            "user": {
+                "id": user.id,
+                "is_admin": user.is_admin,
+                # Whose notifications open the app is a person's own business.
+                "taps": None if msg["shared"] else people.phone_app(user.id),
+            },
             # False while a pet is still loading (a restart, a reload): one that
             # is missing now may not be gone.
             "complete": all(
@@ -162,6 +174,32 @@ def websocket_bootstrap(
             "pets": [view for view in views if view is not None],
         },
     )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/app/taps",
+        # The asking app's own package name, or null for the dashboard again.
+        vol.Required("package"): vol.Any(None, valid_package_name),
+        # Refused unless False, as open_on: a shared screen answers for no one.
+        vol.Required("shared"): bool,
+    }
+)
+@websocket_api.async_response
+async def websocket_taps(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """What a tap on the signed-in person's pet notifications opens on their
+    Android phones: hatch-app on that pet, or the dashboard."""
+    if msg["shared"]:
+        connection.send_error(
+            msg["id"], "shared", "That is chosen on its person's own screen"
+        )
+        return
+    people = hass.data[DOMAIN]["people"]
+    people.set_phone_app(connection.user.id, msg["package"])
+    await people.async_save_now()
+    connection.send_result(msg["id"])
 
 
 @websocket_api.websocket_command(
@@ -222,4 +260,5 @@ async def websocket_care(
 
 def register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, websocket_bootstrap)
+    websocket_api.async_register_command(hass, websocket_taps)
     websocket_api.async_register_command(hass, websocket_care)
