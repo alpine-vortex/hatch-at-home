@@ -450,3 +450,11 @@ app draws them; the card keeps its two frames.
   are not in it), the outline closed.
 - Hamster: the body from such a sheet, the paws from the script.
 - Walkers stand on y=224 in all four. In the air the squirrel and the bird do not.
+
+## Getting about, teens and children (2026-12-31)
+
+`teen_move_1..4` and `child_move_1..4` for the same nine species, 72 drawings, for the phone app
+only. Each stage is one sheet from the Codex image tool with that stage's `content` and `excited`
+frames and the adult's four drawings as references. A script cut them: 2 px per art pixel, scaled
+until the animal covers as much as in `<stage>_content_1`, colours reduced to that sprite's
+palette, one closed outline, walkers' feet on y=224. The strides are the adults', scaled by width.
