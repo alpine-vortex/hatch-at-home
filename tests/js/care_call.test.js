@@ -9,6 +9,8 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { world } = require("./timer_trace");
 
+// What Home Assistant answers a service call this login may not make (tests/test_play_permission.py).
+const REFUSED = { code: "home_assistant_error", message: "Unauthorized" };
 const flush = () => new Promise((done) => setImmediate(done));
 const COPY = { SETTINGS_AGAIN: { failed: "the stock line" }, SETUP_COPY: { readOnly: "this login can't" } };
 const names = (w) => w.calls.map((c) => c.name);
@@ -59,7 +61,7 @@ test("a call with no slide keeps its deadline on the card's own scope", async ()
 
 test("a login Home Assistant refuses is told so, and the next press sends nothing", async () => {
   let sent = 0;
-  const w = calling(() => { sent += 1; return Promise.reject({ code: "unauthorized" }); });
+  const w = calling(() => { sent += 1; return Promise.reject(REFUSED); });
   const b = w.el("button");
   assert.strictEqual(await w.card._call(b, w.slide, "button", "press", "button.feed"), false);
   assert.deepStrictEqual(written(w), ["this login can't"]);
@@ -72,7 +74,7 @@ test("a login Home Assistant refuses is told so, and the next press sends nothin
 });
 
 test("any other failure says the stock line and marks nothing", async () => {
-  const w = calling(() => Promise.reject({ code: "home_assistant_error" }));
+  const w = calling(() => Promise.reject({ code: "home_assistant_error", message: "Something else" }));
   const b = w.el("button");
   await w.card._call(b, w.slide, "button", "press", "button.feed");
   assert.deepStrictEqual(written(w), ["the stock line"]);

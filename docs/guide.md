@@ -1391,7 +1391,8 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
   chooses for themselves. Automations can use `virtual_pet.notify_me` the same way.
   A call's notification has buttons that answer it (Feed, Medicine, Lights out; Play
   or Scold for a plea to play), and it clears itself once the call is answered or
-  missed. A need asking again is an ordinary notification, and poop calls stay on
+  missed. A login that may only look at the pet gets the notification without the
+  buttons. A need asking again is an ordinary notification, and poop calls stay on
   the card. Fast-forward never notifies.
   The pet asks once: after a call is missed (or while one is waiting), it may ask
   "can I call your phone when I need you?". It asks only people signed in to the Home

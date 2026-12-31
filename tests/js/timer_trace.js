@@ -214,7 +214,7 @@ function world(spec = {}) {
     DIRECTOR,
     // seasonArt: every season site names its art through it. The typed step's three (UX second pass, V5, V6):
     // its end and its timers read them wherever the step is loaded.
-    ...[...new Set(["seasonArt", "askTextOn", "SEND_LATE", "CALL_DEADLINE_MS", ...(spec.consts || [])])].map(constText),
+    ...[...new Set(["seasonArt", "askTextOn", "SEND_LATE", "CALL_DEADLINE_MS", "refusedLogin", ...(spec.consts || [])])].map(constText),
     `const o = {${names.map(methodText).join(",\n")}};`,
     "this.out = { o, HATCH_DIRECTOR };",
   ].join("\n"), sandbox);

@@ -229,6 +229,8 @@ ANSWERS: dict[str, list[tuple[str, str]]] = {
     "energy": [("lights_out", "Lights out")],
     "sick": [("medicine", "Medicine")],
 }
+# The entity whose control permission a button needs, where it isn't its own button.
+ANSWER_CONTROLS = {"comfort": "button.play", "lights_out": "switch.lights_out"}
 # Notifications about a call share one tag, so a newer one replaces the older
 # and answering it clears it from the phone.
 CALL_EVENTS = {"call_started", "became_sick"}
@@ -356,6 +358,11 @@ def actions(event: dict[str, Any], pet_id: str, token: str) -> list[dict[str, st
         {"action": f"{ACTION_PREFIX}{pet_id}:{token}:{key}", "title": title}
         for key, title in ANSWERS.get(reason, [])
     ]
+
+
+def answer_control(key: str) -> str:
+    """The entity a login must be allowed to control to press this button."""
+    return ANSWER_CONTROLS.get(key, f"button.{key}")
 
 
 def parse_action(action: str) -> tuple[str, str, str] | None:

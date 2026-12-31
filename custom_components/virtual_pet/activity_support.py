@@ -48,6 +48,23 @@ def pet_for(
     return pet
 
 
+async def may_press(
+    hass: HomeAssistant, pet: PetCoordinator, user_id: str | None, control: str
+) -> bool:
+    """Whether this login may use one of the pet's controls ("button.feed"), as
+    Home Assistant asks for a press of it. No user is an automation: not asked."""
+    if user_id is None:
+        return True
+    user = await hass.auth.async_get_user(user_id)
+    domain, key = control.split(".", 1)
+    entity = er.async_get(hass).async_get_entity_id(
+        domain, DOMAIN, f"{pet.pet_id}_{key}"
+    )
+    return bool(
+        user and entity and user.permissions.check_entity(entity, POLICY_CONTROL)
+    )
+
+
 def incarnation(pet: PetCoordinator) -> str:
     """An opaque reference that survives reloads and changes for a fresh pet."""
     state = pet.state
