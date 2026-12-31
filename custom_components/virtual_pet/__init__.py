@@ -44,6 +44,7 @@ import voluptuous as vol
 from . import (
     activity_support,
     app_api,
+    app_games,
     channel,
     crate_push,
     family_bedtime,
@@ -387,6 +388,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     shells.register(hass)
     tasting.register(hass)
     app_api.register(hass)
+    app_games.register(hass)
 
     @callback
     def phone_changed(_change: ConfigEntryChange, entry: ConfigEntry) -> None:

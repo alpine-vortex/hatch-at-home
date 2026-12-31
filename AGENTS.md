@@ -83,10 +83,12 @@ docs/plan-2026-11-02-card-split.md section 6). It goes once no such branch is le
 
 ## The phone app's API
 
-hatch-app (its own repository) is a second client beside the card. `app_api.py` holds the
-only commands made for it: `virtual_pet/app/bootstrap` (the pets a login may see, their
+hatch-app (its own repository) is a second client beside the card. `app_api.py` holds
+the commands made for it: `virtual_pet/app/bootstrap` (the pets a login may see, their
 entity ids, what it may press, the art list's URL) and `virtual_pet/app/care` (a care
-button's press that answers with the result). Everything else it reads as the card does:
+button's press that answers with the result). `app_games.py` has the two for games only the
+app has: `virtual_pet/app/game_start` gives a ticket, `virtual_pet/app/game_finish` settles it
+once (a repeat gets the receipt). Everything else it reads as the card does:
 the entities through `subscribe_entities`, and `virtual_pet/subscribe`.
 
 - An installed app is older than the server. Only add fields, and name a new ability in
