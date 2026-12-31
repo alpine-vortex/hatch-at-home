@@ -32,3 +32,4 @@ date, run id, shard, check). A check listed twice gets fixed next.
 - 2026-12-23 run 51405772588 shard 2/5: a turkey walks by and geese fly over (turkey true (a treat! ♪)) — second try
 - 2026-12-30 run 52923777465 shard 2/5: fresh-moment 1: a tab back after 3 h hidden looks again (the dream and wish once, after fresh states); 1 min changes nothing
 - 2026-12-30 run 52923777465 shard 2/5: the wish is on the status screen
+- 2026-12-31 run 53014601953 shard 3/5: memory M3a: localStorage and sessionStorage are byte-identical before, during and after the page (a together-offer entry changed meanwhile)
