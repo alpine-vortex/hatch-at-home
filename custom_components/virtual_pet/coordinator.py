@@ -4424,6 +4424,12 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             for row in (*self.state.care_log, self.state.wish or {}):
                 if row.get("who") == user:
                     del row["who"]
+            # The phone app's: their open round and their last answer.
+            app_games = getattr(self.state, "unknown", {}).get(model.APP_GAMES_KEY)
+            if isinstance(app_games, dict):
+                for people in app_games.values():
+                    if isinstance(people, dict):
+                        people.pop(user, None)
             # Retrying after failed I/O must write even if memory is already clean.
             await self.async_save_now()
 

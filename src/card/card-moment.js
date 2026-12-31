@@ -338,7 +338,8 @@ class HatchPetCardMoment extends HatchPetCardVisit {
         break;
       case "bond_record": { // only its person
         if (sharedScreen()) break; // nothing personal on a shared screen
-        const game = GAMES.find((g) => g.key === m.game);
+        const phone = [{ key: "app_fetch_catch", label: "fetch and catch" }]; // hatch-app's own games
+        const game = [...GAMES, ...phone].find((g) => g.key === m.game);
         const best = m.game === "dig" ? berries(m.wins) : `${m.wins}/5`; // the dig's best is berries banked
         line(`new best at ${game ? game.label : "a game"}! ${best} ♥`, 4500, () => this._sparkle(s), { perk: true });
         break;

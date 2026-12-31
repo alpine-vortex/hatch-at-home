@@ -23,14 +23,14 @@ from homeassistant.helpers import (
 )
 import voluptuous as vol
 
-from . import activity_support, model
+from . import activity_support, app_games, model
 from .const import DOMAIN, FRONTEND_URL, VERSION
 from .coordinator import PetCoordinator
 from .names import pet_name
 
 API_VERSION = 1
 MIN_CLIENT_API_VERSION = 1
-CAPABILITIES = ("app_care_v1",)
+CAPABILITIES = ("app_care_v1", app_games.CAPABILITY)
 MANIFEST_CAPABILITY = "asset_manifest_v1"
 MANIFEST_PATH = Path(__file__).parent / "frontend" / "asset_manifest.json"
 

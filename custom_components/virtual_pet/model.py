@@ -2839,6 +2839,7 @@ def lay_egg(
     egg.unknown.pop("family_bedtime", None)
     egg.unknown.pop("household_hop", None)
     egg.unknown.pop("tasting", None)
+    egg.unknown.pop(APP_GAMES_KEY, None)
     egg.memories = list(state.memories)
     # The device's: the day's visit (a new world's egg makes it no visit, as
     # its world no longer matches) and the collection, across generations.
@@ -3538,6 +3539,33 @@ def _pay_game(
         "happiness": round(state.happiness) - round(happiness_before),
         "energy": round(state.energy) - round(energy_before),
     }
+
+
+# The phone app's open rounds and last answers, by HA user id (app_games.py).
+APP_GAMES_KEY = "app_games"
+
+
+def settle_app_game(
+    state: PetState, game: str, score: int, now: float, by: str | None
+) -> tuple[dict[str, Any], list[Event]]:
+    """A round played on the phone: `score` right out of GAME_ROUNDS, won and paid
+    as the skill games are."""
+    won = score >= R.GAME_WIN_AT
+    counts = state.games.setdefault(game, {"played": 0, "won": 0})
+    counts["played"] += 1
+    counts["won"] += won
+    events: list[Event] = []
+    reward = _pay_game(
+        state,
+        R.SKILL_GAME_WIN_HAPPINESS if won else R.GAME_LOSE_HAPPINESS,
+        won,
+        now,
+        by,
+        f"{score}/{R.GAME_ROUNDS}",
+        {"type": "game_finished", "game": game, "won": won, "wins": score},
+        events,
+    )
+    return {"won": won, "score": score, "reward": reward}, events
 
 
 # --- Hop of the Day: the day's pin and the settle's pay ----------------------

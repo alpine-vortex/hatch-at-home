@@ -145,7 +145,7 @@ async def test_the_art_list_is_offered_only_when_built(
     hass.data[DOMAIN]["asset_manifest"] = None
     reply = await bootstrap(client)
     assert reply["asset_manifest_url"] is None
-    assert reply["capabilities"] == ["app_care_v1"]
+    assert reply["capabilities"] == ["app_care_v1", "app_games_v1"]
 
 
 async def test_care_answers_as_the_button_would(
