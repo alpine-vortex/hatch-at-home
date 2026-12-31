@@ -81,6 +81,21 @@ Where things live:
 move: `node scripts/split-card.js --port <merge-base> <branch>` (see
 docs/plan-2026-11-02-card-split.md section 6). It goes once no such branch is left.
 
+## The phone app's API
+
+hatch-app (its own repository) is a second client beside the card. `app_api.py` holds the
+only commands made for it: `virtual_pet/app/bootstrap` (the pets a login may see, their
+entity ids, what it may press, the art list's URL) and `virtual_pet/app/care` (a care
+button's press that answers with the result). Everything else it reads as the card does:
+the entities through `subscribe_entities`, and `virtual_pet/subscribe`.
+
+- An installed app is older than the server. Only add fields, and name a new ability in
+  `CAPABILITIES`. A change that breaks an older app raises `API_VERSION` and
+  `MIN_CLIENT_API_VERSION`.
+- `frontend/asset_manifest.json` (gitignored) lists the art by sha256, so the app downloads
+  only what changed. `scripts/build-assets.js` makes it, run by `build-card.js`. It fails
+  when a `species.json` borrows a sprite that isn't there.
+
 ## Privacy bar (owner, 2026-11-03)
 
 Hatch is a game inside one household's own Home Assistant. Plan and build to two

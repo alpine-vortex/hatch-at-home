@@ -8,6 +8,8 @@
 //                                         (plain build only: a --min file has other line numbers)
 //   node scripts/build-card.js --watch    rebuild on every change under src/card/
 //
+// The two builds also list the art for hatch-app (scripts/build-assets.js).
+//
 // Scripts and tests call ensureBuilt() (or join() for the text alone). It always joins and
 // byte-compares with the built file, never mtime: a hand edit to the built file, or a
 // worktree switched from a pre-move branch, leaves a newer file that is not the join.
@@ -18,6 +20,7 @@ const path = require("path");
 const vm = require("vm");
 const zlib = require("zlib");
 const { execFileSync } = require("child_process");
+const { ensureAssets } = require("./build-assets.js");
 
 const ROOT = path.join(__dirname, "..");
 const SRC = path.join(ROOT, "src", "card");
@@ -220,9 +223,11 @@ if (require.main === module) {
       console.error("build-card: watching the card and its loader (HA still needs a restart)");
     } else if (args[0] === "--min") {
       ensureBuilt({ min: true });
+      ensureAssets();
     } else {
       ensureBuilt();
       check();
+      ensureAssets();
     }
   } catch (e) {
     console.error(e.message);
