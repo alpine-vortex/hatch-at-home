@@ -435,3 +435,17 @@ call each; `art/drape/source/drape_{s,m,l}.png` are the strips, `art/drape/cut_d
 - Heights are fixed by size, so a squat pet (many asleep boxes are under 120 px tall) gets more
   of the blanket than the plan's "lower half to two thirds"; that is what the per-species
   `drape: {y, w}` data is for.
+
+## Getting about, adults (2026-12-31)
+
+`adult_move_1..4` for nine species, listed under `moves` in their species.json. Only the phone
+app draws them; the card keeps its two frames.
+
+- Fox, deer, corgi, kitten, ferret, opossum: a walk cycle. The head, body and tail are
+  `adult_content_1`, pixel for pixel; a script redrew only the legs. The far legs are the near
+  legs' colour a little darker, not the warm shade of the standing sprite (owner).
+- Squirrel (one bound) and bird (one wing beat): a sheet each from the Codex image tool with
+  `adult_content_1` as the reference, cut at 2 px per art pixel, the head matched to
+  `adult_content_1` for scale, the colours reduced to its palette, the outline closed.
+- Hamster: the body from such a sheet, the paws from the script.
+- Walkers stand on y=224 in all four. In the air the squirrel and the bird do not.
