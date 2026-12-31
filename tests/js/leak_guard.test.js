@@ -20,6 +20,9 @@ const skip = chromium ? false : "Playwright is not installed (set NODE_PATH as s
 // In the page before any script: count what a card could leave behind, and stand in for the
 // AudioContext (a headless browser has no audio device).
 const probe = () => {
+  // A plain day: on New Year's Eve the card pops its party, with sounds of its own.
+  Date.prototype.getMonth = () => 9;
+  Date.prototype.getDate = () => 14;
   const intervals = new Set();
   const setI = window.setInterval.bind(window);
   const clearI = window.clearInterval.bind(window);
