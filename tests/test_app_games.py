@@ -81,6 +81,20 @@ async def test_a_round_pays_like_a_game(hass, pet, hass_ws_client, hass_admin_us
     assert pet.state.games[GAME] == {"played": 2, "won": 1}
 
 
+async def test_a_round_grants_a_play_wish(hass, pet, hass_ws_client, hass_admin_user):  # noqa: F811
+    client, me = await hass_ws_client(hass), hass_admin_user.id
+    round_ = await start(client, pet)
+    today = pet._today(pet._now())[0]
+    pet.state.wish = {"kind": "play", "day": today, "granted": False}
+    hunger, points = pet.state.hunger, model.bond_of(pet.state, me)["points"]
+
+    await finish(client, pet, round_["ticket_id"], score=0)  # a lost round, too
+    assert pet.state.wish["granted"]
+    assert pet.state.wish["who"] == me
+    assert pet.state.hunger < hunger
+    assert model.bond_of(pet.state, me)["points"] > points
+
+
 async def test_a_round_is_paid_once(
     hass,
     pet,  # noqa: F811
