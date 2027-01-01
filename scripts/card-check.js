@@ -17139,6 +17139,8 @@ async function main() {
     for (let i = 0; i < 60 && await lp.locator(CARD_SELECTOR).evaluate((el) => (el._slides?.length || 0) < 3); i++) await lp.waitForTimeout(1000);
     await lp.waitForTimeout(1500);
     const card = lp.locator(CARD_SELECTOR);
+    // No seasonal touches: a holiday's treat line (1-7 January's bun) would take the host's bubble.
+    await card.evaluate((el) => { el.setConfig({ ...el._config, seasonal: false }); el.hass = el._hass; });
     const lshots = path.join(OUT, `link-${width}`);
     // Everyone free, on this page, no leftovers from earlier pages' storage.
     const prep = (index = 0) => card.evaluate((el, index) => {
