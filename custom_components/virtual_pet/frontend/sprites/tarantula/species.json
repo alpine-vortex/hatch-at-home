@@ -44,6 +44,8 @@
     "adult": [180, 140]
   },
   "signature": {"adult": ["adult_dig_1", "adult_dig_2"]},
+  "moves": {"child": {"frames": ["child_move_1", "child_move_2", "child_move_3", "child_move_4"], "stride": 6}, "teen": {"frames": ["teen_move_1", "teen_move_2", "teen_move_3", "teen_move_4"], "stride": 8}, "adult": {"frames": ["adult_move_1", "adult_move_2", "adult_move_3", "adult_move_4"], "stride": 8}},
+  "motions": {"adult": {"idle": {"frames": ["adult_idle_1", "adult_idle_2", "adult_idle_3", "adult_idle_4"]}, "turn": {"frames": ["adult_turn_1", "adult_turn_2", "adult_turn_3", "adult_turn_4"]}, "settle": {"frames": ["adult_settle_1", "adult_settle_2", "adult_settle_3", "adult_settle_4"]}}},
   "waves": {"baby": ["baby_wave_1", "baby_wave_2"], "teen": ["teen_wave_1", "teen_wave_2"], "adult": ["adult_wave_1", "adult_wave_2"]},
   "acts": {"eat": ["baby", "child", "teen", "adult"], "cheer": ["baby", "teen", "adult"], "pat": ["baby", "child", "teen", "adult"], "refuse": ["baby", "teen", "adult"], "aww": ["baby", "teen", "adult"], "ready": ["baby", "teen", "adult"], "splash": ["baby", "teen", "adult"]},
   "together": {

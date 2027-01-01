@@ -67,6 +67,10 @@ def test_every_referenced_sprite_exists(species: str) -> None:
     for stage, move in (sp.get("moves") or {}).items():
         assert stage in sp["stages"], f"{species} moves.{stage}"
         names += move["frames"]
+    for stage, motions in (sp.get("motions") or {}).items():
+        assert stage in sp["stages"], f"{species} motions.{stage}"
+        for motion in motions.values():
+            names += motion["frames"]
     for prop in (sp.get("props") or {}).values():
         names += prop if isinstance(prop, list) else [prop]
     names += list((sp.get("backgrounds") or {}).values())
@@ -290,6 +294,45 @@ def move_problems(species: str) -> list[str]:
 @pytest.mark.parametrize("species", READY)
 def test_the_apps_moves_are_four_drawings_on_the_ground(species: str) -> None:
     assert move_problems(species) == []
+
+
+MOTIONS = ("idle", "play", "turn", "settle")
+
+
+def motion_problems(species: str) -> list[str]:
+    """The phone app's other drawings (sprites/README.md, "motions")."""
+    folder = SPRITES / species
+    problems = []
+    named = set()
+    for stage, motions in (
+        json.loads((folder / "species.json").read_text()).get("motions") or {}
+    ).items():
+        for kind, motion in motions.items():
+            if kind not in MOTIONS:
+                problems.append(f"{stage}: unknown {kind}")
+            if motion["frames"] != [f"{stage}_{kind}_{i}" for i in (1, 2, 3, 4)]:
+                problems.append(f"{stage} {kind}: four frames in order")
+            for name in motion["frames"]:
+                named.add(f"{name}.png")
+                with Image.open(folder / f"{name}.png") as image:
+                    bounds = image.convert("RGBA").getchannel("A").getbbox()
+                    if image.size != (256, 256) or not bounds or bounds[3] != 224:
+                        problems.append(f"{name}: {image.size} {bounds}")
+    drawn = {
+        f"{stage}_{kind}_{i}.png"
+        for stage in ("baby", "child", "teen", "adult")
+        for kind in MOTIONS
+        for i in (1, 2, 3, 4)
+        if (folder / f"{stage}_{kind}_{i}.png").exists()
+    }
+    if named != drawn:
+        problems.append("a drawing species.json does not name")
+    return problems
+
+
+@pytest.mark.parametrize("species", READY)
+def test_the_apps_motions_are_four_drawings_on_the_ground(species: str) -> None:
+    assert motion_problems(species) == []
 
 
 def test_the_grid_rule_fails_a_64_frame_in_a_128_species() -> None:

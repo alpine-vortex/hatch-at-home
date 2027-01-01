@@ -458,3 +458,21 @@ only. Each stage is one sheet from the Codex image tool with that stage's `conte
 frames and the adult's four drawings as references. A script cut them: 2 px per art pixel, scaled
 until the animal covers as much as in `<stage>_content_1`, colours reduced to that sprite's
 palette, one closed outline, walkers' feet on y=224. The strides are the adults', scaled by width.
+
+## Getting about, the other 21 species, and what they do standing (2026-12-31)
+
+`<stage>_move_1..4` for the 21 species that had none (adult, teen, child), and `motions`: `idle`
+(30 adults, 12 teens, 17 children), `play` (12 adults), `turn` and `settle` (30 adults). 776
+drawings, for the phone app only. Each set is one sheet with that stage's sprites as references,
+cut at 2 px per art pixel, scaled to `<stage>_content_1`, colours reduced to near its palette.
+
+- **Strides** are measured: a walker at full step has the two feet of a pair two strides apart, so
+  the stride is half that distance, averaged over the front and hind pairs of drawings 1 and 3. The
+  tarantula's, the octopus' and the seal's come from how far one leg, arm or flipper goes back while
+  it is down, the slug's from how much longer it is stretched than drawn in. The ball python and the
+  two larvae have no foot to follow: theirs are set by eye. The teen duckling's measures 44 and is
+  kept at 40, the most the test allows.
+- **Water and rock:** the otter, duckling, puffin and seal were drawn without. In `motions` they have
+  the scenery of their own `<stage>_content_1`: its water or rock pixels, the part behind the
+  animal filled row by row, the animal raised (or a standing duck lowered) to where it sits in
+  that sprite, and the near water in front of it. Their `move` drawings are without it.
