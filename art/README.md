@@ -462,8 +462,8 @@ palette, one closed outline, walkers' feet on y=224. The strides are the adults'
 ## Getting about, the other 21 species, and what they do standing (2026-12-31)
 
 `<stage>_move_1..4` for the 21 species that had none (adult, teen, child), and `motions`: `idle`
-(30 adults, 12 teens, 17 children), `play` (12 adults), `turn` and `settle` (30 adults). 776
-drawings, for the phone app only. Each set is one sheet with that stage's sprites as references,
+(29 adults, 11 teens, 16 children), `play` (11 adults), `turn` and `settle` (30 adults). 760
+drawings, for the phone app only. The otter has no `idle` or `play`: it would stand on its water. Each set is one sheet with that stage's sprites as references,
 cut at 2 px per art pixel, scaled to `<stage>_content_1`, colours reduced to near its palette.
 
 - **Strides** are measured: a walker at full step has the two feet of a pair two strides apart, so
