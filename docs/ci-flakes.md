@@ -33,3 +33,4 @@ date, run id, shard, check). A check listed twice gets fixed next.
 - 2026-12-30 run 52923777465 shard 2/5: fresh-moment 1: a tab back after 3 h hidden looks again (the dream and wish once, after fresh states); 1 min changes nothing
 - 2026-12-30 run 52923777465 shard 2/5: the wish is on the status screen
 - 2026-12-31 run 53014601953 shard 3/5: memory M3a: localStorage and sessionStorage are byte-identical before, during and after the page (a together-offer entry changed meanwhile)
+- 2026-12-31 run 53092463850 shard 5/5: both pets speak, each in their own voice (420px)
