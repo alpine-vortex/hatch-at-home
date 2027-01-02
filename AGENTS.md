@@ -94,6 +94,9 @@ the entities through `subscribe_entities`, and `virtual_pet/subscribe`.
 - An installed app is older than the server. Only add fields, and name a new ability in
   `CAPABILITIES`. A change that breaks an older app raises `API_VERSION` and
   `MIN_CLIENT_API_VERSION`.
+- `frontend/signin.html` is where Home Assistant's sign-in page returns to. It opens the
+  app with the one-time code (`hatch://signin`), so no other site takes part. The app asks
+  for the page first and says "update" without it. Keep its address.
 - `frontend/asset_manifest.json` (gitignored) lists the art by sha256, so the app downloads
   only what changed. `scripts/build-assets.js` makes it, run by `build-card.js`. It fails
   when a `species.json` borrows a sprite that isn't there.

@@ -5,7 +5,9 @@ from __future__ import annotations
 import asyncio
 import hashlib
 from typing import Any
+from unittest.mock import patch
 
+from homeassistant.components.auth import indieauth
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 import pytest
@@ -16,7 +18,7 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.virtual_pet import app_api, model, notify
 from custom_components.virtual_pet.activity_support import gameplay_lock, incarnation
-from custom_components.virtual_pet.const import DOMAIN
+from custom_components.virtual_pet.const import DOMAIN, FRONTEND_URL
 
 from .test_channel import command
 from .test_init import STORE_KEY, hatched_pet, now, setup  # noqa: F401 (now: a fixture)
@@ -272,3 +274,19 @@ async def test_taps_open_the_app_for_whoever_asked(
 
     assert (await command(client, "app/taps", package=None, shared=False))["success"]
     assert (await bootstrap(client))["user"]["taps"] is None
+
+
+async def test_signing_in_comes_back_through_our_own_page(
+    hass, pet, hass_client_no_auth
+):
+    """The app names this Home Assistant itself as the one who asks, so the page is
+    an allowed way back without a look at any other site."""
+    home = "https://ha.example:8123"
+    page = f"{FRONTEND_URL}/signin.html"
+    with patch.object(indieauth, "fetch_redirect_uris") as fetch:
+        assert await indieauth.verify_redirect_uri(hass, home + "/", home + page)
+    fetch.assert_not_called()
+    resp = await (await hass_client_no_auth()).get(page + "?code=a&state=b")
+    assert resp.status == 200
+    assert resp.content_type == "text/html"
+    assert '"hatch://signin" + location.search' in await resp.text()
