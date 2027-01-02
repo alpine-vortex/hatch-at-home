@@ -3790,6 +3790,7 @@ async def test_an_old_latch_recalls_once_in_the_bundle_as_a_normal_push(
     data = phone[0].data["data"]
     assert data["tag"] == "virtual_pet_recalls"
     assert "push" not in data and "actions" not in data  # normal, no buttons
+    assert data["channel"] == "Pet reminders"
     # One pet asking: its own words under its name, with its look.
     assert phone[0].data["title"] == "Pip"
     # Fed: the bundle names no pet still asking, so it goes.
@@ -3797,6 +3798,32 @@ async def test_an_old_latch_recalls_once_in_the_bundle_as_a_normal_push(
     await hass.async_block_till_done()
     assert phone[-1].data["message"] == "clear_notification"
     assert phone[-1].data["data"]["tag"] == "virtual_pet_recalls"
+
+
+async def test_only_a_real_need_breaks_through_and_each_kind_has_its_channel(
+    hass: HomeAssistant, now: float, hass_storage: dict[str, Any]
+) -> None:
+    hass_storage[STORE_KEY] = hatched_pet(now)
+    await setup(hass)
+    phone = await _notified(hass)
+    pet = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+
+    async def told(event: dict[str, Any], why: str | None = None) -> dict[str, Any]:
+        pet.state.call = model.Call(why, now, now + 1200) if why else None
+        phone.clear()
+        pet._notify(event, False)
+        await hass.async_block_till_done()
+        return phone[-1].data["data"]
+
+    hungry = await told({"type": "call_started", "reason": "hunger"}, "hunger")
+    assert hungry["push"] == {"interruption-level": "time-sensitive"}
+    assert (hungry["channel"], hungry["importance"]) == ("Pet calls", "high")
+    # A plea to play while all is well: an ordinary one, with its buttons.
+    whine = await told({"type": "call_started", "reason": "happiness"}, "fake")
+    assert "push" not in whine and "importance" not in whine
+    assert whine["channel"] == "Pet reminders" and len(whine["actions"]) == 2
+    grown = await told({"type": "holiday", "holiday": "halloween"})
+    assert "push" not in grown and grown["channel"] == "Pet moments"
 
 
 async def test_a_call_keeps_its_start_days_phrasing_past_midnight(

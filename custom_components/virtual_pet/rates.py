@@ -203,6 +203,10 @@ RESUME_MIN_MINUTES = 10  # a call paused by sleep has at least this long on waki
 # A missed need still unmet asks again this long after the miss, at most once
 # per this long per pet (balance_sim.py: responder_miss1 stays healthy).
 RECALL_HOURS = 4.0
+# On the phones, this many re-calls with nobody caring for a pet of theirs in
+# between, then one at most this often. The card and the model keep asking as before.
+RECALL_PATIENCE = 2
+RECALL_SLOW_HOURS = 20.0  # re-calls come in steps of 4 h: this lands once a day
 # reason: (calls below, re-arms above)
 CALL_THRESHOLDS: dict[str, tuple[float, float]] = {
     "hunger": (25.0, 40.0),

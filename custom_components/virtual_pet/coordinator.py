@@ -3519,7 +3519,20 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
         if recalls is None or pets.get(self.config_entry.entry_id) is not self:
             return  # loading (a reload's first tick would see an empty house)
         asking = [a for p in pets.values() if (a := p.asking()) is not None]
-        for send in recalls.update(asking, started, self._now(), self._send_recall):
+
+        def cared_at(user: str) -> float:
+            return max(
+                (
+                    p.state.care_log[0]["at"]
+                    for p in pets.values()
+                    if p.state and p.state.care_log and user in p.state.notify_users
+                ),
+                default=0.0,
+            )
+
+        for send in recalls.update(
+            asking, started, self._now(), self._send_recall, cared_at
+        ):
             self.config_entry.async_create_background_task(
                 self.hass, send, f"{DOMAIN} notify"
             )
@@ -3621,10 +3634,13 @@ class PetCoordinator(DataUpdateCoordinator[model.PetState]):
             self._phone_call = (token, self.state.call, reason)
             buttons = notify.actions(event, self.pet_id, token)
         # A call may break through a focus mode the person allows; the rest wait
-        # like any notification while their phone is in focus or do not disturb.
+        # like any notification while their phone is in focus or do not disturb,
+        # and so does a whine: nothing is wrong then.
         level = (
             "time-sensitive"
-            if event["type"] in notify.CALL_EVENTS and not event.get("resumed")
+            if event["type"] in notify.CALL_EVENTS
+            and not event.get("resumed")
+            and event.get("reason") != "fake"
             else None
         )
         reason = (
