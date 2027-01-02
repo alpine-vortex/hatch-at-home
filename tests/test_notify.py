@@ -460,7 +460,9 @@ def test_a_recall_bundle_names_every_pet_still_asking():
     _run(recalls.update([pip, mochi], "mochi", later, phone.send))
     assert phone.sent[-1] == (["me"], "Mochi and Pip would like a visit")
     assert phone.ones[-1] is None  # several: the house's words, no one pet's title
-    _run(recalls.update([pip, mochi, bo], "bo", 2 * later, phone.send))
+    # Somebody cared in between, so the third comes as soon as the others.
+    fed = lambda _user: later + 60  # noqa: E731
+    _run(recalls.update([pip, mochi, bo], "bo", 2 * later, phone.send, fed))
     assert phone.sent[-2:] == [
         (["me"], "Bo, Mochi and Pip would like a visit"),
         (["you"], "I'm hungry!"),
@@ -479,6 +481,26 @@ def test_a_recall_bundle_waits_4_hours_and_clears_once_nobody_asks():
     _run(recalls.update([mochi], None, 3700.0, phone.send))
     assert phone.sent[-1] == (["me"], "clear_notification")
     assert recalls.shown == {}
+
+
+def test_an_ignored_bundle_comes_once_a_day_until_somebody_cares():
+    recalls, phone, cared = notify.Recalls(), _Phone(), {"me": -1.0}
+    pip, hour = _asking("pip", "Pip", ["me"]), 3600.0
+
+    def asks(first: int, last: int) -> list[int]:
+        """The hours at which a phone buzzes, when Pip re-calls every 4 hours."""
+        out = []
+        for h in range(first, last, 4):
+            # Asleep or not: a night clears the bundle, and is no care.
+            _run(recalls.update([], None, h * hour - 60, phone.send, cared.get))
+            before = len(phone.sent)
+            _run(recalls.update([pip], "pip", h * hour, phone.send, cared.get))
+            out += [h] * (len(phone.sent) - before)
+        return out
+
+    assert asks(0, 72) == [0, 4, 24, 44, 64]
+    cared["me"] = 70 * hour  # somebody fed it, and then it was left alone again
+    assert asks(72, 112) == [72, 76, 96]
 
 
 def test_answering_one_pet_doesnt_rewrite_the_bundle():

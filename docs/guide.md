@@ -358,8 +358,8 @@ download, restart. HACS replaces the folder you made.
 
   "My day" is one switch per person, for every pet. Phone focus modes and Do Not
   Disturb are left to your phone: the pet's calls and sickness are time-sensitive
-  (they may come through a focus you allow); a need asking again is an ordinary
-  notification, and poop calls stay on the card. Everything else waits like any
+  (they may come through a focus you allow); a need asking again and a plea to play
+  when nothing is wrong are ordinary notifications, and poop calls stay on the card. Everything else waits like any
   other notification. Each person only ever sees their own bond: it is on no pet sensor and no
   pet event (your phone's messages may use your nickname), and only their own card fetches it, over a private subscription. Care through Assist counts for
   whoever is signed in; automations build no bond. A new generation keeps the household's bonds. (The card tells the pet who
@@ -1392,8 +1392,13 @@ All numbers live in `custom_components/virtual_pet/rates.py`, in units per hour.
   A call's notification has buttons that answer it (Feed, Medicine, Lights out; Play
   or Scold for a plea to play), and it clears itself once the call is answered or
   missed. A login that may only look at the pet gets the notification without the
-  buttons. A need asking again is an ordinary notification, and poop calls stay on
-  the card. Fast-forward never notifies.
+  buttons. A need asking again is an ordinary notification, at most every 4 hours.
+  After two of them with nobody caring for the pet, your phone hears about it once a
+  day, until somebody does. Poop calls stay on the card. On Android the notifications
+  come in four channels you can mute one by one in the Home Assistant app's settings:
+  "Pet calls", "Pet reminders" (a need asking again, a plea to play), "Pet moments"
+  (hatching, growing up, holidays and other big days) and "Pet news" (send-offs and
+  the evening note, without a sound). Fast-forward never notifies.
   The pet asks once: after a call is missed (or while one is waiting), it may ask
   "can I call your phone when I need you?". It asks only people signed in to the Home
   Assistant app on a phone, never someone already getting its calls, and at most one

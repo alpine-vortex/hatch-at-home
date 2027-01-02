@@ -298,13 +298,15 @@ Send = Callable[..., Coroutine[Any, Any, None]]
 @dataclass
 class Recalls:
     """The house's re-call bundle, keyed by person: at most one push per
-    RECALL_HOURS each, sent when one of their pets re-calls, a normal one
+    RECALL_HOURS each (after RECALL_PATIENCE of them with no care in between,
+    one per RECALL_SLOW_HOURS until somebody cares for a pet of theirs), sent when one of their pets re-calls, a normal one
     with no buttons, naming every pet of theirs still asking. Answering one
     pet doesn't rewrite it (that would buzz again); it is cleared once none
     of its pets is still asking. Memory only: a restart clears it once per
     person (fresh)."""
 
     last_sent: dict[str, float] = field(default_factory=dict)
+    ignored: dict[str, int] = field(default_factory=dict)  # sent since any care
     shown: dict[str, set[str]] = field(default_factory=dict)  # pet IDs named
     fresh: set[str] = field(default_factory=set)  # cleared or sent since start
 
@@ -318,10 +320,16 @@ class Recalls:
         return [send(stale, "clear_notification")] if stale else []
 
     def update(
-        self, asking: list[Asking], started: str | None, now: float, send: Send
+        self,
+        asking: list[Asking],
+        started: str | None,
+        now: float,
+        send: Send,
+        cared_at: Callable[[str], float] = lambda _user: -math.inf,
     ) -> list[Coroutine[Any, Any, None]]:
         """The sends for the house as it is now. started: the pet whose
-        re-call just began, if any."""
+        re-call just began, if any. cared_at: when somebody last cared for a
+        pet this person gets notifications from."""
         open_ids = {a.pet_id for a in asking}
         sends = []
         for user, pets in list(self.shown.items()):
@@ -332,7 +340,12 @@ class Recalls:
         if new is None:
             return sends
         for user in new.users:
-            if now - self.last_sent.get(user, -math.inf) < R.RECALL_HOURS * 3600:
+            last = self.last_sent.get(user, -math.inf)
+            if cared_at(user) > last:
+                self.ignored.pop(user, None)
+            patient = self.ignored.get(user, 0) < R.RECALL_PATIENCE
+            hours = R.RECALL_HOURS if patient else R.RECALL_SLOW_HOURS
+            if now - last < hours * 3600:
                 continue  # it stays on the card until the next bundle
             theirs = sorted(
                 (a for a in asking if user in a.users), key=lambda a: a.name
@@ -344,6 +357,7 @@ class Recalls:
             else:
                 text = visit([a.name for a in theirs])
             self.last_sent[user] = now
+            self.ignored[user] = self.ignored.get(user, 0) + 1
             self.fresh.add(user)
             self.shown[user] = {a.pet_id for a in theirs}
             sends.append(send([user], text, one))
@@ -750,7 +764,8 @@ async def send(
     sender's picture only on a notification with a title.
     A level: "time-sensitive" (a call: may break through a focus the person
     allows) or "passive" (a send-off: no sound); none is an ordinary one, which
-    the phone holds during focus or do not disturb like any other. An icon_url
+    the phone holds during focus or do not disturb like any other (on Android in the
+    channel "Pet reminders" for what asks for something, else "Pet moments"). An icon_url
     is the pet's look (icon): Android's icon, iOS's sender picture. An image is
     a big day's postcard: Android shows it in place of the icon, iOS beside the
     words and whole when the notification is opened.
@@ -765,6 +780,10 @@ async def send(
         urgent = level == "time-sensitive"
         data["channel"] = "Pet calls" if urgent else "Pet news"  # Android
         data["importance"] = "high" if urgent else "low"
+    elif text != "clear_notification":
+        # Android: channels of their own, so each can be muted by itself.
+        asks = tag == RECALL_TAG or tag.endswith("_call")
+        data["channel"] = "Pet reminders" if asks else "Pet moments"
     if buttons:
         data["actions"] = buttons
     if url:
